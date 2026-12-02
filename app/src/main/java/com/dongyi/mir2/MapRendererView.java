@@ -45,7 +45,6 @@ final class MapRendererView extends View {
     private volatile int preloadedDirection = -1;
     private volatile int preloadedLeft = -1;
     private volatile int preloadedTop = -1;
-    private volatile long preloadedAnimationTick = -1L;
     private volatile boolean hasAnimatedForeground;
     private volatile boolean shutdown;
 
@@ -63,7 +62,8 @@ final class MapRendererView extends View {
         paint.setAntiAlias(false);
         paint.setFilterBitmap(false);
         paint.setDither(false);
-        setLayerType(View.LAYER_TYPE_SOFTWARE, null);
+        // Keep the default hardware-accelerated View canvas; software rendering is
+        // substantially slower for the many original sprite bitmaps in a map scene.
         setContentDescription("官方传奇地图画面");
     }
 
@@ -82,7 +82,6 @@ final class MapRendererView extends View {
         preloadedLeft = -1;
         preloadedTop = -1;
         preloadedDirection = -1;
-        preloadedAnimationTick = -1L;
         hasAnimatedForeground = false;
         failedObjectGroups.clear();
         invalidate();
@@ -105,10 +104,8 @@ final class MapRendererView extends View {
         int left = cameraLeft(currentMap, playerX);
         int top = cameraTop(currentMap, playerY);
         int direction = playerDirection;
-        long animationTick = SystemClock.uptimeMillis() / 50L;
         if (left == preloadedLeft && top == preloadedTop
-                && direction == preloadedDirection
-                && animationTick == preloadedAnimationTick) return;
+                && direction == preloadedDirection) return;
 
         int firstX = Math.max(0, left - 2);
         int lastX = Math.min(currentMap.getWidth() - 1, left + 19);
@@ -140,9 +137,22 @@ final class MapRendererView extends View {
                     int animation = currentMap.getAnimationFrame(x, y);
                     if ((animation & 0x7F) > 0) animated = true;
                     int group = currentMap.getArea(x, y);
-                    int imageIndex = objectImageIndex(currentMap, x, y, animationTick);
+                    int imageIndex = objectImageIndex(currentMap, x, y, 0L);
+                    int animationFrames = animation & 0x7F;
+                    int doorOffset = currentMap.getDoorOffset(x, y);
+                    int doorFrameOffset = ((doorOffset & 0x80) != 0)
+                            ? (doorOffset & 0x7F) : 0;
+                    int frameLoads = Math.max(1, animationFrames);
                     try {
-                        currentObjects.getImage(group, imageIndex);
+                        // Decode the visible object's complete animation cycle once when it
+                        // enters the viewport; frame rendering must never perform disk I/O.
+                        for (int frame = 0; frame < frameLoads; frame++) {
+                            currentObjects.getImage(group, imageIndex + frame);
+                        }
+                        if (doorFrameOffset > 0) {
+                            currentObjects.getImage(group, (currentMap.getForegroundImage(x, y) & 0x7FFF)
+                                    - 1 + doorFrameOffset);
+                        }
                     } catch (IOException e) {
                         int reportGroup = group < 0 || group > 14 ? 0 : group;
                         if (failedObjectGroups.add(reportGroup)) {
@@ -162,7 +172,6 @@ final class MapRendererView extends View {
         preloadedLeft = left;
         preloadedTop = top;
         preloadedDirection = direction;
-        preloadedAnimationTick = animationTick;
         hasAnimatedForeground = animated;
     }
 
@@ -220,9 +229,6 @@ final class MapRendererView extends View {
         if (currentMap == null || currentTiles == null || currentSmallTiles == null) return;
 
         long animationTick = SystemClock.uptimeMillis() / 50L;
-        if (hasAnimatedForeground && animationTick != preloadedAnimationTick) {
-            scheduleAnimatedPreload();
-        }
 
         // Keep the original 48x32 pixel scale and the classic 800x445 map viewport.
         float scale = getWidth() / (float) VIEW_WIDTH;
