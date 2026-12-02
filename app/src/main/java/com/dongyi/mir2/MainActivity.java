@@ -369,7 +369,7 @@ public final class MainActivity extends Activity {
             try {
                 File map = OfficialResourceDownloader.ensureMap(mapId, token);
                 long size = map.length();
-                JSONObject loaded = client.request("reload_map", new JSONObject());
+                JSONObject loaded = client.request("reload_map", new JSONObject().put("mapId", mapId));
                 runOnUiThread(() -> {
                     repositoryTokenInput.setText("");
                     append("官方地图就绪：" + map.getAbsolutePath() + "（" + size
