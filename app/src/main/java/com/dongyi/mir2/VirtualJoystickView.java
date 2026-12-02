@@ -6,8 +6,8 @@ import android.view.MotionEvent;
 import android.view.View;
 
 /**
- * Invisible Android touch-input surface. It creates no game artwork and maps
- * the finger vector to the original MIR2 eight-direction numbering.
+ * Invisible touch-only input surface. It draws no game artwork and maps
+ * one tracked finger to the original MIR2 eight-direction numbering.
  */
 public final class VirtualJoystickView extends View {
     public interface Listener { void onDirectionChanged(int direction); }
@@ -17,6 +17,7 @@ public final class VirtualJoystickView extends View {
     private float originY;
     private float deadZone;
     private boolean tracking;
+    private int activePointerId = MotionEvent.INVALID_POINTER_ID;
     private int direction = -1;
 
     public VirtualJoystickView(Context context) { super(context); init(); }
@@ -24,6 +25,7 @@ public final class VirtualJoystickView extends View {
 
     private void init() {
         setFocusable(true);
+        setClickable(true);
         setContentDescription("透明八方向触摸移动区域");
         setBackgroundColor(0x00000000);
     }
@@ -35,29 +37,57 @@ public final class VirtualJoystickView extends View {
     }
 
     @Override protected void onDraw(android.graphics.Canvas canvas) {
-        // Intentionally empty: no custom joystick art is generated or drawn.
+        // Intentionally empty: the official client assets remain the only game artwork.
     }
 
     @Override public boolean onTouchEvent(MotionEvent event) {
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
-                tracking = true;
-                originX = event.getX();
-                originY = event.getY();
-                updateDirection(event.getX(), event.getY());
+                beginTracking(event, event.getActionIndex());
                 return true;
+            case MotionEvent.ACTION_POINTER_DOWN:
+                // Ignore secondary fingers; never let a second touch steal movement direction.
+                return tracking;
             case MotionEvent.ACTION_MOVE:
-                if (tracking) updateDirection(event.getX(), event.getY());
+                updateTrackedPointer(event);
+                return tracking;
+            case MotionEvent.ACTION_POINTER_UP:
+                if (event.getPointerId(event.getActionIndex()) == activePointerId) {
+                    endTracking();
+                }
                 return true;
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL:
-                tracking = false;
-                setDirection(-1);
+                endTracking();
                 performClick();
                 return true;
             default:
                 return tracking;
         }
+    }
+
+    private void beginTracking(MotionEvent event, int index) {
+        activePointerId = event.getPointerId(index);
+        tracking = true;
+        originX = event.getX(index);
+        originY = event.getY(index);
+        updateDirection(event.getX(index), event.getY(index));
+    }
+
+    private void updateTrackedPointer(MotionEvent event) {
+        if (!tracking) return;
+        int index = event.findPointerIndex(activePointerId);
+        if (index < 0) {
+            endTracking();
+            return;
+        }
+        updateDirection(event.getX(index), event.getY(index));
+    }
+
+    private void endTracking() {
+        tracking = false;
+        activePointerId = MotionEvent.INVALID_POINTER_ID;
+        setDirection(-1);
     }
 
     private void updateDirection(float x, float y) {
