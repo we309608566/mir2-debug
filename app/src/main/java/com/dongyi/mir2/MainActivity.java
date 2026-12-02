@@ -30,6 +30,7 @@ public final class MainActivity extends Activity {
     private EditText username;
     private EditText password;
     private EditText characterName;
+    private Button permissionButton;
     private String sessionId;
     private boolean serverStarting;
     private boolean serverReady;
@@ -50,7 +51,7 @@ public final class MainActivity extends Activity {
         scroll.addView(root);
 
         TextView title = new TextView(this);
-        title.setText("東夷蛮荒 · Android 本地联机核心");
+        title.setText("东夷蛮荒 · Android 本地服务端核心");
         title.setTextSize(22);
         title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         root.addView(title);
@@ -60,6 +61,12 @@ public final class MainActivity extends Activity {
         status.setTextSize(15);
         status.setPadding(0, 18, 0, 18);
         root.addView(status);
+
+        permissionButton = new Button(this);
+        permissionButton.setText("前往授权客户端资源访问");
+        permissionButton.setVisibility(View.GONE);
+        permissionButton.setOnClickListener(v -> openStorageSettings());
+        root.addView(permissionButton);
 
         username = new EditText(this);
         username.setSingleLine(true);
@@ -108,23 +115,22 @@ public final class MainActivity extends Activity {
     private void ensureStoragePermission() {
         if (Build.VERSION.SDK_INT >= 30 && !Environment.isExternalStorageManager()) {
             status.setText("需要授予“管理所有文件”权限，才能读取手机 mir2 客户端资源目录。");
-            Button grant = new Button(this);
-            grant.setText("前往授权客户端资源访问");
-            grant.setOnClickListener(v -> {
-                try {
-                    Intent intent = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION);
-                    intent.setData(Uri.parse("package:" + getPackageName()));
-                    startActivity(intent);
-                } catch (Exception e) {
-                    startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
-                }
-            });
-            ((LinearLayout) ((ScrollView) findViewById(android.R.id.content)
-                    .getRootView()).getChildAt(0)).addView(grant, 0);
+            permissionButton.setVisibility(View.VISIBLE);
             append("权限未授予：请在系统设置中允许访问所有文件。");
             return;
         }
+        permissionButton.setVisibility(View.GONE);
         startLocalServer();
+    }
+
+    private void openStorageSettings() {
+        try {
+            Intent intent = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION);
+            intent.setData(Uri.parse("package:" + getPackageName()));
+            startActivity(intent);
+        } catch (Exception e) {
+            startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
+        }
     }
 
     @Override
@@ -132,6 +138,7 @@ public final class MainActivity extends Activity {
         super.onResume();
         if (status != null && Build.VERSION.SDK_INT >= 30
                 && Environment.isExternalStorageManager() && !serverReady && !serverStarting) {
+            permissionButton.setVisibility(View.GONE);
             startLocalServer();
         }
     }
@@ -225,6 +232,17 @@ public final class MainActivity extends Activity {
                 runOnUiThread(() -> append("选角成功：" + selected.toString()));
             } catch (Exception e) {
                 runOnUiThread(() -> append("选角失败：" + e.getMessage()));
+            }
+        });
+    }
+
+    private void probeServer() {
+        io.execute(() -> {
+            try {
+                JSONObject pong = client.request("ping", new JSONObject());
+                runOnUiThread(() -> append("Socket 探测成功：" + pong.toString()));
+            } catch (Exception e) {
+                runOnUiThread(() -> append("Socket 探测失败：" + e.getMessage()));
             }
         });
     }
