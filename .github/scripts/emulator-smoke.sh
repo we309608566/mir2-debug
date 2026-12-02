@@ -6,11 +6,20 @@ test -s "$APK"
 
 adb logcat -c
 adb install -r "$APK"
-adb shell appops set com.dongyi.mir2 MANAGE_EXTERNAL_STORAGE allow
+# First launch without all-files access must proactively open Android Settings.
+adb shell appops set com.dongyi.mir2 MANAGE_EXTERNAL_STORAGE ignore
 adb shell am start -n com.dongyi.mir2/.MainActivity
+sleep 3
+adb logcat -d -s Mir2LocalServer:I Mir2LocalClient:I AndroidRuntime:E > emulator-permission.log
+grep -q "ALL_FILES_ACCESS_SETTINGS_OPENED" emulator-permission.log
+
+# Simulate enabling "Allow access to manage all files", then returning to the app.
+adb shell appops set com.dongyi.mir2 MANAGE_EXTERNAL_STORAGE allow
+adb shell input keyevent 4
 sleep 8
 
 adb logcat -d -s Mir2LocalServer:I Mir2LocalClient:I AndroidRuntime:E > emulator-smoke.log
+grep -q "ALL_FILES_ACCESS_GRANTED_ON_RESUME" emulator-smoke.log
 echo "=== APP PROCESS ==="
 adb shell pidof com.dongyi.mir2 || true
 echo "=== STARTUP LOG ==="

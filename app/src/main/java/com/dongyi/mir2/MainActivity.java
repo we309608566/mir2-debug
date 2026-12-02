@@ -223,10 +223,12 @@ public final class MainActivity extends Activity {
             intent.setData(Uri.parse("package:" + getPackageName()));
             startActivity(intent);
             append("已跳转到本应用专属授权页：请开启“允许管理所有文件”。");
+            Log.i("Mir2LocalClient", "ALL_FILES_ACCESS_SETTINGS_OPENED mode=app");
         } catch (Exception appSpecificError) {
             try {
                 startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
                 append("已跳转到系统全部文件访问设置页，请找到“东夷蛮荒”并允许访问。");
+                Log.i("Mir2LocalClient", "ALL_FILES_ACCESS_SETTINGS_OPENED mode=system");
             } catch (Exception settingsError) {
                 permissionButton.setVisibility(View.VISIBLE);
                 status.setText("无法自动打开系统授权页，请点击下方按钮重试。");
@@ -244,6 +246,7 @@ public final class MainActivity extends Activity {
         if (Environment.isExternalStorageManager()) {
             permissionButton.setVisibility(View.GONE);
             append("系统授权回检通过：MANAGE_EXTERNAL_STORAGE=true");
+            Log.i("Mir2LocalClient", "ALL_FILES_ACCESS_GRANTED_ON_RESUME");
             if (!serverReady && !serverStarting) startLocalServer();
         } else if (permissionSettingsLaunched) {
             status.setText("尚未获得“管理所有文件”授权；请在系统设置开启后返回，或点击按钮重试。");
