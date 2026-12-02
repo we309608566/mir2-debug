@@ -24,8 +24,8 @@ final class MapRendererView extends View {
     private volatile WilLibrary smallTiles;
     private volatile int playerX;
     private volatile int playerY;
-    private int preloadedLeft = -1;
-    private int preloadedTop = -1;
+    private volatile int preloadedLeft = -1;
+    private volatile int preloadedTop = -1;
 
     MapRendererView(Context context) {
         super(context);
