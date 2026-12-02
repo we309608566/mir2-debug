@@ -35,10 +35,8 @@ public final class MainActivity extends Activity {
     private TextView positionStatus;
     private LinearLayout root;
     private LinearLayout gameControls;
-    private Button movementModeButton;
     private ScheduledFuture<?> movementTask;
     private volatile int joystickDirection = -1;
-    private volatile boolean runMode;
     private volatile boolean characterSelected;
     private TextView log;
     private EditText username;
@@ -132,18 +130,6 @@ public final class MainActivity extends Activity {
         controlRow.addView(joystick, new LinearLayout.LayoutParams(joystickSize, joystickSize));
         joystick.setListener(this::onJoystickDirectionChanged);
 
-        LinearLayout actionColumn = new LinearLayout(this);
-        actionColumn.setOrientation(LinearLayout.VERTICAL);
-        actionColumn.setPadding(16, 0, 0, 0);
-        movementModeButton = new Button(this);
-        movementModeButton.setText("当前：走");
-        movementModeButton.setOnClickListener(v -> toggleMovementMode());
-        actionColumn.addView(movementModeButton);
-        TextView help = new TextView(this);
-        help.setText("按住摇杆持续移动\n松开立即停止\n支持八方向");
-        actionColumn.addView(help);
-        controlRow.addView(actionColumn, new LinearLayout.LayoutParams(
-                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         gameControls.addView(controlRow);
         root.addView(gameControls);
 
@@ -311,27 +297,16 @@ public final class MainActivity extends Activity {
         startContinuousMovement();
     }
 
-    private void toggleMovementMode() {
-        runMode = !runMode;
-        movementModeButton.setText(runMode ? "当前：跑" : "当前：走");
-        append(runMode ? "移动模式切换为跑步。" : "移动模式切换为行走。");
-        if (joystickDirection >= 0) {
-            stopContinuousMovement();
-            startContinuousMovement();
-        }
-    }
-
     private synchronized void startContinuousMovement() {
         if (movementTask != null && !movementTask.isDone()) return;
-        long interval = runMode ? 120L : 180L;
+        // Preliminary walk cadence; exact original walk/run cadence is being mapped from Delphi timers.\n        long interval = 180L;
         movementTask = movement.scheduleWithFixedDelay(() -> {
             int direction = joystickDirection;
             if (direction < 0 || !characterSelected || sessionId == null) return;
             try {
                 JSONObject request = new JSONObject()
                         .put("sessionId", sessionId)
-                        .put("direction", direction)
-                        .put("run", runMode);
+                        .put("direction", direction);
                 JSONObject result = client.request("move", request);
                 runOnUiThread(() -> updatePosition(result));
             } catch (Exception e) {
