@@ -612,7 +612,7 @@ public final class MainActivity extends Activity {
         movement.shutdownNow();
         io.shutdownNow();
         resourceLoading.shutdownNow();
-        mapView.shutdown();
+        if (mapView != null) mapView.shutdown();
         closeLibrary(tileLibrary);
         closeLibrary(smallTileLibrary);
         closeLibrary(humanLibrary);
