@@ -56,6 +56,12 @@ selected = request("select_character", {
 })["data"]
 assert selected["id"] == created["id"], selected
 
+# Verify that reload_map honors the requested map ID and reports the missing
+# path for that ID instead of silently reloading map 0.
+reload_result = raw_request("reload_map", {"mapId": "__smoke_missing__"})
+assert not reload_result.get("ok"), reload_result
+assert "Map/__smoke_missing__.map" in reload_result.get("error", ""), reload_result
+
 # The clean CI emulator has no user-owned /sdcard/mir2 assets. Movement must
 # therefore fail closed rather than advancing a character on an unknown map.
 move_result = raw_request("move", {"sessionId": session, "direction": 2})
