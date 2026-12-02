@@ -166,11 +166,28 @@ final class WilLibrary implements Closeable {
             throw new IOException("WIL 图片尺寸无效，索引=" + index + "，尺寸=" + width + "x" + height);
         }
 
-        int rowStride = (width + 3) & ~3;
-        long pixelBytes = (long) rowStride * height;
-        if (wil.getFilePointer() + pixelBytes > wil.length()) {
+        long recordEnd = wil.length();
+        for (int next = index + 1; next < offsets.length; next++) {
+            if (offsets[next] > offset) {
+                recordEnd = offsets[next];
+                break;
+            }
+        }
+        long availableBytes = recordEnd - wil.getFilePointer();
+        int alignedStride = (width + 3) & ~3;
+        long rawPixelBytes = (long) width * height;
+        long alignedPixelBytes = (long) alignedStride * height;
+        int rowStride;
+        if (availableBytes >= alignedPixelBytes) {
+            rowStride = alignedStride;
+        } else if (availableBytes >= rawPixelBytes) {
+            // Some original WIL sets were written through the DIB path and
+            // store tightly packed rows; infer this from the next WIX offset.
+            rowStride = width;
+        } else {
             throw new IOException("WIL 图片像素数据被截断，索引=" + index);
         }
+        long pixelBytes = (long) rowStride * height;
         byte[] pixels = new byte[(int) pixelBytes];
         wil.readFully(pixels);
         int[] argb = new int[(int) pixelCount];
