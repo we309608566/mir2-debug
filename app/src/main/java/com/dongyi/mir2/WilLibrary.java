@@ -38,6 +38,7 @@ final class WilLibrary implements Closeable {
 
     private final RandomAccessFile wil;
     private final long[] offsets;
+    private final long[] recordEnds;
     private final int[] palette;
     private final int imageInfoSize;
     private final int imageCount;
@@ -45,10 +46,17 @@ final class WilLibrary implements Closeable {
     private boolean closed;
 
     static WilLibrary open(File wilFile, File wixFile) throws IOException {
-        return new WilLibrary(wilFile, wixFile);
+        return open(wilFile, wixFile, 8 * 1024);
     }
 
-    private WilLibrary(File wilFile, File wixFile) throws IOException {
+    static WilLibrary open(File wilFile, File wixFile, int cacheKilobytes) throws IOException {
+        return new WilLibrary(wilFile, wixFile, cacheKilobytes);
+    }
+
+    private WilLibrary(File wilFile, File wixFile, int cacheKilobytes) throws IOException {
+        if (cacheKilobytes < 256 || cacheKilobytes > 16 * 1024) {
+            throw new IOException("WIL 缓存预算无效：" + cacheKilobytes + " KB");
+        }
         if (wilFile == null || !wilFile.isFile() || !wilFile.canRead()) {
             throw new IOException("WIL 文件不存在或不可读");
         }
@@ -109,6 +117,7 @@ final class WilLibrary implements Closeable {
                     throw new IOException("WIX 索引表被截断");
                 }
                 offsets = new long[indexCount];
+                recordEnds = new long[indexCount];
                 byte[] value = new byte[4];
                 long previousOffset = 0;
                 for (int i = 0; i < indexCount; i++) {
@@ -126,7 +135,21 @@ final class WilLibrary implements Closeable {
                 }
             }
 
-            cache = new LruCache<Integer, DecodedImage>(16 * 1024) {
+            // Precompute each record's exclusive upper bound once. This avoids
+            // scanning the remaining WIX table for every decoded sprite.
+            long lastOffset = -1L;
+            long nextGreaterOffset = wil.length();
+            for (int i = offsets.length - 1; i >= 0; i--) {
+                long currentOffset = offsets[i];
+                if (currentOffset == 0L) continue;
+                if (lastOffset >= 0L && currentOffset < lastOffset) {
+                    nextGreaterOffset = lastOffset;
+                }
+                recordEnds[i] = nextGreaterOffset;
+                lastOffset = currentOffset;
+            }
+
+            cache = new LruCache<Integer, DecodedImage>(cacheKilobytes) {
                 @Override protected int sizeOf(Integer key, DecodedImage value) {
                     return Math.max(1, value.bitmap.getByteCount() / 1024);
                 }
@@ -166,13 +189,7 @@ final class WilLibrary implements Closeable {
             throw new IOException("WIL 图片尺寸无效，索引=" + index + "，尺寸=" + width + "x" + height);
         }
 
-        long recordEnd = wil.length();
-        for (int next = index + 1; next < offsets.length; next++) {
-            if (offsets[next] > offset) {
-                recordEnd = offsets[next];
-                break;
-            }
-        }
+        long recordEnd = recordEnds[index];
         // Match the original Delphi wmUtil.WidthBytes(width):
         // (((width * 8) + 31) / 32) * 4. WIL.pas uses this aligned
         // DirectDraw path by default (g_boUseDIBSurface defaults to FALSE).
