@@ -369,9 +369,11 @@ public final class MainActivity extends Activity {
             try {
                 File map = OfficialResourceDownloader.ensureMap(mapId, token);
                 long size = map.length();
+                JSONObject loaded = client.request("reload_map", new JSONObject());
                 runOnUiThread(() -> {
                     repositoryTokenInput.setText("");
-                    append("官方地图就绪：" + map.getAbsolutePath() + "（" + size + " 字节，MAP 格式校验通过）");
+                    append("官方地图就绪：" + map.getAbsolutePath() + "（" + size
+                            + " 字节）；本地服务端已重新加载：" + loaded.toString());
                 });
             } catch (Exception e) {
                 runOnUiThread(() -> append("官方地图准备失败：" + e.getMessage()));
