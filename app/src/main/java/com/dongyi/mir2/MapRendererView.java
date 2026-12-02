@@ -12,9 +12,6 @@ import java.io.File;
 import java.io.IOException;
 import java.util.HashSet;
 import java.util.Set;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Native renderer for the original MIR2 ground, middle, object and player layers.
@@ -29,8 +26,6 @@ final class MapRendererView extends View {
     private static final String TAG = "Mir2MapRenderer";
 
     private final Paint paint = new Paint();
-    private final ExecutorService preloadExecutor = Executors.newSingleThreadExecutor();
-    private final AtomicBoolean preloadQueued = new AtomicBoolean();
     private final Set<Integer> failedObjectGroups = new HashSet<>();
 
     private volatile MapGrid map;
@@ -139,19 +134,12 @@ final class MapRendererView extends View {
                     int group = currentMap.getArea(x, y);
                     int imageIndex = objectImageIndex(currentMap, x, y, 0L);
                     int animationFrames = animation & 0x7F;
-                    int doorOffset = currentMap.getDoorOffset(x, y);
-                    int doorFrameOffset = ((doorOffset & 0x80) != 0)
-                            ? (doorOffset & 0x7F) : 0;
                     int frameLoads = Math.max(1, animationFrames);
                     try {
                         // Decode the visible object's complete animation cycle once when it
                         // enters the viewport; frame rendering must never perform disk I/O.
                         for (int frame = 0; frame < frameLoads; frame++) {
                             currentObjects.getImage(group, imageIndex + frame);
-                        }
-                        if (doorFrameOffset > 0) {
-                            currentObjects.getImage(group, (currentMap.getForegroundImage(x, y) & 0x7FFF)
-                                    - 1 + doorFrameOffset);
                         }
                     } catch (IOException e) {
                         int reportGroup = group < 0 || group > 14 ? 0 : group;
@@ -204,20 +192,6 @@ final class MapRendererView extends View {
 
     private int clamp(int value, int min, int max) {
         return Math.max(min, Math.min(max, value));
-    }
-
-    private void scheduleAnimatedPreload() {
-        if (shutdown || !preloadQueued.compareAndSet(false, true)) return;
-        preloadExecutor.execute(() -> {
-            try {
-                preloadVisible();
-            } catch (Exception e) {
-                Log.w(TAG, "动画帧预载失败：" + e.getMessage());
-            } finally {
-                preloadQueued.set(false);
-                postInvalidate();
-            }
-        });
     }
 
     @Override protected void onDraw(Canvas canvas) {
@@ -353,7 +327,6 @@ final class MapRendererView extends View {
 
     void shutdown() {
         shutdown = true;
-        preloadExecutor.shutdownNow();
         closeScene();
     }
 }
