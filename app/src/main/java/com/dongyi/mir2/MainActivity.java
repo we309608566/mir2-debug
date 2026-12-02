@@ -58,6 +58,7 @@ public final class MainActivity extends Activity {
     private boolean serverReady;
     private boolean permissionSettingsLaunched;
     private boolean appUiBuilt;
+    private boolean startupResourceScanStarted;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -282,7 +283,23 @@ public final class MainActivity extends Activity {
             append("授权完成：进入客户端资源检查阶段，资源根目录固定为 "
                     + ClientResourcePaths.ROOT_PATH);
         }
-        if (!serverReady && !serverStarting) startLocalServer();
+        if (!startupResourceScanStarted) {
+            startupResourceScanStarted = true;
+            append("正在自动扫描固定资源目录 " + ClientResourcePaths.ROOT_PATH);
+            io.execute(() -> {
+                try {
+                    JSONObject report = ResourceInspector.scan();
+                    runOnUiThread(() -> append("启动资源扫描完成：" + report.toString()));
+                } catch (Exception e) {
+                    runOnUiThread(() -> append("启动资源扫描未通过：" + e.getMessage()));
+                }
+                runOnUiThread(() -> {
+                    if (!serverReady && !serverStarting) startLocalServer();
+                });
+            });
+        } else if (!serverReady && !serverStarting) {
+            startLocalServer();
+        }
     }
 
     private void startLocalServer() {
