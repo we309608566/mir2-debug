@@ -136,6 +136,15 @@ public final class LocalGameServerService extends Service {
                 return ok(new JSONObject().put("status", "pong")
                         .put("server", "mir2-android-local")
                         .put("protocol", 1));
+            case "reload_map": {
+                loadDefaultMap();
+                if (defaultMap == null) {
+                    throw new IllegalStateException("官方地图 0 未能加载，请检查文件完整性");
+                }
+                return ok(new JSONObject().put("mapId", "0")
+                        .put("width", defaultMap.getWidth())
+                        .put("height", defaultMap.getHeight()));
+            }
             case "register": {
                 long accountId = database.register(data.optString("username"), data.optString("password"));
                 return ok(new JSONObject().put("accountId", accountId));
