@@ -13,20 +13,33 @@ import android.util.Log;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.FrameLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public final class MainActivity extends Activity {
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final LocalGameClient client = new LocalGameClient();
+    private final ScheduledExecutorService movement = Executors.newSingleThreadScheduledExecutor();
 
     private TextView status;
+    private TextView positionStatus;
+    private LinearLayout root;
+    private LinearLayout gameControls;
+    private Button movementModeButton;
+    private ScheduledFuture<?> movementTask;
+    private volatile int joystickDirection = -1;
+    private volatile boolean runMode;
+    private volatile boolean characterSelected;
     private TextView log;
     private EditText username;
     private EditText password;
@@ -46,7 +59,7 @@ public final class MainActivity extends Activity {
 
     private void buildUi() {
         ScrollView scroll = new ScrollView(this);
-        LinearLayout root = new LinearLayout(this);
+        root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(24, 28, 24, 24);
         scroll.addView(root);
@@ -92,6 +105,47 @@ public final class MainActivity extends Activity {
         addButton(root, "创建战士角色", v -> createCharacter());
         addButton(root, "读取角色列表", v -> listCharacters());
         addButton(root, "选择列表中的第一个角色", v -> selectFirstCharacter());
+
+        TextView gameTitle = new TextView(this);
+        gameTitle.setText("游戏移动控制");
+        gameTitle.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        gameTitle.setTextSize(18);
+        gameTitle.setPadding(0, 24, 0, 8);
+        root.addView(gameTitle);
+
+        gameControls = new LinearLayout(this);
+        gameControls.setOrientation(LinearLayout.VERTICAL);
+        gameControls.setVisibility(View.GONE);
+        gameControls.setPadding(0, 8, 0, 8);
+
+        positionStatus = new TextView(this);
+        positionStatus.setText("角色尚未进入游戏");
+        positionStatus.setTextSize(14);
+        gameControls.addView(positionStatus);
+
+        LinearLayout controlRow = new LinearLayout(this);
+        controlRow.setOrientation(LinearLayout.HORIZONTAL);
+        controlRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+
+        VirtualJoystickView joystick = new VirtualJoystickView(this);
+        int joystickSize = (int) (190 * getResources().getDisplayMetrics().density);
+        controlRow.addView(joystick, new LinearLayout.LayoutParams(joystickSize, joystickSize));
+        joystick.setListener(this::onJoystickDirectionChanged);
+
+        LinearLayout actionColumn = new LinearLayout(this);
+        actionColumn.setOrientation(LinearLayout.VERTICAL);
+        actionColumn.setPadding(16, 0, 0, 0);
+        movementModeButton = new Button(this);
+        movementModeButton.setText("当前：走");
+        movementModeButton.setOnClickListener(v -> toggleMovementMode());
+        actionColumn.addView(movementModeButton);
+        TextView help = new TextView(this);
+        help.setText("按住摇杆持续移动\n松开立即停止\n支持八方向");
+        actionColumn.addView(help);
+        controlRow.addView(actionColumn, new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        gameControls.addView(controlRow);
+        root.addView(gameControls);
 
         TextView logTitle = new TextView(this);
         logTitle.setText("运行日志");
@@ -232,13 +286,72 @@ public final class MainActivity extends Activity {
                 long id = chars.getJSONObject(0).getLong("id");
                 JSONObject select = new JSONObject().put("sessionId", sessionId).put("characterId", id);
                 JSONObject selected = client.request("select_character", select);
-                runOnUiThread(() -> append("选角成功：" + selected.toString()));
+                runOnUiThread(() -> {\n                    characterSelected = true;\n                    gameControls.setVisibility(View.VISIBLE);\n                    updatePosition(selected);\n                    append("选角成功，摇杆已启用：" + selected.toString());\n                });
             } catch (Exception e) {
                 runOnUiThread(() -> append("选角失败：" + e.getMessage()));
             }
         });
     }
 
+
+
+    private void onJoystickDirectionChanged(int direction) {
+        joystickDirection = direction;
+        if (direction < 0) {
+            stopContinuousMovement();
+            append("摇杆松开：停止移动。");
+            return;
+        }
+        if (!characterSelected || sessionId == null) return;
+        startContinuousMovement();
+    }
+
+    private void toggleMovementMode() {
+        runMode = !runMode;
+        movementModeButton.setText(runMode ? "当前：跑" : "当前：走");
+        append(runMode ? "移动模式切换为跑步。" : "移动模式切换为行走。");
+        if (joystickDirection >= 0) {
+            stopContinuousMovement();
+            startContinuousMovement();
+        }
+    }
+
+    private synchronized void startContinuousMovement() {
+        if (movementTask != null && !movementTask.isDone()) return;
+        long interval = runMode ? 120L : 180L;
+        movementTask = movement.scheduleWithFixedDelay(() -> {
+            int direction = joystickDirection;
+            if (direction < 0 || !characterSelected || sessionId == null) return;
+            try {
+                JSONObject request = new JSONObject()
+                        .put("sessionId", sessionId)
+                        .put("direction", direction)
+                        .put("run", runMode);
+                JSONObject result = client.request("move", request);
+                runOnUiThread(() -> updatePosition(result));
+            } catch (Exception e) {
+                runOnUiThread(() -> append("移动请求失败：" + e.getMessage()));
+                joystickDirection = -1;
+                stopContinuousMovement();
+            }
+        }, 0, interval, TimeUnit.MILLISECONDS);
+    }
+
+    private synchronized void stopContinuousMovement() {
+        if (movementTask != null) {
+            movementTask.cancel(false);
+            movementTask = null;
+        }
+    }
+
+    private void updatePosition(JSONObject character) {
+        if (positionStatus != null) {
+            positionStatus.setText("地图 " + character.optString("mapId", "0")
+                    + "  坐标 (" + character.optInt("x") + ", "
+                    + character.optInt("y") + ")  方向 "
+                    + character.optInt("direction", character.optInt("dir", 4)));
+        }
+    }
 
     private void inspectResources() {
         io.execute(() -> {
