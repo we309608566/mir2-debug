@@ -179,7 +179,7 @@ final class WilLibrary implements Closeable {
             int targetRow = y * width;
             for (int x = 0; x < width; x++) {
                 int colorIndex = pixels[sourceRow + x] & 0xFF;
-                argb[targetRow + x] = colorIndex == 0
+                argb[targetRow + x] = colorIndex == 0 && transparentZero
                         ? Color.TRANSPARENT : (0xFF000000 | (palette[colorIndex] & 0x00FFFFFF));
             }
         }
