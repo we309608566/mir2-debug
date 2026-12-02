@@ -42,6 +42,8 @@ final class MapRendererView extends View {
     private volatile int preloadedTop = -1;
     private volatile boolean hasAnimatedForeground;
     private volatile boolean shutdown;
+    private long renderedFrames;
+    private long renderTimeNanos;
 
     MapRendererView(Context context) {
         super(context);
@@ -195,6 +197,7 @@ final class MapRendererView extends View {
     }
 
     @Override protected void onDraw(Canvas canvas) {
+        long frameStartNanos = SystemClock.elapsedRealtimeNanos();
         super.onDraw(canvas);
         canvas.drawColor(android.graphics.Color.BLACK);
         MapGrid currentMap = map;
@@ -292,8 +295,20 @@ final class MapRendererView extends View {
         }
         if (!playerDrawn) drawPlayer(canvas, currentHuman, left, top, animationTick);
 
-        if (currentHuman != null || hasAnimatedForeground) postInvalidateDelayed(50);
         canvas.restore();
+        if (currentHuman != null || hasAnimatedForeground) {
+            // Let Android's Choreographer schedule the next frame on display vsync.
+            postInvalidateOnAnimation();
+        }
+        renderedFrames++;
+        renderTimeNanos += SystemClock.elapsedRealtimeNanos() - frameStartNanos;
+        if (renderedFrames % 120L == 0L) {
+            long averageMicros = renderTimeNanos / renderedFrames / 1000L;
+            Log.i(TAG, "render callback average over " + renderedFrames
+                    + " frames: " + averageMicros + " us");
+            renderedFrames = 0L;
+            renderTimeNanos = 0L;
+        }
     }
 
     private float mapScreenX(int x, int left) {
