@@ -34,7 +34,7 @@ public final class LocalGameServerService extends Service {
     private volatile boolean stopping;
     private ServerSocket serverSocket;
     private GameDatabase database;
-    private MapGrid defaultMap;
+    private volatile MapGrid defaultMap;
     private Thread acceptThread;
 
     private static final class Session {
