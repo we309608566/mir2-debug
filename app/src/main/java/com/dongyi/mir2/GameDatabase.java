@@ -111,8 +111,8 @@ final class GameDatabase extends SQLiteOpenHelper {
         values.put("name", characterName);
         values.put("job", job);
         values.put("map_id", "0");
-        values.put("x", 0);
-        values.put("y", 0);
+        values.put("x", 289);
+        values.put("y", 618);
         values.put("dir", 4);
         values.put("created_at", System.currentTimeMillis());
         try {
@@ -146,14 +146,23 @@ final class GameDatabase extends SQLiteOpenHelper {
         }
     }
 
-    synchronized JSONObject move(long accountId, long characterId, int direction) throws Exception {
+    synchronized JSONObject move(long accountId, long characterId, int direction,
+                                  MapGrid map) throws Exception {
         if (direction < 0 || direction > 7) throw new IllegalArgumentException("方向必须为 0–7");
+        if (map == null) throw new IllegalStateException("地图 0 未加载，无法进行安全移动校验");
         // 原版八方向编号：上、右上、右、右下、下、左下、左、左上。
         final int[] dx = {0, 1, 1, 1, 0, -1, -1, -1};
         final int[] dy = {-1, -1, 0, 1, 1, 1, 0, -1};
+        int currentX = readInt(accountId, characterId, "x");
+        int currentY = readInt(accountId, characterId, "y");
+        int nextX = currentX + dx[direction];
+        int nextY = currentY + dy[direction];
+        if (!map.canMove(nextX, nextY)) {
+            throw new IllegalArgumentException("目标格不可通行（地图阻挡或关闭的门）");
+        }
         ContentValues values = new ContentValues();
-        values.put("x", readInt(accountId, characterId, "x") + dx[direction]);
-        values.put("y", readInt(accountId, characterId, "y") + dy[direction]);
+        values.put("x", nextX);
+        values.put("y", nextY);
         values.put("dir", direction);
         int changed = getWritableDatabase().update(
                 "characters", values, "id=? AND account_id=?",

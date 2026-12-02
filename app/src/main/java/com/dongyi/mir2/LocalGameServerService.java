@@ -3,6 +3,7 @@ package com.dongyi.mir2;
 import android.app.Service;
 import android.content.Intent;
 import android.os.IBinder;
+import android.os.Environment;
 import android.util.Log;
 
 import org.json.JSONArray;
@@ -12,6 +13,7 @@ import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
 import java.io.BufferedWriter;
+import java.io.File;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
@@ -32,6 +34,7 @@ public final class LocalGameServerService extends Service {
     private volatile boolean stopping;
     private ServerSocket serverSocket;
     private GameDatabase database;
+    private MapGrid defaultMap;
     private Thread acceptThread;
 
     private static final class Session {
@@ -44,7 +47,35 @@ public final class LocalGameServerService extends Service {
     public void onCreate() {
         super.onCreate();
         database = new GameDatabase(this);
+        loadDefaultMap();
         startListener();
+    }
+
+
+    private void loadDefaultMap() {
+        File resourceRoot = new File(Environment.getExternalStorageDirectory(), "mir2");
+        File mapDirectory = findChildIgnoreCase(resourceRoot, "Map");
+        File mapFile = findChildIgnoreCase(mapDirectory, "0.map");
+        if (mapFile == null) {
+            Log.w(TAG, "MAP_MISSING path=" + new File(resourceRoot, "Map/0.map").getAbsolutePath());
+            return;
+        }
+        try {
+            defaultMap = MapGrid.load(mapFile);
+            Log.i(TAG, "MAP_LOADED map=0 size=" + defaultMap.getWidth() + "x" + defaultMap.getHeight());
+        } catch (Exception e) {
+            Log.e(TAG, "MAP_INVALID path=" + mapFile.getAbsolutePath(), e);
+        }
+    }
+
+    private File findChildIgnoreCase(File parent, String name) {
+        if (parent == null || !parent.isDirectory()) return null;
+        File[] children = parent.listFiles();
+        if (children == null) return null;
+        for (File child : children) {
+            if (child.getName().equalsIgnoreCase(name)) return child;
+        }
+        return null;
     }
 
     private void startListener() {
@@ -134,9 +165,9 @@ public final class LocalGameServerService extends Service {
                     throw new IllegalArgumentException("请先选择角色");
                 }
                 int direction = data.optInt("direction", -1);
-                return ok(database.move(session.accountId, session.selectedCharacterId, direction)
-                        .put("movementModel", "prototype-grid-step")
-                        .put("collisionReady", false));
+                return ok(database.move(session.accountId, session.selectedCharacterId, direction, defaultMap)
+                        .put("movementModel", "delphi-map-grid")
+                        .put("collisionReady", true));
             }
             default:
                 throw new IllegalArgumentException("未知指令: " + action);

@@ -135,7 +135,7 @@ Android 动画系统必须保留动作各自的帧范围、跳帧和移动节拍
 - 一个 APK 管理客户端 Activity、本地服务端 Service 和 SQLite。
 - 客户端通过 TCP Socket 连接 `127.0.0.1:17666`。
 - 服务端按行读取 JSON 请求，支持 ping、账号注册/登录、角色创建/列表/选择。
-- 当前 `move` 仅为单格方向协议冒烟测试，响应字段 `collisionReady=false`。
+- 当前 `move` 已通过原版 MAP 的 BkImg/FrImg 阻挡位与关闭门状态做目标格校验；尚未实现原版走/跑节拍、碰撞角色、门动画和路径规划。
 
 尚未实现：
 
