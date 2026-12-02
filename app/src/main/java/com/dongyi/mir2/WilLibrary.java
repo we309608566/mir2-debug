@@ -173,21 +173,14 @@ final class WilLibrary implements Closeable {
                 break;
             }
         }
-        long availableBytes = recordEnd - wil.getFilePointer();
-        int alignedStride = (width + 3) & ~3;
-        long rawPixelBytes = (long) width * height;
-        long alignedPixelBytes = (long) alignedStride * height;
-        int rowStride;
-        if (availableBytes >= alignedPixelBytes) {
-            rowStride = alignedStride;
-        } else if (availableBytes >= rawPixelBytes) {
-            // Some original WIL sets were written through the DIB path and
-            // store tightly packed rows; infer this from the next WIX offset.
-            rowStride = width;
-        } else {
+        // Match the original Delphi wmUtil.WidthBytes(width):
+        // (((width * 8) + 31) / 32) * 4. WIL.pas uses this aligned
+        // DirectDraw path by default (g_boUseDIBSurface defaults to FALSE).
+        int rowStride = (((width * 8) + 31) / 32) * 4;
+        long pixelBytes = (long) rowStride * height;
+        if (pixelBytes > recordEnd - wil.getFilePointer()) {
             throw new IOException("WIL 图片像素数据被截断，索引=" + index);
         }
-        long pixelBytes = (long) rowStride * height;
         byte[] pixels = new byte[(int) pixelBytes];
         wil.readFully(pixels);
         int[] argb = new int[(int) pixelCount];
