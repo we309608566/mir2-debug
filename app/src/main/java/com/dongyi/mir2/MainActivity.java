@@ -185,7 +185,7 @@ public final class MainActivity extends Activity {
         gameControls.addView(gameSurface);
 
         TextView controlHint = new TextView(this);
-        controlHint.setText("左下方透明区域拖动控制八方向，松开停止");
+        controlHint.setText("拖动左下方摇杆控制八方向；进入中心死区或松开摇杆时停止");
         controlHint.setTextSize(12);
         gameControls.addView(controlHint);
 
@@ -444,10 +444,18 @@ public final class MainActivity extends Activity {
             closeLibrary(loadedSmallTiles);
             closeLibrary(loadedHuman);
             runOnUiThread(() -> {
-                gameControls.setVisibility(View.VISIBLE);
-                updatePosition(character);
+                // Do not expose game controls or claim entry into the world until
+                // the official map and required image libraries have loaded.
+                gameControls.setVisibility(View.GONE);
+                if (positionStatus != null) {
+                    positionStatus.setText("地图资源未就绪：尚未进入主城，移动已禁用");
+                }
+                if (status != null) {
+                    status.setText("地图资源加载失败：请检查官方 MAP/WIL/WIX 文件");
+                }
                 append("地图场景资源加载失败：" + e.getMessage()
-                        + "；请检查官方 MAP/WIL/WIX 文件是否完整且不是 LFS 指针。");
+                        + "；已阻止进入游戏场景，摇杆与移动控制保持隐藏。"
+                        + "请检查官方 MAP/WIL/WIX 文件是否完整且不是 LFS 指针。");
             });
         }
     }
