@@ -325,17 +325,18 @@ public final class MainActivity extends Activity {
         WilLibrary loadedHuman = null;
         try {
             String mapId = character.optString("mapId", "0");
-            File rootDir = new File(Environment.getExternalStorageDirectory(), "mir2");
-            File mapFile = new File(new File(rootDir, "Map"), mapId + ".map");
-            File dataDir = new File(rootDir, "Data");
+            File rootDir = ClientResourcePaths.requireRoot();
+            File mapDir = ClientResourcePaths.requireChild(rootDir, "Map");
+            File dataDir = ClientResourcePaths.requireChild(rootDir, "Data");
+            File mapFile = ClientResourcePaths.requireChild(mapDir, mapId + ".map");
             MapGrid loadedMap = MapGrid.load(mapFile);
             loadedTiles = WilLibrary.open(
-                    new File(dataDir, "Tiles.wil"), new File(dataDir, "Tiles.WIX"));
+                    ClientResourcePaths.requireChild(dataDir, "Tiles.wil"), ClientResourcePaths.requireChild(dataDir, "Tiles.WIX"));
             loadedSmallTiles = WilLibrary.open(
-                    new File(dataDir, "SmTiles.wil"), new File(dataDir, "SmTiles.WIX"));
+                    ClientResourcePaths.requireChild(dataDir, "SmTiles.wil"), ClientResourcePaths.requireChild(dataDir, "SmTiles.WIX"));
             try {
                 loadedHuman = WilLibrary.open(
-                        new File(dataDir, "Hum.wil"), new File(dataDir, "Hum.WIX"));
+                        ClientResourcePaths.requireChild(dataDir, "Hum.wil"), ClientResourcePaths.requireChild(dataDir, "Hum.WIX"));
             } catch (Exception humanError) {
                 Log.w("Mir2LocalClient", "Hum.wil 暂不可用：" + humanError.getMessage());
             }
