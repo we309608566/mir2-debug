@@ -100,6 +100,7 @@ public final class MainActivity extends Activity {
         root.addView(characterName);
 
         addButton(root, "扫描手机 mir2 资源目录", v -> inspectResources());
+        addButton(root, "验证官方 Hum.wil/WIX 解码", v -> inspectHumWil());
 
         mapIdInput = new EditText(this);
         mapIdInput.setSingleLine(true);
@@ -357,6 +358,18 @@ public final class MainActivity extends Activity {
                 runOnUiThread(() -> append("资源目录扫描：" + report.toString()));
             } catch (Exception e) {
                 runOnUiThread(() -> append("资源目录扫描失败：" + e.getMessage()));
+            }
+        });
+    }
+
+    private void inspectHumWil() {
+        append("开始检查官方 Hum.wil/WIX 索引与首张可解码图片。");
+        io.execute(() -> {
+            try {
+                JSONObject report = ResourceInspector.verifyHumWilSample();
+                runOnUiThread(() -> append("Hum.wil 解码样本通过：" + report.toString()));
+            } catch (Exception e) {
+                runOnUiThread(() -> append("Hum.wil 解码检查失败：" + e.getMessage()));
             }
         });
     }
