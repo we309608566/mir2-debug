@@ -20,10 +20,6 @@ final class OfficialResourceDownloader {
         if (mapId == null || !mapId.matches("[A-Za-z0-9_-]{1,32}")) {
             throw new IllegalArgumentException("地图编号格式无效");
         }
-        if (readOnlyToken == null || readOnlyToken.trim().isEmpty()) {
-            throw new IllegalArgumentException("私有仓库需要只读访问令牌；请使用仅授予 mir2 仓库 Contents: Read 权限的令牌");
-        }
-
         File root = new File(Environment.getExternalStorageDirectory(), "mir2");
         File mapDir = new File(root, "Map");
         if (!mapDir.isDirectory() && !mapDir.mkdirs()) {
@@ -41,6 +37,10 @@ final class OfficialResourceDownloader {
                     throw new IllegalStateException("本地地图损坏且无法移走：" + target);
                 }
             }
+        }
+
+        if (readOnlyToken == null || readOnlyToken.trim().isEmpty()) {
+            throw new IllegalArgumentException("本地地图缺失；私有仓库下载需要仅授予 mir2 仓库 Contents: Read 权限的只读令牌");
         }
 
         String rawUrl = "https://raw.githubusercontent.com/" + OWNER + "/"
@@ -63,7 +63,8 @@ final class OfficialResourceDownloader {
             }
 
             long declaredLength = connection.getContentLengthLong();
-            if (declaredLength <= 52 || declaredLength > 128L * 1024L * 1024L) {
+            if ((declaredLength >= 0 && declaredLength <= 52)
+                    || declaredLength > 128L * 1024L * 1024L) {
                 throw new IllegalStateException("官方地图文件长度异常：" + declaredLength);
             }
             try (InputStream in = connection.getInputStream();
