@@ -40,6 +40,7 @@ public final class MainActivity extends Activity {
     private ScheduledFuture<?> movementTask;
     private volatile int joystickDirection = -1;
     private volatile boolean characterSelected;
+    private volatile boolean mapReady;
     private TextView log;
     private EditText username;
     private EditText password;
@@ -390,6 +391,8 @@ public final class MainActivity extends Activity {
                 JSONObject select = new JSONObject().put("sessionId", sessionId).put("characterId", id);
                 JSONObject selected = client.request("select_character", select);
                 characterSelected = true;
+                mapReady = false;
+                stopContinuousMovement();
                 selectedCharacter = selected;
                 prepareMapScene(selected);
             } catch (Exception e) {
@@ -435,6 +438,7 @@ public final class MainActivity extends Activity {
                 mapView.setScene(loadedMap, tiles, smallTiles, human, dataDir,
                         character.optInt("x"), character.optInt("y"),
                         character.optInt("direction", 4), character.optInt("dress", 0));
+                mapReady = true;
                 gameControls.setVisibility(View.VISIBLE);
                 updatePosition(character);
                 append("官方地图与 Tiles/SmTiles 图片库已打开，正在预载可视区域。");
@@ -446,6 +450,8 @@ public final class MainActivity extends Activity {
             runOnUiThread(() -> {
                 // Do not expose game controls or claim entry into the world until
                 // the official map and required image libraries have loaded.
+                mapReady = false;
+                stopContinuousMovement();
                 gameControls.setVisibility(View.GONE);
                 if (positionStatus != null) {
                     positionStatus.setText("地图资源未就绪：尚未进入主城，移动已禁用");
@@ -474,17 +480,18 @@ public final class MainActivity extends Activity {
             append("摇杆松开：停止移动。");
             return;
         }
-        if (!characterSelected || sessionId == null) return;
+        if (!characterSelected || !mapReady || sessionId == null) return;
         startContinuousMovement();
     }
 
     private synchronized void startContinuousMovement() {
+        if (!characterSelected || !mapReady || sessionId == null) return;
         if (movementTask != null && !movementTask.isDone()) return;
         // Preliminary walk cadence; do not infer run mode before the original timer mapping is complete.
         long interval = 180L;
         movementTask = movement.scheduleWithFixedDelay(() -> {
             int direction = joystickDirection;
-            if (direction < 0 || !characterSelected || sessionId == null) return;
+            if (direction < 0 || !characterSelected || !mapReady || sessionId == null) return;
             try {
                 JSONObject request = new JSONObject()
                         .put("sessionId", sessionId)
