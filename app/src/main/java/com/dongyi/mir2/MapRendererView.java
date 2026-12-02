@@ -4,6 +4,7 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.util.AttributeSet;
+import android.os.SystemClock;
 import android.view.View;
 
 import java.io.IOException;
