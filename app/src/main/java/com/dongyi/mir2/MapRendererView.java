@@ -67,7 +67,7 @@ final class MapRendererView extends View {
         setContentDescription("官方传奇地图画面");
     }
 
-    void setScene(MapGrid map, WilLibrary tiles, WilLibrary smallTiles, WilLibrary human,
+    synchronized void setScene(MapGrid map, WilLibrary tiles, WilLibrary smallTiles, WilLibrary human,
                   File dataDirectory, int x, int y, int direction, int dress) {
         closeScene();
         this.map = map;
@@ -269,7 +269,7 @@ final class MapRendererView extends View {
             for (int y = firstY; y <= lastY; y++) {
                 for (int x = firstX; x <= lastX; x++) {
                     int image = currentMap.getForegroundImage(x, y) & 0x7FFF;
-                    if (image <= 0 || (currentMap.getAnimationFrame(x, y) & 0x80) != 0) continue;
+                    if (image <= 0) continue;
                     int group = currentMap.getArea(x, y);
                     int index = objectImageIndex(currentMap, x, y, animationTick);
                     WilLibrary.DecodedImage decoded = currentObjects.getCachedImage(group, index);
@@ -339,7 +339,7 @@ final class MapRendererView extends View {
         }
     }
 
-    void closeScene() {
+    synchronized void closeScene() {
         ObjectLibrarySet current = objects;
         objects = null;
         if (current != null) current.close();
