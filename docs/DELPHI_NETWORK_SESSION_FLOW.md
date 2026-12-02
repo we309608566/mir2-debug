@@ -48,10 +48,10 @@ The source also has a one-click mode that can multiplex some transitions on an e
 
 ## 3. Protocol implications
 
-- The legacy wire format is binary-framed: a fixed `TDefaultMessage` header (decoded from the first `DEFBLOCKSIZE` bytes) followed by message-specific encoded string or binary payload. It is not JSON.
-- The message identifiers carry phase semantics: `CM_IDPASSWORD`, `CM_SELECTSERVER`, `CM_QUERYCHR`, `CM_NEWCHR`, `CM_SELCHR`, `CM_LOGINNOTICEOK`, etc.
+- The legacy message body is not a raw binary header. `DEFBLOCKSIZE = 16` is the encoded header-text length. `TDefaultMessage` itself is 12 bytes (`Recog:Int32`, `Ident:Word`, `Param:Word`, `Tag:Word`, `Series:Word`); `EncodeMessage` applies the legacy 6-bit encoder to those bytes, and `DecodeMessage` reverses it. The message-specific encoded payload is concatenated immediately after those 16 encoded header characters. The socket layer must still preserve complete message boundaries; this source excerpt alone does not justify treating each arbitrary TCP read as one message.
+- The message identifiers carry phase semantics: `CM_IDPASSWORD=2001`, `CM_ADDNEWUSER=2002`, `CM_QUERYCHR=100`, `CM_NEWCHR=101`, `CM_SELCHR=103`, `CM_SELECTSERVER=104`, `CM_LOGINNOTICEOK=1018`, etc. `SendLogin` sends `EncodeMessage(CM_IDPASSWORD) + EncodeString(uid + '/' + passwd)`; `SendSelectServer` sends the encoded server name; `SendNewChr` sends account/name/hair/job/sex; `SendRunLogin` sends an encoded `**account/character/certification/clientVersion/runLoginCode` string.
 - The normal flow returns routing data (server address/port and certification) from one phase to the next. A single local TCP service that answers `ping/register/login` does not reproduce that routing/session behavior.
-- The DBServer's session checks show that account authentication and character operations are tied to a session/certification, not just an account ID in each request.
+- The DBServer's session checks show that account authentication and character operations are tied to a session/certification, not just an account ID in each request. For example, `QueryChr` decodes `sessionId/account`, checks the account/IP/session tuple, returns character records (maximum two in this branch), and the character creation/select handlers also validate the session. Selecting a character returns `SM_STARTPLAY` plus the encoded game-server route; the DBServer marks the session as in-play.
 - jootm2's single persistent WebSocket is a good architectural example for a modern unified runtime, but it intentionally has a different transport and simplified topology. If Android embeds all legacy roles in one process, model them as separate logical services/endpoints behind one session coordinator; do not erase their state transitions.
 
 ## 4. Android implementation mapping
@@ -70,7 +70,7 @@ The first single-player build may implement these logical services in one embedd
 
 - Trace the server-side login/auth response generation for `SM_PASSOK_SELECTSERVER` and `SM_SELECTSERVER_OK`.
 - Trace `CM_LOGINNOTICEOK` handling and the exact transition to the first world snapshot.
-- Resolve all message constants, `TDefaultMessage` field widths, `DEFBLOCKSIZE`, string encoding/encryption and packet framing from `Grobal2.pas` / shared codec units.
+- Complete the exact 6-bit codec configuration (`ENDECODEMODE`, `USECODE`, mask table/constants), `TUserEntry`/`TUserEntryAdd` binary layouts, socket message boundary rules, and all response field semantics from `Grobal2.pas` / `EDcode.pas` / shared server codec units.
 - Compare those protocol definitions with the user's target private server/version. The open-source branch is a reference, not proof that a specific private server speaks the same revision.
 
 ## 6. Evidence boundary
