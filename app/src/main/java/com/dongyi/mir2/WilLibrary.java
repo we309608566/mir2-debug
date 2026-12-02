@@ -8,6 +8,7 @@ import java.io.Closeable;
 import java.io.File;
 import java.io.IOException;
 import java.io.RandomAccessFile;
+import java.nio.charset.StandardCharsets;
 
 /**
  * Lazy decoder for the original MIR2 WIL/WIX 8-bit image library.
@@ -96,6 +97,8 @@ final class WilLibrary implements Closeable {
                 wix.readFully(wixHeader);
                 int wixTitleLength = wixHeader[0] & 0xFF;
                 if (wixTitleLength > 40) throw new IOException("WIX 标题字段无效");
+                String wixTitle = new String(wixHeader, 1, wixTitleLength, StandardCharsets.US_ASCII);
+                if (!wixTitle.startsWith("#INDX")) throw new IOException("WIX 文件标识不匹配");
                 int indexCount = readIntLE(wixHeader, 44);
                 if (indexCount != imageCount) {
                     throw new IOException("WIL/WIX 图片数量不一致：WIL="
