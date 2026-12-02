@@ -2,7 +2,9 @@ name: Android Build and Emulator Smoke
 
 on:
   push:
-    branches: [ "main" ]
+    branches:
+      - "main"
+      - "porting/phase1-architecture-baseline"
   pull_request:
     branches: [ "main" ]
   workflow_dispatch:
