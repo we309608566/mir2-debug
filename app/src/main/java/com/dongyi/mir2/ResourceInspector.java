@@ -18,14 +18,19 @@ final class ResourceInspector {
     private ResourceInspector() { }
 
     static JSONObject scan() throws Exception {
-        File root = new File(Environment.getExternalStorageDirectory(), "mir2");
+        File root = ClientResourcePaths.root();
         JSONObject report = new JSONObject();
         report.put("path", root.getAbsolutePath());
         report.put("exists", root.isDirectory());
         report.put("readable", root.canRead());
-        report.put("Data", new File(root, "Data").isDirectory());
-        report.put("Map", new File(root, "Map").isDirectory());
-        report.put("Graphics", new File(root, "Graphics").isDirectory());
+        File dataDir = ClientResourcePaths.childIgnoreCase(root, "Data");
+        File mapDir = ClientResourcePaths.childIgnoreCase(root, "Map");
+        File graphicsDir = ClientResourcePaths.childIgnoreCase(root, "Graphics");
+        report.put("Data", dataDir != null);
+        report.put("Map", mapDir != null);
+        report.put("Graphics", graphicsDir != null);
+        report.put("rootFixed", true);
+        report.put("note", "资源只从 /storage/emulated/0/mir2 读取，不自动切换到其他目录。");
 
         JSONObject counts = new JSONObject();
         for (String ext : new String[]{"wil", "wix", "map", "dat", "idx"}) counts.put(ext, 0);
@@ -49,9 +54,9 @@ final class ResourceInspector {
 
     static JSONObject verifyHumWilSample() throws Exception {
         File root = new File(Environment.getExternalStorageDirectory(), "mir2");
-        File data = findChildIgnoreCase(root, "Data");
-        File wil = findChildIgnoreCase(data, "Hum.wil");
-        File wix = findChildIgnoreCase(data, "Hum.WIX");
+        File data = ClientResourcePaths.requireChild(root, "Data");
+        File wil = ClientResourcePaths.requireChild(data, "Hum.wil");
+        File wix = ClientResourcePaths.requireChild(data, "Hum.WIX");
         if (wil == null || wix == null) {
             throw new IllegalStateException("缺少官方 Data/Hum.wil 或 Data/Hum.WIX");
         }
