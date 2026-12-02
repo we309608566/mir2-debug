@@ -46,6 +46,11 @@ public final class MainActivity extends Activity {
     private EditText mapIdInput;
     private EditText repositoryTokenInput;
     private Button permissionButton;
+    private MapRendererView mapView;
+    private volatile MapGrid clientMap;
+    private volatile WilLibrary tileLibrary;
+    private volatile WilLibrary smallTileLibrary;
+    private volatile JSONObject selectedCharacter;
     private String sessionId;
     private boolean serverStarting;
     private boolean serverReady;
@@ -132,6 +137,11 @@ public final class MainActivity extends Activity {
         gameControls.setOrientation(LinearLayout.VERTICAL);
         gameControls.setVisibility(View.GONE);
         gameControls.setPadding(0, 8, 0, 8);
+
+        mapView = new MapRendererView(this);
+        int mapViewHeight = (int) (445 * getResources().getDisplayMetrics().density);
+        gameControls.addView(mapView, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, mapViewHeight));
 
         positionStatus = new TextView(this);
         positionStatus.setText("角色尚未进入游戏");
@@ -289,12 +299,9 @@ public final class MainActivity extends Activity {
                 long id = chars.getJSONObject(0).getLong("id");
                 JSONObject select = new JSONObject().put("sessionId", sessionId).put("characterId", id);
                 JSONObject selected = client.request("select_character", select);
-                runOnUiThread(() -> {
-                    characterSelected = true;
-                    gameControls.setVisibility(View.VISIBLE);
-                    updatePosition(selected);
-                    append("选角成功，摇杆已启用：" + selected.toString());
-                });
+                characterSelected = true;
+                selectedCharacter = selected;
+                prepareMapScene(selected);
             } catch (Exception e) {
                 runOnUiThread(() -> append("选角失败：" + e.getMessage()));
             }
@@ -302,6 +309,52 @@ public final class MainActivity extends Activity {
     }
 
 
+
+    private void prepareMapScene(JSONObject character) {
+        WilLibrary loadedTiles = null;
+        WilLibrary loadedSmallTiles = null;
+        try {
+            String mapId = character.optString("mapId", "0");
+            File rootDir = new File(Environment.getExternalStorageDirectory(), "mir2");
+            File mapFile = new File(new File(rootDir, "Map"), mapId + ".map");
+            File dataDir = new File(rootDir, "Data");
+            MapGrid loadedMap = MapGrid.load(mapFile);
+            loadedTiles = WilLibrary.open(
+                    new File(dataDir, "Tiles.wil"), new File(dataDir, "Tiles.WIX"));
+            loadedSmallTiles = WilLibrary.open(
+                    new File(dataDir, "SmTiles.wil"), new File(dataDir, "SmTiles.WIX"));
+            final WilLibrary tiles = loadedTiles;
+            final WilLibrary smallTiles = loadedSmallTiles;
+            runOnUiThread(() -> {
+                closeLibrary(tileLibrary);
+                closeLibrary(smallTileLibrary);
+                clientMap = loadedMap;
+                tileLibrary = tiles;
+                smallTileLibrary = smallTiles;
+                mapView.setScene(loadedMap, tiles, smallTiles,
+                        character.optInt("x"), character.optInt("y"));
+                gameControls.setVisibility(View.VISIBLE);
+                updatePosition(character);
+                append("官方地图与 Tiles/SmTiles 图片库已打开，正在预载可视区域。");
+            });
+        } catch (Exception e) {
+            closeLibrary(loadedTiles);
+            closeLibrary(loadedSmallTiles);
+            runOnUiThread(() -> {
+                gameControls.setVisibility(View.VISIBLE);
+                updatePosition(character);
+                append("地图场景资源加载失败：" + e.getMessage()
+                        + "；请检查官方 MAP/WIL/WIX 文件是否完整且不是 LFS 指针。");
+            });
+        }
+    }
+
+    private void closeLibrary(WilLibrary library) {
+        if (library == null) return;
+        try { library.close(); } catch (Exception e) {
+            append("关闭旧图片库失败：" + e.getMessage());
+        }
+    }
 
     private void onJoystickDirectionChanged(int direction) {
         joystickDirection = direction;
@@ -349,6 +402,18 @@ public final class MainActivity extends Activity {
                     + character.optInt("y") + ")  方向 "
                     + character.optInt("direction", character.optInt("dir", 4)));
         }
+        selectedCharacter = character;
+        if (mapView != null && clientMap != null) {
+            mapView.setPlayerPosition(character.optInt("x"), character.optInt("y"));
+            io.execute(() -> {
+                try {
+                    mapView.preloadVisible();
+                    runOnUiThread(mapView::invalidate);
+                } catch (Exception e) {
+                    runOnUiThread(() -> append("地图瓦片预载失败：" + e.getMessage()));
+                }
+            });
+        }
     }
 
     private void inspectResources() {
@@ -388,6 +453,10 @@ public final class MainActivity extends Activity {
                     append("官方地图就绪：" + map.getAbsolutePath() + "（" + size
                             + " 字节）；本地服务端已重新加载：" + loaded.toString());
                 });
+                JSONObject selected = selectedCharacter;
+                if (selected != null && mapId.equals(selected.optString("mapId", "0"))) {
+                    prepareMapScene(selected);
+                }
             } catch (Exception e) {
                 runOnUiThread(() -> append("官方地图准备失败：" + e.getMessage()));
             }
