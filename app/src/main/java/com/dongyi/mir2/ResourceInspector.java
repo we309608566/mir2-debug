@@ -47,6 +47,49 @@ final class ResourceInspector {
         return report;
     }
 
+    static JSONObject verifyHumWilSample() throws Exception {
+        File root = new File(Environment.getExternalStorageDirectory(), "mir2");
+        File data = findChildIgnoreCase(root, "Data");
+        File wil = findChildIgnoreCase(data, "Hum.wil");
+        File wix = findChildIgnoreCase(data, "Hum.WIX");
+        if (wil == null || wix == null) {
+            throw new IllegalStateException("缺少官方 Data/Hum.wil 或 Data/Hum.WIX");
+        }
+        if (wil.length() <= 256 && isLfsPointer(wil)) {
+            throw new IllegalStateException("Hum.wil 当前是 Git LFS 指针，不是真实图片库本体");
+        }
+        try (WilLibrary library = WilLibrary.open(wil, wix)) {
+            JSONObject result = new JSONObject();
+            result.put("wilBytes", wil.length());
+            result.put("wixBytes", wix.length());
+            result.put("imageCount", library.getImageCount());
+            int limit = Math.min(library.getImageCount(), 512);
+            for (int i = 0; i < limit; i++) {
+                WilLibrary.DecodedImage image = library.getImage(i);
+                if (image != null) {
+                    result.put("sampleIndex", i);
+                    result.put("width", image.bitmap.getWidth());
+                    result.put("height", image.bitmap.getHeight());
+                    result.put("offsetX", image.offsetX);
+                    result.put("offsetY", image.offsetY);
+                    result.put("decoded", true);
+                    return result;
+                }
+            }
+            throw new IllegalStateException("Hum.wil 前 512 个索引中没有可解码图片");
+        }
+    }
+
+    private static File findChildIgnoreCase(File parent, String name) {
+        if (parent == null || !parent.isDirectory()) return null;
+        File[] children = parent.listFiles();
+        if (children == null) return null;
+        for (File child : children) {
+            if (child.getName().equalsIgnoreCase(name)) return child;
+        }
+        return null;
+    }
+
     private static void walk(File root, File current, int depth,
                              JSONObject counts, JSONArray samples,
                              JSONArray pointerSamples) throws Exception {
