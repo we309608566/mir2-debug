@@ -20,9 +20,7 @@ data = bytearray(header + b"\0" * (width * height * 12))
 def offset(x, y):
     return 52 + (x * height + y) * 12
 
-# A normal blocking cell immediately east of the spawn.
 struct.pack_into("<H", data, offset(290, 618), 0x8000)
-# A closed door two cells south of the spawn.
 data[offset(289, 620) + 6] = 0x81
 data[offset(289, 620) + 7] = 0x00
 
@@ -36,9 +34,16 @@ adb shell appops set com.dongyi.mir2 MANAGE_EXTERNAL_STORAGE allow
 adb shell am start -n com.dongyi.mir2/.MainActivity
 sleep 8
 
-# Forward a host TCP port to the app's loopback-only embedded server.
+adb logcat -d -s Mir2LocalServer:I Mir2LocalClient:I AndroidRuntime:E > emulator-smoke.log
+echo "=== APP PROCESS ==="
+adb shell pidof com.dongyi.mir2 || true
+echo "=== LOCAL SOCKETS ==="
+adb shell ss -ltn || true
+echo "=== STARTUP LOG ==="
+cat emulator-smoke.log
+
 adb forward tcp:17666 tcp:17666
-python3 - <<'PY'
+if ! python3 - <<'PY'
 import json
 import socket
 import uuid
@@ -48,7 +53,10 @@ def request(action, data=None, allow_error=False):
     with socket.create_connection(("127.0.0.1", 17666), timeout=5) as sock:
         sock.sendall((payload + "\n").encode("utf-8"))
         stream = sock.makefile("r", encoding="utf-8")
-        response = json.loads(stream.readline())
+        line = stream.readline()
+        if not line:
+            raise RuntimeError(f"{action}: server closed TCP connection without a response")
+        response = json.loads(line)
     if not response.get("ok") and not allow_error:
         raise RuntimeError(f"{action} failed: {response}")
     return response
@@ -73,12 +81,10 @@ assert [selected["x"], selected["y"]] == [289, 618], selected
 
 blocked = request("move", {"sessionId": session, "direction": 2}, allow_error=True)
 assert not blocked["ok"] and "不可通行" in blocked["error"], blocked
-
 walked = request("move", {"sessionId": session, "direction": 4})["data"]
 assert [walked["x"], walked["y"]] == [289, 619], walked
 assert walked["collisionReady"] is True
 assert walked["movementModel"] == "delphi-map-grid"
-
 closed_door = request("move", {"sessionId": session, "direction": 4}, allow_error=True)
 assert not closed_door["ok"] and "不可通行" in closed_door["error"], closed_door
 
@@ -91,6 +97,12 @@ print("SOCKET_MAP_COLLISION_FLOW_OK", json.dumps({
     "closedDoorRejected": True
 }))
 PY
+then
+  adb logcat -d -s Mir2LocalServer:I Mir2LocalClient:I AndroidRuntime:E > emulator-smoke.log
+  echo "=== FAILURE LOG ==="
+  cat emulator-smoke.log
+  exit 1
+fi
 
 adb logcat -d -s Mir2LocalServer:I Mir2LocalClient:I AndroidRuntime:E > emulator-smoke.log
 adb shell screencap -p /sdcard/mir2-emulator-smoke.png

@@ -46,6 +46,7 @@ public final class LocalGameServerService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+        Log.i(TAG, "SERVICE_CREATED");
         database = new GameDatabase(this);
         loadDefaultMap();
         startListener();
@@ -88,6 +89,7 @@ public final class LocalGameServerService extends Service {
                 Log.i(TAG, "LISTENING 127.0.0.1:" + PORT);
                 while (!stopping) {
                     Socket socket = serverSocket.accept();
+                    Log.i(TAG, "CLIENT_ACCEPTED");
                     socket.setSoTimeout(20_000);
                     clients.execute(() -> handleClient(socket));
                 }
@@ -110,6 +112,7 @@ public final class LocalGameServerService extends Service {
                 try {
                     response = dispatch(new JSONObject(line));
                 } catch (Exception e) {
+                    Log.e(TAG, "REQUEST_FAILED", e);
                     response = new JSONObject().put("ok", false)
                             .put("error", safeMessage(e));
                 }
@@ -124,6 +127,7 @@ public final class LocalGameServerService extends Service {
 
     private JSONObject dispatch(JSONObject request) throws Exception {
         String action = request.optString("action", "");
+        Log.i(TAG, "REQUEST action=" + action);
         JSONObject data = request.optJSONObject("data");
         if (data == null) data = new JSONObject();
 
@@ -192,6 +196,7 @@ public final class LocalGameServerService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        Log.i(TAG, "SERVICE_START_COMMAND");
         return START_STICKY;
     }
 
