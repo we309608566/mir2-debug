@@ -1,7 +1,5 @@
 package com.dongyi.mir2;
 
-import android.os.Environment;
-
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -18,7 +16,11 @@ final class ResourceInspector {
     private ResourceInspector() { }
 
     static JSONObject scan() throws Exception {
-        File root = ClientResourcePaths.root();
+        File root = ClientResourcePaths.requireRoot();
+        if (root.listFiles() == null) {
+            throw new java.io.IOException("无法枚举资源根目录：" + ClientResourcePaths.ROOT_PATH
+                    + "；请检查 Android 全部文件访问授权和系统存储状态");
+        }
         JSONObject report = new JSONObject();
         report.put("path", root.getAbsolutePath());
         report.put("exists", root.isDirectory());
@@ -29,6 +31,7 @@ final class ResourceInspector {
         report.put("Data", dataDir != null);
         report.put("Map", mapDir != null);
         report.put("Graphics", graphicsDir != null);
+        report.put("requiredDirectoriesPresent", dataDir != null && mapDir != null);
         report.put("rootFixed", true);
         report.put("note", "资源只从 /storage/emulated/0/mir2 读取，不自动切换到其他目录。");
 
@@ -83,16 +86,6 @@ final class ResourceInspector {
             }
             throw new IllegalStateException("Hum.wil 前 512 个索引中没有可解码图片");
         }
-    }
-
-    private static File findChildIgnoreCase(File parent, String name) {
-        if (parent == null || !parent.isDirectory()) return null;
-        File[] children = parent.listFiles();
-        if (children == null) return null;
-        for (File child : children) {
-            if (child.getName().equalsIgnoreCase(name)) return child;
-        }
-        return null;
     }
 
     private static void walk(File root, File current, int depth,
