@@ -107,6 +107,7 @@ final class WilLibrary implements Closeable {
                 }
                 offsets = new long[indexCount];
                 byte[] value = new byte[4];
+                long previousOffset = 0;
                 for (int i = 0; i < indexCount; i++) {
                     wix.readFully(value);
                     long offset = readUnsignedIntLE(value, 0);
@@ -114,6 +115,10 @@ final class WilLibrary implements Closeable {
                             || offset > wil.length() - imageInfoSize)) {
                         throw new IOException("WIX 图片偏移越界，索引=" + i + "，偏移=" + offset);
                     }
+                    if (offset != 0 && offset < previousOffset) {
+                        throw new IOException("WIX 图片偏移顺序异常，索引=" + i);
+                    }
+                    if (offset != 0) previousOffset = offset;
                     offsets[i] = offset;
                 }
             }
@@ -147,7 +152,8 @@ final class WilLibrary implements Closeable {
         int drawX = readShortLE(info, 4);
         int drawY = readShortLE(info, 6);
         long pixelCount = (long) width * height;
-        if (width <= 0 || height <= 0 || width > MAX_DIMENSION
+        if (width == 0 || height == 0) return null; // Original libraries may contain empty frames.
+        if (width < 0 || height < 0 || width > MAX_DIMENSION
                 || height > MAX_DIMENSION || pixelCount > MAX_PIXELS) {
             throw new IOException("WIL 图片尺寸无效，索引=" + index + "，尺寸=" + width + "x" + height);
         }
