@@ -43,8 +43,10 @@ final class OfficialResourceDownloader {
             throw new IllegalArgumentException("本地地图缺失；私有仓库下载需要仅授予 mir2 仓库 Contents: Read 权限的只读令牌");
         }
 
-        String rawUrl = "https://raw.githubusercontent.com/" + OWNER + "/"
-                + REPOSITORY + "/" + BRANCH + "/Map/" + mapId + ".map";
+        // Use the authenticated GitHub Contents API for private repositories.
+        // raw.githubusercontent.com is not the canonical authenticated API surface.
+        String rawUrl = "https://api.github.com/repos/" + OWNER + "/"
+                + REPOSITORY + "/contents/Map/" + mapId + ".map?ref=" + BRANCH;
         File temp = new File(mapDir, mapId + ".map.download");
         HttpURLConnection connection = null;
         try {
@@ -54,7 +56,8 @@ final class OfficialResourceDownloader {
             connection.setReadTimeout(60000);
             connection.setInstanceFollowRedirects(true);
             connection.setRequestProperty("Authorization", "Bearer " + readOnlyToken.trim());
-            connection.setRequestProperty("Accept", "application/octet-stream");
+            connection.setRequestProperty("Accept", "application/vnd.github.raw");
+            connection.setRequestProperty("X-GitHub-Api-Version", "2022-11-28");
             connection.setRequestProperty("User-Agent", "DongYiManHuang-Android");
             int status = connection.getResponseCode();
             if (status != HttpURLConnection.HTTP_OK) {
