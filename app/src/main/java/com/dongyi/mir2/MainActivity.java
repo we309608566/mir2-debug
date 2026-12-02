@@ -56,6 +56,7 @@ public final class MainActivity extends Activity {
     private String sessionId;
     private boolean serverStarting;
     private boolean serverReady;
+    private boolean permissionSettingsLaunched;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -192,32 +193,62 @@ public final class MainActivity extends Activity {
 
     private void ensureStoragePermission() {
         if (Build.VERSION.SDK_INT >= 30 && !Environment.isExternalStorageManager()) {
-            status.setText("需要授予“管理所有文件”权限，才能读取手机 mir2 客户端资源目录。");
+            status.setText("正在申请“管理所有文件”权限，以读取 /storage/emulated/0/mir2");
             permissionButton.setVisibility(View.VISIBLE);
-            append("权限未授予：请在系统设置中允许访问所有文件。");
+            append("启动即申请：正在打开系统“允许管理所有文件”授权页面。");
+            openStorageSettings(true);
             return;
         }
         permissionButton.setVisibility(View.GONE);
+        append("存储授权检查通过：资源根目录固定为 " + ClientResourcePaths.ROOT_PATH);
         startLocalServer();
     }
 
     private void openStorageSettings() {
+        openStorageSettings(false);
+    }
+
+    private void openStorageSettings(boolean automaticRequest) {
+        if (Build.VERSION.SDK_INT < 30) {
+            permissionButton.setVisibility(View.GONE);
+            startLocalServer();
+            return;
+        }
+        if (automaticRequest) {
+            if (permissionSettingsLaunched) return;
+            permissionSettingsLaunched = true;
+        }
         try {
             Intent intent = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION);
             intent.setData(Uri.parse("package:" + getPackageName()));
             startActivity(intent);
-        } catch (Exception e) {
-            startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
+            append("已跳转到本应用专属授权页：请开启“允许管理所有文件”。");
+        } catch (Exception appSpecificError) {
+            try {
+                startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
+                append("已跳转到系统全部文件访问设置页，请找到“东夷蛮荒”并允许访问。");
+            } catch (Exception settingsError) {
+                permissionButton.setVisibility(View.VISIBLE);
+                status.setText("无法自动打开系统授权页，请点击下方按钮重试。");
+                append("打开授权页面失败：" + settingsError.getMessage());
+                Log.e("Mir2LocalClient", "Unable to open all-files access settings",
+                        settingsError);
+            }
         }
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        if (status != null && Build.VERSION.SDK_INT >= 30
-                && Environment.isExternalStorageManager() && !serverReady && !serverStarting) {
+        if (status == null || Build.VERSION.SDK_INT < 30) return;
+        if (Environment.isExternalStorageManager()) {
             permissionButton.setVisibility(View.GONE);
-            startLocalServer();
+            append("系统授权回检通过：MANAGE_EXTERNAL_STORAGE=true");
+            if (!serverReady && !serverStarting) startLocalServer();
+        } else if (permissionSettingsLaunched) {
+            status.setText("尚未获得“管理所有文件”授权；请在系统设置开启后返回，或点击按钮重试。");
+            permissionButton.setVisibility(View.VISIBLE);
+            append("授权回检未通过：暂不启动资源读取流程。");
         }
     }
 
