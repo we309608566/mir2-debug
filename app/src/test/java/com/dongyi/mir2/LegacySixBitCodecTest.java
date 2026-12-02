@@ -10,6 +10,9 @@ public final class LegacySixBitCodecTest {
         String header = LegacySixBitCodec.encodeDefaultMessage(
                 0x12345678, 2001, 0, 0, 0);
         assertEquals(16, header.length());
+        // Golden vector independently derived from the original Delphi
+        // Encode6BitBuf OLD-mode bit packing (EDcode.pas).
+        assertEquals("ZATp@i@C<<<<<<<<", header);
         byte[] decoded = LegacySixBitCodec.decode(header, 12);
         assertArrayEquals(new byte[] {
                 0x78, 0x56, 0x34, 0x12,
