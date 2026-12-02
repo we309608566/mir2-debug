@@ -140,9 +140,14 @@ final class WilLibrary implements Closeable {
     int getImageCount() { return imageCount; }
 
     synchronized DecodedImage getImage(int index) throws IOException {
+        return getImage(index, true);
+    }
+
+    synchronized DecodedImage getImage(int index, boolean transparentZero) throws IOException {
         if (closed) throw new IOException("WIL 图片库已关闭");
         if (index < 0 || index >= offsets.length) return null;
-        DecodedImage cached = cache.get(index);
+        int cacheKey = (index << 1) | (transparentZero ? 1 : 0);
+        DecodedImage cached = cache.get(cacheKey);
         if (cached != null) return cached;
         long offset = offsets[index];
         if (offset == 0) return null;
@@ -180,8 +185,14 @@ final class WilLibrary implements Closeable {
         }
         Bitmap bitmap = Bitmap.createBitmap(argb, width, height, Bitmap.Config.ARGB_8888);
         DecodedImage decoded = new DecodedImage(bitmap, drawX, drawY);
-        cache.put(index, decoded);
+        cache.put(cacheKey, decoded);
         return decoded;
+    }
+
+    synchronized DecodedImage getCachedImage(int index, boolean transparentZero) {
+        if (closed || index < 0 || index >= offsets.length) return null;
+        int cacheKey = (index << 1) | (transparentZero ? 1 : 0);
+        return cache.get(cacheKey);
     }
 
     private static int readIntLE(byte[] data, int offset) {
