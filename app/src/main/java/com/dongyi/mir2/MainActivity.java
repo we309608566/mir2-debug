@@ -25,6 +25,7 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.io.File;
 
 public final class MainActivity extends Activity {
     private final ExecutorService io = Executors.newSingleThreadExecutor();
@@ -42,6 +43,8 @@ public final class MainActivity extends Activity {
     private EditText username;
     private EditText password;
     private EditText characterName;
+    private EditText mapIdInput;
+    private EditText repositoryTokenInput;
     private Button permissionButton;
     private String sessionId;
     private boolean serverStarting;
@@ -97,6 +100,19 @@ public final class MainActivity extends Activity {
         root.addView(characterName);
 
         addButton(root, "扫描手机 mir2 资源目录", v -> inspectResources());
+
+        mapIdInput = new EditText(this);
+        mapIdInput.setSingleLine(true);
+        mapIdInput.setText("0");
+        mapIdInput.setHint("地图编号，例如 0");
+        root.addView(mapIdInput);
+
+        repositoryTokenInput = new EditText(this);
+        repositoryTokenInput.setSingleLine(true);
+        repositoryTokenInput.setHint("mir2 私有仓库只读令牌（仅本次使用，不保存）");
+        repositoryTokenInput.setInputType(129);
+        root.addView(repositoryTokenInput);
+        addButton(root, "检查并下载缺失的官方地图", v -> downloadOfficialMap());
         addButton(root, "检查本地 Socket 连接", v -> probeServer());
         addButton(root, "注册账号", v -> register());
         addButton(root, "登录账号", v -> login());
@@ -341,6 +357,24 @@ public final class MainActivity extends Activity {
                 runOnUiThread(() -> append("资源目录扫描：" + report.toString()));
             } catch (Exception e) {
                 runOnUiThread(() -> append("资源目录扫描失败：" + e.getMessage()));
+            }
+        });
+    }
+
+    private void downloadOfficialMap() {
+        String mapId = mapIdInput.getText().toString().trim();
+        String token = repositoryTokenInput.getText().toString();
+        append("开始检查官方地图 " + mapId + "；有效本地文件将直接复用。");
+        io.execute(() -> {
+            try {
+                File map = OfficialResourceDownloader.ensureMap(mapId, token);
+                long size = map.length();
+                runOnUiThread(() -> {
+                    repositoryTokenInput.setText("");
+                    append("官方地图就绪：" + map.getAbsolutePath() + "（" + size + " 字节，MAP 格式校验通过）");
+                });
+            } catch (Exception e) {
+                runOnUiThread(() -> append("官方地图准备失败：" + e.getMessage()));
             }
         });
     }
