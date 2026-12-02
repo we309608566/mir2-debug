@@ -57,7 +57,7 @@ public final class LocalGameServerService extends Service {
         try {
             loadMap("0");
         } catch (Exception e) {
-            File resourceRoot = new File(Environment.getExternalStorageDirectory(), "mir2");
+            File resourceRoot = ClientResourcePaths.root();
             Log.w(TAG, "MAP_MISSING_OR_INVALID path=" + new File(resourceRoot, "Map/0.map").getAbsolutePath()
                     + " reason=" + e.getMessage());
         }
@@ -67,9 +67,9 @@ public final class LocalGameServerService extends Service {
         if (mapId == null || !mapId.matches("[A-Za-z0-9_-]{1,32}")) {
             throw new IllegalArgumentException("地图编号格式无效");
         }
-        File resourceRoot = new File(Environment.getExternalStorageDirectory(), "mir2");
-        File mapDirectory = findChildIgnoreCase(resourceRoot, "Map");
-        File mapFile = findChildIgnoreCase(mapDirectory, mapId + ".map");
+        File resourceRoot = ClientResourcePaths.root();
+        File mapDirectory = ClientResourcePaths.childIgnoreCase(resourceRoot, "Map");
+        File mapFile = ClientResourcePaths.childIgnoreCase(mapDirectory, mapId + ".map");
         if (mapFile == null) {
             throw new IllegalStateException("地图文件不存在：Map/" + mapId + ".map");
         }
