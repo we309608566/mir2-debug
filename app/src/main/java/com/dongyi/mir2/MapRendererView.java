@@ -22,8 +22,12 @@ final class MapRendererView extends View {
     private volatile MapGrid map;
     private volatile WilLibrary tiles;
     private volatile WilLibrary smallTiles;
+    private volatile WilLibrary human;
     private volatile int playerX;
     private volatile int playerY;
+    private volatile int playerDirection = 4;
+    private volatile int playerDress;
+    private volatile int preloadedDirection = -1;
     private volatile int preloadedLeft = -1;
     private volatile int preloadedTop = -1;
 
@@ -45,20 +49,26 @@ final class MapRendererView extends View {
         setContentDescription("官方传奇地图画面");
     }
 
-    void setScene(MapGrid map, WilLibrary tiles, WilLibrary smallTiles, int x, int y) {
+    void setScene(MapGrid map, WilLibrary tiles, WilLibrary smallTiles, WilLibrary human,
+                  int x, int y, int direction, int dress) {
         this.map = map;
         this.tiles = tiles;
         this.smallTiles = smallTiles;
+        this.human = human;
         this.playerX = x;
         this.playerY = y;
+        this.playerDirection = clamp(direction, 0, 7);
+        this.playerDress = Math.max(0, dress);
         preloadedLeft = -1;
         preloadedTop = -1;
+        preloadedDirection = -1;
         invalidate();
     }
 
-    void setPlayerPosition(int x, int y) {
+    void setPlayerPosition(int x, int y, int direction) {
         playerX = x;
         playerY = y;
+        playerDirection = clamp(direction, 0, 7);
         invalidate();
     }
 
@@ -71,7 +81,9 @@ final class MapRendererView extends View {
 
         int left = cameraLeft(currentMap, playerX);
         int top = cameraTop(currentMap, playerY);
-        if (left == preloadedLeft && top == preloadedTop) return;
+        int direction = playerDirection;
+        if (left == preloadedLeft && top == preloadedTop
+                && direction == preloadedDirection) return;
         int firstX = Math.max(0, left - 2);
         int lastX = Math.min(currentMap.getWidth() - 1, left + 19);
         int firstY = Math.max(0, top - 1);
@@ -91,8 +103,15 @@ final class MapRendererView extends View {
                 if (image > 0) currentSmallTiles.getImage(image - 1, true);
             }
         }
+        WilLibrary currentHuman = human;
+        if (currentHuman != null) {
+            for (int frame = 0; frame < 4; frame++) {
+                currentHuman.getImage(playerDress * 600 + direction * 8 + frame, true);
+            }
+        }
         preloadedLeft = left;
         preloadedTop = top;
+        preloadedDirection = direction;
     }
 
     private int cameraLeft(MapGrid currentMap, int x) {
@@ -157,6 +176,18 @@ final class MapRendererView extends View {
                 float dy = (y - top - 3) * TILE_HEIGHT;
                 canvas.drawBitmap(decoded.bitmap, dx, dy, paint);
             }
+        }
+        WilLibrary currentHuman = human;
+        if (currentHuman != null) {
+            int frame = (int) ((SystemClock.uptimeMillis() / 200L) % 4L);
+            int imageIndex = playerDress * 600 + playerDirection * 8 + frame;
+            WilLibrary.DecodedImage body = currentHuman.getCachedImage(imageIndex, true);
+            if (body != null) {
+                float dx = (playerX - left) * TILE_WIDTH - 66 + body.offsetX;
+                float dy = (playerY - top - 3) * TILE_HEIGHT + body.offsetY;
+                canvas.drawBitmap(body.bitmap, dx, dy, paint);
+            }
+            postInvalidateDelayed(50);
         }
         canvas.restore();
     }
