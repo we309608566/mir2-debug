@@ -45,7 +45,7 @@ final class ObjectLibrarySet implements Closeable {
                 loadErrors[slot] = "缺少官方对象图库 " + stem + ".wil/.wix";
             } else {
                 try {
-                    libraries[slot] = WilLibrary.open(wil, wix);
+                    libraries[slot] = WilLibrary.open(wil, wix, 1024);
                 } catch (IOException e) {
                     loadErrors[slot] = stem + "： " + e.getMessage();
                 }
