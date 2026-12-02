@@ -115,13 +115,15 @@ final class MapRendererView extends View {
         WilLibrary currentSmallTiles = smallTiles;
         if (currentMap == null || currentTiles == null || currentSmallTiles == null) return;
 
-        float scale = Math.min(getWidth() / (float) VIEW_WIDTH, getHeight() / (float) VIEW_HEIGHT);
+        // Keep the original 48x32 tile pixel scale; wide phone screens crop
+        // the vertical map viewport instead of stretching the official artwork.
+        float scale = getWidth() / (float) VIEW_WIDTH;
         if (scale <= 0f) return;
-        float offsetX = (getWidth() - VIEW_WIDTH * scale) / 2f;
-        float offsetY = (getHeight() - VIEW_HEIGHT * scale) / 2f;
+        float visibleHeight = getHeight() / scale;
+        float cropY = (VIEW_HEIGHT - visibleHeight) / 2f;
         canvas.save();
-        canvas.translate(offsetX, offsetY);
         canvas.scale(scale, scale);
+        canvas.translate(0f, -cropY);
 
         int left = cameraLeft(currentMap, playerX);
         int top = cameraTop(currentMap, playerY);
