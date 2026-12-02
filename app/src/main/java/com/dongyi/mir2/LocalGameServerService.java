@@ -34,7 +34,7 @@ public final class LocalGameServerService extends Service {
     private volatile boolean stopping;
     private ServerSocket serverSocket;
     private GameDatabase database;
-    private volatile MapGrid defaultMap;
+    private final Map<String, MapGrid> loadedMaps = new ConcurrentHashMap<>();
     private Thread acceptThread;
 
     private static final class Session {
@@ -54,19 +54,29 @@ public final class LocalGameServerService extends Service {
 
 
     private void loadDefaultMap() {
+        try {
+            loadMap("0");
+        } catch (Exception e) {
+            File resourceRoot = new File(Environment.getExternalStorageDirectory(), "mir2");
+            Log.w(TAG, "MAP_MISSING_OR_INVALID path=" + new File(resourceRoot, "Map/0.map").getAbsolutePath()
+                    + " reason=" + e.getMessage());
+        }
+    }
+
+    private MapGrid loadMap(String mapId) throws Exception {
+        if (mapId == null || !mapId.matches("[A-Za-z0-9_-]{1,32}")) {
+            throw new IllegalArgumentException("地图编号格式无效");
+        }
         File resourceRoot = new File(Environment.getExternalStorageDirectory(), "mir2");
         File mapDirectory = findChildIgnoreCase(resourceRoot, "Map");
-        File mapFile = findChildIgnoreCase(mapDirectory, "0.map");
+        File mapFile = findChildIgnoreCase(mapDirectory, mapId + ".map");
         if (mapFile == null) {
-            Log.w(TAG, "MAP_MISSING path=" + new File(resourceRoot, "Map/0.map").getAbsolutePath());
-            return;
+            throw new IllegalStateException("地图文件不存在：Map/" + mapId + ".map");
         }
-        try {
-            defaultMap = MapGrid.load(mapFile);
-            Log.i(TAG, "MAP_LOADED map=0 size=" + defaultMap.getWidth() + "x" + defaultMap.getHeight());
-        } catch (Exception e) {
-            Log.e(TAG, "MAP_INVALID path=" + mapFile.getAbsolutePath(), e);
-        }
+        MapGrid parsed = MapGrid.load(mapFile);
+        loadedMaps.put(mapId, parsed);
+        Log.i(TAG, "MAP_LOADED map=" + mapId + " size=" + parsed.getWidth() + "x" + parsed.getHeight());
+        return parsed;
     }
 
     private File findChildIgnoreCase(File parent, String name) {
@@ -137,13 +147,11 @@ public final class LocalGameServerService extends Service {
                         .put("server", "mir2-android-local")
                         .put("protocol", 1));
             case "reload_map": {
-                loadDefaultMap();
-                if (defaultMap == null) {
-                    throw new IllegalStateException("官方地图 0 未能加载，请检查文件完整性");
-                }
-                return ok(new JSONObject().put("mapId", "0")
-                        .put("width", defaultMap.getWidth())
-                        .put("height", defaultMap.getHeight()));
+                String mapId = data.optString("mapId", "0");
+                MapGrid map = loadMap(mapId);
+                return ok(new JSONObject().put("mapId", mapId)
+                        .put("width", map.getWidth())
+                        .put("height", map.getHeight()));
             }
             case "register": {
                 long accountId = database.register(data.optString("username"), data.optString("password"));
@@ -178,7 +186,10 @@ public final class LocalGameServerService extends Service {
                     throw new IllegalArgumentException("请先选择角色");
                 }
                 int direction = data.optInt("direction", -1);
-                return ok(database.move(session.accountId, session.selectedCharacterId, direction, defaultMap)
+                JSONObject selected = database.readCharacter(session.accountId, session.selectedCharacterId);
+                String mapId = selected.optString("mapId", "0");
+                MapGrid map = loadedMaps.get(mapId);
+                return ok(database.move(session.accountId, session.selectedCharacterId, direction, map)
                         .put("movementModel", "delphi-map-grid")
                         .put("collisionReady", true));
             }
