@@ -84,6 +84,7 @@ public final class MainActivity extends Activity {
         characterName.setHint("角色名称（2–12 个字符）");
         root.addView(characterName);
 
+        addButton(root, "扫描手机 mir2 资源目录", v -> inspectResources());
         addButton(root, "检查本地 Socket 连接", v -> probeServer());
         addButton(root, "注册账号", v -> register());
         addButton(root, "登录账号", v -> login());
@@ -232,6 +233,18 @@ public final class MainActivity extends Activity {
                 runOnUiThread(() -> append("选角成功：" + selected.toString()));
             } catch (Exception e) {
                 runOnUiThread(() -> append("选角失败：" + e.getMessage()));
+            }
+        });
+    }
+
+
+    private void inspectResources() {
+        io.execute(() -> {
+            try {
+                JSONObject report = ResourceInspector.scan();
+                runOnUiThread(() -> append("资源目录扫描：" + report.toString()));
+            } catch (Exception e) {
+                runOnUiThread(() -> append("资源目录扫描失败：" + e.getMessage()));
             }
         });
     }
