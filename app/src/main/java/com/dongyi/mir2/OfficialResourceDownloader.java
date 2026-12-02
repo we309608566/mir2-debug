@@ -20,8 +20,9 @@ final class OfficialResourceDownloader {
         if (mapId == null || !mapId.matches("[A-Za-z0-9_-]{1,32}")) {
             throw new IllegalArgumentException("地图编号格式无效");
         }
-        File root = new File(Environment.getExternalStorageDirectory(), "mir2");
-        File mapDir = new File(root, "Map");
+        File root = ClientResourcePaths.requireRoot();
+        File mapDir = ClientResourcePaths.childIgnoreCase(root, "Map");
+        if (mapDir == null) mapDir = new File(root, "Map");
         if (!mapDir.isDirectory() && !mapDir.mkdirs()) {
             throw new IllegalStateException("无法创建地图目录：" + mapDir);
         }
