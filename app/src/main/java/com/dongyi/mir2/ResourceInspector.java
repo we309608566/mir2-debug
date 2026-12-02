@@ -53,7 +53,7 @@ final class ResourceInspector {
     }
 
     static JSONObject verifyHumWilSample() throws Exception {
-        File root = new File(Environment.getExternalStorageDirectory(), "mir2");
+        File root = ClientResourcePaths.requireRoot();
         File data = ClientResourcePaths.requireChild(root, "Data");
         File wil = ClientResourcePaths.requireChild(data, "Hum.wil");
         File wix = ClientResourcePaths.requireChild(data, "Hum.WIX");
