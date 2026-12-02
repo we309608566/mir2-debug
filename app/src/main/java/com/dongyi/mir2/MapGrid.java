@@ -8,7 +8,7 @@ import java.nio.file.Files;
 
 /**
  * Reader for the original MIR2 52-byte MAP header and 12-byte column-major cells.
- * Walkability follows the Delphi client/server: BkImg/FrImg high bits and door state.
+ * Walkability follows the Delphi client/server: BkImg/MidImg/FrImg high bits and door state.
  */
 final class MapGrid {
     private static final int HEADER_SIZE = 52;
@@ -56,7 +56,7 @@ final class MapGrid {
 
     private int cellOffset(int x, int y) {
         if (x < 0 || y < 0 || x >= width || y >= height) {
-            throw new IndexOutOfBoundsException("MAP cell out of range: " + x + "," + y);
+            throw new IndexOutOfBoundsException("MAP cell out of range: " + x + ", " + y);
         }
         // Delphi MAP storage is column-major: x * mapHeight + y.
         return HEADER_SIZE + (x * height + y) * CELL_SIZE;
@@ -64,11 +64,16 @@ final class MapGrid {
 
     boolean canMove(int x, int y) {
         if (x < 0 || y < 0 || x >= width || y >= height) return false;
-        // Original MAP storage is column-major: x * mapHeight + y.
         int offset = cellOffset(x, y);
         int bk = unsignedShort(offset);
+        int mid = unsignedShort(offset + 2);
         int fr = unsignedShort(offset + 4);
-        if ((bk & 0x8000) != 0 || (fr & 0x8000) != 0) return false;
+
+        // Match the original client/server collision flags:
+        // BkImg and MidImg block normal movement; FrImg marks a high wall.
+        if ((bk & 0x8000) != 0 || (mid & 0x8000) != 0 || (fr & 0x8000) != 0) {
+            return false;
+        }
 
         int doorIndex = bytes[offset + 6] & 0xFF;
         int doorOffset = bytes[offset + 7] & 0xFF;
