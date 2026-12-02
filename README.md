@@ -20,6 +20,7 @@
 - APK 内本地 TCP 服务端与客户端 Socket。
 - 本地账号注册/登录、SQLite 角色创建/列表/选择。
 - 一个仅用于协议连通性验证的八方向单格移动接口。
+- 本机资源目录扫描（Data/Map/Graphics、WIL/WIX/MAP/DAT/IDX），并识别 Git LFS 指针文件。
 
 **重要：** 当前移动接口明确标记 `collisionReady=false`，尚未加载原版地图阻挡数据，不代表游戏移动验收完成；当前界面也不是最终传奇游戏画面。资源解码、地图渲染、角色动作、相机、摇杆和服务端移动校验仍是后续主线。
 
@@ -33,7 +34,7 @@ gradle --no-daemon assembleDebug
 
 Debug APK 输出：`app/build/outputs/apk/debug/app-debug.apk`。
 
-GitHub Actions：仓库 Actions → Android Build。构建产物以 `mir2-debug-apk` artifact 上传。
+GitHub Actions：仓库 Actions → Android Build and Emulator Smoke。构建产物以 `mir2-debug-apk` artifact 上传；模拟器会安装并启动应用，检查本地 TCP 监听与客户端握手。
 
 ## 目录
 
