@@ -10,7 +10,7 @@ public final class LegacyFrameDecoderTest {
         LegacyFrameDecoder decoder = new LegacyFrameDecoder();
         LegacyFrameDecoder.Result first = decoder.append("#1payload");
         assertTrue(first.payloads.isEmpty());
-        assertEquals(8, decoder.pendingChars());
+        assertEquals(9, decoder.pendingChars());
 
         LegacyFrameDecoder.Result second = decoder.append("!");
         assertEquals(Arrays.asList("payload"), second.payloads);
