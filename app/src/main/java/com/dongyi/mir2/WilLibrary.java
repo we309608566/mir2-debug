@@ -21,7 +21,7 @@ final class WilLibrary implements Closeable {
     private static final int FULL_HEADER_SIZE = 60;
     private static final int PALETTE_BYTES = 256 * 4;
     private static final int MAX_DIMENSION = 4096;
-    private static final long MAX_PIXELS = 16_777_216L;
+    private static final long MAX_PIXELS = 4_194_304L;
 
     static final class DecodedImage {
         final Bitmap bitmap;
