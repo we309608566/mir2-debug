@@ -29,6 +29,7 @@ import java.io.File;
 
 public final class MainActivity extends Activity {
     private final ExecutorService io = Executors.newSingleThreadExecutor();
+    private final ExecutorService resourceLoading = Executors.newSingleThreadExecutor();
     private final LocalGameClient client = new LocalGameClient();
     private final ScheduledExecutorService movement = Executors.newSingleThreadScheduledExecutor();
 
@@ -426,12 +427,12 @@ public final class MainActivity extends Activity {
         if (mapView != null && clientMap != null) {
             mapView.setPlayerPosition(character.optInt("x"), character.optInt("y"),
                     character.optInt("direction", 4));
-            io.execute(() -> {
+            resourceLoading.execute(() -> {
                 try {
                     mapView.preloadVisible();
                     runOnUiThread(mapView::invalidate);
                 } catch (Exception e) {
-                    runOnUiThread(() -> append("地图瓦片预载失败：" + e.getMessage()));
+                    runOnUiThread(() -> append("地图资源预载失败：" + e.getMessage()));
                 }
             });
         }
@@ -528,6 +529,7 @@ public final class MainActivity extends Activity {
         stopContinuousMovement();
         movement.shutdownNow();
         io.shutdownNow();
+        resourceLoading.shutdownNow();
         mapView.shutdown();
         closeLibrary(tileLibrary);
         closeLibrary(smallTileLibrary);
