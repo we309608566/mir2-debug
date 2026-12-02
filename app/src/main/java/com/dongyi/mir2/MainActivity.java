@@ -286,7 +286,12 @@ public final class MainActivity extends Activity {
                 long id = chars.getJSONObject(0).getLong("id");
                 JSONObject select = new JSONObject().put("sessionId", sessionId).put("characterId", id);
                 JSONObject selected = client.request("select_character", select);
-                runOnUiThread(() -> {\n                    characterSelected = true;\n                    gameControls.setVisibility(View.VISIBLE);\n                    updatePosition(selected);\n                    append("选角成功，摇杆已启用：" + selected.toString());\n                });
+                runOnUiThread(() -> {
+                    characterSelected = true;
+                    gameControls.setVisibility(View.VISIBLE);
+                    updatePosition(selected);
+                    append("选角成功，摇杆已启用：" + selected.toString());
+                });
             } catch (Exception e) {
                 runOnUiThread(() -> append("选角失败：" + e.getMessage()));
             }
@@ -404,6 +409,9 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        joystickDirection = -1;
+        stopContinuousMovement();
+        movement.shutdownNow();
         io.shutdownNow();
         super.onDestroy();
     }
