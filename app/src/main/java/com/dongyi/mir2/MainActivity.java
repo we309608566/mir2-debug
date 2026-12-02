@@ -1,0 +1,264 @@
+package com.dongyi.mir2;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Environment;
+import android.provider.Settings;
+import android.graphics.Typeface;
+import android.view.View;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+public final class MainActivity extends Activity {
+    private final ExecutorService io = Executors.newSingleThreadExecutor();
+    private final LocalGameClient client = new LocalGameClient();
+
+    private TextView status;
+    private TextView log;
+    private EditText username;
+    private EditText password;
+    private EditText characterName;
+    private String sessionId;
+    private boolean serverStarting;
+    private boolean serverReady;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        buildUi();
+        append("启动检查：准备检查客户端资源目录访问权限。");
+        ensureStoragePermission();
+    }
+
+    private void buildUi() {
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(24, 28, 24, 24);
+        scroll.addView(root);
+
+        TextView title = new TextView(this);
+        title.setText("東夷蛮荒 · Android 本地联机核心");
+        title.setTextSize(22);
+        title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        root.addView(title);
+
+        status = new TextView(this);
+        status.setText("本地服务端：尚未启动");
+        status.setTextSize(15);
+        status.setPadding(0, 18, 0, 18);
+        root.addView(status);
+
+        username = new EditText(this);
+        username.setSingleLine(true);
+        username.setHint("账号（3–24 位字母、数字或下划线）");
+        root.addView(username);
+
+        password = new EditText(this);
+        password.setSingleLine(true);
+        password.setHint("密码（至少 6 位）");
+        password.setInputType(129);
+        root.addView(password);
+
+        characterName = new EditText(this);
+        characterName.setSingleLine(true);
+        characterName.setHint("角色名称（2–12 个字符）");
+        root.addView(characterName);
+
+        addButton(root, "检查本地 Socket 连接", v -> probeServer());
+        addButton(root, "注册账号", v -> register());
+        addButton(root, "登录账号", v -> login());
+        addButton(root, "创建战士角色", v -> createCharacter());
+        addButton(root, "读取角色列表", v -> listCharacters());
+        addButton(root, "选择列表中的第一个角色", v -> selectFirstCharacter());
+
+        TextView logTitle = new TextView(this);
+        logTitle.setText("运行日志");
+        logTitle.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        logTitle.setPadding(0, 22, 0, 8);
+        root.addView(logTitle);
+
+        log = new TextView(this);
+        log.setTextSize(13);
+        log.setTextIsSelectable(true);
+        root.addView(log);
+
+        setContentView(scroll);
+    }
+
+    private void addButton(LinearLayout root, String text, View.OnClickListener listener) {
+        Button button = new Button(this);
+        button.setText(text);
+        button.setOnClickListener(listener);
+        root.addView(button);
+    }
+
+    private void ensureStoragePermission() {
+        if (Build.VERSION.SDK_INT >= 30 && !Environment.isExternalStorageManager()) {
+            status.setText("需要授予“管理所有文件”权限，才能读取手机 mir2 客户端资源目录。");
+            Button grant = new Button(this);
+            grant.setText("前往授权客户端资源访问");
+            grant.setOnClickListener(v -> {
+                try {
+                    Intent intent = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION);
+                    intent.setData(Uri.parse("package:" + getPackageName()));
+                    startActivity(intent);
+                } catch (Exception e) {
+                    startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
+                }
+            });
+            ((LinearLayout) ((ScrollView) findViewById(android.R.id.content)
+                    .getRootView()).getChildAt(0)).addView(grant, 0);
+            append("权限未授予：请在系统设置中允许访问所有文件。");
+            return;
+        }
+        startLocalServer();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (status != null && Build.VERSION.SDK_INT >= 30
+                && Environment.isExternalStorageManager() && !serverReady && !serverStarting) {
+            startLocalServer();
+        }
+    }
+
+    private void startLocalServer() {
+        if (serverStarting || serverReady) return;
+        serverStarting = true;
+        startService(new Intent(this, LocalGameServerService.class));
+        status.setText("本地服务端启动中：127.0.0.1:" + LocalGameServerService.PORT);
+        append("服务启动请求已发出，等待 TCP 监听端口就绪。");
+        io.execute(() -> {
+            Exception last = null;
+            for (int i = 0; i < 25; i++) {
+                try {
+                    JSONObject pong = client.request("ping", new JSONObject());
+                    runOnUiThread(() -> {
+                        serverStarting = false;
+                        serverReady = true;
+                        status.setText("本地服务端已监听：127.0.0.1:" + LocalGameServerService.PORT);
+                        append("Socket 握手成功：" + pong.toString());
+                    });
+                    return;
+                } catch (Exception e) {
+                    last = e;
+                    try { Thread.sleep(200); } catch (InterruptedException ignored) { }
+                }
+            }
+            Exception failure = last;
+            runOnUiThread(() -> {
+                serverStarting = false;
+                status.setText("本地服务端连接失败");
+                append("连接失败：" + (failure == null ? "未知错误" : failure.getMessage()));
+            });
+        });
+    }
+
+    private JSONObject credentials() throws Exception {
+        return new JSONObject()
+                .put("username", username.getText().toString().trim())
+                .put("password", password.getText().toString());
+    }
+
+    private void register() {
+        runRequest("register", credentialsSafe(), data ->
+                append("账号创建成功，accountId=" + data.optLong("accountId") + "。现在可以登录。"));
+    }
+
+    private JSONObject credentialsSafe() {
+        try { return credentials(); } catch (Exception e) { return new JSONObject(); }
+    }
+
+    private void login() {
+        runRequest("login", credentialsSafe(), data -> {
+            sessionId = data.optString("sessionId");
+            append("登录成功，已建立本地会话。");
+        });
+    }
+
+    private void createCharacter() {
+        if (!requireLogin()) return;
+        JSONObject data = new JSONObject();
+        try {
+            data.put("sessionId", sessionId);
+            data.put("name", characterName.getText().toString().trim());
+            data.put("job", 0);
+        } catch (Exception ignored) { }
+        runRequest("create_character", data, result ->
+                append("角色创建成功：" + result.toString()));
+    }
+
+    private void listCharacters() {
+        if (!requireLogin()) return;
+        JSONObject data = new JSONObject();
+        try { data.put("sessionId", sessionId); } catch (Exception ignored) { }
+        runRequest("list_characters", data, result ->
+                append("角色列表：" + result.optJSONArray("characters")));
+    }
+
+    private void selectFirstCharacter() {
+        if (!requireLogin()) return;
+        JSONObject data = new JSONObject();
+        try { data.put("sessionId", sessionId); } catch (Exception ignored) { }
+        io.execute(() -> {
+            try {
+                JSONObject result = client.request("list_characters", data);
+                JSONArray chars = result.optJSONArray("characters");
+                if (chars == null || chars.length() == 0) throw new IllegalStateException("当前账号没有角色");
+                long id = chars.getJSONObject(0).getLong("id");
+                JSONObject select = new JSONObject().put("sessionId", sessionId).put("characterId", id);
+                JSONObject selected = client.request("select_character", select);
+                runOnUiThread(() -> append("选角成功：" + selected.toString()));
+            } catch (Exception e) {
+                runOnUiThread(() -> append("选角失败：" + e.getMessage()));
+            }
+        });
+    }
+
+    private boolean requireLogin() {
+        if (sessionId != null && !sessionId.isEmpty()) return true;
+        append("请先注册或登录。");
+        return false;
+    }
+
+    private interface ResultHandler { void onResult(JSONObject data); }
+
+    private void runRequest(String action, JSONObject data, ResultHandler handler) {
+        if (!serverReady) {
+            append("服务端尚未就绪，请先检查本地连接。");
+            return;
+        }
+        io.execute(() -> {
+            try {
+                JSONObject result = client.request(action, data);
+                runOnUiThread(() -> handler.onResult(result));
+            } catch (Exception e) {
+                runOnUiThread(() -> append(action + " 失败：" + e.getMessage()));
+            }
+        });
+    }
+
+    private void append(String message) {
+        if (log != null) log.append("• " + message + "\n");
+    }
+
+    @Override
+    protected void onDestroy() {
+        io.shutdownNow();
+        super.onDestroy();
+    }
+}
