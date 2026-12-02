@@ -253,6 +253,9 @@ final class MapRendererView extends View {
                 for (int x = firstX; x <= lastX; x++) {
                     int image = currentMap.getForegroundImage(x, y) & 0x7FFF;
                     if (image <= 0) continue;
+                    // Delphi PlayScn skips alpha/blended objects in the 48x32 pass;
+                    // they are drawn exactly once in the tall/blended pass below.
+                    if ((currentMap.getAnimationFrame(x, y) & 0x80) != 0) continue;
                     int group = currentMap.getArea(x, y);
                     int index = objectImageIndex(currentMap, x, y, animationTick);
                     WilLibrary.DecodedImage decoded = currentObjects.getCachedImage(group, index);
