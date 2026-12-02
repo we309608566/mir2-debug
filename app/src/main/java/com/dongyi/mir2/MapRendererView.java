@@ -24,6 +24,8 @@ final class MapRendererView extends View {
     private volatile WilLibrary smallTiles;
     private volatile int playerX;
     private volatile int playerY;
+    private int preloadedLeft = -1;
+    private int preloadedTop = -1;
 
     MapRendererView(Context context) {
         super(context);
@@ -49,6 +51,8 @@ final class MapRendererView extends View {
         this.smallTiles = smallTiles;
         this.playerX = x;
         this.playerY = y;
+        preloadedLeft = -1;
+        preloadedTop = -1;
         invalidate();
     }
 
@@ -67,6 +71,7 @@ final class MapRendererView extends View {
 
         int left = cameraLeft(currentMap, playerX);
         int top = cameraTop(currentMap, playerY);
+        if (left == preloadedLeft && top == preloadedTop) return;
         int firstX = Math.max(0, left - 2);
         int lastX = Math.min(currentMap.getWidth() - 1, left + 19);
         int firstY = Math.max(0, top - 1);
@@ -86,6 +91,8 @@ final class MapRendererView extends View {
                 if (image > 0) currentSmallTiles.getImage(image - 1, true);
             }
         }
+        preloadedLeft = left;
+        preloadedTop = top;
     }
 
     private int cameraLeft(MapGrid currentMap, int x) {
