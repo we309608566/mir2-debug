@@ -5,11 +5,12 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Incremental decoder for the legacy Mir2 TCP text frame.
+ * Incremental decoder for the legacy Mir2 client receive path.
  *
- * Wire format: '#' + one decimal sequence digit (1..9) + payload + '!'.
- * The sequence digit is transport metadata and is removed before the payload
- * is passed to DecodeMessagePacket in the original client.
+ * The original client removes at most the first '*' from each ReceiveText
+ * chunk (and echoes one heartbeat), then extracts '#' ... '!' frames.
+ * Unlike outbound SendSocket frames, inbound frames do not have a sequence
+ * digit stripped before DecodeMessagePacket receives the payload.
  */
 final class LegacyFrameDecoder {
     static final class Result {
@@ -28,18 +29,18 @@ final class LegacyFrameDecoder {
     synchronized Result append(CharSequence incoming) {
         if (incoming == null) throw new IllegalArgumentException("incoming is null");
         List<String> frames = new ArrayList<>();
-        int heartbeats = 0;
+        int heartbeat = 0;
 
         for (int i = 0; i < incoming.length(); i++) {
             char ch = incoming.charAt(i);
-            if (ch == '*') {
-                heartbeats++;
+            // Mirrors CSocketRead: remove only the first heartbeat marker in
+            // this receive chunk; subsequent '*' characters remain data.
+            if (ch == '*' && heartbeat == 0) {
+                heartbeat = 1;
                 continue;
             }
             pending.append(ch);
             if (pending.length() > MAX_BUFFER_CHARS) {
-                // Recover at the next possible frame start instead of allowing
-                // an unterminated peer payload to grow without bound.
                 int nextStart = pending.lastIndexOf("#");
                 if (nextStart >= 0) pending.delete(0, nextStart);
                 else pending.setLength(0);
@@ -56,15 +57,11 @@ final class LegacyFrameDecoder {
             int end = pending.indexOf("!", 1);
             if (end < 0) break;
 
-            String framed = pending.substring(1, end);
+            String payload = pending.substring(1, end);
             pending.delete(0, end + 1);
-            if (framed.length() < 2) continue;
-            char sequence = framed.charAt(0);
-            if (sequence < '1' || sequence > '9') continue;
-            String payload = framed.substring(1);
             if (!payload.isEmpty()) frames.add(payload);
         }
-        return new Result(frames, heartbeats);
+        return new Result(frames, heartbeat);
     }
 
     synchronized int pendingChars() {
