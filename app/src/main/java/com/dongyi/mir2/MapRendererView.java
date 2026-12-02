@@ -75,7 +75,7 @@ final class MapRendererView extends View {
         int firstX = Math.max(0, left - 2);
         int lastX = Math.min(currentMap.getWidth() - 1, left + 19);
         int firstY = Math.max(0, top - 1);
-        int lastY = Math.min(currentMap.getHeight() - 1, top + 10);
+        int lastY = Math.min(currentMap.getHeight() - 1, top + 18);
 
         for (int y = firstY; y <= lastY; y++) {
             for (int x = firstX; x <= lastX; x++) {
@@ -130,7 +130,7 @@ final class MapRendererView extends View {
         int firstX = Math.max(0, left - 2);
         int lastX = Math.min(currentMap.getWidth() - 1, left + 19);
         int firstY = Math.max(0, top - 1);
-        int lastY = Math.min(currentMap.getHeight() - 1, top + 10);
+        int lastY = Math.min(currentMap.getHeight() - 1, top + 18);
 
         // Original PlayScn.DrawTileMap: opaque base tiles, only on even map cells.
         for (int y = firstY; y <= lastY; y++) {
