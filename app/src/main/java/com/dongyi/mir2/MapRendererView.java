@@ -1,0 +1,154 @@
+package com.dongyi.mir2;
+
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.util.AttributeSet;
+import android.view.View;
+
+import java.io.IOException;
+
+/**
+ * First native renderer pass for the official MIR2 ground and middle tile layers.
+ * It uses only the original Tiles.wil and SmTiles.wil libraries.
+ */
+final class MapRendererView extends View {
+    private static final int VIEW_WIDTH = 800;
+    private static final int VIEW_HEIGHT = 445;
+    private static final int TILE_WIDTH = 48;
+    private static final int TILE_HEIGHT = 32;
+
+    private final Paint paint = new Paint();
+    private volatile MapGrid map;
+    private volatile WilLibrary tiles;
+    private volatile WilLibrary smallTiles;
+    private volatile int playerX;
+    private volatile int playerY;
+
+    MapRendererView(Context context) {
+        super(context);
+        init();
+    }
+
+    MapRendererView(Context context, AttributeSet attrs) {
+        super(context, attrs);
+        init();
+    }
+
+    private void init() {
+        paint.setAntiAlias(false);
+        paint.setFilterBitmap(false);
+        paint.setDither(false);
+        setLayerType(View.LAYER_TYPE_SOFTWARE, null);
+        setContentDescription("官方传奇地图画面");
+    }
+
+    void setScene(MapGrid map, WilLibrary tiles, WilLibrary smallTiles, int x, int y) {
+        this.map = map;
+        this.tiles = tiles;
+        this.smallTiles = smallTiles;
+        this.playerX = x;
+        this.playerY = y;
+        invalidate();
+    }
+
+    void setPlayerPosition(int x, int y) {
+        playerX = x;
+        playerY = y;
+        invalidate();
+    }
+
+    /** Decode the visible official tile set off the UI thread before drawing. */
+    void preloadVisible() throws IOException {
+        MapGrid currentMap = map;
+        WilLibrary currentTiles = tiles;
+        WilLibrary currentSmallTiles = smallTiles;
+        if (currentMap == null || currentTiles == null || currentSmallTiles == null) return;
+
+        int left = cameraLeft(currentMap, playerX);
+        int top = cameraTop(currentMap, playerY);
+        int firstX = Math.max(0, left - 2);
+        int lastX = Math.min(currentMap.getWidth() - 1, left + 19);
+        int firstY = Math.max(0, top - 1);
+        int lastY = Math.min(currentMap.getHeight() - 1, top + 10);
+
+        for (int y = firstY; y <= lastY; y++) {
+            for (int x = firstX; x <= lastX; x++) {
+                if ((x & 1) == 0 && (y & 1) == 0) {
+                    int image = currentMap.getBackgroundImage(x, y) & 0x7FFF;
+                    if (image > 0) currentTiles.getImage(image - 1, false);
+                }
+            }
+        }
+        for (int y = firstY; y <= lastY; y++) {
+            for (int x = firstX; x <= lastX; x++) {
+                int image = currentMap.getMiddleImage(x, y);
+                if (image > 0) currentSmallTiles.getImage(image - 1, true);
+            }
+        }
+    }
+
+    private int cameraLeft(MapGrid currentMap, int x) {
+        return clamp(x - 9, 0, Math.max(0, currentMap.getWidth() - 19));
+    }
+
+    private int cameraTop(MapGrid currentMap, int y) {
+        return clamp(y - 9, 0, Math.max(0, currentMap.getHeight() - 18));
+    }
+
+    private int clamp(int value, int min, int max) {
+        return Math.max(min, Math.min(max, value));
+    }
+
+    @Override protected void onDraw(Canvas canvas) {
+        super.onDraw(canvas);
+        canvas.drawColor(android.graphics.Color.BLACK);
+        MapGrid currentMap = map;
+        WilLibrary currentTiles = tiles;
+        WilLibrary currentSmallTiles = smallTiles;
+        if (currentMap == null || currentTiles == null || currentSmallTiles == null) return;
+
+        float scale = Math.min(getWidth() / (float) VIEW_WIDTH, getHeight() / (float) VIEW_HEIGHT);
+        if (scale <= 0f) return;
+        float offsetX = (getWidth() - VIEW_WIDTH * scale) / 2f;
+        float offsetY = (getHeight() - VIEW_HEIGHT * scale) / 2f;
+        canvas.save();
+        canvas.translate(offsetX, offsetY);
+        canvas.scale(scale, scale);
+
+        int left = cameraLeft(currentMap, playerX);
+        int top = cameraTop(currentMap, playerY);
+        int firstX = Math.max(0, left - 2);
+        int lastX = Math.min(currentMap.getWidth() - 1, left + 19);
+        int firstY = Math.max(0, top - 1);
+        int lastY = Math.min(currentMap.getHeight() - 1, top + 10);
+
+        // Original PlayScn.DrawTileMap: opaque base tiles, only on even map cells.
+        for (int y = firstY; y <= lastY; y++) {
+            for (int x = firstX; x <= lastX; x++) {
+                if ((x & 1) != 0 || (y & 1) != 0) continue;
+                int image = currentMap.getBackgroundImage(x, y) & 0x7FFF;
+                if (image <= 0) continue;
+                WilLibrary.DecodedImage decoded = currentTiles.getCachedImage(image - 1, false);
+                if (decoded == null) continue;
+                float dx = (x - left) * TILE_WIDTH - 66;
+                float dy = (y - top - 3) * TILE_HEIGHT;
+                canvas.drawBitmap(decoded.bitmap, dx, dy, paint);
+            }
+        }
+
+        // Original PlayScn.DrawTileMap: transparent middle tiles above the ground.
+        for (int y = firstY; y <= lastY; y++) {
+            for (int x = firstX; x <= lastX; x++) {
+                int image = currentMap.getMiddleImage(x, y);
+                if (image <= 0) continue;
+                WilLibrary.DecodedImage decoded = currentSmallTiles.getCachedImage(image - 1, true);
+                if (decoded == null) continue;
+                float dx = (x - left) * TILE_WIDTH - 66;
+                float dy = (y - top - 3) * TILE_HEIGHT;
+                canvas.drawBitmap(decoded.bitmap, dx, dy, paint);
+            }
+        }
+        canvas.restore();
+    }
+}
