@@ -2,6 +2,7 @@ package com.dongyi.mir2;
 
 import java.io.File;
 import java.io.IOException;
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
@@ -43,7 +44,71 @@ final class LegacyAssetCatalog {
         result.put("gateDrawOffset", GATE_DRAW_OFFSET_X + "," + GATE_DRAW_OFFSET_Y);
         result.put("ready", pairReady(data, MAIN_LIBRARY)
                 && pairReady(data, CHARACTER_SELECT_LIBRARY));
+        if (result.optBoolean("ready")) {
+            try {
+                result.put("decodedFrames", verifyOriginalFrames(data));
+                result.put("decodeVerified", true);
+            } catch (Exception e) {
+                result.put("decodeVerified", false);
+                result.put("decodeError", e.getMessage() == null
+                        ? e.getClass().getSimpleName() : e.getMessage());
+            }
+        } else {
+            result.put("decodeVerified", false);
+            result.put("decodeError", "缺少 Prguse.wil/WIX 或 ChrSel.wil/WIX，跳过原版登录素材解码");
+        }
         return result;
+    }
+
+    private static JSONArray verifyOriginalFrames(File data) throws Exception {
+        File wil = ClientResourcePaths.requireChild(data, CHARACTER_SELECT_LIBRARY);
+        File wix = ClientResourcePaths.requireChild(data, "ChrSel.wix");
+        JSONArray decoded = new JSONArray();
+        try (WilLibrary library = WilLibrary.open(wil, wix, 1024)) {
+            int[] required = new int[]{LOGIN_BACKGROUND_INDEX,
+                    GATE_FIRST_FRAME_INDEX, GATE_FIRST_FRAME_INDEX + 1,
+                    GATE_FIRST_FRAME_INDEX + 2, GATE_FIRST_FRAME_INDEX + 3,
+                    GATE_FIRST_FRAME_INDEX + 4, GATE_FIRST_FRAME_INDEX + 5,
+                    GATE_FIRST_FRAME_INDEX + 6, GATE_FIRST_FRAME_INDEX + 7,
+                    GATE_FIRST_FRAME_INDEX + 8, GATE_FIRST_FRAME_INDEX + 9};
+            for (int index : required) {
+                if (index < 0 || index >= library.getImageCount()) {
+                    throw new IOException("ChrSel.wil 图片索引越界：" + index
+                            + "/" + library.getImageCount());
+                }
+                WilLibrary.DecodedImage image = library.getImage(index, true);
+                if (image == null || image.bitmap == null) {
+                    throw new IOException("ChrSel.wil 原版素材解码失败，索引：" + index);
+                }
+                JSONObject item = new JSONObject();
+                item.put("index", index);
+                item.put("width", image.bitmap.getWidth());
+                item.put("height", image.bitmap.getHeight());
+                item.put("offsetX", image.offsetX);
+                item.put("offsetY", image.offsetY);
+                decoded.put(item);
+            }
+        }
+        File mainWil = ClientResourcePaths.requireChild(data, MAIN_LIBRARY);
+        File mainWix = ClientResourcePaths.requireChild(data, "Prguse.wix");
+        try (WilLibrary library = WilLibrary.open(mainWil, mainWix, 512)) {
+            if (CHARACTER_SELECT_BACKGROUND_INDEX >= library.getImageCount()) {
+                throw new IOException("Prguse.wil 角色选择背景索引越界");
+            }
+            WilLibrary.DecodedImage image =
+                    library.getImage(CHARACTER_SELECT_BACKGROUND_INDEX, true);
+            if (image == null || image.bitmap == null) {
+                throw new IOException("Prguse.wil 角色选择背景解码失败，索引："
+                        + CHARACTER_SELECT_BACKGROUND_INDEX);
+            }
+            JSONObject item = new JSONObject();
+            item.put("library", MAIN_LIBRARY);
+            item.put("index", CHARACTER_SELECT_BACKGROUND_INDEX);
+            item.put("width", image.bitmap.getWidth());
+            item.put("height", image.bitmap.getHeight());
+            decoded.put(item);
+        }
+        return decoded;
     }
 
     private static JSONObject inspectPair(File data, String wilName) throws Exception {
