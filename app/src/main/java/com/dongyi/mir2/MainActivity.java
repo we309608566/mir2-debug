@@ -138,26 +138,33 @@ public final class MainActivity extends Activity {
         gameControls.setVisibility(View.GONE);
         gameControls.setPadding(0, 8, 0, 8);
 
+        FrameLayout gameSurface = new FrameLayout(this);
         mapView = new MapRendererView(this);
-        int mapViewHeight = (int) (445 * getResources().getDisplayMetrics().density);
-        gameControls.addView(mapView, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, mapViewHeight));
+        int mapViewHeight = getResources().getDisplayMetrics().widthPixels * 360 / 800;
+        gameSurface.addView(mapView, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, mapViewHeight));
+
+        VirtualJoystickView joystick = new VirtualJoystickView(this);
+        float density = getResources().getDisplayMetrics().density;
+        int joystickSize = Math.min((int) (190 * density), (int) (mapViewHeight * 0.55f));
+        FrameLayout.LayoutParams joystickParams = new FrameLayout.LayoutParams(
+                joystickSize, joystickSize,
+                android.view.Gravity.BOTTOM | android.view.Gravity.LEFT);
+        int joystickMargin = (int) (8 * density);
+        joystickParams.setMargins(joystickMargin, 0, 0, joystickMargin);
+        gameSurface.addView(joystick, joystickParams);
+        joystick.setListener(this::onJoystickDirectionChanged);
+        gameControls.addView(gameSurface);
+
+        TextView controlHint = new TextView(this);
+        controlHint.setText("左下方透明区域拖动控制八方向，松开停止");
+        controlHint.setTextSize(12);
+        gameControls.addView(controlHint);
 
         positionStatus = new TextView(this);
         positionStatus.setText("角色尚未进入游戏");
         positionStatus.setTextSize(14);
         gameControls.addView(positionStatus);
-
-        LinearLayout controlRow = new LinearLayout(this);
-        controlRow.setOrientation(LinearLayout.HORIZONTAL);
-        controlRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
-
-        VirtualJoystickView joystick = new VirtualJoystickView(this);
-        int joystickSize = (int) (190 * getResources().getDisplayMetrics().density);
-        controlRow.addView(joystick, new LinearLayout.LayoutParams(joystickSize, joystickSize));
-        joystick.setListener(this::onJoystickDirectionChanged);
-
-        gameControls.addView(controlRow);
         root.addView(gameControls);
 
         TextView logTitle = new TextView(this);
