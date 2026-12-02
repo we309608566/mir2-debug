@@ -349,7 +349,7 @@ public final class MainActivity extends Activity {
                 tileLibrary = tiles;
                 smallTileLibrary = smallTiles;
                 humanLibrary = human;
-                mapView.setScene(loadedMap, tiles, smallTiles, human,
+                mapView.setScene(loadedMap, tiles, smallTiles, human, dataDir,
                         character.optInt("x"), character.optInt("y"),
                         character.optInt("direction", 4), character.optInt("dress", 0));
                 gameControls.setVisibility(View.VISIBLE);
@@ -528,6 +528,7 @@ public final class MainActivity extends Activity {
         stopContinuousMovement();
         movement.shutdownNow();
         io.shutdownNow();
+        mapView.shutdown();
         closeLibrary(tileLibrary);
         closeLibrary(smallTileLibrary);
         closeLibrary(humanLibrary);
