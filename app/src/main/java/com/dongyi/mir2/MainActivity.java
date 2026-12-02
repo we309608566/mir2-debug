@@ -352,7 +352,7 @@ public final class MainActivity extends Activity {
     private void closeLibrary(WilLibrary library) {
         if (library == null) return;
         try { library.close(); } catch (Exception e) {
-            append("关闭旧图片库失败：" + e.getMessage());
+            Log.w("Mir2LocalClient", "关闭图片库失败：" + e.getMessage());
         }
     }
 
@@ -507,6 +507,8 @@ public final class MainActivity extends Activity {
         stopContinuousMovement();
         movement.shutdownNow();
         io.shutdownNow();
+        closeLibrary(tileLibrary);
+        closeLibrary(smallTileLibrary);
         super.onDestroy();
     }
 }
