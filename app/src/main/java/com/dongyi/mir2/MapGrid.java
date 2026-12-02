@@ -44,10 +44,28 @@ final class MapGrid {
     int getWidth() { return width; }
     int getHeight() { return height; }
 
+    int getBackgroundImage(int x, int y) { return unsignedShort(cellOffset(x, y)); }
+    int getMiddleImage(int x, int y) { return unsignedShort(cellOffset(x, y) + 2); }
+    int getForegroundImage(int x, int y) { return unsignedShort(cellOffset(x, y) + 4); }
+    int getDoorIndex(int x, int y) { return bytes[cellOffset(x, y) + 6] & 0xFF; }
+    int getDoorOffset(int x, int y) { return bytes[cellOffset(x, y) + 7] & 0xFF; }
+    int getAnimationFrame(int x, int y) { return bytes[cellOffset(x, y) + 8] & 0xFF; }
+    int getAnimationTick(int x, int y) { return bytes[cellOffset(x, y) + 9] & 0xFF; }
+    int getArea(int x, int y) { return bytes[cellOffset(x, y) + 10] & 0xFF; }
+    int getLight(int x, int y) { return bytes[cellOffset(x, y) + 11] & 0xFF; }
+
+    private int cellOffset(int x, int y) {
+        if (x < 0 || y < 0 || x >= width || y >= height) {
+            throw new IndexOutOfBoundsException("MAP cell out of range: " + x + "," + y);
+        }
+        // Delphi MAP storage is column-major: x * mapHeight + y.
+        return HEADER_SIZE + (x * height + y) * CELL_SIZE;
+    }
+
     boolean canMove(int x, int y) {
         if (x < 0 || y < 0 || x >= width || y >= height) return false;
         // Original MAP storage is column-major: x * mapHeight + y.
-        int offset = HEADER_SIZE + (x * height + y) * CELL_SIZE;
+        int offset = cellOffset(x, y);
         int bk = unsignedShort(offset);
         int fr = unsignedShort(offset + 4);
         if ((bk & 0x8000) != 0 || (fr & 0x8000) != 0) return false;
