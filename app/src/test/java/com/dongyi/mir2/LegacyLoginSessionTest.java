@@ -16,7 +16,7 @@ public final class LegacyLoginSessionTest {
         session.authenticationAccepted();
         session.characterServerAssigned(character, "cert-token");
         assertSame(character, session.characterEndpoint());
-        session.characterServerConnected();
+        openCharacterDoor(session);
         session.charactersReceived();
         session.characterSelected(game);
         assertSame(game, session.gameEndpoint());
@@ -57,7 +57,7 @@ public final class LegacyLoginSessionTest {
         session.authenticationAccepted();
         session.characterServerAssigned(
                 new LegacyLoginSession.Endpoint("localhost", 7000), "cert");
-        session.characterServerConnected();
+        openCharacterDoor(session);
         session.charactersReceived();
         session.characterSelected(
                 new LegacyLoginSession.Endpoint("localhost", 7100));
@@ -69,4 +69,38 @@ public final class LegacyLoginSessionTest {
             assertEquals(LegacyLoginSession.Phase.GAME_CONNECTED, session.phase());
         }
     }
+    private static void openCharacterDoor(LegacyLoginSession session) {
+        session.characterServerConnected();
+        session.beginCharacterDoorOpening();
+        for (int frame = 1; frame <= LegacyLoginSession.CHARACTER_DOOR_FRAME_COUNT; frame++) {
+            boolean finished = session.advanceCharacterDoorFrame();
+            assertEquals(frame == LegacyLoginSession.CHARACTER_DOOR_FRAME_COUNT, finished);
+            assertEquals(frame, session.doorFrame());
+        }
+        assertEquals(LegacyLoginSession.Phase.CHARACTER_DOOR_OPENED, session.phase());
+    }
+
+    @Test
+    public void characterQueryIsBlockedUntilAllTenDoorFramesFinish() {
+        LegacyLoginSession session = new LegacyLoginSession();
+        session.authConnected();
+        session.authenticationAccepted();
+        session.characterServerAssigned(
+                new LegacyLoginSession.Endpoint("localhost", 7000), "cert");
+        session.characterServerConnected();
+        session.beginCharacterDoorOpening();
+        for (int i = 0; i < 9; i++) session.advanceCharacterDoorFrame();
+        assertEquals(9, session.doorFrame());
+        try {
+            session.charactersReceived();
+            fail("Character query response must not arrive before gate animation completes");
+        } catch (IllegalStateException expected) {
+            assertEquals(LegacyLoginSession.Phase.CHARACTER_DOOR_OPENING, session.phase());
+        }
+        assertTrue(session.advanceCharacterDoorFrame());
+        assertEquals(LegacyLoginSession.Phase.CHARACTER_DOOR_OPENED, session.phase());
+        session.charactersReceived();
+    }
+
 }
+
