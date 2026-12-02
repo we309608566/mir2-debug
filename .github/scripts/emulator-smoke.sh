@@ -24,14 +24,17 @@ import json
 import socket
 import uuid
 
-def request(action, data=None):
+def raw_request(action, data=None):
     payload = json.dumps({"action": action, "data": data or {}}, separators=(",", ":"))
     with socket.create_connection(("127.0.0.1", 17666), timeout=5) as sock:
         sock.sendall((payload + "\n").encode("utf-8"))
         line = sock.makefile("r", encoding="utf-8").readline()
         if not line:
             raise RuntimeError(f"{action}: no response")
-        response = json.loads(line)
+        return json.loads(line)
+
+def request(action, data=None):
+    response = raw_request(action, data)
     if not response.get("ok"):
         raise RuntimeError(f"{action} failed: {response}")
     return response
@@ -48,8 +51,26 @@ created = request("create_character", {
 })["data"]
 chars = request("list_characters", {"sessionId": session})["data"]["characters"]
 assert any(c["id"] == created["id"] for c in chars), chars
+selected = request("select_character", {
+    "sessionId": session, "characterId": created["id"]
+})["data"]
+assert selected["id"] == created["id"], selected
+
+# The clean CI emulator has no user-owned /sdcard/mir2 assets. Movement must
+# therefore fail closed rather than advancing a character on an unknown map.
+move_result = raw_request("move", {"sessionId": session, "direction": 2})
+if not move_result.get("ok"):
+    error = move_result.get("error", "")
+    assert ("地图 0 未加载" in error or "不可通行" in error), move_result
+    move_guard = "BLOCKED_WITHOUT_VALID_MAP"
+else:
+    moved = move_result["data"]
+    assert moved.get("collisionReady") is True, moved
+    move_guard = "ALLOWED_WITH_MAP_COLLISION_CHECK"
+
 print("LOCAL_SOCKET_ACCOUNT_CHARACTER_FLOW_OK", json.dumps({
-    "characterId": created["id"], "characterCount": len(chars)
+    "characterId": created["id"], "characterCount": len(chars),
+    "selected": selected["id"], "moveGuard": move_guard
 }))
 PY
 
