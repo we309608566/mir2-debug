@@ -43,6 +43,7 @@ public final class VirtualJoystickView extends View {
     @Override public boolean onTouchEvent(MotionEvent event) {
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
+                if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
                 beginTracking(event, event.getActionIndex());
                 return true;
             case MotionEvent.ACTION_POINTER_DOWN:
@@ -54,11 +55,13 @@ public final class VirtualJoystickView extends View {
             case MotionEvent.ACTION_POINTER_UP:
                 if (event.getPointerId(event.getActionIndex()) == activePointerId) {
                     endTracking();
+                    if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(false);
                 }
                 return true;
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL:
                 endTracking();
+                if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(false);
                 performClick();
                 return true;
             default:
