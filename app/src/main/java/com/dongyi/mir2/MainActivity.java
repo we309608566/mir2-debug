@@ -50,6 +50,7 @@ public final class MainActivity extends Activity {
     private volatile MapGrid clientMap;
     private volatile WilLibrary tileLibrary;
     private volatile WilLibrary smallTileLibrary;
+    private volatile WilLibrary humanLibrary;
     private volatile JSONObject selectedCharacter;
     private String sessionId;
     private boolean serverStarting;
@@ -320,6 +321,7 @@ public final class MainActivity extends Activity {
     private void prepareMapScene(JSONObject character) {
         WilLibrary loadedTiles = null;
         WilLibrary loadedSmallTiles = null;
+        WilLibrary loadedHuman = null;
         try {
             String mapId = character.optString("mapId", "0");
             File rootDir = new File(Environment.getExternalStorageDirectory(), "mir2");
@@ -330,16 +332,26 @@ public final class MainActivity extends Activity {
                     new File(dataDir, "Tiles.wil"), new File(dataDir, "Tiles.WIX"));
             loadedSmallTiles = WilLibrary.open(
                     new File(dataDir, "SmTiles.wil"), new File(dataDir, "SmTiles.WIX"));
+            try {
+                loadedHuman = WilLibrary.open(
+                        new File(dataDir, "Hum.wil"), new File(dataDir, "Hum.WIX"));
+            } catch (Exception humanError) {
+                Log.w("Mir2LocalClient", "Hum.wil 暂不可用：" + humanError.getMessage());
+            }
             final WilLibrary tiles = loadedTiles;
             final WilLibrary smallTiles = loadedSmallTiles;
+            final WilLibrary human = loadedHuman;
             runOnUiThread(() -> {
                 closeLibrary(tileLibrary);
                 closeLibrary(smallTileLibrary);
+                closeLibrary(humanLibrary);
                 clientMap = loadedMap;
                 tileLibrary = tiles;
                 smallTileLibrary = smallTiles;
-                mapView.setScene(loadedMap, tiles, smallTiles,
-                        character.optInt("x"), character.optInt("y"));
+                humanLibrary = human;
+                mapView.setScene(loadedMap, tiles, smallTiles, human,
+                        character.optInt("x"), character.optInt("y"),
+                        character.optInt("direction", 4), character.optInt("dress", 0));
                 gameControls.setVisibility(View.VISIBLE);
                 updatePosition(character);
                 append("官方地图与 Tiles/SmTiles 图片库已打开，正在预载可视区域。");
@@ -347,6 +359,7 @@ public final class MainActivity extends Activity {
         } catch (Exception e) {
             closeLibrary(loadedTiles);
             closeLibrary(loadedSmallTiles);
+            closeLibrary(loadedHuman);
             runOnUiThread(() -> {
                 gameControls.setVisibility(View.VISIBLE);
                 updatePosition(character);
@@ -411,7 +424,8 @@ public final class MainActivity extends Activity {
         }
         selectedCharacter = character;
         if (mapView != null && clientMap != null) {
-            mapView.setPlayerPosition(character.optInt("x"), character.optInt("y"));
+            mapView.setPlayerPosition(character.optInt("x"), character.optInt("y"),
+                    character.optInt("direction", 4));
             io.execute(() -> {
                 try {
                     mapView.preloadVisible();
@@ -516,6 +530,7 @@ public final class MainActivity extends Activity {
         io.shutdownNow();
         closeLibrary(tileLibrary);
         closeLibrary(smallTileLibrary);
+        closeLibrary(humanLibrary);
         super.onDestroy();
     }
 }
