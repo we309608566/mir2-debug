@@ -299,7 +299,8 @@ public final class MainActivity extends Activity {
 
     private synchronized void startContinuousMovement() {
         if (movementTask != null && !movementTask.isDone()) return;
-        // Preliminary walk cadence; do not infer run mode before the original timer mapping is complete.\n        long interval = 180L;
+        // Preliminary walk cadence; do not infer run mode before the original timer mapping is complete.
+        long interval = 180L;
         movementTask = movement.scheduleWithFixedDelay(() -> {
             int direction = joystickDirection;
             if (direction < 0 || !characterSelected || sessionId == null) return;
