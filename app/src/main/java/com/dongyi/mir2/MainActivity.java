@@ -9,6 +9,7 @@ import android.os.Environment;
 import android.provider.Settings;
 import android.graphics.Typeface;
 import android.view.View;
+import android.util.Log;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -160,6 +161,7 @@ public final class MainActivity extends Activity {
                         serverReady = true;
                         status.setText("本地服务端已监听：127.0.0.1:" + LocalGameServerService.PORT);
                         append("Socket 握手成功：" + pong.toString());
+                        Log.i("Mir2LocalClient", "Socket handshake succeeded: " + pong.toString());
                     });
                     return;
                 } catch (Exception e) {
