@@ -2,7 +2,9 @@ name: Android Build and Emulator Smoke
 
 on:
   push:
-    branches: [ "main" ]
+    branches:
+      - "main"
+      - "porting/phase1-architecture-baseline"
   pull_request:
     branches: [ "main" ]
   workflow_dispatch:
@@ -39,6 +41,9 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "9.6.0"
+
+      - name: Run scene state machine unit tests
+        run: gradle --no-daemon testDebugUnitTest
 
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug

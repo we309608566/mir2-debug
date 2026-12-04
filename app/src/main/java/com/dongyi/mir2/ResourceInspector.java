@@ -34,6 +34,7 @@ final class ResourceInspector {
         report.put("requiredDirectoriesPresent", dataDir != null && mapDir != null);
         report.put("rootFixed", true);
         report.put("note", "资源只从 /storage/emulated/0/mir2 读取，不自动切换到其他目录。");
+        report.put("legacyLoginAssets", LegacyAssetCatalog.inspect(root));
 
         JSONObject counts = new JSONObject();
         for (String ext : new String[]{"wil", "wix", "map", "dat", "idx"}) counts.put(ext, 0);

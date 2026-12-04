@@ -40,6 +40,7 @@ public final class MainActivity extends Activity {
     private ScheduledFuture<?> movementTask;
     private volatile int joystickDirection = -1;
     private volatile boolean characterSelected;
+    private volatile boolean mapReady;
     private TextView log;
     private EditText username;
     private EditText password;
@@ -57,16 +58,41 @@ public final class MainActivity extends Activity {
     private boolean serverStarting;
     private boolean serverReady;
     private boolean permissionSettingsLaunched;
+    private boolean appUiBuilt;
+    private boolean startupResourceScanStarted;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        buildUi();
-        append("启动检查：准备检查客户端资源目录访问权限。");
+        buildPermissionGateUi();
+        append("启动检查：优先申请“管理所有文件”权限；授权前不启动服务、不扫描资源。");
         ensureStoragePermission();
     }
 
+    private void buildPermissionGateUi() {
+        LinearLayout gate = new LinearLayout(this);
+        gate.setOrientation(LinearLayout.VERTICAL);
+        int pad = (int) (24 * getResources().getDisplayMetrics().density);
+        gate.setPadding(pad, pad * 2, pad, pad);
+        TextView title = new TextView(this);
+        title.setText("东夷蛮荒");
+        title.setTextSize(26);
+        title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        gate.addView(title);
+        status = new TextView(this);
+        status.setTextSize(16);
+        status.setPadding(0, pad, 0, pad);
+        gate.addView(status);
+        permissionButton = new Button(this);
+        permissionButton.setText("允许管理所有文件");
+        permissionButton.setVisibility(View.GONE);
+        permissionButton.setOnClickListener(v -> openStorageSettings());
+        gate.addView(permissionButton);
+        setContentView(gate);
+    }
+
     private void buildUi() {
+        appUiBuilt = true;
         ScrollView scroll = new ScrollView(this);
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -160,7 +186,7 @@ public final class MainActivity extends Activity {
         gameControls.addView(gameSurface);
 
         TextView controlHint = new TextView(this);
-        controlHint.setText("左下方透明区域拖动控制八方向，松开停止");
+        controlHint.setText("拖动左下方摇杆控制八方向；进入中心死区或松开摇杆时停止");
         controlHint.setTextSize(12);
         gameControls.addView(controlHint);
 
@@ -193,15 +219,13 @@ public final class MainActivity extends Activity {
 
     private void ensureStoragePermission() {
         if (Build.VERSION.SDK_INT >= 30 && !Environment.isExternalStorageManager()) {
-            status.setText("正在申请“管理所有文件”权限，以读取 /storage/emulated/0/mir2");
+            status.setText("启动需要先允许管理所有文件，才能检查 /storage/emulated/0/mir2。");
             permissionButton.setVisibility(View.VISIBLE);
             append("启动即申请：正在打开系统“允许管理所有文件”授权页面。");
             openStorageSettings(true);
             return;
         }
-        permissionButton.setVisibility(View.GONE);
-        append("存储授权检查通过：资源根目录固定为 " + ClientResourcePaths.ROOT_PATH);
-        startLocalServer();
+        enterApplicationAfterPermission();
     }
 
     private void openStorageSettings() {
@@ -210,8 +234,7 @@ public final class MainActivity extends Activity {
 
     private void openStorageSettings(boolean automaticRequest) {
         if (Build.VERSION.SDK_INT < 30) {
-            permissionButton.setVisibility(View.GONE);
-            startLocalServer();
+            enterApplicationAfterPermission();
             return;
         }
         if (automaticRequest) {
@@ -247,11 +270,36 @@ public final class MainActivity extends Activity {
             permissionButton.setVisibility(View.GONE);
             append("系统授权回检通过：MANAGE_EXTERNAL_STORAGE=true");
             Log.i("Mir2LocalClient", "ALL_FILES_ACCESS_GRANTED_ON_RESUME");
-            if (!serverReady && !serverStarting) startLocalServer();
+            enterApplicationAfterPermission();
         } else if (permissionSettingsLaunched) {
             status.setText("尚未获得“管理所有文件”授权；请在系统设置开启后返回，或点击按钮重试。");
             permissionButton.setVisibility(View.VISIBLE);
             append("授权回检未通过：暂不启动资源读取流程。");
+        }
+    }
+
+    private void enterApplicationAfterPermission() {
+        if (!appUiBuilt) {
+            buildUi();
+            append("授权完成：进入客户端资源检查阶段，资源根目录固定为 "
+                    + ClientResourcePaths.ROOT_PATH);
+        }
+        if (!startupResourceScanStarted) {
+            startupResourceScanStarted = true;
+            append("正在自动扫描固定资源目录 " + ClientResourcePaths.ROOT_PATH);
+            io.execute(() -> {
+                try {
+                    JSONObject report = ResourceInspector.scan();
+                    runOnUiThread(() -> append("启动资源扫描完成：" + report.toString()));
+                } catch (Exception e) {
+                    runOnUiThread(() -> append("启动资源扫描未通过：" + e.getMessage()));
+                }
+                runOnUiThread(() -> {
+                    if (!serverReady && !serverStarting) startLocalServer();
+                });
+            });
+        } else if (!serverReady && !serverStarting) {
+            startLocalServer();
         }
     }
 
@@ -343,6 +391,8 @@ public final class MainActivity extends Activity {
                 JSONObject select = new JSONObject().put("sessionId", sessionId).put("characterId", id);
                 JSONObject selected = client.request("select_character", select);
                 characterSelected = true;
+                mapReady = false;
+                stopContinuousMovement();
                 selectedCharacter = selected;
                 prepareMapScene(selected);
             } catch (Exception e) {
@@ -388,6 +438,7 @@ public final class MainActivity extends Activity {
                 mapView.setScene(loadedMap, tiles, smallTiles, human, dataDir,
                         character.optInt("x"), character.optInt("y"),
                         character.optInt("direction", 4), character.optInt("dress", 0));
+                mapReady = true;
                 gameControls.setVisibility(View.VISIBLE);
                 updatePosition(character);
                 append("官方地图与 Tiles/SmTiles 图片库已打开，正在预载可视区域。");
@@ -397,10 +448,20 @@ public final class MainActivity extends Activity {
             closeLibrary(loadedSmallTiles);
             closeLibrary(loadedHuman);
             runOnUiThread(() -> {
-                gameControls.setVisibility(View.VISIBLE);
-                updatePosition(character);
+                // Do not expose game controls or claim entry into the world until
+                // the official map and required image libraries have loaded.
+                mapReady = false;
+                stopContinuousMovement();
+                gameControls.setVisibility(View.GONE);
+                if (positionStatus != null) {
+                    positionStatus.setText("地图资源未就绪：尚未进入主城，移动已禁用");
+                }
+                if (status != null) {
+                    status.setText("地图资源加载失败：请检查官方 MAP/WIL/WIX 文件");
+                }
                 append("地图场景资源加载失败：" + e.getMessage()
-                        + "；请检查官方 MAP/WIL/WIX 文件是否完整且不是 LFS 指针。");
+                        + "；已阻止进入游戏场景，摇杆与移动控制保持隐藏。"
+                        + "请检查官方 MAP/WIL/WIX 文件是否完整且不是 LFS 指针。");
             });
         }
     }
@@ -419,17 +480,18 @@ public final class MainActivity extends Activity {
             append("摇杆松开：停止移动。");
             return;
         }
-        if (!characterSelected || sessionId == null) return;
+        if (!characterSelected || !mapReady || sessionId == null) return;
         startContinuousMovement();
     }
 
     private synchronized void startContinuousMovement() {
+        if (!characterSelected || !mapReady || sessionId == null) return;
         if (movementTask != null && !movementTask.isDone()) return;
         // Preliminary walk cadence; do not infer run mode before the original timer mapping is complete.
         long interval = 180L;
         movementTask = movement.scheduleWithFixedDelay(() -> {
             int direction = joystickDirection;
-            if (direction < 0 || !characterSelected || sessionId == null) return;
+            if (direction < 0 || !characterSelected || !mapReady || sessionId == null) return;
             try {
                 JSONObject request = new JSONObject()
                         .put("sessionId", sessionId)
@@ -565,7 +627,7 @@ public final class MainActivity extends Activity {
         movement.shutdownNow();
         io.shutdownNow();
         resourceLoading.shutdownNow();
-        mapView.shutdown();
+        if (mapView != null) mapView.shutdown();
         closeLibrary(tileLibrary);
         closeLibrary(smallTileLibrary);
         closeLibrary(humanLibrary);
