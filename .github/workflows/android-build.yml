@@ -42,7 +42,6 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           global-json-file: upstream/global.json
-          include-prerelease: true
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -52,6 +51,8 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
 
       - name: Apply single-player patch overlay
         shell: bash
