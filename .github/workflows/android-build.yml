@@ -149,6 +149,43 @@ jobs:
             -p:PublishTrimmed=false \
             -bl:diagnostics/android-publish.binlog 2>&1 | tee diagnostics/android-publish.log
 
+      - name: Restore Android x64 runtime for emulator smoke test
+        id: restore_x64
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -o pipefail
+          dotnet restore "${ANDROID_PROJECT}" -r android-x64 -p:MauiVersion="${MAUI_VERSION}" \
+            -p:TargetFramework=net11.0-android \
+            -p:TargetFrameworks=net11.0-android \
+            -p:MobileBootstrapAssetMode=Full 2>&1 | tee diagnostics/x64-restore.log
+
+      - name: Publish x64 APK for emulator smoke test
+        id: publish_x64
+        if: steps.restore_x64.outcome == 'success'
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -o pipefail
+          dotnet publish "${ANDROID_PROJECT}" \
+            -c Release \
+            -f net11.0-android \
+            -r android-x64 \
+            --no-restore \
+            -p:MauiVersion="${MAUI_VERSION}" \
+            -p:TargetFramework=net11.0-android \
+            -p:TargetFrameworks=net11.0-android \
+            -p:AndroidPackageFormat=apk \
+            -p:MobileBootstrapAssetMode=Full \
+            -p:UseMonoRuntime=true \
+            -p:RunAOTCompilation=false \
+            -p:AotAssemblies=false \
+            -p:AndroidEnableProfiledAot=false \
+            -p:IsAotCompatible=false \
+            -p:AndroidAotMode=Normal \
+            -p:PublishTrimmed=false \
+            -bl:diagnostics/android-x64-publish.binlog 2>&1 | tee diagnostics/android-x64-publish.log
+
       - name: Collect APK and checksums
         if: always()
         shell: bash
@@ -163,7 +200,9 @@ jobs:
             echo "- Upstream commit: $(git -C upstream rev-parse HEAD)"
             echo "- Target: net11.0-android / android-arm64"
             echo "- APK files: $(find output -maxdepth 1 -name '*.apk' | wc -l)"
-            echo "- Publish step outcome: ${{ steps.publish.outcome }}"
+            echo "- ARM64 publish outcome: ${{ steps.publish.outcome }}"
+            echo "- Emulator x64 restore outcome: ${{ steps.restore_x64.outcome }}"
+            echo "- Emulator x64 publish outcome: ${{ steps.publish_x64.outcome }}"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload APK and diagnostics
