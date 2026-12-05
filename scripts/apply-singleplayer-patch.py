@@ -721,4 +721,18 @@ edit("Client_MonoGame.Android/Client_MonoGame.Android.csproj", [
      "align Android logging package with MAUI Preview 3"),
 ])
 
+edit("Client_MonoGame.Shared/Maui/MauiProgramExtensions.cs", [
+    ("using Microsoft.Extensions.DependencyInjection;\n", "", "remove compile-time DI namespace dependency"),
+    ("        builder.Services.AddSingleton<MonoShare.Maui.Services.MobileBootstrapCoordinator>();\n", "", "avoid IServiceCollection API in shared assembly"),
+])
+
+edit("Client_MonoGame.Shared/Maui/MirMobileApp.cs", [
+    ("    public MirMobileApp(MobileBootstrapCoordinator coordinator)\n    {\n        MainPage = new GameHostPage();\n        _ = coordinator.EnsureInitializedAsync();\n    }\n", """    public MirMobileApp()
+    {
+        MainPage = new GameHostPage();
+        _ = new MobileBootstrapCoordinator().EnsureInitializedAsync();
+    }
+""", "construct bootstrap coordinator without MAUI DI registration"),
+])
+
 print("Single-player overlay applied successfully.")
