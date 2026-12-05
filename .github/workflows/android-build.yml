@@ -86,7 +86,6 @@ jobs:
             dotnet workload list
             java -version
             adb version
-            sdkmanager --list
           } > diagnostics/toolchain.log 2>&1
 
       - name: Install MAUI Android workload
