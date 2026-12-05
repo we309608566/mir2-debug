@@ -175,7 +175,7 @@ jobs:
             -p:PublishTrimmed=false \
             -bl:diagnostics/android-publish.binlog 2>&1 | tee diagnostics/android-publish.log
 
-      - name:       - name: Collect APK and checksums
+      - name: Collect APK and checksums
         if: always()
         shell: bash
         run: |
@@ -191,8 +191,6 @@ jobs:
             echo "- Target: net11.0-android / android-arm64"
             echo "- APK files: $(find output -maxdepth 1 -name '*.apk' | wc -l)"
             echo "- ARM64 publish outcome: ${{ steps.publish.outcome }}"
-            echo "- Emulator x64 restore outcome: ${{ steps.restore_x64.outcome }}"
-            echo "- Emulator x64 publish outcome: ${{ steps.publish_x64.outcome }}"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload APK and diagnostics
