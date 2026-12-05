@@ -1,0 +1,27 @@
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+
+android {
+    namespace = "com.dongyimanhuang.engine"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "com.dongyimanhuang.engine"
+        minSdk = 23
+        targetSdk = 35
+        versionCode = 1
+        versionName = "0.1.0"
+        externalNativeBuild {
+            cmake { cppFlags += listOf("-std=c++17", "-Wall", "-Wextra") }
+        }
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+    }
+
+    externalNativeBuild {
+        cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "3.22.1" }
+    }
+
+    buildFeatures { buildConfig = true }
+}

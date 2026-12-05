@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.22.1)
+project(mir2engine LANGUAGES CXX)
+add_library(mir2engine SHARED NativeEngine.cpp)
+find_library(log-lib log)
+find_library(gles-lib GLESv2)
+target_link_libraries(mir2engine PRIVATE ${gles-lib} ${log-lib})
