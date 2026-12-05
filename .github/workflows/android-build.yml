@@ -43,6 +43,12 @@ jobs:
         with:
           dotnet-version: 11.0.100-preview.2.26159.112
 
+      - name: Pin SDK selection for workspace commands
+        shell: bash
+        run: |
+          cp build-config/global.json ./global.json
+          test "$(dotnet --version)" = "11.0.100-preview.2.26159.112"
+
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
@@ -67,6 +73,7 @@ jobs:
           {
             echo "SOURCE_REF=${SOURCE_REF}"
             git -C upstream rev-parse HEAD
+            dotnet --version
             dotnet --info
             dotnet --list-sdks
             dotnet workload list
