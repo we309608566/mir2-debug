@@ -320,7 +320,9 @@ internal sealed class SinglePlayerPacketSimulator
         Class = selected.Class,
         Gender = selected.Gender,
         Level = selected.Level,
-        Location = new Point(100, 100),
+        // UserLocation is injected after MapInformation; start from an unset position
+        // so GameScene.UserLocation actually inserts the character into the map.
+        Location = Point.Empty,
         Direction = MirDirection.Down,
         Hair = 0,
         HP = 100,
@@ -518,6 +520,17 @@ edit("Client_MonoGame.Shared/MirNetwork/Network.cs", [
 
 edit("Client_MonoGame.Shared/Maui/Services/MobileBootstrapCoordinator.cs", [
     ("            Settings.Load();\n            ClientResourceLayout.EnsureWritableResourceDirectories();\n", """            Settings.Load();
+#if REAL_ANDROID
+            if (Settings.SinglePlayerMode)
+            {
+                string resolvedRoot = AndroidResourcePath.ResolveRoot(Settings.Mir2Root);
+                if (!string.Equals(resolvedRoot, ClientResourceLayout.ClientRoot, StringComparison.OrdinalIgnoreCase))
+                {
+                    Settings.ConfigureClientRoot(Settings.Mir2Root);
+                    Settings.Load();
+                }
+            }
+#endif
             if (Settings.SinglePlayerMode)
             {
                 Settings.BootstrapAutoDownloadPackages = false;
