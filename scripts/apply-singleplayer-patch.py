@@ -628,11 +628,11 @@ edit("Client_MonoGame.Shared/MirGraphics/AsynDownLoadResources.cs", [
 
 
 edit("Client_MonoGame.Shared/ClientResourceLayout.cs", [
-    ("        private static string _clientRoot = NormalizeRoot(AppContext.BaseDirectory);\\n", """        private static string _clientRoot = NormalizeRoot(AppContext.BaseDirectory);
+    ("        private static string _clientRoot = NormalizeRoot(AppContext.BaseDirectory);\n", """        private static string _clientRoot = NormalizeRoot(AppContext.BaseDirectory);
         private static readonly object LocalResourceTraceGate = new object();
         private static readonly HashSet<string> ReportedLocalResourceTraces = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 """, "resource trace state"),
-    ("        public static string ResolveLibraryFilePath(string relativeOrAbsoluteFilePath)\\n        {\\n            string primary = ResolvePath(relativeOrAbsoluteFilePath);\\n            if (File.Exists(primary))\\n                return primary;\\n\\n            string fallback = BuildCacheMirrorPath(primary, DataRoot, LibraryCacheRoot);\\n            if (File.Exists(fallback))\\n                return fallback;\\n\\n            if (TryHydrateFileFromPackage(primary, out string hydratedPath) && File.Exists(hydratedPath))\\n                return hydratedPath;\\n\\n            return fallback;\\n        }\\n", """        public static string ResolveLibraryFilePath(string relativeOrAbsoluteFilePath)
+    ("        public static string ResolveLibraryFilePath(string relativeOrAbsoluteFilePath)\n        {\n            string primary = ResolvePath(relativeOrAbsoluteFilePath);\n            if (File.Exists(primary))\n                return primary;\n\n            string fallback = BuildCacheMirrorPath(primary, DataRoot, LibraryCacheRoot);\n            if (File.Exists(fallback))\n                return fallback;\n\n            if (TryHydrateFileFromPackage(primary, out string hydratedPath) && File.Exists(hydratedPath))\n                return hydratedPath;\n\n            return fallback;\n        }\n", """        public static string ResolveLibraryFilePath(string relativeOrAbsoluteFilePath)
         {
             string primary = ResolvePath(relativeOrAbsoluteFilePath);
             string fallback = BuildCacheMirrorPath(primary, DataRoot, LibraryCacheRoot);
@@ -652,7 +652,7 @@ edit("Client_MonoGame.Shared/ClientResourceLayout.cs", [
             return resolved;
         }
 """, "trace library resolution"),
-    ("        public static string ResolveMapFilePath(string relativeOrAbsoluteFilePath)\\n        {\\n            return ResolveFileWithCache(relativeOrAbsoluteFilePath, MapRoot, MapCacheRoot);\\n        }\\n\\n        public static string ResolveSoundFilePath(string relativeOrAbsoluteFilePath)\\n        {\\n            return ResolveFileWithCache(relativeOrAbsoluteFilePath, SoundRoot, SoundCacheRoot);\\n        }\\n", """        public static string ResolveMapFilePath(string relativeOrAbsoluteFilePath)
+    ("        public static string ResolveMapFilePath(string relativeOrAbsoluteFilePath)\n        {\n            return ResolveFileWithCache(relativeOrAbsoluteFilePath, MapRoot, MapCacheRoot);\n        }\n\n        public static string ResolveSoundFilePath(string relativeOrAbsoluteFilePath)\n        {\n            return ResolveFileWithCache(relativeOrAbsoluteFilePath, SoundRoot, SoundCacheRoot);\n        }\n", """        public static string ResolveMapFilePath(string relativeOrAbsoluteFilePath)
         {
             string resolved = ResolveFileWithCache(relativeOrAbsoluteFilePath, MapRoot, MapCacheRoot);
             TraceLocalResource(relativeOrAbsoluteFilePath, resolved);
@@ -666,10 +666,10 @@ edit("Client_MonoGame.Shared/ClientResourceLayout.cs", [
             return resolved;
         }
 """, "trace map and sound resolution"),
-    ("            string resolvedPath = ResolvePath(relativeOrAbsolutePath);\\n", """            string resolvedPath = ResolvePath(relativeOrAbsolutePath);
+    ("            string resolvedPath = ResolvePath(relativeOrAbsolutePath);\n", """            string resolvedPath = ResolvePath(relativeOrAbsolutePath);
             TraceLocalResource(relativeOrAbsolutePath, resolvedPath);
 """, "trace opened resource"),
-    ("        private static void TryApplyBundleInbox()\\n", """        private static void TraceLocalResource(string logicalPath, string resolvedPath)
+    ("        private static void TryApplyBundleInbox()\n", """        private static void TraceLocalResource(string logicalPath, string resolvedPath)
         {
             if (string.IsNullOrWhiteSpace(resolvedPath))
                 return;
