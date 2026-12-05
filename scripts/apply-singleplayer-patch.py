@@ -719,6 +719,9 @@ edit("Client_MonoGame.Android/Client_MonoGame.Android.csproj", [
     ('<PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="11.0.0-preview.2.*" />',
      '<PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="11.0.0-preview.3.*" />',
      "align Android logging package with MAUI Preview 3"),
+    ('<IsAotCompatible>true</IsAotCompatible>',
+     '<IsAotCompatible>false</IsAotCompatible>',
+     "disable AOT compatibility mode for initial non-AOT APK"),
 ])
 
 edit("Client_MonoGame.Shared/Maui/MauiProgramExtensions.cs", [
