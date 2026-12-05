@@ -98,8 +98,8 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          dotnet workload restore "${ANDROID_PROJECT}" -p:MauiVersion="${MAUI_VERSION}" \\
-            -p:TargetFramework=net11.0-android \\
+          dotnet workload restore "${ANDROID_PROJECT}" -p:MauiVersion="${MAUI_VERSION}" \
+            -p:TargetFramework=net11.0-android \
             -p:TargetFrameworks=net11.0-android 2>&1 | tee diagnostics/workload-restore.log
 
       - name: Install required Android SDK components
