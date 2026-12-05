@@ -193,7 +193,7 @@ public sealed class WilArchive : IDisposable
 
     private static string DecodePascalTitle(byte[] header)
     {
-        int length = Math.Min(header[0], 40);
+        int length = Math.Min((int)header[0], 40);
         return Encoding.ASCII.GetString(header, 1, length).TrimEnd('\0', ' ');
     }
 
