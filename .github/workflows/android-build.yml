@@ -1,0 +1,153 @@
+name: Android ARM64 APK
+
+on:
+  push:
+    branches: [android-singleplayer]
+  pull_request:
+    branches: [android-singleplayer]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  SOURCE_REPOSITORY: AndrewChien/LyoCrystal
+  SOURCE_REF: f37f0f6543f05bc06b8b4e4eac1cda696cc50e9f
+  ANDROID_PROJECT: upstream/Client_MonoGame.Android/Client_MonoGame.Android.csproj
+  MAUI_VERSION: 11.0.0-preview.2.26159.112
+
+jobs:
+  build-android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout build configuration
+        uses: actions/checkout@v4
+        with:
+          path: build-config
+
+      - name: Checkout pinned LyoCrystal source
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.SOURCE_REPOSITORY }}
+          ref: ${{ env.SOURCE_REF }}
+          path: upstream
+          fetch-depth: 1
+
+      - name: Set up .NET SDK from upstream global.json
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: upstream/global.json
+          include-prerelease: true
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Capture toolchain information
+        shell: bash
+        run: |
+          mkdir -p diagnostics
+          {
+            echo "SOURCE_REF=${SOURCE_REF}"
+            git -C upstream rev-parse HEAD
+            dotnet --info
+            dotnet --list-sdks
+            dotnet workload list
+            java -version
+            adb version
+            sdkmanager --list
+          } > diagnostics/toolchain.log 2>&1
+
+      - name: Install MAUI Android workload
+        shell: bash
+        run: |
+          set -o pipefail
+          dotnet workload install maui-android 2>&1 | tee diagnostics/workload-install.log
+
+      - name: Restore Android workloads
+        shell: bash
+        run: |
+          set -o pipefail
+          dotnet workload restore "${ANDROID_PROJECT}" -p:MauiVersion="${MAUI_VERSION}" 2>&1 | tee diagnostics/workload-restore.log
+
+      - name: Install required Android SDK components
+        shell: bash
+        run: |
+          set -o pipefail
+          dotnet build "${ANDROID_PROJECT}" -t:InstallAndroidDependencies -f net11.0-android \
+            -p:MauiVersion="${MAUI_VERSION}" \
+            -p:AndroidSdkDirectory="${ANDROID_SDK_ROOT}" \
+            -p:JavaSdkDirectory="${JAVA_HOME}" \
+            -p:AcceptAndroidSDKLicenses=true 2>&1 | tee diagnostics/android-dependencies.log
+
+      - name: Restore Android project
+        shell: bash
+        run: |
+          set -o pipefail
+          dotnet restore "${ANDROID_PROJECT}" -p:MauiVersion="${MAUI_VERSION}" \
+            -p:MobileBootstrapAssetMode=Micro 2>&1 | tee diagnostics/nuget-restore.log
+
+      - name: Publish ARM64 APK
+        id: publish
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -o pipefail
+          dotnet publish "${ANDROID_PROJECT}" \
+            -c Release \
+            -f net11.0-android \
+            -r android-arm64 \
+            --no-restore \
+            -p:MauiVersion="${MAUI_VERSION}" \
+            -p:AndroidPackageFormat=apk \
+            -p:MobileBootstrapAssetMode=Micro \
+            -p:UseMonoRuntime=true \
+            -p:RunAOTCompilation=true \
+            -p:AndroidAotMode=Normal \
+            -p:PublishTrimmed=true \
+            -p:TrimMode=partial \
+            -bl:diagnostics/android-publish.binlog 2>&1 | tee diagnostics/android-publish.log
+
+      - name: Collect APK and checksums
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p output
+          find upstream/Client_MonoGame.Android/bin/Release -type f -name '*.apk' -print -exec cp {} output/ \; 2>/dev/null || true
+          if compgen -G 'output/*.apk' > /dev/null; then
+            (cd output && sha256sum *.apk) > diagnostics/apk-sha256.txt
+          fi
+          {
+            echo "## Android build result"
+            echo "- Upstream commit: $(git -C upstream rev-parse HEAD)"
+            echo "- Target: net11.0-android / android-arm64"
+            echo "- APK files: $(find output -maxdepth 1 -name '*.apk' | wc -l)"
+            echo "- Publish step outcome: ${{ steps.publish.outcome }}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload APK and diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lyo-crystal-android-arm64-${{ github.run_number }}
+          path: |
+            output/*.apk
+            diagnostics/**
+            upstream/Client_MonoGame.Android/bin/Release/net11.0-android/android-arm64/publish/*.apk
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Fail job if publish failed
+        if: steps.publish.outcome != 'success'
+        shell: bash
+        run: exit 1
