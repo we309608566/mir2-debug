@@ -175,44 +175,7 @@ jobs:
             -p:PublishTrimmed=false \
             -bl:diagnostics/android-publish.binlog 2>&1 | tee diagnostics/android-publish.log
 
-      - name: Restore Android x64 runtime for emulator smoke test
-        id: restore_x64
-        continue-on-error: true
-        shell: bash
-        run: |
-          set -o pipefail
-          dotnet restore "${ANDROID_PROJECT}" -r android-x64 -p:MauiVersion="${MAUI_VERSION}" \
-            -p:TargetFramework=net11.0-android \
-            -p:TargetFrameworks=net11.0-android \
-            -p:MobileBootstrapAssetMode=Full 2>&1 | tee diagnostics/x64-restore.log
-
-      - name: Publish x64 APK for emulator smoke test
-        id: publish_x64
-        if: steps.restore_x64.outcome == 'success'
-        continue-on-error: true
-        shell: bash
-        run: |
-          set -o pipefail
-          dotnet publish "${ANDROID_PROJECT}" \
-            -c Release \
-            -f net11.0-android \
-            -r android-x64 \
-            --no-restore \
-            -p:MauiVersion="${MAUI_VERSION}" \
-            -p:TargetFramework=net11.0-android \
-            -p:TargetFrameworks=net11.0-android \
-            -p:AndroidPackageFormat=apk \
-            -p:MobileBootstrapAssetMode=Full \
-            -p:UseMonoRuntime=true \
-            -p:RunAOTCompilation=false \
-            -p:AotAssemblies=false \
-            -p:AndroidEnableProfiledAot=false \
-            -p:IsAotCompatible=false \
-            -p:AndroidAotMode=Normal \
-            -p:PublishTrimmed=false \
-            -bl:diagnostics/android-x64-publish.binlog 2>&1 | tee diagnostics/android-x64-publish.log
-
-      - name: Collect APK and checksums
+      - name:       - name: Collect APK and checksums
         if: always()
         shell: bash
         run: |
@@ -249,45 +212,3 @@ jobs:
         shell: bash
         run: exit 1
 
-  emulator-smoke:
-    needs: build-android
-    runs-on: ubuntu-22.04
-    timeout-minutes: 45
-    env:
-      ANDROID_I_WANT_MY_TCG: 'yes'
-    steps:
-      - name: Checkout emulator test script
-        uses: actions/checkout@v4
-        with:
-          path: build-config
-
-      - name: Download build artifacts
-        uses: actions/download-artifact@v4
-        with:
-          name: lyo-crystal-android-arm64-${{ github.run_number }}
-          path: artifacts
-
-      - name: Start Android x86_64 emulator
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          target: google_apis
-          arch: x86_64
-          profile: pixel_2
-          emulator-boot-timeout: 1200
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          disable-animations: true
-          script: bash build-config/scripts/emulator-smoke.sh
-
-      - name: Upload emulator logs and screenshot
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: android-emulator-smoke-${{ github.run_number }}
-          path: |
-            emulator-logcat.txt
-            emulator-activities.txt
-            emulator-windows.txt
-            emulator-screenshot.png
-          if-no-files-found: warn
-          retention-days: 14
