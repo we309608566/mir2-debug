@@ -106,14 +106,29 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          dotnet build "${ANDROID_PROJECT}" -t:InstallAndroidDependencies -f net11.0-android \
-            -p:MauiVersion="${MAUI_VERSION}" \
-            -p:AndroidSdkDirectory="${ANDROID_SDK_ROOT}" \
-            -p:JavaSdkDirectory="${JAVA_HOME}" \
-            -p:AcceptAndroidSDKLicenses=true \
-            -p:TargetFramework=net11.0-android \
-            -p:TargetFrameworks=net11.0-android \
-            -p:BuildProjectReferences=false 2>&1 | tee diagnostics/android-dependencies.log
+          # The .NET Android workload fetches its Xamarin repository manifest over TLS.
+          # Windows hosted runners can intermittently fail TLS with an LSA error; retry
+          # the dependency target before treating the SDK setup as a permanent failure.
+          for attempt in 1 2 3; do
+            echo "Android dependency installation attempt ${attempt}/3"
+            if dotnet build "${ANDROID_PROJECT}" -t:InstallAndroidDependencies -f net11.0-android \
+              -p:MauiVersion="${MAUI_VERSION}" \
+              -p:AndroidSdkDirectory="${ANDROID_SDK_ROOT}" \
+              -p:JavaSdkDirectory="${JAVA_HOME}" \
+              -p:AcceptAndroidSDKLicenses=true \
+              -p:TargetFramework=net11.0-android \
+              -p:TargetFrameworks=net11.0-android \
+              -p:BuildProjectReferences=false 2>&1 | tee "diagnostics/android-dependencies-attempt-${attempt}.log"; then
+              cp "diagnostics/android-dependencies-attempt-${attempt}.log" diagnostics/android-dependencies.log
+              exit 0
+            fi
+            if [ "${attempt}" -lt 3 ]; then
+              echo "Android dependency installation failed; retrying after transient network/TLS failure."
+              sleep 15
+            fi
+          done
+          cat diagnostics/android-dependencies-attempt-*.log > diagnostics/android-dependencies.log
+          exit 1
 
       - name: Restore Android project
         shell: bash
