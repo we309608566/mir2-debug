@@ -53,6 +53,12 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
+      - name: Apply single-player patch overlay
+        shell: bash
+        run: |
+          python3 -m py_compile build-config/scripts/apply-singleplayer-patch.py
+          python3 build-config/scripts/apply-singleplayer-patch.py upstream
+
       - name: Capture toolchain information
         shell: bash
         run: |
