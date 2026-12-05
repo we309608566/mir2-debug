@@ -60,11 +60,16 @@ jobs:
         with:
           packages: platform-tools
 
+      - name: Set up Python for patch application
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
       - name: Apply single-player patch overlay
         shell: bash
         run: |
-          python3 -m py_compile build-config/scripts/apply-singleplayer-patch.py
-          python3 build-config/scripts/apply-singleplayer-patch.py upstream
+          python -m py_compile build-config/scripts/apply-singleplayer-patch.py
+          python build-config/scripts/apply-singleplayer-patch.py upstream
 
       - name: Capture toolchain information
         shell: bash
