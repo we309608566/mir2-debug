@@ -694,4 +694,24 @@ edit("Client_MonoGame.Shared/ClientResourceLayout.cs", [
 """, "deduplicated local resource trace"),
 ])
 
+
+edit("Client_MonoGame.Shared/Client_MonoGame.Shared.csproj", [
+    ("""  <ItemGroup Condition="'$(TargetFramework)' == 'net11.0-android'">
+    <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="11.0.0-preview.2.*" />
+""", """  <ItemGroup Condition="'$(TargetFramework)' == 'net11.0-android'">
+    <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="11.0.0-preview.2.*" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="11.0.0-preview.2.*" />
+""", "add Android DI abstractions reference"),
+    ("""  <ItemGroup Condition="'$(TargetFramework)' == 'net11.0-ios'">
+    <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="11.0.0-preview.2.*" />
+""", """  <ItemGroup Condition="'$(TargetFramework)' == 'net11.0-ios'">
+    <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="11.0.0-preview.2.*" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="11.0.0-preview.2.*" />
+""", "add iOS DI abstractions reference"),
+])
+
 print("Single-player overlay applied successfully.")
