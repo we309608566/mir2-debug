@@ -141,10 +141,9 @@ jobs:
             -p:AndroidPackageFormat=apk \
             -p:MobileBootstrapAssetMode=Full \
             -p:UseMonoRuntime=true \
-            -p:RunAOTCompilation=true \
+            -p:RunAOTCompilation=false \
             -p:AndroidAotMode=Normal \
-            -p:PublishTrimmed=true \
-            -p:TrimMode=partial \
+            -p:PublishTrimmed=false \
             -bl:diagnostics/android-publish.binlog 2>&1 | tee diagnostics/android-publish.log
 
       - name: Collect APK and checksums
