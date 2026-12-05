@@ -11,7 +11,9 @@
 - TFM / RID：`net11.0-android` / `android-arm64`
 - .NET SDK：`11.0.100-preview.2.26159.112`（`global.json` 固定，不能让 Runner 滚动到 .NET 11 正式版；正式版不再支持此工程使用的 Mono Android runtime）
 - JDK：17
-- MAUI：CI 显式传入候选版本 `11.0.0-preview.2.26159.112`，以真实 NuGet restore 为准
+- MGCB：安装 .NET 6.0.428 运行时/SDK，供 MonoGame 3.8.1 Content Builder 工具使用
+- 构建宿主：Windows 2022，MGFXC 原生运行，不依赖 Wine
+- MAUI：使用 NuGet 实际可还原的 `11.0.0-preview.3.26203.7`；这只更新 MAUI/Extensions 包版本，SDK 仍固定 Preview 2
 - Release 保留上游 Mono/AOT/Trim 设置；不切换 NativeAOT/CoreCLR
 - `MobileBootstrapAssetMode=Full`：把完整 Bootstrap/FairyGUI 离线 UI 资源纳入 APK
 
