@@ -74,6 +74,7 @@ public static class AndroidResourcePath
         {
             preferredRoot ?? string.Empty,
             "/storage/emulated/0/mir2",
+            "/mir2",
             string.IsNullOrWhiteSpace(appExternal) ? string.Empty : Path.Combine(appExternal, "mir2"),
             string.IsNullOrWhiteSpace(appData) ? string.Empty : Path.Combine(appData, "mir2"),
             Path.Combine(AppContext.BaseDirectory, "mir2"),
@@ -93,7 +94,7 @@ public static class AndroidResourcePath
 
         // No user resources were found. Prefer an app-private writable directory rather than
         // creating a public directory that scoped storage may reject.
-        for (int i = 2; i < candidates.Length; i++)
+        for (int i = 3; i < candidates.Length; i++)
         {
             if (string.IsNullOrWhiteSpace(candidates[i])) continue;
             try
@@ -107,6 +108,21 @@ public static class AndroidResourcePath
         return Path.GetFullPath(string.IsNullOrWhiteSpace(preferredRoot)
             ? "/storage/emulated/0/mir2"
             : preferredRoot);
+    }
+
+    public static string ResolveData(string relative) =>
+        Path.Combine(Root, "Data", Normalize(relative));
+
+    public static string ResolveMap(string relative) =>
+        Path.Combine(Root, "Map", Normalize(relative));
+
+    public static string ResolveSound(string relative) =>
+        Path.Combine(Root, "Sound", Normalize(relative));
+
+    private static string Normalize(string value)
+    {
+        value = (value ?? string.Empty).Replace('\\', Path.DirectorySeparatorChar);
+        return value.TrimStart(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
     }
 
     public static string FindFirstMapFileName()
@@ -608,6 +624,74 @@ edit("Client_MonoGame.Shared/MirGraphics/AsynDownLoadResources.cs", [
                 return;
 
 """, "disable asynchronous remote retry"),
+])
+
+
+edit("Client_MonoGame.Shared/ClientResourceLayout.cs", [
+    ("        private static string _clientRoot = NormalizeRoot(AppContext.BaseDirectory);\\n", """        private static string _clientRoot = NormalizeRoot(AppContext.BaseDirectory);
+        private static readonly object LocalResourceTraceGate = new object();
+        private static readonly HashSet<string> ReportedLocalResourceTraces = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+""", "resource trace state"),
+    ("        public static string ResolveLibraryFilePath(string relativeOrAbsoluteFilePath)\\n        {\\n            string primary = ResolvePath(relativeOrAbsoluteFilePath);\\n            if (File.Exists(primary))\\n                return primary;\\n\\n            string fallback = BuildCacheMirrorPath(primary, DataRoot, LibraryCacheRoot);\\n            if (File.Exists(fallback))\\n                return fallback;\\n\\n            if (TryHydrateFileFromPackage(primary, out string hydratedPath) && File.Exists(hydratedPath))\\n                return hydratedPath;\\n\\n            return fallback;\\n        }\\n", """        public static string ResolveLibraryFilePath(string relativeOrAbsoluteFilePath)
+        {
+            string primary = ResolvePath(relativeOrAbsoluteFilePath);
+            string fallback = BuildCacheMirrorPath(primary, DataRoot, LibraryCacheRoot);
+            string resolved = primary;
+
+            if (!File.Exists(primary))
+            {
+                if (File.Exists(fallback))
+                    resolved = fallback;
+                else if (TryHydrateFileFromPackage(primary, out string hydratedPath) && File.Exists(hydratedPath))
+                    resolved = hydratedPath;
+                else
+                    resolved = fallback;
+            }
+
+            TraceLocalResource(relativeOrAbsoluteFilePath, resolved);
+            return resolved;
+        }
+""", "trace library resolution"),
+    ("        public static string ResolveMapFilePath(string relativeOrAbsoluteFilePath)\\n        {\\n            return ResolveFileWithCache(relativeOrAbsoluteFilePath, MapRoot, MapCacheRoot);\\n        }\\n\\n        public static string ResolveSoundFilePath(string relativeOrAbsoluteFilePath)\\n        {\\n            return ResolveFileWithCache(relativeOrAbsoluteFilePath, SoundRoot, SoundCacheRoot);\\n        }\\n", """        public static string ResolveMapFilePath(string relativeOrAbsoluteFilePath)
+        {
+            string resolved = ResolveFileWithCache(relativeOrAbsoluteFilePath, MapRoot, MapCacheRoot);
+            TraceLocalResource(relativeOrAbsoluteFilePath, resolved);
+            return resolved;
+        }
+
+        public static string ResolveSoundFilePath(string relativeOrAbsoluteFilePath)
+        {
+            string resolved = ResolveFileWithCache(relativeOrAbsoluteFilePath, SoundRoot, SoundCacheRoot);
+            TraceLocalResource(relativeOrAbsoluteFilePath, resolved);
+            return resolved;
+        }
+""", "trace map and sound resolution"),
+    ("            string resolvedPath = ResolvePath(relativeOrAbsolutePath);\\n", """            string resolvedPath = ResolvePath(relativeOrAbsolutePath);
+            TraceLocalResource(relativeOrAbsolutePath, resolvedPath);
+""", "trace opened resource"),
+    ("        private static void TryApplyBundleInbox()\\n", """        private static void TraceLocalResource(string logicalPath, string resolvedPath)
+        {
+            if (string.IsNullOrWhiteSpace(resolvedPath))
+                return;
+
+            string key = (logicalPath ?? string.Empty) + "|" + resolvedPath;
+            lock (LocalResourceTraceGate)
+            {
+                if (!ReportedLocalResourceTraces.Add(key))
+                    return;
+            }
+
+            try
+            {
+                CMain.SaveLog($"LocalResourceTrace requested={logicalPath} resolved={resolvedPath} exists={File.Exists(resolvedPath)}");
+            }
+            catch
+            {
+            }
+        }
+
+        private static void TryApplyBundleInbox()
+""", "deduplicated local resource trace"),
 ])
 
 print("Single-player overlay applied successfully.")
