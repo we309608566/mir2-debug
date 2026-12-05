@@ -736,7 +736,7 @@ edit("Client_MonoGame.Shared/Maui/MirMobileApp.cs", [
 ])
 
 edit("Client_MonoGame.Android/MainApplication.cs", [
-    ("using Android.Runtime;\\n", "using Android.Runtime;\\nusing Microsoft.Maui;\\n", "import MAUI Android application base type"),
+    ("using Android.Runtime;\n", "using Android.Runtime;\nusing Microsoft.Maui;\n", "import MAUI Android application base type"),
 ])
 
 print("Single-player overlay applied successfully.")
