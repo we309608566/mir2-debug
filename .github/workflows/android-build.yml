@@ -142,6 +142,9 @@ jobs:
             -p:MobileBootstrapAssetMode=Full \
             -p:UseMonoRuntime=true \
             -p:RunAOTCompilation=false \
+            -p:AotAssemblies=false \
+            -p:AndroidEnableProfiledAot=false \
+            -p:IsAotCompatible=false \
             -p:AndroidAotMode=Normal \
             -p:PublishTrimmed=false \
             -bl:diagnostics/android-publish.binlog 2>&1 | tee diagnostics/android-publish.log
