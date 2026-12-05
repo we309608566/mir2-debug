@@ -701,17 +701,24 @@ edit("Client_MonoGame.Shared/Client_MonoGame.Shared.csproj", [
     <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="11.0.0-preview.2.*" />
 """, """  <ItemGroup Condition="'$(TargetFramework)' == 'net11.0-android'">
     <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
-    <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="11.0.0-preview.2.*" />
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="11.0.0-preview.2.*" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="11.0.0-preview.3.*" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="11.0.0-preview.3.*" />
 """, "add Android DI abstractions reference"),
     ("""  <ItemGroup Condition="'$(TargetFramework)' == 'net11.0-ios'">
     <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
     <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="11.0.0-preview.2.*" />
 """, """  <ItemGroup Condition="'$(TargetFramework)' == 'net11.0-ios'">
     <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
-    <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="11.0.0-preview.2.*" />
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="11.0.0-preview.2.*" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="11.0.0-preview.3.*" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="11.0.0-preview.3.*" />
 """, "add iOS DI abstractions reference"),
+])
+
+
+edit("Client_MonoGame.Android/Client_MonoGame.Android.csproj", [
+    ('<PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="11.0.0-preview.2.*" />',
+     '<PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="11.0.0-preview.3.*" />',
+     "align Android logging package with MAUI Preview 3"),
 ])
 
 print("Single-player overlay applied successfully.")
