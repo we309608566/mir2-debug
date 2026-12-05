@@ -45,6 +45,9 @@ static class Program
             WriteInt32(wilBytes, 52, 1024);
             if (!legacy) WriteInt32(wilBytes, 56, 0x12345678);
 
+            // Give legacy palette entry zero non-zero bytes: legacy detection
+            // must not mistake palette data for a modern VerFlag field.
+            wilBytes[paletteStart] = legacy ? (byte)0x31 : (byte)0;
             // Palette entry 0 is transparent black; entry 1 is opaque red.
             wilBytes[paletteStart + 4] = 0;
             wilBytes[paletteStart + 5] = 0;

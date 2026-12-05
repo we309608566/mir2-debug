@@ -147,13 +147,10 @@ public sealed class WilArchive : IDisposable
         int paletteSize = ReadInt32(header, 52);
         int versionFlag = legacy ? 0 : ReadInt32(header, 56);
 
-        // VerFlag == 0 is the compatibility marker used by the official Delphi reader.
-        if (legacy)
-        {
-            if (wil.Length >= 60 && ReadInt32(ReadAt(wil, 56, 4), 0) != 0)
-                return null;
-        }
-        else if (versionFlag == 0) return null;
+        // The official Delphi reader treats VerFlag == 0 as the old layout.
+        // In the old layout byte 56 is already palette data, so it must not be
+        // inspected as a marker: palette entry zero is arbitrary source data.
+        if (!legacy && versionFlag == 0) return null;
 
         if (imageCount < 0 || imageCount > 1_000_000) return null;
         if (colorCount < 0 || colorCount > 256) return null;
