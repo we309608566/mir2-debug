@@ -18,7 +18,7 @@ env:
   SOURCE_REPOSITORY: AndrewChien/LyoCrystal
   SOURCE_REF: f37f0f6543f05bc06b8b4e4eac1cda696cc50e9f
   ANDROID_PROJECT: upstream/Client_MonoGame.Android/Client_MonoGame.Android.csproj
-  MAUI_VERSION: 11.0.0-preview.2.26159.112
+  MAUI_VERSION: 11.0.0-preview.3.26203.7
 
 jobs:
   build-android:
