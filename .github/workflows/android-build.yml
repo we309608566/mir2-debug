@@ -42,7 +42,7 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: |
-            6.0.x
+            6.0.428
             11.0.100-preview.2.26159.112
 
       - name: Pin SDK selection for workspace commands
