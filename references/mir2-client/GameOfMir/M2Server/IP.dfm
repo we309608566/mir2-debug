@@ -1,0 +1,64 @@
+object FormIP: TFormIP
+  Left = 535
+  Top = 237
+  Width = 331
+  Height = 229
+  Caption = #22320#21306#26597#35810
+  Color = clBtnFace
+  Font.Charset = DEFAULT_CHARSET
+  Font.Color = clWindowText
+  Font.Height = -11
+  Font.Name = 'Tahoma'
+  Font.Style = []
+  OldCreateOrder = False
+  PixelsPerInch = 96
+  TextHeight = 13
+  object Label1: TLabel
+    Left = 8
+    Top = 169
+    Width = 156
+    Height = 12
+    Caption = #35831#19979#36733#26368#26032'IP'#25968#25454#24211#36827#34892#26597#35810
+    DragCursor = crHandPoint
+    Font.Charset = DEFAULT_CHARSET
+    Font.Color = clBlue
+    Font.Height = -12
+    Font.Name = #23435#20307
+    Font.Style = []
+    ParentFont = False
+    ShowAccelChar = False
+    OnClick = Label1Click
+    OnMouseMove = Label1MouseMove
+    OnMouseLeave = Label1MouseLeave
+  end
+  object Memo1: TMemo
+    Left = 8
+    Top = 8
+    Width = 300
+    Height = 129
+    TabOrder = 0
+  end
+  object Edit1: TEdit
+    Left = 8
+    Top = 144
+    Width = 217
+    Height = 20
+    Font.Charset = GB2312_CHARSET
+    Font.Color = clWindowText
+    Font.Height = -12
+    Font.Name = #23435#20307
+    Font.Style = []
+    ParentFont = False
+    TabOrder = 1
+    Text = '127.0.0.1'
+  end
+  object Buttonip: TButton
+    Left = 239
+    Top = 141
+    Width = 69
+    Height = 25
+    Caption = #26597#35810
+    TabOrder = 2
+    OnClick = ButtonipClick
+  end
+end

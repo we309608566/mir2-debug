@@ -1,0 +1,4 @@
+Working copy source: https://github.com/we309608566/sjmir2
+Source branch: main
+This directory is the only editable application source in this workspace.
+All upstream/reference repositories are read-only.
