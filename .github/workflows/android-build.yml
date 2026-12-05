@@ -92,13 +92,13 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          dotnet workload install maui-android 2>&1 | tee diagnostics/workload-install.log
+          dotnet workload install maui-android --skip-manifest-update 2>&1 | tee diagnostics/workload-install.log
 
       - name: Restore Android workloads
         shell: bash
         run: |
           set -o pipefail
-          dotnet workload restore "${ANDROID_PROJECT}" -p:MauiVersion="${MAUI_VERSION}" \
+          dotnet workload restore "${ANDROID_PROJECT}" --skip-manifest-update -p:MauiVersion="${MAUI_VERSION}" \
             -p:TargetFramework=net11.0-android \
             -p:TargetFrameworks=net11.0-android 2>&1 | tee diagnostics/workload-restore.log
 
