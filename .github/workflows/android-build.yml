@@ -107,7 +107,7 @@ jobs:
           dotnet restore "${ANDROID_PROJECT}" -p:MauiVersion="${MAUI_VERSION}" \
             -p:TargetFramework=net11.0-android \
             -p:TargetFrameworks=net11.0-android \
-            -p:MobileBootstrapAssetMode=Micro 2>&1 | tee diagnostics/nuget-restore.log
+            -p:MobileBootstrapAssetMode=Full 2>&1 | tee diagnostics/nuget-restore.log
 
       - name: Publish ARM64 APK
         id: publish
@@ -124,7 +124,7 @@ jobs:
             -p:TargetFramework=net11.0-android \
             -p:TargetFrameworks=net11.0-android \
             -p:AndroidPackageFormat=apk \
-            -p:MobileBootstrapAssetMode=Micro \
+            -p:MobileBootstrapAssetMode=Full \
             -p:UseMonoRuntime=true \
             -p:RunAOTCompilation=true \
             -p:AndroidAotMode=Normal \
