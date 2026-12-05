@@ -22,7 +22,7 @@ env:
 
 jobs:
   build-android:
-    runs-on: ubuntu-24.04
+    runs-on: windows-2022
     timeout-minutes: 90
     steps:
       - name: Checkout build configuration
