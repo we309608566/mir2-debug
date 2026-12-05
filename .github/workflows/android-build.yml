@@ -191,7 +191,8 @@ jobs:
         shell: bash
         run: |
           mkdir -p output
-          find upstream/Client_MonoGame.Android/bin/Release -type f -name '*.apk' -print -exec cp {} output/ \; 2>/dev/null || true
+          find upstream/Client_MonoGame.Android/bin/Release/net11.0-android/android-arm64/publish -type f -name '*-Signed.apk' -exec cp {} output/arm64-signed.apk \; 2>/dev/null || true
+          find upstream/Client_MonoGame.Android/bin/Release/net11.0-android/android-x64/publish -type f -name '*-Signed.apk' -exec cp {} output/emulator-x64.apk \; 2>/dev/null || true
           if compgen -G 'output/*.apk' > /dev/null; then
             (cd output && sha256sum *.apk) > diagnostics/apk-sha256.txt
           fi
@@ -221,3 +222,57 @@ jobs:
         if: steps.publish.outcome != 'success'
         shell: bash
         run: exit 1
+
+  emulator-smoke:
+    needs: build-android
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: lyo-crystal-android-arm64-${{ github.run_number }}
+          path: artifacts
+
+      - name: Start Android x86_64 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            set -o pipefail
+            test -s artifacts/output/emulator-x64.apk
+            adb logcat -c
+            adb install -r artifacts/output/emulator-x64.apk
+            adb shell am force-stop com.lommir.client.monogame.android || true
+            adb shell monkey -p com.lommir.client.monogame.android -c android.intent.category.LAUNCHER 1
+            sleep 30
+            adb logcat -d -v threadtime > emulator-logcat.txt
+            adb shell dumpsys activity activities > emulator-activities.txt
+            adb shell dumpsys window windows > emulator-windows.txt
+            adb shell screencap -p /sdcard/lyo-smoke.png
+            adb pull /sdcard/lyo-smoke.png emulator-screenshot.png
+            if ! adb shell pidof com.lommir.client.monogame.android >/dev/null 2>&1; then
+              echo "Application process is not alive after launch."
+              exit 1
+            fi
+            if grep -E -i 'FATAL EXCEPTION|Fatal signal|SIGSEGV|Unhandled Exception|mono-rt.*(error|fatal)' emulator-logcat.txt; then
+              echo "Fatal runtime signal found in logcat."
+              exit 1
+            fi
+
+      - name: Upload emulator logs and screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-emulator-smoke-${{ github.run_number }}
+          path: |
+            emulator-logcat.txt
+            emulator-activities.txt
+            emulator-windows.txt
+            emulator-screenshot.png
+          if-no-files-found: warn
+          retention-days: 14
