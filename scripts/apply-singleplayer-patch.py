@@ -30,6 +30,7 @@ def write_new(relative, content):
 
 android_path = r'''using System;
 using System.IO;
+using System.Linq;
 
 #if REAL_ANDROID
 using Android.App;
@@ -522,7 +523,7 @@ edit("Client_MonoGame.Shared/Maui/Services/MobileBootstrapCoordinator.cs", [
                 Settings.BootstrapAutoDownloadPackages = false;
                 Settings.MicroBaseUrl = string.Empty;
                 Settings.AsynDownLoadIPAddress = string.Empty;
-                CMain.SaveLog($"Single-player resource root: {ClientResourceLayout.ClientRoot}");
+                try { CMain.SaveLog($"Single-player resource root: {ClientResourceLayout.ClientRoot}"); } catch { }
             }
             ClientResourceLayout.EnsureWritableResourceDirectories();
 """, "disable remote bootstrap"),
@@ -566,6 +567,34 @@ edit("Client_MonoGame.Shared/ClientResourceLayout.cs", [
             }
         }
 """, "resource root trace"),
+])
+
+
+edit("Client_MonoGame.Shared/MirGraphics/MicroLibraryHelper.cs", [
+    ("        public static bool IsConfigured =>\n            TryGetBaseUri(out _)", """        public static bool IsConfigured =>
+            !Settings.SinglePlayerMode
+            && TryGetBaseUri(out _)""", "disable micro library network"),
+])
+
+edit("Client_MonoGame.Shared/MirSounds/MicroSoundHelper.cs", [
+    ("        public static bool IsConfigured =>\n            TryGetBaseUri(out _)", """        public static bool IsConfigured =>
+            !Settings.SinglePlayerMode
+            && TryGetBaseUri(out _)""", "disable micro sound network"),
+])
+
+edit("Client_MonoGame.Shared/MirGraphics/AsynDownLoadResources.cs", [
+    ("        public void Add(string resourcePath, Action callback)\n        {\n", """        public void Add(string resourcePath, Action callback)
+        {
+            if (Settings.SinglePlayerMode)
+                return;
+
+""", "disable asynchronous remote resource fallback"),
+    ("        public void TryNotifyExisting()\n        {\n", """        public void TryNotifyExisting()
+        {
+            if (Settings.SinglePlayerMode)
+                return;
+
+""", "disable asynchronous remote retry"),
 ])
 
 print("Single-player overlay applied successfully.")
