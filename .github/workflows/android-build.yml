@@ -38,10 +38,10 @@ jobs:
           path: upstream
           fetch-depth: 1
 
-      - name: Set up .NET SDK from upstream global.json
+      - name: Set up pinned .NET 11 Preview 2 SDK
         uses: actions/setup-dotnet@v4
         with:
-          global-json-file: upstream/global.json
+          dotnet-version: 11.0.100-preview.2.26159.112
 
       - name: Set up Java
         uses: actions/setup-java@v4
