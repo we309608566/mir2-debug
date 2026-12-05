@@ -735,4 +735,8 @@ edit("Client_MonoGame.Shared/Maui/MirMobileApp.cs", [
 """, "construct bootstrap coordinator without MAUI DI registration"),
 ])
 
+edit("Client_MonoGame.Android/MainApplication.cs", [
+    ("using Android.Runtime;\\n", "using Android.Runtime;\\nusing Microsoft.Maui;\\n", "import MAUI Android application base type"),
+])
+
 print("Single-player overlay applied successfully.")
