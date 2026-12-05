@@ -227,6 +227,8 @@ jobs:
     needs: build-android
     runs-on: ubuntu-22.04
     timeout-minutes: 25
+    env:
+      ANDROID_I_WANT_MY_TCG: 'yes'
     steps:
       - name: Download build artifacts
         uses: actions/download-artifact@v4
