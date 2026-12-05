@@ -245,6 +245,11 @@ jobs:
     env:
       ANDROID_I_WANT_MY_TCG: 'yes'
     steps:
+      - name: Checkout emulator test script
+        uses: actions/checkout@v4
+        with:
+          path: build-config
+
       - name: Download build artifacts
         uses: actions/download-artifact@v4
         with:
@@ -261,27 +266,7 @@ jobs:
           emulator-boot-timeout: 600
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: |
-            set -o pipefail
-            test -s artifacts/output/emulator-x64.apk
-            adb logcat -c
-            adb install -r artifacts/output/emulator-x64.apk
-            adb shell am force-stop com.lommir.client.monogame.android || true
-            adb shell monkey -p com.lommir.client.monogame.android -c android.intent.category.LAUNCHER 1
-            sleep 30
-            adb logcat -d -v threadtime > emulator-logcat.txt
-            adb shell dumpsys activity activities > emulator-activities.txt
-            adb shell dumpsys window windows > emulator-windows.txt
-            adb shell screencap -p /sdcard/lyo-smoke.png
-            adb pull /sdcard/lyo-smoke.png emulator-screenshot.png
-            if ! adb shell pidof com.lommir.client.monogame.android >/dev/null 2>&1; then
-              echo "Application process is not alive after launch."
-              exit 1
-            fi
-            if grep -E -i 'FATAL EXCEPTION|Fatal signal|SIGSEGV|Unhandled Exception|mono-rt.*(error|fatal)' emulator-logcat.txt; then
-              echo "Fatal runtime signal found in logcat."
-              exit 1
-            fi
+          script: bash build-config/scripts/emulator-smoke.sh
 
       - name: Upload emulator logs and screenshot
         if: always()
