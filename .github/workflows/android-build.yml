@@ -38,10 +38,12 @@ jobs:
           path: upstream
           fetch-depth: 1
 
-      - name: Set up pinned .NET 11 Preview 2 SDK
+      - name: Set up .NET 6 MGCB runtime and pinned .NET 11 Preview 2 SDK
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 11.0.100-preview.2.26159.112
+          dotnet-version: |
+            6.0.x
+            11.0.100-preview.2.26159.112
 
       - name: Pin SDK selection for workspace commands
         shell: bash
