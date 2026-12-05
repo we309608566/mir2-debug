@@ -62,6 +62,17 @@ jobs:
         with:
           packages: platform-tools
 
+      - name: Cache Android and .NET build workloads
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.nuget/packages
+            C:\\Program Files\\dotnet\\packs
+            C:\\Program Files\\dotnet\\sdk-manifests
+            C:\\Program Files\\dotnet\\metadata
+            C:\\Android\\android-sdk
+          key: windows-2022-android-dotnet11-preview2-maui-${{ env.MAUI_VERSION }}-v1
+
       - name: Set up Python for patch application
         uses: actions/setup-python@v5
         with:
@@ -241,7 +252,7 @@ jobs:
   emulator-smoke:
     needs: build-android
     runs-on: ubuntu-22.04
-    timeout-minutes: 25
+    timeout-minutes: 45
     env:
       ANDROID_I_WANT_MY_TCG: 'yes'
     steps:
@@ -263,7 +274,7 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_2
-          emulator-boot-timeout: 600
+          emulator-boot-timeout: 1200
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           script: bash build-config/scripts/emulator-smoke.sh
