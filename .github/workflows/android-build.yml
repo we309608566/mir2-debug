@@ -95,7 +95,8 @@ jobs:
             -p:MauiVersion="${MAUI_VERSION}" \
             -p:AndroidSdkDirectory="${ANDROID_SDK_ROOT}" \
             -p:JavaSdkDirectory="${JAVA_HOME}" \
-            -p:AcceptAndroidSDKLicenses=true 2>&1 | tee diagnostics/android-dependencies.log
+            -p:AcceptAndroidSDKLicenses=true \\
+            -p:BuildProjectReferences=false 2>&1 | tee diagnostics/android-dependencies.log
 
       - name: Restore Android project
         shell: bash
