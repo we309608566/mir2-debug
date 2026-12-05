@@ -181,7 +181,6 @@ jobs:
         run: |
           mkdir -p output
           find upstream/Client_MonoGame.Android/bin/Release/net11.0-android/android-arm64/publish -type f -name '*-Signed.apk' -exec cp {} output/arm64-signed.apk \; 2>/dev/null || true
-          find upstream/Client_MonoGame.Android/bin/Release/net11.0-android/android-x64/publish -type f -name '*-Signed.apk' -exec cp {} output/emulator-x64.apk \; 2>/dev/null || true
           if compgen -G 'output/*.apk' > /dev/null; then
             (cd output && sha256sum *.apk) > diagnostics/apk-sha256.txt
           fi
