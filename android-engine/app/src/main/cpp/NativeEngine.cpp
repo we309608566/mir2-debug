@@ -66,6 +66,8 @@ uint64_t mapDecodeCompleted=0,mapUploadCount=0;
 static constexpr size_t MAP_TEXTURE_CACHE_LIMIT=384;
 uint64_t mapTextureHits=0,mapTextureMisses=0,mapTextureEvictions=0;
 std::chrono::steady_clock::time_point sceneClock{};
+std::atomic<bool> humanDecodeStarted{false},humanDecodeReady{false};
+size_t humanUploadCursor=0;
 int direction=4, standFrame=0, walkFrame=0;
 bool moveRequested=false, walking=false, runMode=false;
 int requestedDirection=4, stepDx=0, stepDy=1, stepTiles=1;
@@ -418,14 +420,27 @@ bool decodeHuman(const std::string&path){
  else statusText="Decoded 8-way stand, walk and run frame sets";
  LOGI("%s: %s",statusText.c_str(),path.c_str());return true;
 }
-void uploadTextures(){
- if(frames.empty())return;textures.assign(frames.size(),0);glGenTextures(GLsizei(textures.size()),textures.data());
- for(size_t i=0;i<frames.size();i++){
-  glBindTexture(GL_TEXTURE_2D,textures[i]);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
-  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
-  glPixelStorei(GL_UNPACK_ALIGNMENT,1);glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,frames[i].w,frames[i].h,0,GL_RGBA,GL_UNSIGNED_BYTE,frames[i].rgba.data());
+void uploadHumanTextureBatch(){
+ if(!humanDecodeReady.load(std::memory_order_acquire)||frames.empty()||texturesReady)return;
+ if(textures.empty())textures.assign(frames.size(),0);
+ int uploaded=0;
+ while(humanUploadCursor<frames.size()&&uploaded<2){
+  const size_t i=humanUploadCursor++;
+  GLuint tex=0;glGenTextures(1,&tex);if(!tex)continue;
+  glBindTexture(GL_TEXTURE_2D,tex);
+  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
+  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
+  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
+  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+  glPixelStorei(GL_UNPACK_ALIGNMENT,1);
+  glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,frames[i].w,frames[i].h,0,GL_RGBA,GL_UNSIGNED_BYTE,frames[i].rgba.data());
+  textures[i]=tex;++uploaded;
  }
- glBindTexture(GL_TEXTURE_2D,0);texturesReady=true;standClock=walkClock=std::chrono::steady_clock::now();
+ glBindTexture(GL_TEXTURE_2D,0);
+ if(humanUploadCursor>=frames.size()){
+  texturesReady=true;standClock=walkClock=std::chrono::steady_clock::now();
+  LOGI("Actor textures uploaded incrementally: %zu frames",frames.size());
+ }
 }
 int directionIndex(int dx,int dy){
  if(dx==0&&dy<0)return 0;if(dx>0&&dy<0)return 1;if(dx>0&&dy==0)return 2;
@@ -494,7 +509,7 @@ void drawActor(){
  if(textures.empty())return;
  const uint32_t frameIndex=walking?(movementActionStart()+uint32_t(direction)*8u+uint32_t(walkFrame)):(uint32_t(direction)*8u+uint32_t(standFrame));
  auto it=frameSlot.find(frameIndex);if(it==frameSlot.end())return;
- size_t slot=it->second;if(slot>=textures.size())return;
+ size_t slot=it->second;if(slot>=textures.size()||textures[slot]==0)return;
  const Frame&f=frames[slot];const float s=worldToScreenScale();
  // Preserve source frame aspect and anchor. Only camera zoom changes world-to-screen scale.
  const float left=float(screenW)*.5f-f.px*s,top=float(screenH)*.5f-f.py*s;
@@ -595,9 +610,17 @@ extern "C" JNIEXPORT void JNICALL
 Java_com_dongyimanhuang_engine_MainActivity_nativeRenderFrame(JNIEnv*,jclass){
  glClearColor(.02f,.025f,.022f,1);glClear(GL_COLOR_BUFFER_BIT);
  uploadOneDecodedMapTexture();
- if(!scanAttempted&&!resourceRoot.empty()){scanAttempted=true;std::string p;if(findHum(resourceRoot+"/data",0,p)||findHum(resourceRoot,0,p))decodeHuman(p);else{statusText="Hum.wil not found below "+resourceRoot;LOGE("%s",statusText.c_str());}}
+ if(!scanAttempted&&!resourceRoot.empty()){
+  scanAttempted=true;std::string p;
+  if(findHum(resourceRoot+"/data",0,p)||findHum(resourceRoot,0,p)){
+   if(!humanDecodeStarted.exchange(true)){
+    LOGI("Actor decode worker started: %s",p.c_str());
+    std::thread([p](){bool ok=decodeHuman(p);humanDecodeReady.store(true,std::memory_order_release);LOGI("Actor decode worker finished: success=%d",ok?1:0);}).detach();
+   }
+  }else{statusText="Hum.wil not found below "+resourceRoot;LOGE("%s",statusText.c_str());}
+ }
  if(!mapLoadAttempted&&!resourceRoot.empty()){mapLoadAttempted=true;if(!loadMapScene())LOGE("No compatible classic MAP file found below %s",resourceRoot.c_str());}
- if(!texturesReady&&!frames.empty())uploadTextures();
+ uploadHumanTextureBatch();
  updateActor(std::chrono::steady_clock::now());
  if(mapLoaded)drawMapScene();else{drawSceneGrid();drawActor();}
 }

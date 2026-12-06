@@ -8,6 +8,13 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.drawable.GradientDrawable
 import android.opengl.GLSurfaceView
+import android.media.MediaPlayer
+import android.os.Handler
+import android.os.Looper
+import android.graphics.Typeface
+import android.widget.EditText
+import android.widget.ScrollView
+import android.text.InputType
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
@@ -27,6 +34,15 @@ class MainActivity : Activity() {
     private lateinit var surface: EngineSurface
     private var cameraZoom = 1.0f
     private var runMode = false
+    private lateinit var gameStage: FrameLayout
+    private lateinit var flowLayer: FrameLayout
+    private val flowHandler = Handler(Looper.getMainLooper())
+    private var flowGeneration = 0
+    private var localAccount = ""
+    private var localPassword = ""
+    private var characterName = ""
+    private var characterClass = "战士"
+    private var bgmPlayer: MediaPlayer? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -36,10 +52,11 @@ class MainActivity : Activity() {
             View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
 
         surface = EngineSurface(this)
-        val stage = FrameLayout(this).apply {
+        gameStage = FrameLayout(this).apply {
             setBackgroundColor(Color.rgb(5, 7, 6))
             addView(surface, FrameLayout.LayoutParams(-1, -1))
         }
+        val stage = gameStage
 
         val status = TextView(this).apply {
             text = "东夷蛮荒 · 自适应场景测试"
@@ -138,7 +155,14 @@ class MainActivity : Activity() {
             }
         )
 
-        setContentView(stage)
+        stage.visibility = View.GONE
+        flowLayer = FrameLayout(this)
+        val root = FrameLayout(this).apply {
+            addView(stage, FrameLayout.LayoutParams(-1, -1))
+            addView(flowLayer, FrameLayout.LayoutParams(-1, -1))
+        }
+        setContentView(root)
+        showFlowScene("region")
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !Environment.isExternalStorageManager()) {
             try {
@@ -151,6 +175,295 @@ class MainActivity : Activity() {
             } catch (e: Exception) {
                 Log.w(TAG, "Unable to open all-files access settings", e)
             }
+        }
+    }
+
+
+    private fun stoneButton(label: String, action: () -> Unit, enabled: Boolean = true): TextView =
+        TextView(this).apply {
+            text = label
+            gravity = Gravity.CENTER
+            textSize = 15f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(if (enabled) 0xffffedc6.toInt() else 0xff777064.toInt())
+            setPadding(dp(16), dp(11), dp(16), dp(11))
+            background = GradientDrawable().apply {
+                orientation = GradientDrawable.Orientation.TOP_BOTTOM
+                colors = if (enabled) intArrayOf(0xff796447.toInt(), 0xff3e3023.toInt()) else intArrayOf(0xff514b40.toInt(), 0xff292721.toInt())
+                cornerRadius = dp(5).toFloat()
+                setStroke(dp(1), 0xffb59a68.toInt())
+            }
+            alpha = if (enabled) 1f else 0.55f
+            isEnabled = enabled
+            setOnClickListener { if (this.isEnabled) action() }
+            setOnTouchListener { v, event ->
+                if (isEnabled && event.action == MotionEvent.ACTION_DOWN) v.alpha = 0.72f
+                else if (event.action == MotionEvent.ACTION_UP || event.action == MotionEvent.ACTION_CANCEL) v.alpha = if (isEnabled) 1f else 0.55f
+                false
+            }
+        }
+
+    private fun showFlowScene(scene: String) {
+        flowGeneration++
+        val generation = flowGeneration
+        flowHandler.removeCallbacksAndMessages(null)
+        flowLayer.removeAllViews()
+        flowLayer.visibility = View.VISIBLE
+        flowLayer.setBackgroundColor(0xff10130f.toInt())
+        flowLayer.addView(View(this).apply {
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0xff171b17.toInt(), 0xff353126.toInt(), 0xff111510.toInt()))
+        }, FrameLayout.LayoutParams(-1, -1))
+        val scroll = ScrollView(this)
+        val column = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(22), dp(24), dp(22), dp(24))
+        }
+        val panel = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(dp(18), dp(18), dp(18), dp(18))
+            background = GradientDrawable().apply {
+                setColor(0xe82d2a22.toInt())
+                cornerRadius = dp(8).toFloat()
+                setStroke(dp(2), 0xff88734d.toInt())
+            }
+        }
+        fun addText(value: String, size: Float = 14f, color: Int = 0xffc3b99f.toInt(), bold: Boolean = false) {
+            panel.addView(TextView(this).apply {
+                text = value
+                textSize = size
+                gravity = Gravity.CENTER
+                setTextColor(color)
+                if (bold) typeface = Typeface.DEFAULT_BOLD
+                setPadding(dp(3), dp(5), dp(3), dp(10))
+            })
+        }
+        fun addButton(value: String, action: () -> Unit) {
+            val b = stoneButton(value, action)
+            panel.addView(b, android.widget.LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        }
+        fun field(hintText: String, password: Boolean = false, initial: String = ""): EditText {
+            val e = EditText(this).apply {
+                hint = hintText
+                setSingleLine(true)
+                textSize = 14f
+                setTextColor(0xffffedcf.toInt())
+                setHintTextColor(0xff8d846f.toInt())
+                setPadding(dp(10), dp(7), dp(10), dp(7))
+                setBackgroundColor(0xff171812.toInt())
+                if (password) inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+                setText(initial)
+            }
+            panel.addView(e, android.widget.LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(7) })
+            return e
+        }
+        column.addView(TextView(this).apply {
+            text = "東夷蛮荒"
+            textSize = 27f
+            typeface = Typeface.create("serif", Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setTextColor(0xffd9c18e.toInt())
+            setShadowLayer(dp(5).toFloat(), 1f, 2f, 0xff000000.toInt())
+            setPadding(0, dp(10), 0, dp(8))
+        })
+        column.addView(TextView(this).apply {
+            text = "LEGEND OF MIR · #28 本地流程预览"
+            textSize = 10f
+            gravity = Gravity.CENTER
+            setTextColor(0xffa99a78.toInt())
+        })
+        column.addView(View(this), android.widget.LinearLayout.LayoutParams(1, dp(18)))
+        column.addView(panel, android.widget.LinearLayout.LayoutParams(-1, -2))
+        scroll.addView(column)
+        flowLayer.addView(scroll, FrameLayout.LayoutParams(-1, -1))
+
+        when (scene) {
+            "region" -> {
+                addText("选择服务器", 19f, 0xffe6d2a6.toInt(), true)
+                addText("请选择要进入的游戏区服。当前为本地模拟流程，尚未连接远端服务器。")
+                addButton("经典一区 · 本地测试") { showFlowScene("account") }
+                addButton("退出") { finish() }
+            }
+            "account" -> {
+                addText("账号服务", 19f, 0xffe6d2a6.toInt(), true)
+                addText("先注册本地测试账号，再登录进入石门场景。")
+                addButton("注册账号") { showFlowScene("register") }
+                addButton("账号登录") { showFlowScene("login") }
+                addButton("返回选区") { showFlowScene("region") }
+            }
+            "register" -> {
+                addText("新用户注册", 19f, 0xffe6d2a6.toInt(), true)
+                addText("仅保存本次运行期间的本地测试账号，不会向服务器发送注册请求。")
+                val account = field("账号（至少 3 个字符）")
+                val password = field("密码（至少 4 个字符）", true)
+                val confirm = field("再次输入密码", true)
+                addButton("确认注册") {
+                    val a = account.text.toString().trim()
+                    val p = password.text.toString()
+                    if (a.length < 3 || p.length < 4 || p != confirm.text.toString()) {
+                        addText("账号或密码不符合要求，请检查后重试。", 13f, 0xffffb18c.toInt())
+                    } else {
+                        localAccount = a
+                        localPassword = p
+                        showFlowScene("login")
+                    }
+                }
+                addButton("返回") { showFlowScene("account") }
+            }
+            "login" -> {
+                addText("用户登录", 19f, 0xffe6d2a6.toInt(), true)
+                addText("本地模拟登录 · 正式通信协议尚未接入")
+                val account = field("账号", initial = localAccount)
+                val password = field("密码", true, localPassword)
+                addButton("登录并开启石门") {
+                    val a = account.text.toString().trim()
+                    val p = password.text.toString()
+                    if (a.isBlank() || p.isBlank()) addText("请输入账号和密码。", 13f, 0xffffb18c.toInt())
+                    else if (localAccount.isNotEmpty() && (a != localAccount || p != localPassword)) addText("账号或密码不正确。", 13f, 0xffffb18c.toInt())
+                    else {
+                        if (localAccount.isEmpty()) { localAccount = a; localPassword = p }
+                        playOfficialBgm("wav/log-in-long2.wav")
+                        showDoorScene(generation)
+                    }
+                }
+                addButton("注册新账号") { showFlowScene("register") }
+                addButton("返回") { showFlowScene("account") }
+            }
+            "character" -> {
+                playOfficialBgm("wav/sellect-loop2.wav")
+                addText("选择人物", 19f, 0xffe6d2a6.toInt(), true)
+                addText(if (characterName.isEmpty()) "当前账号尚无角色，请先创建人物。" else "已创建角色：$characterName（$characterClass）")
+                if (characterName.isNotEmpty()) addButton("选择 $characterName") { showFlowScene("beforeGame") }
+                addButton("创建人物") { showFlowScene("createCharacter") }
+                addButton("返回登录") { showFlowScene("login") }
+            }
+            "createCharacter" -> {
+                addText("创建人物", 19f, 0xffe6d2a6.toInt(), true)
+                addText("选择职业并填写角色名称。角色数据暂存在本地。")
+                val name = field("人物名称", initial = characterName)
+                val classes = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.HORIZONTAL }
+                listOf("战士", "法师", "道士").forEach { role ->
+                    classes.addView(stoneButton(role, { characterClass = role; showFlowScene("createCharacter") }),
+                        android.widget.LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(2), dp(8), dp(2), dp(4)) })
+                }
+                panel.addView(classes)
+                addText("当前职业：$characterClass")
+                addButton("确认创建") {
+                    val n = name.text.toString().trim()
+                    if (n.isBlank() || n.length > 12) addText("人物名称不能为空，且最多 12 个字符。", 13f, 0xffffb18c.toInt())
+                    else { characterName = n; showFlowScene("character") }
+                }
+                addButton("返回选人") { showFlowScene("character") }
+            }
+            "beforeGame" -> {
+                addText("进入游戏前", 19f, 0xffe6d2a6.toInt(), true)
+                addText("区服：经典一区（本地模拟）\n人物：$characterName\n职业：$characterClass")
+                addText("确认人物信息后继续。")
+                addButton("确认进入") { showFlowScene("notice") }
+                addButton("返回选人") { showFlowScene("character") }
+            }
+            "notice" -> {
+                addText("游戏公告", 19f, 0xffe6d2a6.toInt(), true)
+                addText("公告牌\n\n欢迎进入东夷蛮荒。当前版本正在进行 Android 客户端资源与渲染引擎适配。\n\n本版为本地流程演示：账号、角色与服务器通信尚未接入，地图素材和移动功能仍在持续验证。")
+                addButton("我已阅读，进入游戏") {
+                    playOfficialBgm("wav/Field2.wav")
+                    flowLayer.visibility = View.GONE
+                    gameStage.visibility = View.VISIBLE
+                }
+                addButton("返回进入确认") { showFlowScene("beforeGame") }
+            }
+        }
+    }
+
+    private fun showDoorScene(parentGeneration: Int) {
+        if (parentGeneration != flowGeneration) return
+        flowGeneration++
+        val generation = flowGeneration
+        flowLayer.removeAllViews()
+        val root = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(22), dp(24), dp(22), dp(24))
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0xff090c0a.toInt(), 0xff383226.toInt(), 0xff090c0a.toInt()))
+        }
+        root.addView(TextView(this).apply {
+            text = "石门开启"
+            textSize = 24f
+            gravity = Gravity.CENTER
+            setTextColor(0xffe1c995.toInt())
+            typeface = Typeface.DEFAULT_BOLD
+        }, android.widget.LinearLayout.LayoutParams(-1, dp(58)))
+        val gate = GateAnimationView(this)
+        root.addView(gate, android.widget.LinearLayout.LayoutParams(-1, dp(250)))
+        root.addView(TextView(this).apply {
+            text = "正在开启古老的石门……"
+            textSize = 13f
+            gravity = Gravity.CENTER
+            setTextColor(0xffc5b58f.toInt())
+        }, android.widget.LinearLayout.LayoutParams(-1, dp(48)))
+        root.addView(stoneButton("跳过动画") { if (generation == flowGeneration) showFlowScene("character") },
+            android.widget.LinearLayout.LayoutParams(-1, -2))
+        flowLayer.addView(root, FrameLayout.LayoutParams(-1, -1))
+        fun tick(frame: Int) {
+            if (generation != flowGeneration || flowLayer.visibility != View.VISIBLE) return
+            gate.frame = frame
+            gate.invalidate()
+            if (frame < 9) flowHandler.postDelayed({ tick(frame + 1) }, 300L)
+            else flowHandler.postDelayed({ if (generation == flowGeneration) showFlowScene("character") }, 350L)
+        }
+        tick(0)
+    }
+
+    private fun playOfficialBgm(relativePath: String) {
+        try {
+            val file = java.io.File(Environment.getExternalStorageDirectory(), "mir2/$relativePath")
+            if (!file.isFile) return
+            bgmPlayer?.release()
+            bgmPlayer = MediaPlayer().apply {
+                setDataSource(file.absolutePath)
+                isLooping = true
+                prepare()
+                start()
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Official BGM unavailable: $relativePath", e)
+        }
+    }
+
+    private class GateAnimationView(context: Context) : View(context) {
+        var frame: Int = 0
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val w = width.toFloat()
+            val h = height.toFloat()
+            paint.color = 0xff151711.toInt()
+            canvas.drawRect(0f, 0f, w, h, paint)
+            val opening = frame / 9f
+            val center = w / 2f
+            val half = w * 0.37f
+            val shift = half * opening
+            paint.color = 0xff74664d.toInt()
+            canvas.drawRect(center - half - shift, h * .12f, center - shift, h * .88f, paint)
+            canvas.drawRect(center + shift, h * .12f, center + half + shift, h * .88f, paint)
+            paint.color = 0xffb09a6b.toInt()
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = dp(3).toFloat()
+            canvas.drawRect(center - half - shift, h * .12f, center - shift, h * .88f, paint)
+            canvas.drawRect(center + shift, h * .12f, center + half + shift, h * .88f, paint)
+            paint.style = Paint.Style.FILL
+            paint.color = 0xff342f24.toInt()
+            for (i in 0..5) {
+                val y = h * (.2f + i * .12f)
+                canvas.drawLine(center - half - shift, y, center - shift, y, paint)
+                canvas.drawLine(center + shift, y, center + half + shift, y, paint)
+            }
+            paint.color = 0xffe0c58d.toInt()
+            paint.textSize = dp(12).toFloat()
+            paint.textAlign = Paint.Align.CENTER
+            canvas.drawText("石门动画 " + (frame + 1) + "/10", center, h * .96f, paint)
         }
     }
 
@@ -175,6 +488,13 @@ class MainActivity : Activity() {
             surface.onPause()
         }
         super.onPause()
+    }
+
+    override fun onDestroy() {
+        flowHandler.removeCallbacksAndMessages(null)
+        bgmPlayer?.release()
+        bgmPlayer = null
+        super.onDestroy()
     }
 
     private class EngineSurface(activity: Activity) : GLSurfaceView(activity) {
