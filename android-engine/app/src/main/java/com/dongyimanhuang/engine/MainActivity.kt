@@ -47,7 +47,17 @@ class MainActivity : Activity() {
         }
     }
 
-    override fun onResume() { super.onResume(); if (::surface.isInitialized) surface.onResume() }
+    override fun onResume() {
+        super.onResume()
+        if (::surface.isInitialized) {
+            surface.onResume()
+            if (Environment.isExternalStorageManager()) {
+                surface.queueEvent {
+                    nativeSetResourceRoot(Environment.getExternalStorageDirectory().absolutePath + "/mir2")
+                }
+            }
+        }
+    }
     override fun onPause() { if (::surface.isInitialized) surface.onPause(); super.onPause() }
 
     private class EngineSurface(activity: Activity) : GLSurfaceView(activity) {
@@ -74,6 +84,7 @@ class MainActivity : Activity() {
     companion object {
         private const val TAG = "Mir2Engine"
         init { System.loadLibrary("mir2engine") }
+        @JvmStatic private external fun nativeSetResourceRoot(path: String)
         @JvmStatic private external fun nativeSurfaceCreated()
         @JvmStatic private external fun nativeSurfaceChanged(width: Int, height: Int)
         @JvmStatic private external fun nativeRenderFrame()
