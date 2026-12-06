@@ -35,7 +35,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          APK_PATH="android-engine/app/build/outputs/apk/debug/DongYiManHuang-0.1.7.apk"
+          APK_PATH="android-engine/app/build/outputs/apk/debug/DongYiManHuang-0.1.8.apk"
           cp android-engine/app/build/outputs/apk/debug/app-debug.apk "$APK_PATH"
           gh release create "android-build-${GITHUB_RUN_NUMBER}" "$APK_PATH" \
             --title "东夷蛮荒 Android ${GITHUB_RUN_NUMBER}" \
