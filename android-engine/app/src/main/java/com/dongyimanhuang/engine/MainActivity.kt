@@ -449,6 +449,15 @@ class MainActivity : Activity() {
             panel.addView(countLabel)
             val materialNameLabel = label("WIX 素材名称：尚未选择素材", 12f, Color.WHITE)
             panel.addView(materialNameLabel)
+            val wixRecordsText = label("WIX 索引记录：选择文件后读取", 11f, Color.WHITE)
+            val wixRecordsScroll = ScrollView(this).apply {
+                setBackgroundColor(0xff171916.toInt())
+                isFillViewport = false
+            }
+            wixRecordsScroll.addView(wixRecordsText, ScrollView.LayoutParams(-1, -2))
+            panel.addView(wixRecordsScroll, android.widget.LinearLayout.LayoutParams(-1, dp(150)).apply {
+                topMargin = dp(4)
+            })
             val preview = ImageView(this).apply {
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 setBackgroundColor(Color.BLACK)
@@ -656,7 +665,14 @@ class MainActivity : Activity() {
                     status.text = "正在检查 " + pair.first.name
                     indexField.setText("0")
                     val requestedLibrary = pair.first.nameWithoutExtension
+                    wixRecordsText.text = "正在解析 WIX 索引记录……"
                     wilDecodeExecutor.execute {
+                        val recordInfo = try {
+                            nativeGetWilIndexInfo(pair.first.parentFile?.absolutePath ?: root.absolutePath, requestedLibrary)
+                        } catch (e: Exception) {
+                            Log.e(TAG, "WIX index record read failed: " + requestedLibrary, e)
+                            null
+                        }
                         val count = try {
                             nativeGetWilImageCount(pair.first.parentFile?.absolutePath ?: root.absolutePath, requestedLibrary)
                         } catch (e: Exception) {
@@ -665,6 +681,26 @@ class MainActivity : Activity() {
                         }
                         runOnUiThread {
                             if (generation != flowGeneration || selectedPair != pair) return@runOnUiThread
+                            wixRecordsText.text = if (recordInfo == null || recordInfo.isEmpty()) {
+                                "WIX 索引记录解析失败：请检查 WIX/WIL 配对及文件格式。"
+                            } else {
+                                buildString {
+                                    append("记录数：").append(recordInfo.size / 7).append("  ·  每行：编号 / WIL偏移 / 宽 / 高 / 锚点X / 锚点Y / 记录长度\\n")
+                                    for (i in 0 until recordInfo.size / 7) {
+                                        val p = i * 7
+                                        val offset = recordInfo[p + 1].toLong() and 0xffffffffL
+                                        val width = recordInfo[p + 2]
+                                        val height = recordInfo[p + 3]
+                                        val anchorX = recordInfo[p + 4]
+                                        val anchorY = recordInfo[p + 5]
+                                        append(String.format(java.util.Locale.US,
+                                            "%05d  0x%08X  %4d×%-4d  锚点(%d,%d)  记录%d字节",
+                                            recordInfo[p], offset, width, height, anchorX, anchorY, recordInfo[p + 6]))
+                                        if (width <= 0 || height <= 0) append("  [空项/无效项]")
+                                        append('\\n')
+                                    }
+                                }
+                            }
                             imageCount = count
                             countLabel.text = "文件内素材数量：" + count +
                                 "（编号 0 至 " + (count - 1).coerceAtLeast(0) + "）"
@@ -926,6 +962,7 @@ class MainActivity : Activity() {
         @JvmStatic private external fun nativeSetResourceRoot(path: String)
         @JvmStatic private external fun nativeDecodeWilImage(root: String, library: String, index: Int): IntArray?
         @JvmStatic private external fun nativeGetWilImageCount(root: String, library: String): Int
+        @JvmStatic private external fun nativeGetWilIndexInfo(root: String, library: String): IntArray?
         @JvmStatic private external fun nativeSetMoveVector(x: Float, y: Float)
         @JvmStatic private external fun nativeSetCameraZoom(zoom: Float)
         @JvmStatic private external fun nativeSetMovementMode(mode: Int)
