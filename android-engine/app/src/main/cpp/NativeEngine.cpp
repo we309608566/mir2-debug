@@ -25,6 +25,8 @@ struct Frame { int w=0,h=0,px=0,py=0; uint32_t sourceIndex=0; std::vector<unsign
 GLuint solidProgram=0, textureProgram=0;
 GLint solidPos=-1, solidColor=-1, texPos=-1, texUv=-1, texSampler=-1;
 int screenW=1, screenH=1;
+float cameraZoom=1.0f;
+float worldToScreenScale(){return (float(screenH)/600.0f)*cameraZoom;}
 std::string resourceRoot, statusText="Waiting for /mir2/data/Hum.wil";
 std::vector<Frame> frames;
 std::vector<GLuint> textures;
@@ -167,27 +169,35 @@ void updateActor(std::chrono::steady_clock::time_point now){
   standFrame=(standFrame+1)%4;standClock=now;
  }
 }
+void drawRectPx(float l,float t,float r,float b,float cr,float cg,float cb,float a){
+ const float nl=l*2.0f/screenW-1.0f, nr=r*2.0f/screenW-1.0f;
+ const float nt=1.0f-t*2.0f/screenH, nb=1.0f-b*2.0f/screenH;
+ drawRect(nl,nb,nr,nt,cr,cg,cb,a);
+}
 void drawSceneGrid(){
- // Temporary world-space test surface. The actor is camera-centered, like the
- // original PlayScene; this grid scrolls underneath it until real MAP data is wired.
+ // Full-screen adaptive camera: zoom=1 preserves a 600-world-pixel vertical field.
+ // Wider phone aspect ratios reveal more world columns rather than stretching assets.
  drawRect(-1.0f,-1.0f,1.0f,1.0f,.045f,.062f,.055f,1.0f);
- const float tileW=48.0f, tileH=32.0f;
- const float px=walking?float(stepDx*tileW*walkProgress):0.0f;
- const float py=walking?float(stepDy*tileH*walkProgress):0.0f;
- const float ox=std::fmod(-px,tileW),oy=std::fmod(-py,tileH);
- for(float x=ox;x<float(screenW);x+=tileW){float nx=x*2.0f/screenW-1.0f;drawRect(nx,-1.0f,nx+1.2f/screenW*2.0f,1.0f,.09f,.12f,.10f,.8f);}
- for(float y=oy;y<float(screenH);y+=tileH){float ny=1.0f-y*2.0f/screenH;drawRect(-1.0f,ny-1.2f/screenH*2.0f,1.0f,ny,.09f,.12f,.10f,.8f);}
+ const float s=worldToScreenScale(),tileW=48.0f*s,tileH=32.0f*s;
+ const double worldX=double(worldTileX)*48.0+(walking?double(stepDx*48.0*walkProgress):0.0);
+ const double worldY=double(worldTileY)*32.0+(walking?double(stepDy*32.0*walkProgress):0.0);
+ const float ox=float(std::fmod(double(screenW)*.5-worldX*s,double(tileW)));
+ const float oy=float(std::fmod(double(screenH)*.5-worldY*s,double(tileH)));
+ for(float x=ox;x<float(screenW);x+=tileW)drawRectPx(x,0.0f,x+std::max(1.0f,s),float(screenH),.09f,.12f,.10f,.8f);
+ for(float y=oy;y<float(screenH);y+=tileH)drawRectPx(0.0f,y,float(screenW),y+std::max(1.0f,s),.09f,.12f,.10f,.8f);
 }
 void drawActor(){
  if(textures.empty())return;
  const uint32_t frameIndex=walking?(64u+uint32_t(direction)*8u+uint32_t(walkFrame)):(uint32_t(direction)*8u+uint32_t(standFrame));
- auto it=frameSlot.find(frameIndex);
- if(it==frameSlot.end())return;
+ auto it=frameSlot.find(frameIndex);if(it==frameSlot.end())return;
  size_t slot=it->second;if(slot>=textures.size())return;
- const Frame&f=frames[slot];float scale=std::min(2.0f,std::min(screenH*.56f/f.h,screenW*.36f/f.w));
- float hw=f.w*scale/screenW,hh=f.h*scale/screenH;
- float cx=f.px*2.0f/screenW,cy=-.04f+f.py*2.0f/screenH;
- const GLfloat v[]={-hw+cx,hh+cy,0,0,hw+cx,hh+cy,1,0,-hw+cx,-hh+cy,0,1,hw+cx,-hh+cy,1,1};
+ const Frame&f=frames[slot];const float s=worldToScreenScale();
+ // Preserve source frame aspect and anchor. Only camera zoom changes world-to-screen scale.
+ const float left=float(screenW)*.5f-f.px*s,top=float(screenH)*.5f-f.py*s;
+ const float right=left+f.w*s,bottom=top+f.h*s;
+ const float l=left*2.0f/screenW-1.0f,r=right*2.0f/screenW-1.0f;
+ const float t=1.0f-top*2.0f/screenH,b=1.0f-bottom*2.0f/screenH;
+ const GLfloat v[]={l,t,0,0,r,t,1,0,l,b,0,1,r,b,1,1};
  glUseProgram(textureProgram);glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,textures[slot]);glUniform1i(texSampler,0);
  glEnableVertexAttribArray(texPos);glEnableVertexAttribArray(texUv);
  glVertexAttribPointer(texPos,2,GL_FLOAT,GL_FALSE,4*sizeof(GLfloat),v);glVertexAttribPointer(texUv,2,GL_FLOAT,GL_FALSE,4*sizeof(GLfloat),v+2);
@@ -198,6 +208,11 @@ void drawActor(){
 extern "C" JNIEXPORT void JNICALL
 Java_com_dongyimanhuang_engine_MainActivity_nativeSetResourceRoot(JNIEnv*env,jclass,jstring path){
  const char*p=env->GetStringUTFChars(path,nullptr);if(p){resourceRoot=p;env->ReleaseStringUTFChars(path,p);scanAttempted=false;frames.clear();frameSlot.clear();textures.clear();texturesReady=false;statusText="Scanning "+resourceRoot+"/data";LOGI("%s",statusText.c_str());}
+}
+extern "C" JNIEXPORT void JNICALL
+Java_com_dongyimanhuang_engine_MainActivity_nativeSetCameraZoom(JNIEnv*,jclass,jfloat zoom){
+ cameraZoom=std::clamp(float(zoom),0.60f,2.00f);
+ LOGI("Camera zoom %.2f; world scale %.3f px",cameraZoom,worldToScreenScale());
 }
 extern "C" JNIEXPORT void JNICALL
 Java_com_dongyimanhuang_engine_MainActivity_nativeSetMoveVector(JNIEnv*,jclass,jfloat x,jfloat y){
@@ -213,7 +228,7 @@ Java_com_dongyimanhuang_engine_MainActivity_nativeSurfaceCreated(JNIEnv*,jclass)
  solidProgram=program(sv,sf);textureProgram=program(tv,tf);
  solidPos=glGetAttribLocation(solidProgram,"aPosition");solidColor=glGetUniformLocation(solidProgram,"uColor");
  texPos=glGetAttribLocation(textureProgram,"aPosition");texUv=glGetAttribLocation(textureProgram,"aUv");texSampler=glGetUniformLocation(textureProgram,"uTexture");
- textures.clear();texturesReady=false;glDisable(GL_DEPTH_TEST);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);LOGI("GLES2 TV viewport scene ready");
+ textures.clear();texturesReady=false;glDisable(GL_DEPTH_TEST);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);LOGI("GLES2 adaptive full-screen camera viewport ready");
 }
 extern "C" JNIEXPORT void JNICALL
 Java_com_dongyimanhuang_engine_MainActivity_nativeSurfaceChanged(JNIEnv*,jclass,jint w,jint h){screenW=std::max(1,int(w));screenH=std::max(1,int(h));glViewport(0,0,screenW,screenH);}

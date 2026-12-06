@@ -13,7 +13,6 @@ import android.os.Bundle
 import android.os.Environment
 import android.provider.Settings
 import android.net.Uri
-import android.util.AttributeSet
 import android.util.Log
 import android.view.Gravity
 import android.view.MotionEvent
@@ -26,6 +25,7 @@ import kotlin.math.sqrt
 
 class MainActivity : Activity() {
     private lateinit var surface: EngineSurface
+    private var cameraZoom = 1.0f
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -41,7 +41,7 @@ class MainActivity : Activity() {
         }
 
         val status = TextView(this).apply {
-            text = "东夷蛮荒 · 角色移动测试"
+            text = "东夷蛮荒 · 自适应场景测试"
             setTextColor(Color.WHITE)
             textSize = 10f
             setPadding(dp(8), dp(5), dp(8), dp(5))
@@ -52,28 +52,47 @@ class MainActivity : Activity() {
         val joystick = VirtualJoystick(this) { x, y ->
             surface.queueEvent { nativeSetMoveVector(x, y) }
         }
-        val controlSize = dp(132)
         stage.addView(
             joystick,
-            FrameLayout.LayoutParams(controlSize, controlSize, Gravity.BOTTOM or Gravity.START).apply {
+            FrameLayout.LayoutParams(dp(132), dp(132), Gravity.BOTTOM or Gravity.START).apply {
                 leftMargin = dp(14)
                 bottomMargin = dp(14)
             }
         )
 
-        val tvFrame = TvFrameLayout(this).apply {
-            setPadding(dp(11), dp(11), dp(11), dp(11))
+        val zoomPanel = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
             background = GradientDrawable().apply {
-                setColor(Color.rgb(23, 25, 23))
-                setStroke(dp(5), Color.rgb(91, 82, 65))
-                cornerRadius = dp(18).toFloat()
+                setColor(0x99090d0b.toInt())
+                cornerRadius = dp(10).toFloat()
+                setStroke(dp(1), 0x887e806f.toInt())
             }
-            addView(stage, FrameLayout.LayoutParams(-1, -1))
+            setPadding(dp(4), dp(4), dp(4), dp(4))
         }
+        fun zoomButton(label: String, delta: Float): TextView =
+            TextView(this).apply {
+                text = label
+                textSize = 22f
+                gravity = Gravity.CENTER
+                setTextColor(Color.WHITE)
+                setPadding(dp(10), dp(2), dp(10), dp(2))
+                setOnClickListener {
+                    cameraZoom = (cameraZoom + delta).coerceIn(0.60f, 2.00f)
+                    surface.queueEvent { nativeSetCameraZoom(cameraZoom) }
+                }
+            }
+        zoomPanel.addView(zoomButton("+", 0.10f))
+        zoomPanel.addView(zoomButton("−", -0.10f))
+        stage.addView(
+            zoomPanel,
+            FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
+                topMargin = dp(12)
+                rightMargin = dp(12)
+            }
+        )
 
-        val root = FrameLayout(this)
-        root.addView(tvFrame, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
-        setContentView(root)
+        setContentView(stage)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !Environment.isExternalStorageManager()) {
             try {
@@ -95,8 +114,9 @@ class MainActivity : Activity() {
         super.onResume()
         if (::surface.isInitialized) {
             surface.onResume()
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && Environment.isExternalStorageManager()) {
-                surface.queueEvent {
+            surface.queueEvent {
+                nativeSetCameraZoom(cameraZoom)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && Environment.isExternalStorageManager()) {
                     nativeSetResourceRoot(Environment.getExternalStorageDirectory().absolutePath + "/mir2")
                 }
             }
@@ -146,43 +166,14 @@ class MainActivity : Activity() {
         init { System.loadLibrary("mir2engine") }
         @JvmStatic private external fun nativeSetResourceRoot(path: String)
         @JvmStatic private external fun nativeSetMoveVector(x: Float, y: Float)
+        @JvmStatic private external fun nativeSetCameraZoom(zoom: Float)
         @JvmStatic private external fun nativeSurfaceCreated()
         @JvmStatic private external fun nativeSurfaceChanged(width: Int, height: Int)
         @JvmStatic private external fun nativeRenderFrame()
     }
 }
 
-/** Fixed 4:3 game viewport surrounded by a visible, TV-like bezel. */
-private class TvFrameLayout(context: Context) : FrameLayout(context) {
-    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val maxW = MeasureSpec.getSize(widthMeasureSpec)
-        val maxH = MeasureSpec.getSize(heightMeasureSpec)
-        val desiredW = min(maxW, maxH * 4 / 3)
-        val desiredH = desiredW * 3 / 4
-        setMeasuredDimension(desiredW, desiredH)
-        val childW = (desiredW - paddingLeft - paddingRight).coerceAtLeast(0)
-        val childH = (desiredH - paddingTop - paddingBottom).coerceAtLeast(0)
-        for (i in 0 until childCount) {
-            getChildAt(i).measure(
-                MeasureSpec.makeMeasureSpec(childW, MeasureSpec.EXACTLY),
-                MeasureSpec.makeMeasureSpec(childH, MeasureSpec.EXACTLY)
-            )
-        }
-    }
-
-    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
-        for (i in 0 until childCount) {
-            getChildAt(i).layout(
-                paddingLeft,
-                paddingTop,
-                right - left - paddingRight,
-                bottom - top - paddingBottom
-            )
-        }
-    }
-}
-
-/** Eight-way analog touch control; input is translated to the original 0..7 direction order. */
+/** Eight-way analog touch control mapped to the reference client's DR_UP..DR_UPLEFT order. */
 private class VirtualJoystick(
     context: Context,
     private val onDirection: (Float, Float) -> Unit
@@ -219,18 +210,15 @@ private class VirtualJoystick(
     override fun onTouchEvent(event: MotionEvent): Boolean {
         val cx = width / 2f
         val cy = height / 2f
-        val radius = min(width, height) * 0.43f
-        val maxTravel = radius * 0.55f
+        val maxTravel = min(width, height) * 0.43f * 0.55f
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
                 var nx = ((event.x - cx) / maxTravel).coerceIn(-1f, 1f)
                 var ny = ((event.y - cy) / maxTravel).coerceIn(-1f, 1f)
-                val length = sqrt(nx * nx + ny * ny)
-                if (length < 0.20f) {
+                if (sqrt(nx * nx + ny * ny) < 0.20f) {
                     nx = 0f
                     ny = 0f
                 } else {
-                    // Quantize to the eight compass directions, matching DR_UP=0 ... DR_UPLEFT=7.
                     nx = if (abs(nx) < 0.35f) 0f else if (nx > 0f) 1f else -1f
                     ny = if (abs(ny) < 0.35f) 0f else if (ny > 0f) 1f else -1f
                     if (nx == 0f && ny == 0f) {
