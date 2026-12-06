@@ -340,33 +340,35 @@ class MainActivity : Activity() {
             return
         }
 
-        val backgroundIndex = when (scene) {
-            "region" -> 160
-            "login" -> 60
-            "character" -> 65
-            "createCharacter" -> 73
-            "notice" -> 22
-            else -> -1
+        // All official pre-game stages share the stone-gate scene background.
+        // UI panels are layered above it; scene-specific panel art is not a background.
+        val gateBackground = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            setBackgroundColor(Color.BLACK)
+            contentDescription = "传奇原版石门场景背景"
         }
-        val backgroundLibrary = when (scene) {
-            "notice" -> "ChrSel"
-            else -> "Prguse"
-        }
-        if (backgroundIndex >= 0) {
-            val artwork = ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
-            flowLayer.addView(artwork, FrameLayout.LayoutParams(-1, -1))
-            loadWilInto(artwork, backgroundLibrary, backgroundIndex, generation)
-        }
+        flowLayer.addView(gateBackground, FrameLayout.LayoutParams(-1, -1))
+        loadWilInto(gateBackground, "Prguse", 83, generation)
+
+        val overlay = FrameLayout(this)
+        flowLayer.addView(overlay, FrameLayout.LayoutParams(-1, -1))
 
         val controls = android.widget.LinearLayout(this).apply {
             orientation = android.widget.LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(dp(24), dp(16), dp(24), dp(16))
-            background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
+            setPadding(dp(18), dp(12), dp(18), dp(12))
+            background = GradientDrawable().apply {
+                setColor(0x990d0b08.toInt())
+                cornerRadius = dp(8).toFloat()
+                setStroke(dp(1), 0x887e6a48.toInt())
+            }
         }
-        val overlay = FrameLayout(this)
-        flowLayer.addView(overlay, FrameLayout.LayoutParams(-1, -1))
-        val centered = FrameLayout.LayoutParams(-1, -2, Gravity.CENTER)
+        val screenWidth = resources.displayMetrics.widthPixels
+        val panelWidth = (screenWidth * 0.68f).toInt().coerceAtLeast(dp(280))
+            .coerceAtMost(screenWidth - dp(32))
+        val centered = FrameLayout.LayoutParams(panelWidth, -2, Gravity.CENTER)
+        centered.leftMargin = dp(16)
+        centered.rightMargin = dp(16)
         overlay.addView(controls, centered)
 
         fun addText(value: String, size: Float = 14f, color: Int = 0xffe6d2a6.toInt()) {
@@ -377,103 +379,114 @@ class MainActivity : Activity() {
                 setTextColor(color)
                 typeface = Typeface.DEFAULT_BOLD
                 setShadowLayer(3f, 1f, 1f, Color.BLACK)
-                setPadding(dp(5), dp(6), dp(5), dp(8))
+                setPadding(dp(5), dp(5), dp(5), dp(6))
             }, android.widget.LinearLayout.LayoutParams(-1, -2))
         }
-        fun addButton(label: String, index: Int = -1, action: () -> Unit) {
+        fun addButton(label: String, action: () -> Unit) {
             val button = stoneButton(label, action)
-            if (index >= 0) applyWilButtonArtwork(button, index, generation)
-            controls.addView(button, android.widget.LinearLayout.LayoutParams(-1, dp(48)).apply {
+            controls.addView(button, android.widget.LinearLayout.LayoutParams(-1, dp(44)).apply {
                 topMargin = dp(5)
             })
+        }
+        fun addBackButton(label: String, target: String) {
+            addButton(label) { showFlowScene(target) }
         }
 
         when (scene) {
             "region" -> {
-                addText("服务器选择", 19f)
-                addText("请配置官方服务器地址与端口；当前不显示虚构区服。")
+                addText("服务器选择", 20f)
+                addText("请选择服务器并继续登录")
                 addButton("进入账号登录") { showFlowScene("login") }
-                addButton("退出") { finish() }
+                addButton("注册账号") { showFlowScene("register") }
+                addButton("退出游戏") { finish() }
             }
-            "login" -> {
-                addText("用户登录", 19f)
+            "login", "register" -> {
+                addText(if (scene == "login") "用户登录" else "用户注册", 20f)
                 val account = EditText(this).apply {
-                    hint = "账号"; setSingleLine(true); textSize = 15f
-                    setTextColor(0xffffedcf.toInt()); setHintTextColor(0xffb9aa8c.toInt())
+                    hint = "账号"
+                    setSingleLine(true)
+                    textSize = 15f
+                    setTextColor(0xffffedcf.toInt())
+                    setHintTextColor(0xffb9aa8c.toInt())
+                    setPadding(dp(12), 0, dp(12), 0)
                     setBackgroundColor(0x66302a20)
                 }
                 val password = EditText(this).apply {
-                    hint = "密码"; setSingleLine(true); textSize = 15f
-                    setTextColor(0xffffedcf.toInt()); setHintTextColor(0xffb9aa8c.toInt())
+                    hint = "密码"
+                    setSingleLine(true)
+                    textSize = 15f
+                    setTextColor(0xffffedcf.toInt())
+                    setHintTextColor(0xffb9aa8c.toInt())
+                    setPadding(dp(12), 0, dp(12), 0)
                     inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
                     setBackgroundColor(0x66302a20)
                 }
-                controls.addView(account, android.widget.LinearLayout.LayoutParams(-1, dp(46)))
-                controls.addView(password, android.widget.LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(6) })
-                addButton("登录", 62) {
+                controls.addView(account, android.widget.LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(5) })
+                controls.addView(password, android.widget.LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(5) })
+                addButton(if (scene == "login") "登录" else "注册") {
                     if (account.text.isNullOrBlank() || password.text.isNullOrBlank()) {
-                        addText("请输入账号和密码。", 13f, 0xffffb18c.toInt())
+                        addText("请输入账号和密码。", 12f, 0xffffb18c.toInt())
                     } else {
-                        addText("尚未配置官方服务器通信协议，未执行登录。", 13f, 0xffffb18c.toInt())
-                        Log.w(TAG, "Login blocked: official server transport/protocol is not configured")
+                        addText("官方服务器通信协议尚未接入，未提交请求。", 12f, 0xffffb18c.toInt())
+                        Log.w(TAG, "Account action blocked: official server transport/protocol is not configured")
                     }
                 }
-                addButton("播放原版石门动画预览") { showFlowScene("gate") }
-                addButton("角色选择素材预览") { showFlowScene("character") }
-                addButton("返回选区", 52) { showFlowScene("region") }
+                if (scene == "login") addBackButton("注册账号", "register")
+                else addBackButton("返回登录", "login")
+                addBackButton("返回选区", "region")
             }
             "character" -> {
-                addText("角色选择", 19f)
-                val preview = ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
-                controls.addView(preview, android.widget.LinearLayout.LayoutParams(-1, dp(210)))
+                addText("角色选择", 20f)
+                val preview = ImageView(this).apply {
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    adjustViewBounds = true
+                }
+                controls.addView(preview, android.widget.LinearLayout.LayoutParams(-1, dp(190)))
                 loadWilInto(preview, "ChrSel", 60, generation)
-                addText("角色预览素材：ChrSel[60]")
-                addButton("创建人物", 69) { showFlowScene("createCharacter") }
-                addButton("返回登录") { showFlowScene("login") }
+                addButton("创建角色") { showFlowScene("createCharacter") }
+                addButton("进入游戏") {
+                    showFlowScene("gate")
+                }
+                addBackButton("返回登录", "login")
             }
             "createCharacter" -> {
-                addText("创建角色", 19f)
-                val preview = ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
-                controls.addView(preview, android.widget.LinearLayout.LayoutParams(-1, dp(180)))
+                addText("创建角色", 20f)
+                val preview = ImageView(this).apply {
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    adjustViewBounds = true
+                }
+                controls.addView(preview, android.widget.LinearLayout.LayoutParams(-1, dp(150)))
                 var selectedJob = 0
                 var selectedSex = 0
                 fun refreshPreview() {
-                    // Official IntroScn uses ChrSel base 60 + job*40 + sex*120.
                     loadWilInto(preview, "ChrSel", 60 + selectedJob * 40 + selectedSex * 120, generation)
                 }
                 refreshPreview()
-                fun artworkChoiceRow(items: List<Pair<Int, String>>, onChoose: (Int) -> Unit) {
-                    val row = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.HORIZONTAL }
-                    controls.addView(row, android.widget.LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(4) })
-                    items.forEachIndexed { position, item ->
-                        val b = stoneButton(item.second, { onChoose(position) })
-                        applyWilButtonArtwork(b, item.first, generation)
-                        row.addView(b, android.widget.LinearLayout.LayoutParams(0, -1, 1f).apply {
-                            marginEnd = dp(3)
+                fun choiceRow(labels: List<String>, onChoose: (Int) -> Unit) {
+                    val row = android.widget.LinearLayout(this).apply {
+                        orientation = android.widget.LinearLayout.HORIZONTAL
+                    }
+                    controls.addView(row, android.widget.LinearLayout.LayoutParams(-1, dp(40)).apply { topMargin = dp(4) })
+                    labels.forEachIndexed { index, label ->
+                        val button = stoneButton(label, { onChoose(index) })
+                        row.addView(button, android.widget.LinearLayout.LayoutParams(0, -1, 1f).apply {
+                            marginEnd = dp(4)
                         })
                     }
                 }
                 addText("职业")
-                artworkChoiceRow(listOf(74 to "战士", 75 to "法师", 76 to "道士")) { selectedJob = it; refreshPreview() }
+                choiceRow(listOf("战士", "法师", "道士")) { selectedJob = it; refreshPreview() }
                 addText("性别")
-                artworkChoiceRow(listOf(77 to "男", 78 to "女")) { selectedSex = it; refreshPreview() }
-                val hairRow = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.HORIZONTAL }
-                controls.addView(hairRow, android.widget.LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(4) })
-                for ((idx, label) in listOf(79 to "上一个发型", 80 to "下一个发型")) {
-                    val b = stoneButton(label, {
-                        addText("发型按钮素材已接入；发型帧映射待按十周年角色数据核对。", 11f)
-                    })
-                    applyWilButtonArtwork(b, idx, generation)
-                    hairRow.addView(b, android.widget.LinearLayout.LayoutParams(0, -1, 1f))
+                choiceRow(listOf("男", "女")) { selectedSex = it; refreshPreview() }
+                addButton("确定") {
+                    addText("官方角色创建协议尚未接入，未提交角色数据。", 12f, 0xffffb18c.toInt())
                 }
-                addButton("确定", 62) {
-                    addText("角色创建需等待官方协议接入，未提交角色数据。", 12f, 0xffffb18c.toInt())
-                }
-                addButton("返回角色选择") { showFlowScene("character") }
+                addBackButton("返回角色选择", "character")
             }
             "notice" -> {
-                addText("公告", 19f)
-                addButton("返回登录") { showFlowScene("login") }
+                addText("公告", 20f)
+                addText("公告内容将在接入官方公告数据后显示。")
+                addBackButton("返回登录", "login")
             }
         }
     }
