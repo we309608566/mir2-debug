@@ -218,8 +218,10 @@ class MainActivity : Activity() {
         val key = "prguse:$imageIndex"
         fun apply(bitmap: Bitmap) {
             if (generation == flowGeneration && button.isAttachedToWindow) {
+                // Original WIL button art contains lettering; do not overlay Android text.
+                button.contentDescription = button.text
+                button.text = ""
                 button.background = BitmapDrawable(resources, bitmap).apply { gravity = Gravity.FILL }
-                button.setTextColor(0xffffedc6.toInt())
             }
         }
         synchronized(wilBitmapCache) {
@@ -285,11 +287,8 @@ class MainActivity : Activity() {
         val panel = android.widget.LinearLayout(this).apply {
             orientation = android.widget.LinearLayout.VERTICAL
             setPadding(dp(18), dp(18), dp(18), dp(18))
-            background = GradientDrawable().apply {
-                setColor(0xe82d2a22.toInt())
-                cornerRadius = dp(8).toFloat()
-                setStroke(dp(2), 0xff88734d.toInt())
-            }
+            // The original scene artwork is the panel; avoid an opaque duplicate card.
+            setBackgroundColor(Color.TRANSPARENT)
         }
         fun addText(value: String, size: Float = 14f, color: Int = 0xffc3b99f.toInt(), bold: Boolean = false) {
             panel.addView(TextView(this).apply {
@@ -305,9 +304,8 @@ class MainActivity : Activity() {
             val b = stoneButton(value, action)
             if (scene == "login") {
                 val imageIndex = when (value) {
-                    "登录并开启石门" -> 62
-                    "注册新账号" -> 61
-                    "返回" -> 52
+                    "登录" -> 62
+                    "返回选区" -> 52
                     else -> -1
                 }
                 if (imageIndex >= 0) applyWilButtonArtwork(b, imageIndex, generation)
@@ -322,46 +320,28 @@ class MainActivity : Activity() {
                 setTextColor(0xffffedcf.toInt())
                 setHintTextColor(0xff8d846f.toInt())
                 setPadding(dp(10), dp(7), dp(10), dp(7))
-                setBackgroundColor(0xff171812.toInt())
+                background = null
                 if (password) inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
                 setText(initial)
             }
             panel.addView(e, android.widget.LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(7) })
             return e
         }
-        column.addView(TextView(this).apply {
-            text = "東夷蛮荒"
-            textSize = 27f
-            typeface = Typeface.create("serif", Typeface.BOLD)
-            gravity = Gravity.CENTER
-            setTextColor(0xffd9c18e.toInt())
-            setShadowLayer(dp(5).toFloat(), 1f, 2f, 0xff000000.toInt())
-            setPadding(0, dp(10), 0, dp(8))
-        })
-        column.addView(TextView(this).apply {
-            text = "LEGEND OF MIR · ANDROID CLIENT"
-            textSize = 10f
-            gravity = Gravity.CENTER
-            setTextColor(0xffa99a78.toInt())
-        })
-        column.addView(View(this), android.widget.LinearLayout.LayoutParams(1, dp(18)))
-        if (scene == "login") applyWilLoginPanelArtwork(panel, generation)
+        // Keep controls over the original scene art without a second logo/header.
         column.addView(panel, android.widget.LinearLayout.LayoutParams(-1, -2))
         scroll.addView(column)
         flowLayer.addView(scroll, FrameLayout.LayoutParams(-1, -1))
 
         when (scene) {
             "region" -> {
-                addText("服务器选择", 19f, 0xffe6d2a6.toInt(), true)
-                addText("服务器列表与连接协议尚未接入；此处不再提供虚构区服。")
-                addButton("进入账号登录") { showFlowScene("login") }
+                addText("服务器列表尚未配置", 16f, 0xffe6d2a6.toInt(), true)
+                addText("请先配置官方区服地址与端口。当前不显示虚构区服。")
                 addButton("退出") { finish() }
             }
             "login" -> {
                 addText("用户登录", 19f, 0xffe6d2a6.toInt(), true)
-                addText("账号登录 · 等待正式服务器协议接入")
-                val account = field("账号", initial = localAccount)
-                val password = field("密码", true, localPassword)
+                val account = field("账号")
+                val password = field("密码", true)
                 addButton("登录") {
                     val a = account.text.toString().trim()
                     val p = password.text.toString()
