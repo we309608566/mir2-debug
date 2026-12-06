@@ -332,13 +332,13 @@ class MainActivity : Activity() {
     }
 
 
-    // Three independent browse positions, each with its own filename selector and preview.
+    // Resource binding station: select a complete WIL file, validate its paired WIX,
+    // browse the complete indexed image range, then explicitly lock each role.
+    // Browse all paired WIL/WIX libraries from the local client resource folder.
+    // File discovery and index decoding run on the worker executor, not the UI thread.
     private fun showResourceLocator(generation: Int) {
         val prefs = getSharedPreferences("mir2_resource_bindings", Context.MODE_PRIVATE)
         val root = File(Environment.getExternalStorageDirectory(), "mir2")
-        data class WilEntry(val wil: File, val wix: File) {
-            val displayName: String get() = wil.relativeTo(root).invariantSeparatorsPath
-        }
         val scroll = ScrollView(this)
         val content = android.widget.LinearLayout(this).apply {
             orientation = android.widget.LinearLayout.VERTICAL
@@ -347,35 +347,40 @@ class MainActivity : Activity() {
         }
         scroll.addView(content)
         flowLayer.addView(scroll, FrameLayout.LayoutParams(-1, -1))
+
         fun label(value: String, size: Float = 12f, color: Int = 0xffc6c0ae.toInt()) =
             TextView(this).apply { text = value; textSize = size; setTextColor(color) }
 
-        content.addView(label("传奇客户端素材选择", 19f, 0xffffe3ad.toInt()))
-        content.addView(label("三个独立浏览位置：每个位置都有自己的文件名列表、素材预览和索引浏览，互不影响。", 12f))
-        val scanStatus = label("正在扫描 /storage/emulated/0/mir2 ……")
+        content.addView(label("传奇客户端素材浏览器", 19f, 0xffffe3ad.toInt()))
+        content.addView(label("从本地 mir2 客户端目录选择文件名；三个位置分别预览、逐张浏览，确认后再锁定。", 12f))
+        val scanStatus = label("正在扫描客户端目录：\${root.absolutePath}")
         content.addView(scanStatus)
-        val positions = listOf("gate" to "① 石门背景素材", "slab" to "② 选区石板背景素材", "button" to "③ 选区石头按钮素材")
-        val spinners = mutableListOf<android.widget.Spinner>()
-        val positionEntries = mutableListOf<MutableList<WilEntry>>()
 
-        positions.forEach { (role, title) ->
+        val entries = mutableListOf<Pair<File, File>>()
+        val spinners = mutableListOf<android.widget.Spinner>()
+
+        fun addBrowserPanel(role: String, title: String) {
             val panel = android.widget.LinearLayout(this).apply {
                 orientation = android.widget.LinearLayout.VERTICAL
                 setPadding(dp(9), dp(8), dp(9), dp(9))
                 background = GradientDrawable().apply {
-                    setColor(0xff20221e.toInt()); cornerRadius = dp(7).toFloat()
+                    setColor(0xff20221e.toInt())
+                    cornerRadius = dp(7).toFloat()
                     setStroke(dp(1), 0xff77705c.toInt())
                 }
             }
             content.addView(panel, android.widget.LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
             panel.addView(label(title, 16f, 0xffffe3ad.toInt()))
+
             val spinner = android.widget.Spinner(this)
             val adapter = android.widget.ArrayAdapter(this, android.R.layout.simple_spinner_item, mutableListOf<String>())
             adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
             spinner.adapter = adapter
+            spinner.isEnabled = false
             spinners.add(spinner)
-            panel.addView(spinner, android.widget.LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(4) })
-            val selectedLabel = label("请选择素材文件名")
+            panel.addView(spinner, android.widget.LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(4) })
+
+            val selectedLabel = label("尚未选择文件")
             panel.addView(selectedLabel)
             val countLabel = label("完整索引数量：未读取")
             panel.addView(countLabel)
@@ -383,44 +388,59 @@ class MainActivity : Activity() {
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 setBackgroundColor(Color.BLACK)
             }
-            panel.addView(preview, android.widget.LinearLayout.LayoutParams(-1, dp(145)).apply { topMargin = dp(5) })
-            val status = label("等待选择文件")
+            panel.addView(preview, android.widget.LinearLayout.LayoutParams(-1, dp(150)).apply { topMargin = dp(5) })
+            val status = label("请选择上方文件名")
             panel.addView(status)
             val indexField = EditText(this).apply {
-                setSingleLine(true); textSize = 13f; setTextColor(Color.WHITE)
-                setHintTextColor(0xffa9a9a0.toInt()); setPadding(dp(8), 0, dp(8), 0)
-                setBackgroundColor(0xff292b27.toInt()); inputType = InputType.TYPE_CLASS_NUMBER
-                hint = "素材索引编号"; setText("0")
+                setSingleLine(true)
+                textSize = 13f
+                setTextColor(Color.WHITE)
+                setHintTextColor(0xffa9a9a0.toInt())
+                setPadding(dp(8), 0, dp(8), 0)
+                setBackgroundColor(0xff292b27.toInt())
+                inputType = InputType.TYPE_CLASS_NUMBER
+                hint = "素材索引编号"
+                setText("0")
             }
             panel.addView(indexField, android.widget.LinearLayout.LayoutParams(-1, dp(38)).apply { topMargin = dp(4) })
-            val entries = mutableListOf<WilEntry>()
-            positionEntries.add(entries)
-            var selectedEntry: WilEntry? = null
+
+            var selectedPair: Pair<File, File>? = null
             var imageCount = 0
             var previewToken = 0
 
             fun previewIndex(requested: Int) {
-                val entry = selectedEntry
-                if (entry == null) { status.text = "请先从本位置的列表选择文件"; return }
-                if (imageCount <= 0) { status.text = "索引数量尚未读取或无效"; return }
+                val pair = selectedPair
+                if (pair == null) {
+                    status.text = "请先选择本位置的素材文件"
+                    return
+                }
+                if (imageCount <= 0) {
+                    status.text = "索引数量尚未读取或无效"
+                    return
+                }
                 val index = requested.coerceIn(0, imageCount - 1)
                 indexField.setText(index.toString())
-                status.text = "正在解码 ${entry.wil.name}[$index]……"
+                status.text = "正在读取 \${pair.first.name} [$index]……"
                 val token = ++previewToken
                 wilDecodeExecutor.execute {
-                    val packed = nativeDecodeWilImage(root.absolutePath, entry.wil.nameWithoutExtension, index)
-                    val bitmap = if (packed != null && packed.size >= 3 && packed[0] > 0 && packed[1] > 0 &&
-                        packed.size == 2 + packed[0] * packed[1]) {
-                        Bitmap.createBitmap(packed, 2, packed[0], packed[0], packed[1], Bitmap.Config.ARGB_8888)
-                    } else null
+                    val bitmap = try {
+                        val packed = nativeDecodeWilImage(root.absolutePath, pair.first.nameWithoutExtension, index)
+                        if (packed != null && packed.size >= 3 && packed[0] > 0 && packed[1] > 0 &&
+                            packed.size == 2 + packed[0] * packed[1]) {
+                            Bitmap.createBitmap(packed, 2, packed[0], packed[0], packed[1], Bitmap.Config.ARGB_8888)
+                        } else null
+                    } catch (e: Exception) {
+                        Log.e(TAG, "WIL preview failed: \${pair.first.name}[$index]", e)
+                        null
+                    }
                     runOnUiThread {
                         if (generation != flowGeneration || token != previewToken || !preview.isAttachedToWindow) return@runOnUiThread
                         if (bitmap != null) {
                             preview.setImageBitmap(bitmap)
-                            status.text = "${entry.wil.name}[$index] · ${bitmap.width}×${bitmap.height}"
+                            status.text = "\${pair.first.name}[$index] · \${bitmap.width}×\${bitmap.height}"
                         } else {
                             preview.setImageDrawable(null)
-                            status.text = "读取失败：检查 WIL/WIX 配对、文件完整性和解析器兼容性"
+                            status.text = "预览失败：检查文件配对、文件完整性或解析器兼容性"
                         }
                     }
                 }
@@ -435,73 +455,99 @@ class MainActivity : Activity() {
                 android.widget.LinearLayout.LayoutParams(0, dp(38), 1f).apply { marginStart = dp(4) })
             panel.addView(nav, android.widget.LinearLayout.LayoutParams(-1, dp(38)).apply { topMargin = dp(4) })
 
-            panel.addView(stoneButton("确认此文件用于本位置", {
-                val entry = selectedEntry
-                if (entry == null || imageCount <= 0) status.text = "请先选择文件并成功读取索引"
-                else {
-                    prefs.edit().putString("$role.library", entry.wil.nameWithoutExtension)
-                        .putString("$role.path", entry.wil.absolutePath)
-                        .putBoolean("$role.locked", true).apply()
-                    status.text = "已确认：${entry.wil.name} → $title"
-                    Log.i(TAG, "WIL library bound: role=$role path=${entry.wil.absolutePath} count=$imageCount")
+            panel.addView(stoneButton("锁定此文件为本位置素材", {
+                val pair = selectedPair
+                if (pair == null || imageCount <= 0) {
+                    status.text = "请先选择文件并成功读取索引"
+                } else {
+                    prefs.edit()
+                        .putString("$role.library", pair.first.nameWithoutExtension)
+                        .putString("$role.path", pair.first.absolutePath)
+                        .putBoolean("$role.locked", true)
+                        .apply()
+                    status.text = "已锁定：\${pair.first.name} → $title"
+                    Log.i(TAG, "WIL library locked: role=$role path=\${pair.first.absolutePath} count=$imageCount")
                 }
             }), android.widget.LinearLayout.LayoutParams(-1, dp(38)).apply { topMargin = dp(5) })
 
             spinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
                 override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {
-                    selectedEntry = null; imageCount = 0; previewToken++
+                    selectedPair = null
+                    imageCount = 0
+                    previewToken++
                     preview.setImageDrawable(null)
-                    selectedLabel.text = "请选择素材文件名"
+                    selectedLabel.text = "尚未选择文件"
                     countLabel.text = "完整索引数量：未读取"
-                    status.text = "等待选择文件"
+                    status.text = "请选择上方文件名"
                 }
+
                 override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
-                    val entry = entries.getOrNull(position) ?: return
-                    selectedEntry = entry; imageCount = 0; previewToken++
+                    val pair = entries.getOrNull(position) ?: return
+                    selectedPair = pair
+                    imageCount = 0
+                    previewToken++
                     preview.setImageDrawable(null)
-                    selectedLabel.text = "当前文件：${entry.displayName}\\n配对文件：${entry.wix.name}"
+                    selectedLabel.text = "当前文件：\${pair.first.name}    配对索引：\${pair.second.name}"
                     countLabel.text = "正在读取完整索引数量……"
-                    status.text = "正在检查 ${entry.wil.name}"
+                    status.text = "正在检查 \${pair.first.name}"
                     indexField.setText("0")
+                    val requestedLibrary = pair.first.nameWithoutExtension
                     wilDecodeExecutor.execute {
-                        val count = nativeGetWilImageCount(root.absolutePath, entry.wil.nameWithoutExtension)
+                        val count = try {
+                            nativeGetWilImageCount(root.absolutePath, requestedLibrary)
+                        } catch (e: Exception) {
+                            Log.e(TAG, "WIL index count failed: $requestedLibrary", e)
+                            0
+                        }
                         runOnUiThread {
-                            if (generation != flowGeneration || selectedEntry != entry) return@runOnUiThread
+                            if (generation != flowGeneration || selectedPair != pair) return@runOnUiThread
                             imageCount = count
-                            countLabel.text = "完整索引数量：$count（编号 0 至 ${(count - 1).coerceAtLeast(0)}）"
-                            if (count > 0) previewIndex(0) else status.text = "索引读取失败：文件可能损坏或解析器不兼容"
+                            countLabel.text = "完整索引数量：$count（编号 0 至 \${(count - 1).coerceAtLeast(0)}）"
+                            if (count > 0) previewIndex(0)
+                            else status.text = "索引读取失败：文件可能损坏或解析器不兼容"
                         }
                     }
                 }
             }
         }
 
+        addBrowserPanel("gate", "① 石门背景素材")
+        addBrowserPanel("slab", "② 选区石板背景素材")
+        addBrowserPanel("button", "③ 选区石头按钮素材")
+
         wilDecodeExecutor.execute {
             val found = if (root.isDirectory) {
-                root.walkTopDown().filter { it.isFile && it.extension.equals("wil", true) }
+                root.walkTopDown()
+                    .filter { it.isFile && it.extension.equals("wil", true) }
                     .mapNotNull { wil ->
                         val wix = wil.parentFile?.listFiles()?.firstOrNull {
                             it.isFile && it.name.equals(wil.nameWithoutExtension + ".wix", true)
                         }
-                        if (wix != null) WilEntry(wil, wix) else null
-                    }.sortedBy { it.displayName.lowercase() }.toList()
+                        if (wix != null) wil to wix else null
+                    }
+                    .sortedBy { it.first.relativeTo(root).invariantSeparatorsPath.lowercase() }
+                    .toList()
             } else emptyList()
+
             runOnUiThread {
                 if (generation != flowGeneration) return@runOnUiThread
-                scanStatus.text = if (root.isDirectory) "扫描完成：${found.size} 个完整 WIL/WIX 文件，已载入三个独立列表框。"
-                    else "资源目录不存在：${root.absolutePath}"
-                if (found.isEmpty()) {
-                    spinners.forEach { it.isEnabled = false }
-                    content.addView(label("没有找到配对完整的 WIL/WIX 文件，请检查手机资源目录。", 12f, 0xffffb7a8.toInt()))
+                entries.clear()
+                entries.addAll(found)
+                scanStatus.text = if (root.isDirectory) {
+                    "扫描完成：找到 \${found.size} 个 WIL/WIX 配对文件；三个位置各自选择。"
                 } else {
-                    spinners.forEachIndexed { index, spinner ->
-                        positionEntries[index].clear()
-                        positionEntries[index].addAll(found)
+                    "客户端资源目录不存在：\${root.absolutePath}"
+                }
+                if (found.isEmpty()) {
+                    content.addView(label("未找到可浏览的 WIL/WIX 文件，请检查客户端目录和文件权限。", 12f, 0xffffb7a8.toInt()))
+                } else {
+                    spinners.forEach { spinner ->
                         @Suppress("UNCHECKED_CAST")
-                        val adapter = spinner.adapter as android.widget.ArrayAdapter<String>
-                        adapter.clear()
-                        adapter.addAll(found.map { it.displayName })
-                        adapter.notifyDataSetChanged()
+                        val itemAdapter = spinner.adapter as android.widget.ArrayAdapter<String>
+                        itemAdapter.clear()
+                        itemAdapter.addAll(found.map { it.first.name })
+                        itemAdapter.notifyDataSetChanged()
+                        spinner.isEnabled = true
                         spinner.setSelection(0)
                     }
                 }
