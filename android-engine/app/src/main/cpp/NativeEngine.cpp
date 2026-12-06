@@ -139,13 +139,28 @@ bool validAnniversaryLayout(std::ifstream&wil,std::ifstream&wix,uint64_t ws,uint
  if(std::memcmp(ixHeader,"#INDX",5)!=0)return false;
  uint32_t indexCount=U32(ixHeader+44);
  if(indexCount!=count||uint64_t(48)+uint64_t(indexCount)*4u>xs)return false;
+ std::vector<uint32_t> offsets(count);
  for(uint32_t i=0;i<count;i++){
   unsigned char ob[4]{};if(!readAt(wix,48u+uint64_t(i)*4u,ob,4))return false;
-  uint32_t off=U32(ob);if(off<1080u)continue;
-  unsigned char info[12]{};if(uint64_t(off)+recordSize>ws||!readAt(wil,off,info,recordSize))return false;
+  offsets[i]=U32(ob);
+ }
+ for(uint32_t i=0;i<count;i++){
+  const uint32_t off=offsets[i];if(off==0)continue;
+  if(off<1080u)continue;
+  if(uint64_t(off)+recordSize>ws)return false;
+  unsigned char info[12]{};if(!readAt(wil,off,info,recordSize))return false;
   int w=I16(info),h=I16(info+2);if(w<=0||h<=0||w>8192||h>8192)return false;
-  uint64_t stride=(uint64_t(w)*bytesPerPixel*8u+31u)/32u*4u;
-  if(uint64_t(off)+recordSize+stride*uint64_t(h)>ws)return false;
+  uint64_t next=ws;
+  for(uint32_t j=0;j<count;j++)if(offsets[j]>off&&uint64_t(offsets[j])<next)next=offsets[j];
+  if(next<uint64_t(off)+recordSize)return false;
+  const uint64_t available=next-uint64_t(off)-recordSize;
+  const uint64_t tightStride=uint64_t(w)*bytesPerPixel;
+  const uint64_t alignedStride=(tightStride+3u)&~uint64_t(3u);
+  const uint64_t tightBytes=tightStride*uint64_t(h);
+  const uint64_t alignedBytes=alignedStride*uint64_t(h);
+  // Most frames use DWORD-aligned rows. A final or compact frame may legally
+  // end at the next WIX offset with only tightly packed pixel bytes.
+  if(available<tightBytes&&available<alignedBytes)return false;
  }
  return true;
 }
@@ -295,9 +310,22 @@ bool decodeMapFrame(const MapLibrary&lib,uint32_t index,Frame&out){
  unsigned char info[12]{};if(!readAt(wil,off,info,lib.recordSize))return false;
  int w=I16(info),h=I16(info+2),px=I16(info+4),py=I16(info+6);
  if(w<=0||h<=0||w>2048||h>2048)return false;
- uint32_t stride=uint32_t((uint64_t(w)*lib.bytesPerPixel*8u+31u)/32u*4u);
+ uint64_t next=lib.wilSize;
+ for(size_t i=size_t(index)+1u;i<lib.offsets.size();++i){
+  uint32_t candidate=lib.offsets[i];
+  if(candidate>off&&uint64_t(candidate)<next)next=candidate;
+ }
+ if(next<uint64_t(off)+lib.recordSize)return false;
+ const uint64_t available=next-uint64_t(off)-lib.recordSize;
+ const uint64_t tightStride=uint64_t(w)*lib.bytesPerPixel;
+ const uint64_t alignedStride=(tightStride+3u)&~uint64_t(3u);
+ const uint64_t tightBytes=tightStride*uint64_t(h);
+ const uint64_t alignedBytes=alignedStride*uint64_t(h);
+ uint32_t stride=0;
+ if(available>=alignedBytes)stride=uint32_t(alignedStride);
+ else if(available>=tightBytes)stride=uint32_t(tightStride);
+ else return false;
  uint64_t bytes=uint64_t(stride)*uint64_t(h);
- if(uint64_t(off)+lib.recordSize+bytes>lib.wilSize)return false;
  std::vector<unsigned char> indexed(static_cast<size_t>(bytes));
  if(!readAt(wil,uint64_t(off)+lib.recordSize,indexed.data(),indexed.size()))return false;
  out=Frame{};out.w=w;out.h=h;out.px=px;out.py=py;out.sourceIndex=index;out.rgba.resize(size_t(w)*size_t(h)*4u);
