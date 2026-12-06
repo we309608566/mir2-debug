@@ -421,7 +421,8 @@ extern "C" JNIEXPORT void JNICALL
 Java_com_dongyimanhuang_engine_MainActivity_nativeRenderFrame(JNIEnv*,jclass){
  glClearColor(.02f,.025f,.022f,1);glClear(GL_COLOR_BUFFER_BIT);
  if(!scanAttempted&&!resourceRoot.empty()){scanAttempted=true;std::string p;if(findHum(resourceRoot+"/data",0,p)||findHum(resourceRoot,0,p))decodeHuman(p);else{statusText="Hum.wil not found below "+resourceRoot;LOGE("%s",statusText.c_str());}}
+ if(!mapLoadAttempted&&!resourceRoot.empty()){mapLoadAttempted=true;if(!loadMapScene())LOGE("No compatible classic MAP file found below %s",resourceRoot.c_str());}
  if(!texturesReady&&!frames.empty())uploadTextures();
  updateActor(std::chrono::steady_clock::now());
- drawSceneGrid();drawActor();
+ if(mapLoaded)drawMapScene();else{drawSceneGrid();drawActor();}
 }
