@@ -10,6 +10,7 @@ import android.widget.ImageView
 import java.util.concurrent.Executors
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.GradientDrawable
 import android.opengl.GLSurfaceView
 import android.media.MediaPlayer
@@ -256,6 +257,51 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun applyWilButtonArtwork(button: TextView, imageIndex: Int, generation: Int) {
+        val key = "prguse:$imageIndex"
+        fun apply(bitmap: Bitmap) {
+            if (generation == flowGeneration && button.isAttachedToWindow) {
+                button.background = BitmapDrawable(resources, bitmap).apply { gravity = Gravity.FILL }
+                button.setTextColor(0xffffedc6.toInt())
+            }
+        }
+        synchronized(wilBitmapCache) {
+            wilBitmapCache[key]?.let { apply(it); return }
+        }
+        wilDecodeExecutor.execute {
+            val root = Environment.getExternalStorageDirectory().absolutePath + "/mir2"
+            val packed = nativeDecodeWilImage(root, "Prguse", imageIndex)
+            val bitmap = if (packed != null && packed.size >= 3 && packed[0] > 0 && packed[1] > 0 &&
+                packed.size == 2 + packed[0] * packed[1]) {
+                Bitmap.createBitmap(packed, 2, packed[0], packed[0], packed[1], Bitmap.Config.ARGB_8888)
+            } else null
+            if (bitmap != null) synchronized(wilBitmapCache) { wilBitmapCache[key] = bitmap }
+            runOnUiThread { if (bitmap != null) apply(bitmap) }
+        }
+    }
+
+    private fun applyWilLoginPanelArtwork(panel: android.widget.LinearLayout, generation: Int) {
+        val key = "prguse:60"
+        fun apply(bitmap: Bitmap) {
+            if (generation == flowGeneration && panel.isAttachedToWindow) {
+                panel.background = BitmapDrawable(resources, bitmap).apply { gravity = Gravity.FILL }
+            }
+        }
+        synchronized(wilBitmapCache) {
+            wilBitmapCache[key]?.let { apply(it); return }
+        }
+        wilDecodeExecutor.execute {
+            val root = Environment.getExternalStorageDirectory().absolutePath + "/mir2"
+            val packed = nativeDecodeWilImage(root, "Prguse", 60)
+            val bitmap = if (packed != null && packed.size >= 3 && packed[0] > 0 && packed[1] > 0 &&
+                packed.size == 2 + packed[0] * packed[1]) {
+                Bitmap.createBitmap(packed, 2, packed[0], packed[0], packed[1], Bitmap.Config.ARGB_8888)
+            } else null
+            if (bitmap != null) synchronized(wilBitmapCache) { wilBitmapCache[key] = bitmap }
+            runOnUiThread { if (bitmap != null) apply(bitmap) }
+        }
+    }
+
     private fun showFlowScene(scene: String) {
         flowGeneration++
         val generation = flowGeneration
@@ -300,6 +346,15 @@ class MainActivity : Activity() {
         }
         fun addButton(value: String, action: () -> Unit) {
             val b = stoneButton(value, action)
+            if (scene == "login") {
+                val imageIndex = when (value) {
+                    "登录并开启石门" -> 62
+                    "注册新账号" -> 61
+                    "返回" -> 52
+                    else -> -1
+                }
+                if (imageIndex >= 0) applyWilButtonArtwork(b, imageIndex, generation)
+            }
             panel.addView(b, android.widget.LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         }
         fun field(hintText: String, password: Boolean = false, initial: String = ""): EditText {
@@ -333,6 +388,7 @@ class MainActivity : Activity() {
             setTextColor(0xffa99a78.toInt())
         })
         column.addView(View(this), android.widget.LinearLayout.LayoutParams(1, dp(18)))
+        if (scene == "login") applyWilLoginPanelArtwork(panel, generation)
         column.addView(panel, android.widget.LinearLayout.LayoutParams(-1, -2))
         scroll.addView(column)
         flowLayer.addView(scroll, FrameLayout.LayoutParams(-1, -1))
