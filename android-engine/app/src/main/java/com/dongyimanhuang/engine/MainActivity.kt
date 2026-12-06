@@ -527,6 +527,26 @@ class MainActivity : Activity() {
             var galleryToken = 0
             lateinit var previewIndex: (Int) -> Unit
 
+            preview.setOnClickListener {
+                val source = currentPreviewBitmap ?: return@setOnClickListener
+                val enlargedBitmap = source.copy(Bitmap.Config.ARGB_8888, false)
+                val enlarged = ImageView(this).apply {
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    setImageBitmap(enlargedBitmap)
+                    contentDescription = "放大查看素材，点击关闭"
+                }
+                val overlay = FrameLayout(this).apply {
+                    setBackgroundColor(0xee000000.toInt())
+                    addView(enlarged, FrameLayout.LayoutParams(-1, -1))
+                    setOnClickListener {
+                        enlarged.setImageDrawable(null)
+                        if (!enlargedBitmap.isRecycled) enlargedBitmap.recycle()
+                        flowLayer.removeView(this)
+                    }
+                }
+                flowLayer.addView(overlay, FrameLayout.LayoutParams(-1, -1))
+            }
+
             fun releaseAllGroups() {
                 galleryToken++
                 thumbnailViews.forEach { image ->
