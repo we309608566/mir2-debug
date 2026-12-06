@@ -48,7 +48,9 @@ class MainActivity : Activity() {
     private var currentFlowScene = "region"
     private var resourcePermissionReady = false
     private val wilDecodeExecutor = Executors.newSingleThreadExecutor()
-    private val wilBitmapCache = HashMap<String, Bitmap>()
+    private val wilBitmapCache = object : LinkedHashMap<String, Bitmap>(48, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Bitmap>?): Boolean = size > 40
+    }
     private var activeWilArtwork: Pair<String, Int>? = null
     private var activeWilImageView: ImageView? = null
     private var activeWilArtworkGeneration = 0
@@ -353,7 +355,7 @@ class MainActivity : Activity() {
 
         content.addView(stoneButton("返回主菜单", { showFlowScene("mainMenu") }), android.widget.LinearLayout.LayoutParams(-1, dp(44)))
         content.addView(label("传奇客户端·WIL 素材相册", 19f, 0xffffe3ad.toInt()))
-        content.addView(label("固定12格 · 每组12张 · 横向4列、纵向3行 · 手动切换批次", 12f))
+        content.addView(label("五列缩略图 · 上滑切换下一批 · 点击图片放大 · 限制缓存防止内存持续增长", 12f))
         content.addView(label("素材目录：" + root.absolutePath, 11f))
         val scanStatus = label("正在扫描 WIL 素材文件……")
         content.addView(scanStatus)
@@ -445,17 +447,17 @@ class MainActivity : Activity() {
             speedRow.addView(displaySpeedSpinner, android.widget.LinearLayout.LayoutParams(dp(112), dp(38)))
             panel.addView(speedRow, android.widget.LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(2) })
 
-            // Fixed 4 columns x 3 rows: these twelve thumbnail slots never scroll.
+            // Five-column compact thumbnail batch; vertical swipe advances to the next batch.
             val galleryContent = android.widget.GridLayout(this).apply {
-                columnCount = 4
-                rowCount = 3
+                columnCount = 5
+                rowCount = 5
                 useDefaultMargins = false
                 alignmentMode = android.widget.GridLayout.ALIGN_BOUNDS
                 setPadding(dp(2), dp(2), dp(2), dp(2))
                 setBackgroundColor(0xff171916.toInt())
             }
-            val thumbnailViews = ArrayList<ImageView>(12)
-            for (slot in 0 until 12) {
+            val thumbnailViews = ArrayList<ImageView>(25)
+            for (slot in 0 until 25) {
                 val image = ImageView(this).apply {
                     scaleType = ImageView.ScaleType.FIT_CENTER
                     setBackgroundColor(0xff292b27.toInt())
@@ -464,17 +466,29 @@ class MainActivity : Activity() {
                 }
                 val lp = android.widget.GridLayout.LayoutParams().apply {
                     width = 0
-                    height = dp(78)
-                    columnSpec = android.widget.GridLayout.spec(slot % 4, 1f)
-                    rowSpec = android.widget.GridLayout.spec(slot / 4, 1f)
+                    height = dp(54)
+                    columnSpec = android.widget.GridLayout.spec(slot % 5, 1f)
+                    rowSpec = android.widget.GridLayout.spec(slot / 5, 1f)
                     setMargins(dp(2), dp(2), dp(2), dp(2))
                 }
                 galleryContent.addView(image, lp)
                 thumbnailViews.add(image)
             }
-            panel.addView(galleryContent, android.widget.LinearLayout.LayoutParams(-1, dp(252)).apply {
+            val galleryScroll = ScrollView(this).apply {
+                isFillViewport = true
+                overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+                addView(galleryContent, ScrollView.LayoutParams(-1, -2))
+            }
+            panel.addView(galleryScroll, android.widget.LinearLayout.LayoutParams(-1, dp(286)).apply {
                 topMargin = dp(5)
             })
+            galleryScroll.setOnScrollChangeListener { view: View, _, scrollY, _, _ ->
+                val child = (view as ScrollView).getChildAt(0) ?: return@setOnScrollChangeListener
+                val atBottom = scrollY + view.height >= child.height - dp(12)
+                if (atBottom && nextBatchButton.isEnabled) {
+                    view.post { renderBatch?.invoke(currentGroup + 1) }
+                }
+            }
 
             val preview = ImageView(this).apply {
                 scaleType = ImageView.ScaleType.FIT_CENTER
@@ -573,7 +587,7 @@ class MainActivity : Activity() {
 
             renderBatch = { requestedGroup ->
                 val pair = selectedPair
-                val totalGroups = (imageCount + 11) / 12
+                val totalGroups = (imageCount + 24) / 25
                 if (pair == null || totalGroups <= 0) {
                     status.text = "请先选择 WIL 文件"
                 } else if (requestedGroup in 0 until totalGroups) {
@@ -586,7 +600,7 @@ class MainActivity : Activity() {
                         image.setImageDrawable(null)
                         (image.tag as? Bitmap)?.let { if (!it.isRecycled) it.recycle() }
                         image.tag = null
-                        val index = currentGroup * 12 + slot
+                        val index = currentGroup * 25 + slot
                         if (index < imageCount) {
                             image.setBackgroundColor(0xff292b27.toInt())
                             image.contentDescription = "素材 " + (index + 1) + " 等待显示"
@@ -605,12 +619,12 @@ class MainActivity : Activity() {
                             image.setOnClickListener(null)
                         }
                     }
-                    val first = currentGroup * 12 + 1
-                    val last = min(imageCount, first + 11)
+                    val first = currentGroup * 25 + 1
+                    val last = min(imageCount, first + 24)
                     batchLabel.text = "第 ${currentGroup + 1}/$totalGroups 组"
                     previousBatchButton.isEnabled = currentGroup > 0
                     nextBatchButton.isEnabled = currentGroup < totalGroups - 1
-                    status.text = "正在加载素材 $first–$last，共 $imageCount 个；点击缩略图可放大"
+                    status.text = "正在加载素材 $first–$last，共 $imageCount 个；上滑到本批底部可继续加载"
                 }
             }
 
@@ -749,7 +763,7 @@ class MainActivity : Activity() {
                         runOnUiThread {
                             if (generation != flowGeneration || selectedPair != pair) return@runOnUiThread
                             imageCount = count.coerceAtLeast(0)
-                            countLabel.text = "素材数量：" + imageCount + " · 每组12张"
+                            countLabel.text = "素材数量：" + imageCount + " · 每批25张"
                             if (imageCount > 0) {
                                 renderBatch?.invoke(0)
                             } else {
