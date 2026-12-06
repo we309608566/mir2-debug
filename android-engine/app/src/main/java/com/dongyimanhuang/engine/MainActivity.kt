@@ -767,7 +767,7 @@ class MainActivity : Activity() {
                         } else {
                             "WIX 索引文件为空（0 bytes），无法定位 WIL 帧"
                         }
-                        return@onItemSelected
+                        return
                     }
                     wilDecodeExecutor.execute {
                         val count = try {
