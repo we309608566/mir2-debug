@@ -35,8 +35,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          APK_PATH="android-engine/app/build/outputs/apk/debug/DongYiManHuang-0.1.9.apk"
+          VERSION_NAME=$(sed -n 's/^[[:space:]]*versionName[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' android-engine/app/build.gradle.kts | head -n 1)
+          VERSION_CODE=$(sed -n 's/^[[:space:]]*versionCode[[:space:]]*=[[:space:]]*\([0-9][0-9]*\).*/\1/p' android-engine/app/build.gradle.kts | head -n 1)
+          test -n "$VERSION_NAME"
+          test -n "$VERSION_CODE"
+          APK_PATH="android-engine/app/build/outputs/apk/debug/DongYiManHuang-${VERSION_NAME}.apk"
           cp android-engine/app/build/outputs/apk/debug/app-debug.apk "$APK_PATH"
           gh release create "android-build-${GITHUB_RUN_NUMBER}" "$APK_PATH" \
-            --title "东夷蛮荒 Android ${GITHUB_RUN_NUMBER}" \
-            --notes "Automated debug APK build from ${GITHUB_SHA}. Direct APK asset; no ZIP artifact."
+            --title "东夷蛮荒 Android ${VERSION_NAME} (code ${VERSION_CODE}) / build ${GITHUB_RUN_NUMBER}" \
+            --notes "Automated debug APK build from ${GITHUB_SHA}. versionName=${VERSION_NAME}; versionCode=${VERSION_CODE}. Direct APK asset; no ZIP artifact."
