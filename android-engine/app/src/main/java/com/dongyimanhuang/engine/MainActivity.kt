@@ -334,48 +334,30 @@ class MainActivity : Activity() {
 
     // Pre-game resource browser: each panel can switch WIL libraries and
     // automatically cycle through every indexed artwork item in the selected file.
+    // Three independent WIL galleries. WIX is used internally by the native
+    // decoder for index lookup, but is deliberately not exposed in the UI.
     private fun showResourceLocator(generation: Int) {
         val prefs = getSharedPreferences("mir2_resource_bindings", Context.MODE_PRIVATE)
         val root = File(Environment.getExternalStorageDirectory(), "mir2")
-        val scroll = ScrollView(this)
+        val pageScroll = ScrollView(this)
         val content = android.widget.LinearLayout(this).apply {
             orientation = android.widget.LinearLayout.VERTICAL
             setPadding(dp(12), dp(10), dp(12), dp(18))
             setBackgroundColor(0xff10110f.toInt())
         }
-        scroll.addView(content)
-        flowLayer.addView(scroll, FrameLayout.LayoutParams(-1, -1))
+        pageScroll.addView(content)
+        flowLayer.addView(pageScroll, FrameLayout.LayoutParams(-1, -1))
 
         fun label(value: String, size: Float = 12f, color: Int = 0xffc6c0ae.toInt()) =
             TextView(this).apply { text = value; textSize = size; setTextColor(color) }
 
-        // Names below are only the image indices explicitly identified by the user.
-        fun materialName(library: String, index: Int): String {
-            val names = when (library.substringAfterLast('/').substringBeforeLast('.').lowercase()) {
-                "prguse" -> mapOf(
-                    50 to "修改密码素材", 60 to "登录素材", 61 to "注册按钮", 62 to "提交按钮",
-                    63 to "注册面板", 64 to "关闭按钮", 65 to "选择人物", 66 to "选择按钮",
-                    67 to "选择按钮（弹起/按下状态）", 68 to "确定按钮", 69 to "创建人物按钮",
-                    70 to "删除人物按钮", 72 to "退出按钮", 73 to "创建人物面板",
-                    74 to "战士按钮", 75 to "法师按钮", 76 to "道士按钮", 77 to "男性按钮",
-                    78 to "女性按钮", 81 to "同意按钮", 123 to "新建按钮", 124 to "添加按钮",
-                    125 to "删除按钮"
-                )
-                "ui3" -> mapOf(0 to "选区石板背景图")
-                else -> emptyMap()
-            }
-            return names[index] ?: "未标注素材"
-        }
-
-        content.addView(label("传奇客户端·进入游戏前素材总览", 19f, 0xffffe3ad.toInt()))
-        content.addView(label("三个预览框各自手动选择文件；点击开始播放后，自动播放所选文件的全部素材项，到末尾停止，不循环。" , 12f))
-        content.addView(label("素材目录： " + root.absolutePath, 11f))
-        val scanStatus = label("正在扫描全部 WIL/WIX 素材文件……")
+        content.addView(label("传奇客户端·WIL 素材相册", 19f, 0xffffe3ad.toInt()))
+        content.addView(label("每组12张 · 手动上下滑动 · 自动滚动可调速 · 最多保留最近两组缩略图", 12f))
+        content.addView(label("素材目录：" + root.absolutePath, 11f))
+        val scanStatus = label("正在扫描 WIL 素材文件……")
         content.addView(scanStatus)
 
         val entries = mutableListOf<Pair<File, File>>()
-        val spinners = mutableListOf<android.widget.Spinner>()
-        val wixSpinners = mutableListOf<android.widget.Spinner>()
 
         fun addBrowserPanel(role: String, title: String) {
             val panel = android.widget.LinearLayout(this).apply {
@@ -389,83 +371,85 @@ class MainActivity : Activity() {
             }
             content.addView(panel, android.widget.LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
             panel.addView(label(title, 16f, 0xffffe3ad.toInt()))
-            panel.addView(label("素材文件列表（可随时切换）", 11f))
+            panel.addView(label("选择本区域要浏览的 WIL 文件", 11f))
 
-            // Side-by-side paired selectors: WIX index on the left, WIL image data on the right.
-            val pickerRow = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.HORIZONTAL }
-            val wixColumn = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.VERTICAL }
-            val wilColumn = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.VERTICAL }
-            wixColumn.addView(label("WIX 索引文件", 12f, 0xffe4d29f.toInt()))
-            wilColumn.addView(label("WIL 图像文件", 12f, 0xffe4d29f.toInt()))
-            val wixSpinner = android.widget.Spinner(this)
             val spinner = android.widget.Spinner(this)
-            fun makePicker(target: android.widget.Spinner): android.widget.ArrayAdapter<String> {
-                val a = object : android.widget.ArrayAdapter<String>(
-                    this, android.R.layout.simple_spinner_item, mutableListOf<String>()
-                ) {
-                    private fun style(view: View): View {
-                        (view as? TextView)?.apply {
-                            setTextColor(Color.WHITE)
-                            textSize = 12f
-                            maxLines = 1
-                            ellipsize = android.text.TextUtils.TruncateAt.END
-                        }
-                        return view
+            val adapter = object : android.widget.ArrayAdapter<String>(
+                this, android.R.layout.simple_spinner_item, mutableListOf<String>()
+            ) {
+                private fun style(view: View): View {
+                    (view as? TextView)?.apply {
+                        setTextColor(Color.WHITE)
+                        textSize = 12f
+                        maxLines = 1
+                        ellipsize = android.text.TextUtils.TruncateAt.END
                     }
-                    override fun getView(position: Int, convertView: View?, parent: android.view.ViewGroup): View =
-                        style(super.getView(position, convertView, parent))
-                    override fun getDropDownView(position: Int, convertView: View?, parent: android.view.ViewGroup): View =
-                        style(super.getDropDownView(position, convertView, parent)).apply {
-                            setBackgroundColor(0xff292b27.toInt())
-                            setPadding(dp(10), dp(10), dp(10), dp(10))
-                        }
+                    return view
                 }
-                a.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-                target.adapter = a
-                target.isEnabled = false
-                target.setPopupBackgroundDrawable(GradientDrawable().apply {
-                    setColor(0xff292b27.toInt())
-                    setStroke(dp(1), 0xff77705c.toInt())
-                })
-                return a
+                override fun getView(position: Int, convertView: View?, parent: android.view.ViewGroup): View =
+                    style(super.getView(position, convertView, parent))
+                override fun getDropDownView(position: Int, convertView: View?, parent: android.view.ViewGroup): View =
+                    style(super.getDropDownView(position, convertView, parent)).apply {
+                        setBackgroundColor(0xff292b27.toInt())
+                        setPadding(dp(10), dp(10), dp(10), dp(10))
+                    }
             }
-            makePicker(wixSpinner)
-            makePicker(spinner)
-            wixSpinners.add(wixSpinner)
-            spinners.add(spinner)
-            wixColumn.addView(wixSpinner, android.widget.LinearLayout.LayoutParams(-1, dp(46)))
-            wilColumn.addView(spinner, android.widget.LinearLayout.LayoutParams(-1, dp(46)))
-            pickerRow.addView(wixColumn, android.widget.LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(4) })
-            pickerRow.addView(wilColumn, android.widget.LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(4) })
-            panel.addView(pickerRow, android.widget.LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(3) })
+            adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+            spinner.adapter = adapter
+            spinner.isEnabled = false
+            spinner.setPopupBackgroundDrawable(GradientDrawable().apply {
+                setColor(0xff292b27.toInt())
+                setStroke(dp(1), 0xff77705c.toInt())
+            })
+            panel.addView(spinner, android.widget.LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(3) })
 
             val selectedLabel = label("WIL：尚未选择文件")
             panel.addView(selectedLabel)
-            val wixInfoLabel = label("WIX：尚未选择索引文件", 11f, 0xffb9d5d0.toInt())
-            panel.addView(wixInfoLabel)
-            val wilInfoLabel = label("WIL：尚未读取文件信息", 11f, 0xffc6c0ae.toInt())
-            panel.addView(wilInfoLabel)
-            val countLabel = label("文件内素材数量：未读取")
+            val countLabel = label("素材数量：未读取")
             panel.addView(countLabel)
-            val materialNameLabel = label("WIX 素材名称：尚未选择素材", 12f, Color.WHITE)
-            panel.addView(materialNameLabel)
-            val wixRecordsText = label("WIX 索引记录：选择文件后读取", 11f, Color.WHITE)
-            val wixRecordsScroll = ScrollView(this).apply {
+            val status = label("请选择文件；缩略图将在后台分批读取")
+            panel.addView(status)
+
+            val controlRow = android.widget.LinearLayout(this).apply {
+                orientation = android.widget.LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            val autoButton = stoneButton("开始自动滚动", {})
+            val speedSpinner = android.widget.Spinner(this)
+            val speeds = listOf(0.5f, 1f, 2f, 3f, 5f)
+            val speedLabels = listOf("0.5×", "1×", "2×", "3×", "5×")
+            speedSpinner.adapter = android.widget.ArrayAdapter(
+                this, android.R.layout.simple_spinner_dropdown_item, speedLabels
+            )
+            speedSpinner.setSelection(1)
+            controlRow.addView(autoButton, android.widget.LinearLayout.LayoutParams(0, dp(40), 1f))
+            controlRow.addView(speedSpinner, android.widget.LinearLayout.LayoutParams(dp(100), dp(40)).apply {
+                marginStart = dp(6)
+            })
+            panel.addView(controlRow, android.widget.LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(5) })
+
+            val galleryScroll = ScrollView(this).apply {
                 setBackgroundColor(0xff171916.toInt())
                 isFillViewport = false
+                overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
             }
-            wixRecordsScroll.addView(wixRecordsText, android.view.ViewGroup.LayoutParams(-1, -2))
-            panel.addView(wixRecordsScroll, android.widget.LinearLayout.LayoutParams(-1, dp(150)).apply {
-                topMargin = dp(4)
+            val galleryContent = android.widget.LinearLayout(this).apply {
+                orientation = android.widget.LinearLayout.VERTICAL
+                setPadding(dp(3), dp(3), dp(3), dp(3))
+            }
+            galleryScroll.addView(galleryContent)
+            panel.addView(galleryScroll, android.widget.LinearLayout.LayoutParams(-1, dp(330)).apply {
+                topMargin = dp(5)
             })
+
             val preview = ImageView(this).apply {
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 setBackgroundColor(Color.BLACK)
+                contentDescription = "所选 WIL 素材预览"
             }
-            panel.addView(preview, android.widget.LinearLayout.LayoutParams(-1, dp(190)).apply { topMargin = dp(5) })
-            val status = label("选择文件后显示当前项；点击开始播放才会连续播放整个文件")
-            panel.addView(status)
-
+            panel.addView(preview, android.widget.LinearLayout.LayoutParams(-1, dp(190)).apply {
+                topMargin = dp(6)
+            })
             val indexField = EditText(this).apply {
                 setSingleLine(true)
                 textSize = 13f
@@ -477,241 +461,374 @@ class MainActivity : Activity() {
                 hint = "素材编号"
                 setText("0")
             }
-            panel.addView(indexField, android.widget.LinearLayout.LayoutParams(-1, dp(38)).apply { topMargin = dp(4) })
+            panel.addView(indexField, android.widget.LinearLayout.LayoutParams(-1, dp(38)).apply {
+                topMargin = dp(5)
+            })
 
             var selectedPair: Pair<File, File>? = null
             var imageCount = 0
+            var currentPreviewBitmap: Bitmap? = null
             var currentBitmapWidth = 0
             var currentBitmapHeight = 0
             var previewToken = 0
-            var isPlaying = false
-            var autoPlayTask: Runnable? = null
-            lateinit var playButton: TextView
+            var galleryToken = 0
+            var windowStartGroup = 0
+            var isAutoScrolling = false
+            var autoPausedByTouch = false
+            var autoScrollTask: Runnable? = null
+            var loadingPrevious = false
+            var loadingNext = false
             lateinit var previewIndex: (Int) -> Unit
-            lateinit var playButtonLabel: () -> Unit
-            playButton = stoneButton("开始播放", {
-                if (isPlaying) {
-                    isPlaying = false
-                    autoPlayTask?.let { flowHandler.removeCallbacks(it) }
-                    autoPlayTask = null
-                    playButtonLabel()
-                    status.text = "已停止；点击开始播放可从当前编号继续"
-                } else if (selectedPair == null || imageCount <= 0) {
-                    status.text = "请先从文件列表选择一个素材文件"
-                } else {
-                    isPlaying = true
-                    playButtonLabel()
-                    previewIndex(indexField.text.toString().toIntOrNull() ?: 0)
-                }
-            })
-            playButtonLabel = {
-                playButton.text = if (isPlaying) "停止播放" else "开始播放"
+
+            fun stopAutoScroll() {
+                autoScrollTask?.let { flowHandler.removeCallbacks(it) }
+                autoScrollTask = null
+                isAutoScrolling = false
+                autoButton.text = "开始自动滚动"
             }
 
-            fun stopAutoPlay() {
-                autoPlayTask?.let { flowHandler.removeCallbacks(it) }
-                autoPlayTask = null
-            }
-
-            fun scheduleNext() {
-                stopAutoPlay()
-                if (!isPlaying || imageCount <= 1 || selectedPair == null) return
-                val current = indexField.text.toString().toIntOrNull() ?: 0
-                if (current + 1 >= imageCount) {
-                    isPlaying = false
-                    playButtonLabel()
-                    status.text = "当前文件全部 " + imageCount + " 项已播放完毕，已停止。"
-                    return
-                }
+            fun scheduleAutoScroll() {
+                autoScrollTask?.let { flowHandler.removeCallbacks(it) }
+                if (!isAutoScrolling || autoPausedByTouch) return
                 val task = Runnable {
-                    if (generation == flowGeneration && isPlaying && selectedPair != null) {
-                        val next = (indexField.text.toString().toIntOrNull() ?: 0) + 1
-                        previewIndex(next)
+                    if (generation != flowGeneration || !isAutoScrolling) return@Runnable
+                    val speed = speeds.getOrElse(speedSpinner.selectedItemPosition) { 1f }
+                    val delta = (dp(1) * speed).toInt().coerceAtLeast(1)
+                    val before = galleryScroll.scrollY
+                    galleryScroll.scrollBy(0, delta)
+                    if (galleryScroll.scrollY == before &&
+                        galleryContent.childCount >= ((imageCount + 11) / 12).coerceAtLeast(1)) {
+                        stopAutoScroll()
+                        status.text = "已自动浏览到文件末尾"
+                        return@Runnable
+                    }
+                    scheduleAutoScroll()
+                }
+                autoScrollTask = task
+                flowHandler.postDelayed(task, 32L)
+            }
+
+            fun releaseGroup(group: View) {
+                if (group !is android.view.ViewGroup) return
+                for (i in 0 until group.childCount) {
+                    val child = group.getChildAt(i)
+                    if (child is android.view.ViewGroup) {
+                        for (j in 0 until child.childCount) {
+                            val image = child.getChildAt(j) as? ImageView ?: continue
+                            image.setImageDrawable(null)
+                            (image.tag as? Bitmap)?.let { bitmap ->
+                                if (!bitmap.isRecycled) bitmap.recycle()
+                            }
+                            image.tag = null
+                        }
                     }
                 }
-                autoPlayTask = task
-                flowHandler.postDelayed(task, 650L)
+            }
+
+            fun releaseAllGroups() {
+                for (i in 0 until galleryContent.childCount) {
+                    releaseGroup(galleryContent.getChildAt(i))
+                }
+                galleryContent.removeAllViews()
+            }
+
+            fun decodeThumbnail(pair: Pair<File, File>, index: Int, token: Int, image: ImageView) {
+                wilDecodeExecutor.execute {
+                    var thumb: Bitmap? = null
+                    try {
+                        val packed = nativeDecodeWilImage(
+                            pair.first.parentFile?.absolutePath ?: root.absolutePath,
+                            pair.first.nameWithoutExtension, index
+                        )
+                        if (packed != null && packed.size >= 3 && packed[0] > 0 && packed[1] > 0 &&
+                            packed.size.toLong() == 2L + packed[0].toLong() * packed[1].toLong()) {
+                            val full = Bitmap.createBitmap(
+                                packed, 2, packed[0], packed[0], packed[1], Bitmap.Config.ARGB_8888
+                            )
+                            val scale = min(1f, 112f / maxOf(full.width, full.height).toFloat())
+                            thumb = if (scale < 1f) {
+                                Bitmap.createScaledBitmap(
+                                    full,
+                                    (full.width * scale).toInt().coerceAtLeast(1),
+                                    (full.height * scale).toInt().coerceAtLeast(1),
+                                    true
+                                ).also { if (it !== full) full.recycle() }
+                            } else full
+                        }
+                    } catch (e: Exception) {
+                        Log.e(TAG, "WIL thumbnail failed: " + pair.first.name + "[" + index + "]", e)
+                    }
+                    val result = thumb
+                    runOnUiThread {
+                        if (result != null && generation == flowGeneration && token == galleryToken &&
+                            selectedPair == pair && image.isAttachedToWindow) {
+                            image.tag = result
+                            image.setImageBitmap(result)
+                        } else {
+                            result?.let { if (!it.isRecycled) it.recycle() }
+                        }
+                    }
+                }
+            }
+
+            fun addGroup(groupNumber: Int, atTop: Boolean) {
+                val pair = selectedPair ?: return
+                if (groupNumber < 0 || groupNumber * 12 >= imageCount) return
+                val token = galleryToken
+                val firstIndex = groupNumber * 12
+                val lastIndex = min(imageCount - 1, firstIndex + 11)
+                val group = android.widget.LinearLayout(this).apply {
+                    orientation = android.widget.LinearLayout.VERTICAL
+                    tag = groupNumber
+                }
+                group.addView(label("素材 " + (firstIndex + 1) + "–" + (lastIndex + 1), 11f, 0xffe4d29f.toInt()))
+                val grid = android.widget.GridLayout(this).apply {
+                    columnCount = 3
+                    useDefaultMargins = false
+                    alignmentMode = android.widget.GridLayout.ALIGN_BOUNDS
+                }
+                for (index in firstIndex..lastIndex) {
+                    val image = ImageView(this).apply {
+                        scaleType = ImageView.ScaleType.FIT_CENTER
+                        setBackgroundColor(0xff292b27.toInt())
+                        contentDescription = "素材 " + (index + 1)
+                        setPadding(dp(2), dp(2), dp(2), dp(2))
+                        setOnClickListener { previewIndex(index) }
+                    }
+                    val lp = android.widget.GridLayout.LayoutParams().apply {
+                        width = 0
+                        height = dp(78)
+                        columnSpec = android.widget.GridLayout.spec(
+                            android.widget.GridLayout.UNDEFINED, 1f
+                        )
+                        setMargins(dp(2), dp(2), dp(2), dp(2))
+                    }
+                    grid.addView(image, lp)
+                    decodeThumbnail(pair, index, token, image)
+                }
+                group.addView(grid, android.widget.LinearLayout.LayoutParams(-1, -2))
+                val params = android.widget.LinearLayout.LayoutParams(-1, -2)
+                params.topMargin = dp(3)
+                if (atTop) galleryContent.addView(group, 0, params)
+                else galleryContent.addView(group, params)
+            }
+
+            fun loadNextGroup() {
+                if (loadingNext || selectedPair == null) return
+                val next = windowStartGroup + galleryContent.childCount
+                if (next * 12 >= imageCount) return
+                loadingNext = true
+                addGroup(next, false)
+                if (galleryContent.childCount > 2) {
+                    val old = galleryContent.getChildAt(0)
+                    val oldHeight = old.height
+                    releaseGroup(old)
+                    galleryContent.removeViewAt(0)
+                    windowStartGroup++
+                    galleryScroll.post { galleryScroll.scrollTo(0, (galleryScroll.scrollY - oldHeight).coerceAtLeast(0)) }
+                }
+                loadingNext = false
+            }
+
+            fun loadPreviousGroup() {
+                if (loadingPrevious || selectedPair == null || windowStartGroup <= 0) return
+                loadingPrevious = true
+                val oldY = galleryScroll.scrollY
+                val previous = windowStartGroup - 1
+                addGroup(previous, true)
+                windowStartGroup = previous
+                if (galleryContent.childCount > 2) {
+                    val last = galleryContent.getChildAt(galleryContent.childCount - 1)
+                    releaseGroup(last)
+                    galleryContent.removeViewAt(galleryContent.childCount - 1)
+                }
+                galleryContent.post {
+                    val addedHeight = galleryContent.getChildAt(0)?.height ?: dp(340)
+                    galleryScroll.scrollTo(0, oldY + addedHeight)
+                    loadingPrevious = false
+                }
+            }
+
+            galleryScroll.setOnScrollChangeListener { _, _, scrollY, _, _ ->
+                if (scrollY <= dp(8) && windowStartGroup > 0) {
+                    loadPreviousGroup()
+                } else if (scrollY + galleryScroll.height >= galleryContent.height - dp(100)) {
+                    loadNextGroup()
+                }
+            }
+            galleryScroll.setOnTouchListener { _, event ->
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        autoPausedByTouch = isAutoScrolling
+                        autoScrollTask?.let { flowHandler.removeCallbacks(it) }
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        if (autoPausedByTouch && isAutoScrolling) scheduleAutoScroll()
+                        autoPausedByTouch = false
+                    }
+                }
+                false
+            }
+
+            autoButton.setOnClickListener {
+                if (isAutoScrolling) {
+                    stopAutoScroll()
+                } else if (imageCount > 0) {
+                    isAutoScrolling = true
+                    autoButton.text = "暂停自动滚动"
+                    scheduleAutoScroll()
+                } else {
+                    status.text = "请先选择 WIL 文件"
+                }
+            }
+            speedSpinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+                override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+                override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
+                    if (isAutoScrolling && !autoPausedByTouch) scheduleAutoScroll()
+                }
             }
 
             previewIndex = { requested ->
                 val pair = selectedPair
-                if (pair == null) {
-                    status.text = "请先选择本位置的素材文件"
-                } else if (imageCount <= 0) {
-                    status.text = "正在读取文件索引……"
+                if (pair == null || imageCount <= 0) {
+                    status.text = "请先选择本区域的 WIL 文件"
                 } else {
                     val index = requested.coerceIn(0, imageCount - 1)
                     indexField.setText(index.toString())
-                    materialNameLabel.text = "WIX 索引素材名：[" + index + "] " +
-                        materialName(pair.first.name, index)
-                    status.text = "正在播放 " + pair.first.name + " [" + index + "]"
+                    status.text = "正在读取 " + pair.first.name + " · 素材 " + (index + 1) + "/" + imageCount
                     val token = ++previewToken
-                    stopAutoPlay()
                     wilDecodeExecutor.execute {
                         val bitmap = try {
-                            val packed = nativeDecodeWilImage(pair.first.parentFile?.absolutePath ?: root.absolutePath,
-                                pair.first.nameWithoutExtension, index)
+                            val packed = nativeDecodeWilImage(
+                                pair.first.parentFile?.absolutePath ?: root.absolutePath,
+                                pair.first.nameWithoutExtension, index
+                            )
                             if (packed != null && packed.size >= 3 && packed[0] > 0 && packed[1] > 0 &&
-                                packed.size == 2 + packed[0] * packed[1]) {
-                                Bitmap.createBitmap(packed, 2, packed[0], packed[0], packed[1], Bitmap.Config.ARGB_8888)
+                                packed.size.toLong() == 2L + packed[0].toLong() * packed[1].toLong()) {
+                                Bitmap.createBitmap(
+                                    packed, 2, packed[0], packed[0], packed[1], Bitmap.Config.ARGB_8888
+                                )
                             } else null
                         } catch (e: Exception) {
                             Log.e(TAG, "WIL preview failed: " + pair.first.name + "[" + index + "]", e)
                             null
                         }
                         runOnUiThread {
-                            if (generation != flowGeneration || token != previewToken || !preview.isAttachedToWindow) return@runOnUiThread
+                            if (generation != flowGeneration || token != previewToken ||
+                                selectedPair != pair || !preview.isAttachedToWindow) {
+                                bitmap?.let { if (!it.isRecycled) it.recycle() }
+                                return@runOnUiThread
+                            }
                             if (bitmap != null) {
+                                preview.setImageBitmap(bitmap)
+                                currentPreviewBitmap?.let { if (!it.isRecycled) it.recycle() }
+                                currentPreviewBitmap = bitmap
                                 currentBitmapWidth = bitmap.width
                                 currentBitmapHeight = bitmap.height
-                                preview.setImageBitmap(bitmap)
-                                status.text = pair.first.name + "  ·  素材 " + (index + 1) + "/" + imageCount +
-                                    "  ·  " + bitmap.width + "×" + bitmap.height
+                                status.text = pair.first.name + " · 素材 " + (index + 1) + "/" + imageCount +
+                                    " · " + bitmap.width + "×" + bitmap.height
                             } else {
+                                preview.setImageDrawable(null)
+                                currentPreviewBitmap?.let { if (!it.isRecycled) it.recycle() }
+                                currentPreviewBitmap = null
                                 currentBitmapWidth = 0
                                 currentBitmapHeight = 0
-                                preview.setImageDrawable(null)
-                                status.text = "素材读取失败：" + pair.first.name + "，请检查文件或解析器兼容性"
+                                status.text = "素材读取失败：" + pair.first.name + "[" + index + "]，请检查资源文件或解析器"
                             }
-                            scheduleNext()
                         }
                     }
                 }
             }
 
-            panel.addView(playButton, android.widget.LinearLayout.LayoutParams(-1, dp(38)).apply { topMargin = dp(4) })
             val nav = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.HORIZONTAL }
-            nav.addView(stoneButton("上一项", { previewIndex((indexField.text.toString().toIntOrNull() ?: 0) - 1) }),
-                android.widget.LinearLayout.LayoutParams(0, dp(38), 1f))
-            nav.addView(stoneButton("播放此项", { previewIndex(indexField.text.toString().toIntOrNull() ?: 0) }),
-                android.widget.LinearLayout.LayoutParams(0, dp(38), 1f).apply { marginStart = dp(4) })
-            nav.addView(stoneButton("下一项", { previewIndex((indexField.text.toString().toIntOrNull() ?: 0) + 1) }),
-                android.widget.LinearLayout.LayoutParams(0, dp(38), 1f).apply { marginStart = dp(4) })
+            nav.addView(stoneButton("上一项", {
+                previewIndex((indexField.text.toString().toIntOrNull() ?: 0) - 1)
+            }), android.widget.LinearLayout.LayoutParams(0, dp(38), 1f))
+            nav.addView(stoneButton("预览编号", {
+                previewIndex(indexField.text.toString().toIntOrNull() ?: 0)
+            }), android.widget.LinearLayout.LayoutParams(0, dp(38), 1f).apply { marginStart = dp(4) })
+            nav.addView(stoneButton("下一项", {
+                previewIndex((indexField.text.toString().toIntOrNull() ?: 0) + 1)
+            }), android.widget.LinearLayout.LayoutParams(0, dp(38), 1f).apply { marginStart = dp(4) })
             panel.addView(nav, android.widget.LinearLayout.LayoutParams(-1, dp(38)).apply { topMargin = dp(4) })
 
-            panel.addView(stoneButton("锁定此文件为本位置素材", {
+            panel.addView(stoneButton("锁定当前素材为本位置素材", {
                 val pair = selectedPair
                 if (pair == null || imageCount <= 0) {
                     status.text = "请先选择文件并成功读取素材数量"
                 } else {
+                    val index = (indexField.text.toString().toIntOrNull() ?: 0).coerceIn(0, imageCount - 1)
                     prefs.edit()
-                        .putString(role + ".library", pair.first.nameWithoutExtension)
-                        .putString(role + ".path", pair.first.absolutePath)
-                        .putString(role + ".wixPath", File(pair.first.parentFile, pair.first.nameWithoutExtension + ".wix").absolutePath)
-                        .putInt(role + ".imageCount", imageCount)
-                        .putInt(role + ".selectedIndex", (indexField.text.toString().toIntOrNull() ?: 0).coerceIn(0, imageCount - 1))
-                        .putInt(role + ".previewWidth", currentBitmapWidth)
-                        .putInt(role + ".previewHeight", currentBitmapHeight)
-                        .putLong(role + ".wilBytes", pair.first.length())
-                        .putLong(role + ".wixBytes", File(pair.first.parentFile, pair.first.nameWithoutExtension + ".wix").length())
-                        .putString(role + ".wixPath", File(pair.first.parentFile, pair.first.nameWithoutExtension + ".wix").absolutePath)
-                        .putLong(role + ".lockedAt", System.currentTimeMillis())
-                        .putBoolean(role + ".locked", true)
+                        .putString("$role.library", pair.first.nameWithoutExtension)
+                        .putString("$role.path", pair.first.absolutePath)
+                        .putString("$role.wixPath", File(pair.first.parentFile, pair.first.nameWithoutExtension + ".wix").absolutePath)
+                        .putInt("$role.imageCount", imageCount)
+                        .putInt("$role.selectedIndex", index)
+                        .putInt("$role.previewWidth", currentBitmapWidth)
+                        .putInt("$role.previewHeight", currentBitmapHeight)
+                        .putLong("$role.wilBytes", pair.first.length())
+                        .putLong("$role.wixBytes", pair.second.length())
+                        .putLong("$role.lockedAt", System.currentTimeMillis())
+                        .putBoolean("$role.locked", true)
                         .apply()
-                    status.text = "已锁定：" + pair.first.name + " → " + title
-                    Log.i(TAG, "WIL library locked: role=" + role + " path=" + pair.first.absolutePath +
-                        " count=" + imageCount)
+                    status.text = "已锁定：" + pair.first.name + " · 素材 " + index + " → " + title
+                    Log.i(TAG, "WIL gallery item locked: role=" + role + " path=" + pair.first.absolutePath +
+                        " index=" + index + " count=" + imageCount)
                 }
             }), android.widget.LinearLayout.LayoutParams(-1, dp(38)).apply { topMargin = dp(5) })
 
-            var syncingPickers = false
-            wixSpinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
-                override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
-                override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
-                    if (!syncingPickers && position in entries.indices && spinner.selectedItemPosition != position) {
-                        syncingPickers = true
-                        spinner.setSelection(position)
-                        syncingPickers = false
-                    }
-                }
-            }
             spinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
                 override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {
-                    stopAutoPlay()
+                    stopAutoScroll()
                     selectedPair = null
                     imageCount = 0
+                    galleryToken++
                     previewToken++
+                    releaseAllGroups()
                     preview.setImageDrawable(null)
-                    selectedLabel.text = "尚未选择文件"
-                    countLabel.text = "文件内素材数量：未读取"
-                    status.text = "请选择素材文件"
+                    currentPreviewBitmap?.let { if (!it.isRecycled) it.recycle() }
+                    currentPreviewBitmap = null
+                    selectedLabel.text = "WIL：尚未选择文件"
+                    countLabel.text = "素材数量：未读取"
+                    status.text = "请选择 WIL 文件"
                 }
 
                 override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
                     val pair = entries.getOrNull(position) ?: return
-                    stopAutoPlay()
-                    isPlaying = false
-                    playButtonLabel()
+                    stopAutoScroll()
                     selectedPair = pair
                     imageCount = 0
+                    galleryToken++
                     previewToken++
+                    windowStartGroup = 0
+                    releaseAllGroups()
                     preview.setImageDrawable(null)
-                    selectedLabel.text = "WIL：" + pair.first.relativeTo(root).invariantSeparatorsPath
-                    syncingPickers = true
-                    val pairPosition = entries.indexOf(pair)
-                    if (pairPosition >= 0) {
-                        if (wixSpinner.selectedItemPosition != pairPosition) wixSpinner.setSelection(pairPosition)
-                    }
-                    syncingPickers = false
-                    val wixHeader = try { pair.second.inputStream().use { input ->
-                        val bytes = ByteArray(32)
-                        val read = input.read(bytes)
-                        if (read > 0) bytes.take(read).joinToString(" ") { "%02X".format(it) } else "(空文件)"
-                    } } catch (_: Exception) { "读取失败" }
-                    val timeFormat = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)
-                    wixInfoLabel.text = "WIX：${pair.second.name}\n路径：${pair.second.absolutePath}\n大小：${pair.second.length()} bytes · 修改：${timeFormat.format(java.util.Date(pair.second.lastModified()))}\n文件头(前32字节)：$wixHeader"
-                    wilInfoLabel.text = "WIL：${pair.first.name}\n路径：${pair.first.absolutePath}\n大小：${pair.first.length()} bytes · 修改：${timeFormat.format(java.util.Date(pair.first.lastModified()))}"
-                    countLabel.text = "正在读取文件内全部素材数量……"
+                    currentPreviewBitmap?.let { if (!it.isRecycled) it.recycle() }
+                    currentPreviewBitmap = null
+                    currentBitmapWidth = 0
+                    currentBitmapHeight = 0
+                    selectedLabel.text = "WIL：" + pair.first.relativeTo(root).invariantSeparatorsPath +
+                        " · " + pair.first.length() + " bytes"
+                    countLabel.text = "正在读取素材数量……"
                     status.text = "正在检查 " + pair.first.name
                     indexField.setText("0")
                     val requestedLibrary = pair.first.nameWithoutExtension
-                    wixRecordsText.text = "正在解析 WIX 索引记录……"
                     wilDecodeExecutor.execute {
-                        val recordInfo = try {
-                            nativeGetWilIndexInfo(pair.first.parentFile?.absolutePath ?: root.absolutePath, requestedLibrary)
-                        } catch (e: Exception) {
-                            Log.e(TAG, "WIX index record read failed: " + requestedLibrary, e)
-                            null
-                        }
                         val count = try {
                             nativeGetWilImageCount(pair.first.parentFile?.absolutePath ?: root.absolutePath, requestedLibrary)
                         } catch (e: Exception) {
-                            Log.e(TAG, "WIL index count failed: " + requestedLibrary, e)
+                            Log.e(TAG, "WIL item count failed: " + requestedLibrary, e)
                             0
                         }
                         runOnUiThread {
                             if (generation != flowGeneration || selectedPair != pair) return@runOnUiThread
-                            wixRecordsText.text = if (recordInfo == null || recordInfo.isEmpty()) {
-                                "WIX 索引记录解析失败：请检查 WIX/WIL 配对及文件格式。"
+                            imageCount = count.coerceAtLeast(0)
+                            countLabel.text = "素材数量：" + imageCount + " · 每组12张"
+                            if (imageCount > 0) {
+                                status.text = "已读取 " + pair.first.name +
+                                    "，点击缩略图预览；可手动滚动或开启自动滚动"
+                                addGroup(0, false)
                             } else {
-                                buildString {
-                                    append("索引预览（最多显示 250 条）：").append(recordInfo.size / 7).append("  ·  每行：编号 / WIL偏移 / 宽 / 高 / 锚点X / 锚点Y / 记录长度\n")
-                                    for (i in 0 until recordInfo.size / 7) {
-                                        val p = i * 7
-                                        val offset = recordInfo[p + 1].toLong() and 0xffffffffL
-                                        val width = recordInfo[p + 2]
-                                        val height = recordInfo[p + 3]
-                                        val anchorX = recordInfo[p + 4]
-                                        val anchorY = recordInfo[p + 5]
-                                        append(String.format(java.util.Locale.US,
-                                            "%05d  0x%08X  %4d×%-4d  锚点(%d,%d)  记录%d字节",
-                                            recordInfo[p], offset, width, height, anchorX, anchorY, recordInfo[p + 6]))
-                                        if (width <= 0 || height <= 0) append("  [空项/无效项]")
-                                        append('\n')
-                                    }
-                                }
-                            }
-                            imageCount = count
-                            countLabel.text = "文件内素材数量：" + count +
-                                "（编号 0 至 " + (count - 1).coerceAtLeast(0) + "）"
-                            if (count > 0) {
-                                isPlaying = false
-                                playButtonLabel()
-                                previewIndex(0)
-                                status.text = "已载入文件并显示第 1 项；点击“开始播放”自动播放此文件全部素材。"
-                            } else {
-                                isPlaying = false
-                                playButtonLabel()
                                 status.text = "文件索引读取失败或没有可解码素材"
                             }
                         }
@@ -731,10 +848,10 @@ class MainActivity : Activity() {
                     .mapNotNull { wil ->
                         val wix = wil.parentFile?.listFiles()?.firstOrNull {
                             it.isFile && it.name.equals(wil.nameWithoutExtension + ".wix", true)
+                        } ?: wil.parentFile?.listFiles()?.firstOrNull {
+                            it.isFile && it.name.equals(wil.nameWithoutExtension + ".WIX", true)
                         }
-                        // The user identifies the correct UI/character library manually.
-                        // Do not guess from filenames: include every paired WIL/WIX file so
-                        // unusual or numbered library names are never silently omitted.
+                        // WIX is retained only as an internal index companion for the decoder.
                         if (wix != null) wil to wix else null
                     }
                     .sortedBy { it.first.relativeTo(root).invariantSeparatorsPath.lowercase() }
@@ -746,32 +863,29 @@ class MainActivity : Activity() {
                 entries.clear()
                 entries.addAll(found)
                 scanStatus.text = if (root.isDirectory) {
-                    "扫描完成：找到 " + found.size + " 个 WIL/WIX 配对文件。列表不按文件名猜测分类，请手动选择 UI 或人物素材文件。"
+                    "扫描完成：找到 " + found.size + " 个可索引的 WIL 文件。"
                 } else {
                     "客户端资源目录不存在：" + root.absolutePath
                 }
                 if (found.isEmpty()) {
-                    content.addView(label("没有找到可解析的 WIL/WIX 文件，请检查客户端目录和文件权限。", 12f, 0xffffb7a8.toInt()))
+                    content.addView(label("没有找到可解析的 WIL 文件，请检查客户端目录和文件权限。", 12f, 0xffffb7a8.toInt()))
                 } else {
-                    spinners.forEachIndexed { index, spinner ->
-                        @Suppress("UNCHECKED_CAST")
-                        val itemAdapter = spinner.adapter as android.widget.ArrayAdapter<String>
-                        itemAdapter.clear()
-                        itemAdapter.addAll(found.map { it.first.relativeTo(root).invariantSeparatorsPath })
-                        itemAdapter.notifyDataSetChanged()
-                        val wixSpinner = wixSpinners.getOrNull(index)
-                        if (wixSpinner != null) {
-                            @Suppress("UNCHECKED_CAST")
-                            val wixAdapter = wixSpinner.adapter as android.widget.ArrayAdapter<String>
-                            wixAdapter.clear()
-                            wixAdapter.addAll(found.map { it.second.relativeTo(root).invariantSeparatorsPath })
-                            wixAdapter.notifyDataSetChanged()
-                            wixSpinner.isEnabled = true
-                            wixSpinner.setSelection(android.widget.AdapterView.INVALID_POSITION)
+                    for (i in 0 until content.childCount) {
+                        val child = content.getChildAt(i)
+                        if (child is android.widget.LinearLayout) {
+                            for (j in 0 until child.childCount) {
+                                val view = child.getChildAt(j)
+                                if (view is android.widget.Spinner && view.adapter is android.widget.ArrayAdapter<*>) {
+                                    @Suppress("UNCHECKED_CAST")
+                                    val itemAdapter = view.adapter as android.widget.ArrayAdapter<String>
+                                    itemAdapter.clear()
+                                    itemAdapter.addAll(found.map { it.first.relativeTo(root).invariantSeparatorsPath })
+                                    itemAdapter.notifyDataSetChanged()
+                                    view.isEnabled = true
+                                    view.setSelection(android.widget.AdapterView.INVALID_POSITION)
+                                }
+                            }
                         }
-                        spinner.isEnabled = true
-                        // Wait for an explicit user selection; do not decode all three panels on entry.
-                        spinner.setSelection(android.widget.AdapterView.INVALID_POSITION)
                     }
                 }
             }
