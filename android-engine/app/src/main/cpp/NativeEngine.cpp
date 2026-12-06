@@ -630,6 +630,45 @@ Java_com_dongyimanhuang_engine_MainActivity_nativeSetResourceRoot(JNIEnv*env,jcl
   frames.clear();frameSlot.clear();textures.clear();texturesReady=false;statusText="Scanning "+resourceRoot+"/data and Map";LOGI("%s",statusText.c_str());
  }
 }
+// Decode one original WIL/WIX UI frame for Android's native login/selection
+// screens. The file reader and pixel decoder are shared with map/actor assets,
+// so the UI does not introduce a second, incompatible WIL parser.
+extern "C" JNIEXPORT jintArray JNICALL
+Java_com_dongyimanhuang_engine_MainActivity_nativeDecodeWilImage(
+    JNIEnv* env,jclass,jstring rootPath,jstring libraryName,jint imageIndex){
+ const char*rootChars=env->GetStringUTFChars(rootPath,nullptr);
+ const char*nameChars=env->GetStringUTFChars(libraryName,nullptr);
+ if(!rootChars||!nameChars){
+  if(rootChars)env->ReleaseStringUTFChars(rootPath,rootChars);
+  if(nameChars)env->ReleaseStringUTFChars(libraryName,nameChars);
+  return nullptr;
+ }
+ const std::string root(rootChars),name(nameChars);
+ env->ReleaseStringUTFChars(rootPath,rootChars);
+ env->ReleaseStringUTFChars(libraryName,nameChars);
+ if(imageIndex<0)return nullptr;
+ MapLibrary library;
+ if(!loadMapLibraryFromRoot(root,name,library))return nullptr;
+ Frame frame;
+ if(!decodeMapFrame(library,uint32_t(imageIndex),frame))return nullptr;
+ const uint64_t pixelCount=uint64_t(frame.w)*uint64_t(frame.h);
+ if(pixelCount==0||pixelCount>4ull*1024ull*1024ull)return nullptr;
+ const jsize count=jsize(pixelCount+2ull);
+ jintArray result=env->NewIntArray(count);
+ if(!result)return nullptr;
+ std::vector<jint> packed(size_t(count));
+ packed[0]=frame.w;packed[1]=frame.h;
+ for(size_t i=0;i<size_t(pixelCount);++i){
+  const size_t p=i*4u;
+  packed[i+2]=(jint(frame.rgba[p+3])<<24)|
+              (jint(frame.rgba[p])<<16)|
+              (jint(frame.rgba[p+1])<<8)|
+               jint(frame.rgba[p+2]);
+ }
+ env->SetIntArrayRegion(result,0,count,packed.data());
+ return result;
+}
+
 extern "C" JNIEXPORT void JNICALL
 Java_com_dongyimanhuang_engine_MainActivity_nativeSetMovementMode(JNIEnv*,jclass,jint mode){
  runMode=(mode==1);LOGI("Movement mode: %s",runMode?"RUN":"WALK");
