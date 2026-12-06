@@ -104,3 +104,20 @@ The Android backend may use GLES2 (or a later backend) for presentation, but the
 - frame clock separated from movement/action clocks.
 
 This separation is the protection against future rendering limitations: graphics API choices must not dictate asset semantics, sprite height, actor layering, or map depth rules.
+
+
+## MAP 结构与图层读取核验（2026-12-06）
+
+以仓库内只读参考源码 `references/mir2-client/GameOfMir/MirClient/MapUnit.pas` 的 `TMapHeader`、`TMapInfo` 为准：
+
+- MAP 文件头 `TMapHeader` 为 packed record，52 字节；宽、高分别为前两个 Word。
+- 每格 `TMapInfo` 为 packed record，固定 12 字节：`wBkImg`、`wMidImg`、`wFrImg` 三个 Word，随后依次为 `btDoorIndex`、`btDoorOffset`、`btAniFrame`、`btAniTick`、`btArea`、`btLight` 六个 Byte。
+- 官方地图数据按 X 列、列内 Y 行存储；`LoadMapArr` 的偏移为 `52 + X * (height * 12) + Y * 12`。
+- 地面图层：`wBkImg` 去除最高位后，非零索引减 1，从 `g_WTilesImages` 取图；官方只在偶数 X、偶数 Y 绘制地面。
+- 中间层：`wMidImg` 非零索引减 1，从 `g_WSmTilesImages` 取图。
+- 前景：`wFrImg` 去除最高位后，非零索引减 1；`btArea` 作为 `GetObjs(nUnit,nIdx)` 的 nUnit，不是文件编号本身。
+- `MShare.pas:GetObjs` 明确规定 nUnit=0 使用 `Data/Objects.wil`，nUnit>0 使用 `Data/Objects{nUnit+1}.wil`；越界 nUnit 回退为 0。
+- 前景动画：`btAniFrame` bit7 为混合标记，低 7 bit 为动画帧数；`btAniTick` 控制每帧间隔。官方 `PlayScn.pas` 每 50ms 增加一次 `m_nAniCount`，帧偏移为 `(m_nAniCount mod (ani*(1+anitick))) div (1+anitick)`。
+- 门状态由 `btDoorIndex`、`btDoorOffset` 参与图像偏移和通行判定；通行判定按官方 `MapUnit.pas:CanMove` 使用地面与前景最高位，不将中间层最高位混入。
+
+Android 当前实现按上述已确认结构修正为固定 12 字节；不再猜测 14 字节扩展记录。地图前景遮挡仍需继续对照 `PlayScn.pas` 的分阶段绘制、角色与事件插入顺序，不能把当前按行绘制视为完整官方遮挡系统。
