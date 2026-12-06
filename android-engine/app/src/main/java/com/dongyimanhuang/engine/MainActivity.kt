@@ -286,7 +286,7 @@ class MainActivity : Activity() {
                 // Original WIL button art contains lettering; do not overlay Android text.
                 button.contentDescription = button.text
                 button.text = ""
-                button.background = BitmapDrawable(resources, bitmap).apply { gravity = Gravity.FILL }
+                button.background = BitmapDrawable(resources, bitmap).apply { gravity = Gravity.CENTER }
             }
         }
         synchronized(wilBitmapCache) {
@@ -343,7 +343,7 @@ class MainActivity : Activity() {
         // All official pre-game stages share the stone-gate scene background.
         // UI panels are layered above it; scene-specific panel art is not a background.
         val gateBackground = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.CENTER_CROP
+            scaleType = ImageView.ScaleType.FIT_CENTER
             setBackgroundColor(Color.BLACK)
             contentDescription = "传奇原版石门场景背景"
         }
