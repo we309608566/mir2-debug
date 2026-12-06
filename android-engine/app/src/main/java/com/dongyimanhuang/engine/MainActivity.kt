@@ -351,7 +351,7 @@ class MainActivity : Activity() {
         fun label(value: String, size: Float = 12f, color: Int = 0xffc6c0ae.toInt()) =
             TextView(this).apply { text = value; textSize = size; setTextColor(color) }
 
-        content.addView(stoneButton("返回主菜单") { showFlowScene("mainMenu") }, android.widget.LinearLayout.LayoutParams(-1, dp(44)))
+        content.addView(stoneButton("返回主菜单", { showFlowScene("mainMenu") }), android.widget.LinearLayout.LayoutParams(-1, dp(44)))
         content.addView(label("传奇客户端·WIL 素材相册", 19f, 0xffffe3ad.toInt()))
         content.addView(label("每组12张 · 手动上下滑动 · 自动滚动可调速 · 最多保留最近两组缩略图", 12f))
         content.addView(label("素材目录：" + root.absolutePath, 11f))
@@ -359,6 +359,7 @@ class MainActivity : Activity() {
         content.addView(scanStatus)
 
         val entries = mutableListOf<Pair<File, File>>()
+        val roleSpinners = mutableMapOf<String, android.widget.Spinner>()
 
         fun addBrowserPanel(role: String, title: String) {
             val panel = android.widget.LinearLayout(this).apply {
@@ -375,6 +376,7 @@ class MainActivity : Activity() {
             panel.addView(label("选择本区域要浏览的 WIL 文件", 11f))
 
             val spinner = android.widget.Spinner(this)
+            roleSpinners[role] = spinner
             val adapter = object : android.widget.ArrayAdapter<String>(
                 this, android.R.layout.simple_spinner_item, mutableListOf<String>()
             ) {
@@ -873,22 +875,26 @@ class MainActivity : Activity() {
                 if (found.isEmpty()) {
                     content.addView(label("没有找到可解析的 WIL 文件，请检查客户端目录和文件权限。", 12f, 0xffffb7a8.toInt()))
                 } else {
-                    for (i in 0 until content.childCount) {
-                        val child = content.getChildAt(i)
-                        if (child is android.widget.LinearLayout) {
-                            for (j in 0 until child.childCount) {
-                                val view = child.getChildAt(j)
-                                if (view is android.widget.Spinner && view.adapter is android.widget.ArrayAdapter<*>) {
-                                    @Suppress("UNCHECKED_CAST")
-                                    val itemAdapter = view.adapter as android.widget.ArrayAdapter<String>
-                                    itemAdapter.clear()
-                                    itemAdapter.addAll(found.map { it.first.relativeTo(root).invariantSeparatorsPath })
-                                    itemAdapter.notifyDataSetChanged()
-                                    view.isEnabled = true
-                                    view.setSelection(android.widget.AdapterView.INVALID_POSITION)
-                                }
-                            }
+                    val displayNames = found.map { it.first.relativeTo(root).invariantSeparatorsPath }
+                    roleSpinners.forEach { (role, view) ->
+                        val itemAdapter = view.adapter as? android.widget.ArrayAdapter<String> ?: return@forEach
+                        itemAdapter.clear()
+                        itemAdapter.addAll(displayNames)
+                        itemAdapter.notifyDataSetChanged()
+                        view.isEnabled = true
+                        // Preload the already-identified original client libraries.
+                        // The gate gallery starts with ChrSel; both stone-slab and
+                        // button galleries start with Prguse2. If absent, use the
+                        // first available paired WIL/WIX library.
+                        val preferred = when (role) {
+                            "gate" -> "ChrSel"
+                            "slab", "button" -> "Prguse2"
+                            else -> ""
                         }
+                        val preferredIndex = found.indexOfFirst {
+                            it.first.nameWithoutExtension.equals(preferred, true)
+                        }
+                        view.setSelection(if (preferredIndex >= 0) preferredIndex else 0)
                     }
                 }
             }
@@ -966,12 +972,12 @@ class MainActivity : Activity() {
             topMargin = dp(7)
             bottomMargin = dp(30)
         })
-        menu.addView(stoneButton("单机游戏") {
+        menu.addView(stoneButton("单机游戏", {
             if (generation == flowGeneration) showFlowScene("gate")
-        }, android.widget.LinearLayout.LayoutParams(-1, dp(54)))
-        menu.addView(stoneButton("素材预览") {
+        }), android.widget.LinearLayout.LayoutParams(-1, dp(54)))
+        menu.addView(stoneButton("素材预览", {
             if (generation == flowGeneration) showFlowScene("resourcePreview")
-        }, android.widget.LinearLayout.LayoutParams(-1, dp(50)).apply {
+        }), android.widget.LinearLayout.LayoutParams(-1, dp(50)).apply {
             topMargin = dp(12)
         })
         val hint = TextView(this).apply {
