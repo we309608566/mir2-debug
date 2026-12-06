@@ -42,6 +42,8 @@ class MainActivity : Activity() {
     private lateinit var flowLayer: FrameLayout
     private val flowHandler = Handler(Looper.getMainLooper())
     private var flowGeneration = 0
+    private var currentFlowScene = "region"
+    private var resourcePermissionReady = false
     private val wilDecodeExecutor = Executors.newSingleThreadExecutor()
     private val wilBitmapCache = HashMap<String, Bitmap>()
     private var activeWilArtwork: Pair<String, Int>? = null
@@ -324,6 +326,7 @@ class MainActivity : Activity() {
     }
 
     private fun showFlowScene(scene: String) {
+        currentFlowScene = scene
         flowGeneration++
         val generation = flowGeneration
         flowHandler.removeCallbacksAndMessages(null)
@@ -406,7 +409,7 @@ class MainActivity : Activity() {
                 }
                 controls.addView(account, android.widget.LinearLayout.LayoutParams(-1, dp(46)))
                 controls.addView(password, android.widget.LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(6) })
-                addButton("登录", 61) {
+                addButton("登录", 62) {
                     if (account.text.isNullOrBlank() || password.text.isNullOrBlank()) {
                         addText("请输入账号和密码。", 13f, 0xffffb18c.toInt())
                     } else {
@@ -463,8 +466,14 @@ class MainActivity : Activity() {
                     nativeSetResourceRoot(Environment.getExternalStorageDirectory().absolutePath + "/mir2")
                 }
             }
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || Environment.isExternalStorageManager()) {
-                loadActiveWilArtwork()
+            val permissionReady = Build.VERSION.SDK_INT < Build.VERSION_CODES.R || Environment.isExternalStorageManager()
+            if (permissionReady) {
+                if (!resourcePermissionReady) {
+                    resourcePermissionReady = true
+                    showFlowScene(currentFlowScene)
+                } else {
+                    loadActiveWilArtwork()
+                }
             }
         }
     }
