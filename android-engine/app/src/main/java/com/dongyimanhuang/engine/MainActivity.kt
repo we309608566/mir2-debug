@@ -446,7 +446,7 @@ class MainActivity : Activity() {
                     val row = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.HORIZONTAL }
                     controls.addView(row, android.widget.LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(4) })
                     items.forEachIndexed { position, item ->
-                        val b = stoneButton(item.second) { onChoose(position) }
+                        val b = stoneButton(item.second, { onChoose(position) })
                         applyWilButtonArtwork(b, item.first, generation)
                         row.addView(b, android.widget.LinearLayout.LayoutParams(0, -1, 1f).apply {
                             marginEnd = dp(3)
@@ -460,9 +460,9 @@ class MainActivity : Activity() {
                 val hairRow = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.HORIZONTAL }
                 controls.addView(hairRow, android.widget.LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(4) })
                 for ((idx, label) in listOf(79 to "上一个发型", 80 to "下一个发型")) {
-                    val b = stoneButton(label) {
+                    val b = stoneButton(label, {
                         addText("发型按钮素材已接入；发型帧映射待按十周年角色数据核对。", 11f)
-                    }
+                    })
                     applyWilButtonArtwork(b, idx, generation)
                     hairRow.addView(b, android.widget.LinearLayout.LayoutParams(0, -1, 1f))
                 }
