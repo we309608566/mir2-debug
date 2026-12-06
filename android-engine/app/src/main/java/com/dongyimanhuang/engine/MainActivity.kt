@@ -685,7 +685,7 @@ class MainActivity : Activity() {
                                 "WIX 索引记录解析失败：请检查 WIX/WIL 配对及文件格式。"
                             } else {
                                 buildString {
-                                    append("记录数：").append(recordInfo.size / 7).append("  ·  每行：编号 / WIL偏移 / 宽 / 高 / 锚点X / 锚点Y / 记录长度\n")
+                                    append("索引预览（最多显示 250 条）：").append(recordInfo.size / 7).append("  ·  每行：编号 / WIL偏移 / 宽 / 高 / 锚点X / 锚点Y / 记录长度\n")
                                     for (i in 0 until recordInfo.size / 7) {
                                         val p = i * 7
                                         val offset = recordInfo[p + 1].toLong() and 0xffffffffL
@@ -767,10 +767,11 @@ class MainActivity : Activity() {
                             wixAdapter.addAll(found.map { it.second.relativeTo(root).invariantSeparatorsPath })
                             wixAdapter.notifyDataSetChanged()
                             wixSpinner.isEnabled = true
-                            wixSpinner.setSelection(0)
+                            wixSpinner.setSelection(android.widget.AdapterView.INVALID_POSITION)
                         }
                         spinner.isEnabled = true
-                        spinner.setSelection(0)
+                        // Wait for an explicit user selection; do not decode all three panels on entry.
+                        spinner.setSelection(android.widget.AdapterView.INVALID_POSITION)
                     }
                 }
             }
