@@ -273,15 +273,14 @@ class MainActivity : Activity() {
                 intArrayOf(0xff171b17.toInt(), 0xff353126.toInt(), 0xff111510.toInt()))
         }, FrameLayout.LayoutParams(-1, -1))
         when (scene) {
-            "region" -> showWilArtwork("Prguse2", 160, generation)
-            "login", "register", "account", "character", "createCharacter", "beforeGame" ->
-                showWilArtwork("ChrSel", 22, generation)
+            "region" -> showWilArtwork("Prguse", 160, generation)
+            "login" -> showWilArtwork("Prguse", 60, generation)
             "notice" -> showWilArtwork("ChrSel", 22, generation)
         }
         val scroll = ScrollView(this)
         val column = android.widget.LinearLayout(this).apply {
             orientation = android.widget.LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
+            gravity = Gravity.CENTER
             setPadding(dp(22), dp(24), dp(22), dp(24))
         }
         val panel = android.widget.LinearLayout(this).apply {
