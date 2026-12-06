@@ -429,6 +429,22 @@ class MainActivity : Activity() {
             controlRow.addView(nextBatchButton, android.widget.LinearLayout.LayoutParams(0, dp(40), 1f))
             panel.addView(controlRow, android.widget.LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(5) })
 
+            val speedRow = android.widget.LinearLayout(this).apply {
+                orientation = android.widget.LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            speedRow.addView(label("素材显示速度", 12f), android.widget.LinearLayout.LayoutParams(0, dp(38), 1f))
+            val displaySpeeds = listOf(0.5f, 1f, 2f, 3f, 5f)
+            val displaySpeedLabels = listOf("0.5×", "1×", "2×", "3×", "5×")
+            val displaySpeedSpinner = android.widget.Spinner(this).apply {
+                adapter = android.widget.ArrayAdapter(
+                    this@MainActivity, android.R.layout.simple_spinner_item, displaySpeedLabels
+                ).also { it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
+                setSelection(1)
+            }
+            speedRow.addView(displaySpeedSpinner, android.widget.LinearLayout.LayoutParams(dp(112), dp(38)))
+            panel.addView(speedRow, android.widget.LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(2) })
+
             // Fixed 4 columns x 3 rows: these twelve thumbnail slots never scroll.
             val galleryContent = android.widget.GridLayout(this).apply {
                 columnCount = 4
@@ -564,6 +580,8 @@ class MainActivity : Activity() {
                     currentGroup = requestedGroup
                     galleryToken++
                     val token = galleryToken
+                    val displaySpeed = displaySpeeds.getOrElse(displaySpeedSpinner.selectedItemPosition) { 1f }
+                    val itemDelayMs = (120f / displaySpeed).toLong().coerceAtLeast(1L)
                     thumbnailViews.forEachIndexed { slot, image ->
                         image.setImageDrawable(null)
                         (image.tag as? Bitmap)?.let { if (!it.isRecycled) it.recycle() }
@@ -571,9 +589,16 @@ class MainActivity : Activity() {
                         val index = currentGroup * 12 + slot
                         if (index < imageCount) {
                             image.setBackgroundColor(0xff292b27.toInt())
-                            image.contentDescription = "素材 " + (index + 1)
+                            image.contentDescription = "素材 " + (index + 1) + " 等待显示"
                             image.setOnClickListener { previewIndex(index) }
-                            decodeThumbnail(pair, index, token, image)
+                            // Stagger the twelve decode requests so the selected display
+                            // multiplier visibly controls how quickly thumbnails appear.
+                            flowHandler.postDelayed({
+                                if (generation == flowGeneration && token == galleryToken &&
+                                    selectedPair == pair && image.isAttachedToWindow) {
+                                    decodeThumbnail(pair, index, token, image)
+                                }
+                            }, slot * itemDelayMs)
                         } else {
                             image.setBackgroundColor(0xff171916.toInt())
                             image.contentDescription = "空素材槽位"
