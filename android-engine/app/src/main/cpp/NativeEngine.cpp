@@ -542,6 +542,32 @@ void drawActor(){
  glDrawArrays(GL_TRIANGLE_STRIP,0,4);glDisableVertexAttribArray(texPos);glDisableVertexAttribArray(texUv);glBindTexture(GL_TEXTURE_2D,0);
 }
 
+// Match TActor.Shift's logical row hand-off for depth sorting. The original
+// client switches the actor's logical map row at direction-specific frame
+// boundaries while the pixel offset continues smoothly. This is important
+// for diagonal/downward movement around tall foreground objects.
+int actorDepthRow(){
+ if(!walking)return int(worldTileY);
+ constexpr int frameCount=6;
+ const int cur=std::clamp(walkFrame,0,frameCount);
+ const int targetY=int(worldTileY)+stepDy*stepTiles;
+ int v=0;
+ bool addToTarget=false;
+ switch(direction){
+  case 0: addToTarget=true; break;                    // DR_UP
+  case 1: v=2;addToTarget=true;break;                 // DR_UPRIGHT
+  case 3: v=2;break;                                 // DR_DOWNRIGHT
+  case 4: v=1;break;                                 // DR_DOWN
+  case 5: v=2;break;                                 // DR_DOWNLEFT
+  case 7: v=2;addToTarget=true;break;                // DR_UPLEFT
+  default:return targetY;                            // DR_LEFT / DR_RIGHT
+ }
+ // Delphi Round uses ties-to-even; nearbyint preserves that behavior.
+ const int numerator=frameCount-cur+(addToTarget?v:-v);
+ const int ss=int(std::nearbyint(double(numerator)/double(frameCount)))*stepTiles;
+ return addToTarget?targetY+ss:targetY-ss;
+}
+
 void drawMapScene(){
  if(!mapLoaded||mapScene.width<=0||mapScene.height<=0){drawSceneGrid();drawActor();return;}
  const float s=worldToScreenScale(),tileW=48.0f*s,tileH=32.0f*s;
@@ -564,7 +590,7 @@ void drawMapScene(){
   const MapCell*c=mapScene.at(x,y);if(!c||c->middle<0)continue;
   drawMapCellLayer("SmTiles",c->middle,sx(x),sy(y),s,true);
  }
- const int actorRow=int(std::floor(py+0.5));bool actorDrawn=false;
+ const int actorRow=actorDepthRow();bool actorDrawn=false;
  const auto now=std::chrono::steady_clock::now();
  const uint64_t counter=uint64_t(std::chrono::duration_cast<std::chrono::milliseconds>(now-sceneClock).count()/50);
  auto drawFrontCell=[&](int x,int y,const MapCell*c,bool smallPass){
