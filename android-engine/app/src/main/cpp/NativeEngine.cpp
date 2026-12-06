@@ -34,11 +34,11 @@ std::unordered_map<uint32_t,size_t> frameSlot;
 bool scanAttempted=false, texturesReady=false;
 int direction=4, standFrame=0, walkFrame=0;
 bool moveRequested=false, walking=false, runMode=false;
-int requestedDirection=4, stepDx=0, stepDy=1;
+int requestedDirection=4, stepDx=0, stepDy=1, stepTiles=1;
 int64_t worldTileX=0, worldTileY=0;
 std::chrono::steady_clock::time_point standClock{}, walkClock{};
 double walkProgress=0.0;
-int activeStepMs=200, activeFrameMs=90;
+int activeStepMs=540, activeFrameMs=90, activeMoveTiles=1;
 bool activeRun=false;
 uint32_t movementActionStart(){return activeRun?128u:64u;}
 
@@ -157,11 +157,11 @@ int directionIndex(int dx,int dy){
  if(dx<0&&dy==0)return 6;return 7;
 }
 void beginStep(std::chrono::steady_clock::time_point now){
- activeRun=runMode;activeStepMs=activeRun?300:200;activeFrameMs=activeRun?120:90;
+ activeRun=runMode;activeStepMs=activeRun?720:540;activeFrameMs=activeRun?120:90;activeMoveTiles=activeRun?2:1;
  direction=requestedDirection;
  static const int dx[8]={0,1,1,1,0,-1,-1,-1};
  static const int dy[8]={-1,-1,0,1,1,1,0,-1};
- stepDx=dx[direction];stepDy=dy[direction];walkFrame=0;walkProgress=0.0;walking=true;walkClock=now;
+ stepDx=dx[direction];stepDy=dy[direction];stepTiles=activeMoveTiles;walkFrame=0;walkProgress=0.0;walking=true;walkClock=now;
 }
 void updateActor(std::chrono::steady_clock::time_point now){
  if(moveRequested&&!walking)beginStep(now);
@@ -176,7 +176,7 @@ void updateActor(std::chrono::steady_clock::time_point now){
    walkFrame=int(elapsed/double(activeFrameMs))%6;
    break;
   }
-  worldTileX+=stepDx;worldTileY+=stepDy;
+  worldTileX+=stepDx*stepTiles;worldTileY+=stepDy*stepTiles;
   walking=false;walkProgress=0.0;walkFrame=0;
   walkClock+=std::chrono::milliseconds(activeStepMs);
   completed++;
@@ -198,8 +198,8 @@ void drawSceneGrid(){
  // Wider phone aspect ratios reveal more world columns rather than stretching assets.
  drawRect(-1.0f,-1.0f,1.0f,1.0f,.045f,.062f,.055f,1.0f);
  const float s=worldToScreenScale(),tileW=48.0f*s,tileH=32.0f*s;
- const double worldX=double(worldTileX)*48.0+(walking?double(stepDx*48.0*walkProgress):0.0);
- const double worldY=double(worldTileY)*32.0+(walking?double(stepDy*32.0*walkProgress):0.0);
+ const double worldX=double(worldTileX)*48.0+(walking?double(stepDx*48.0*stepTiles*walkProgress):0.0);
+ const double worldY=double(worldTileY)*32.0+(walking?double(stepDy*32.0*stepTiles*walkProgress):0.0);
  const float ox=float(std::fmod(double(screenW)*.5-worldX*s,double(tileW)));
  const float oy=float(std::fmod(double(screenH)*.5-worldY*s,double(tileH)));
  for(float x=ox;x<float(screenW);x+=tileW)drawRectPx(x,0.0f,x+std::max(1.0f,s),float(screenH),.09f,.12f,.10f,.8f);
