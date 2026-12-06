@@ -656,13 +656,15 @@ class MainActivity : Activity() {
                     loadNextGroup()
                 }
             }
-            galleryScroll.setOnTouchListener { _, event ->
+            galleryScroll.setOnTouchListener { view, event ->
                 when (event.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
+                        view.parent?.requestDisallowInterceptTouchEvent(true)
                         autoPausedByTouch = isAutoScrolling
                         autoScrollTask?.let { flowHandler.removeCallbacks(it) }
                     }
                     MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        view.parent?.requestDisallowInterceptTouchEvent(false)
                         if (autoPausedByTouch && isAutoScrolling) scheduleAutoScroll()
                         autoPausedByTouch = false
                     }
