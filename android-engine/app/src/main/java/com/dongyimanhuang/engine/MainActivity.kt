@@ -568,10 +568,22 @@ class MainActivity : Activity() {
                     }
                     val result = thumb
                     runOnUiThread {
-                        if (result != null && generation == flowGeneration && token == galleryToken &&
+                        if (generation == flowGeneration && token == galleryToken &&
                             selectedPair == pair && image.isAttachedToWindow) {
-                            image.tag = result
-                            image.setImageBitmap(result)
+                            if (result != null) {
+                                image.tag = result
+                                image.setBackgroundColor(0xff292b27.toInt())
+                                image.setImageBitmap(result)
+                            } else {
+                                // Make a real decode failure visible instead of leaving
+                                // an indistinguishable empty thumbnail that looks pending.
+                                image.tag = null
+                                image.setBackgroundColor(0xff5a2929.toInt())
+                                image.setImageResource(android.R.drawable.ic_delete)
+                                image.contentDescription = "素材 " + (index + 1) + " 解码失败"
+                                Log.w(TAG, "WIL thumbnail decode returned no frame: " +
+                                    pair.first.absolutePath + " index=" + index)
+                            }
                         } else {
                             result?.let { if (!it.isRecycled) it.recycle() }
                         }
