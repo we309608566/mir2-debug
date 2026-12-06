@@ -68,14 +68,7 @@ class MainActivity : Activity() {
         }
         val stage = gameStage
 
-        val status = TextView(this).apply {
-            text = "东夷蛮荒 · 自适应场景测试"
-            setTextColor(Color.WHITE)
-            textSize = 10f
-            setPadding(dp(8), dp(5), dp(8), dp(5))
-            setBackgroundColor(0x99090d0b.toInt())
-        }
-        stage.addView(status, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START))
+// Removed temporary scene-test label from the gameplay surface.
 
         val joystick = VirtualJoystick(this) { x, y ->
             surface.queueEvent { nativeSetMoveVector(x, y) }
@@ -88,37 +81,7 @@ class MainActivity : Activity() {
             }
         )
 
-        val zoomPanel = android.widget.LinearLayout(this).apply {
-            orientation = android.widget.LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            background = GradientDrawable().apply {
-                setColor(0x99090d0b.toInt())
-                cornerRadius = dp(10).toFloat()
-                setStroke(dp(1), 0x887e806f.toInt())
-            }
-            setPadding(dp(4), dp(4), dp(4), dp(4))
-        }
-        fun zoomButton(label: String, delta: Float): TextView =
-            TextView(this).apply {
-                text = label
-                textSize = 22f
-                gravity = Gravity.CENTER
-                setTextColor(Color.WHITE)
-                setPadding(dp(10), dp(2), dp(10), dp(2))
-                setOnClickListener {
-                    cameraZoom = (cameraZoom + delta).coerceIn(0.60f, 2.00f)
-                    surface.queueEvent { nativeSetCameraZoom(cameraZoom) }
-                }
-            }
-        zoomPanel.addView(zoomButton("+", 0.10f))
-        zoomPanel.addView(zoomButton("−", -0.10f))
-        stage.addView(
-            zoomPanel,
-            FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
-                topMargin = dp(12)
-                rightMargin = dp(12)
-            }
-        )
+// Temporary on-screen camera zoom panel removed; camera retains its native default scale.
 
         // Walk/run are explicit modes; the native actor chooses the matching
         // official HA action table rather than merely changing joystick speed.
@@ -382,7 +345,7 @@ class MainActivity : Activity() {
             setPadding(0, dp(10), 0, dp(8))
         })
         column.addView(TextView(this).apply {
-            text = "LEGEND OF MIR · #28 本地流程预览"
+            text = "LEGEND OF MIR · ANDROID CLIENT"
             textSize = 10f
             gravity = Gravity.CENTER
             setTextColor(0xffa99a78.toInt())
@@ -395,9 +358,9 @@ class MainActivity : Activity() {
 
         when (scene) {
             "region" -> {
-                addText("选择服务器", 19f, 0xffe6d2a6.toInt(), true)
-                addText("请选择要进入的游戏区服。当前为本地模拟流程，尚未连接远端服务器。")
-                addButton("经典一区 · 本地测试") { showFlowScene("account") }
+                addText("服务器选择", 19f, 0xffe6d2a6.toInt(), true)
+                addText("服务器列表与连接协议尚未接入；此处不再提供虚构区服。")
+                addButton("进入账号登录") { showFlowScene("login") }
                 addButton("退出") { finish() }
             }
             "account" -> {
@@ -428,22 +391,20 @@ class MainActivity : Activity() {
             }
             "login" -> {
                 addText("用户登录", 19f, 0xffe6d2a6.toInt(), true)
-                addText("本地模拟登录 · 正式通信协议尚未接入")
+                addText("账号登录 · 等待正式服务器协议接入")
                 val account = field("账号", initial = localAccount)
                 val password = field("密码", true, localPassword)
-                addButton("登录并开启石门") {
+                addButton("登录") {
                     val a = account.text.toString().trim()
                     val p = password.text.toString()
-                    if (a.isBlank() || p.isBlank()) addText("请输入账号和密码。", 13f, 0xffffb18c.toInt())
-                    else if (localAccount.isNotEmpty() && (a != localAccount || p != localPassword)) addText("账号或密码不正确。", 13f, 0xffffb18c.toInt())
-                    else {
-                        if (localAccount.isEmpty()) { localAccount = a; localPassword = p }
-                        playOfficialBgm("wav/log-in-long2.wav")
-                        showDoorScene(generation)
+                    if (a.isBlank() || p.isBlank()) {
+                        addText("请输入账号和密码。", 13f, 0xffffb18c.toInt())
+                    } else {
+                        addText("尚未配置官方服务器地址及登录协议，本次不会伪造登录成功。", 13f, 0xffffb18c.toInt())
+                        Log.w(TAG, "Login blocked: official server transport/protocol is not configured")
                     }
                 }
-                addButton("注册新账号") { showFlowScene("register") }
-                addButton("返回") { showFlowScene("account") }
+                addButton("返回选区") { showFlowScene("region") }
             }
             "character" -> {
                 playOfficialBgm("wav/sellect-loop2.wav")
@@ -573,6 +534,7 @@ class MainActivity : Activity() {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
+            canvas.drawColor(Color.BLACK)
             if (frames.size == 10) {
                 val bitmap = frames[frame.coerceIn(0, 9)]
                 val scale = min(width.toFloat() / bitmap.width, height.toFloat() / bitmap.height)
@@ -580,37 +542,14 @@ class MainActivity : Activity() {
                 val dh = bitmap.height * scale
                 val dst = RectF((width - dw) / 2f, (height - dh) / 2f,
                     (width + dw) / 2f, (height + dh) / 2f)
-                canvas.drawColor(Color.BLACK)
                 canvas.drawBitmap(bitmap, null, dst, paint)
-                return
+            } else {
+                // Never substitute a hand-drawn gate for missing original client frames.
+                paint.color = 0xffffc98a.toInt()
+                paint.textSize = resources.displayMetrics.density * 12f
+                paint.textAlign = Paint.Align.CENTER
+                canvas.drawText("原版石门素材缺失", width / 2f, height / 2f, paint)
             }
-            val w = width.toFloat()
-            val h = height.toFloat()
-            paint.color = 0xff151711.toInt()
-            canvas.drawRect(0f, 0f, w, h, paint)
-            val opening = frame / 9f
-            val center = w / 2f
-            val half = w * 0.37f
-            val shift = half * opening
-            paint.color = 0xff74664d.toInt()
-            canvas.drawRect(center - half - shift, h * .12f, center - shift, h * .88f, paint)
-            canvas.drawRect(center + shift, h * .12f, center + half + shift, h * .88f, paint)
-            paint.color = 0xffb09a6b.toInt()
-            paint.style = Paint.Style.STROKE
-            paint.strokeWidth = resources.displayMetrics.density * 3f
-            canvas.drawRect(center - half - shift, h * .12f, center - shift, h * .88f, paint)
-            canvas.drawRect(center + shift, h * .12f, center + half + shift, h * .88f, paint)
-            paint.style = Paint.Style.FILL
-            paint.color = 0xff342f24.toInt()
-            for (i in 0..5) {
-                val y = h * (.2f + i * .12f)
-                canvas.drawLine(center - half - shift, y, center - shift, y, paint)
-                canvas.drawLine(center + shift, y, center + half + shift, y, paint)
-            }
-            paint.color = 0xffe0c58d.toInt()
-            paint.textSize = resources.displayMetrics.density * 12f
-            paint.textAlign = Paint.Align.CENTER
-            canvas.drawText("石门动画 " + (frame + 1) + "/10", center, h * .96f, paint)
         }
     }
 
