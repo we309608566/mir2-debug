@@ -357,6 +357,7 @@ class MainActivity : Activity() {
 
         val entries = mutableListOf<Pair<File, File>>()
         val spinners = mutableListOf<android.widget.Spinner>()
+        val wixSpinners = mutableListOf<android.widget.Spinner>()
 
         fun addBrowserPanel(role: String, title: String) {
             val panel = android.widget.LinearLayout(this).apply {
@@ -372,16 +373,37 @@ class MainActivity : Activity() {
             panel.addView(label(title, 16f, 0xffffe3ad.toInt()))
             panel.addView(label("素材文件列表（可随时切换）", 11f))
 
+            // Side-by-side paired selectors: WIX index on the left, WIL image data on the right.
+            val pickerRow = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.HORIZONTAL }
+            val wixColumn = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.VERTICAL }
+            val wilColumn = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.VERTICAL }
+            wixColumn.addView(label("WIX 索引文件", 12f, 0xffe4d29f.toInt()))
+            wilColumn.addView(label("WIL 图像文件", 12f, 0xffe4d29f.toInt()))
+            val wixSpinner = android.widget.Spinner(this)
             val spinner = android.widget.Spinner(this)
-            val adapter = android.widget.ArrayAdapter(this, android.R.layout.simple_spinner_item, mutableListOf<String>())
-            adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-            spinner.adapter = adapter
-            spinner.isEnabled = false
+            fun makePicker(target: android.widget.Spinner): android.widget.ArrayAdapter<String> {
+                val a = android.widget.ArrayAdapter(this, android.R.layout.simple_spinner_item, mutableListOf<String>())
+                a.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+                target.adapter = a
+                target.isEnabled = false
+                return a
+            }
+            makePicker(wixSpinner)
+            makePicker(spinner)
+            wixSpinners.add(wixSpinner)
             spinners.add(spinner)
-            panel.addView(spinner, android.widget.LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(3) })
+            wixColumn.addView(wixSpinner, android.widget.LinearLayout.LayoutParams(-1, dp(46)))
+            wilColumn.addView(spinner, android.widget.LinearLayout.LayoutParams(-1, dp(46)))
+            pickerRow.addView(wixColumn, android.widget.LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(4) })
+            pickerRow.addView(wilColumn, android.widget.LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(4) })
+            panel.addView(pickerRow, android.widget.LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(3) })
 
-            val selectedLabel = label("尚未选择文件")
+            val selectedLabel = label("WIL：尚未选择文件")
             panel.addView(selectedLabel)
+            val wixInfoLabel = label("WIX：尚未选择索引文件", 11f, 0xffb9d5d0.toInt())
+            panel.addView(wixInfoLabel)
+            val wilInfoLabel = label("WIL：尚未读取文件信息", 11f, 0xffc6c0ae.toInt())
+            panel.addView(wilInfoLabel)
             val countLabel = label("文件内素材数量：未读取")
             panel.addView(countLabel)
             val preview = ImageView(this).apply {
@@ -538,6 +560,17 @@ class MainActivity : Activity() {
                 }
             }), android.widget.LinearLayout.LayoutParams(-1, dp(38)).apply { topMargin = dp(5) })
 
+            var syncingPickers = false
+            wixSpinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+                override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+                override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
+                    if (!syncingPickers && position in entries.indices && spinner.selectedItemPosition != position) {
+                        syncingPickers = true
+                        spinner.setSelection(position)
+                        syncingPickers = false
+                    }
+                }
+            }
             spinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
                 override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {
                     stopAutoPlay()
@@ -559,7 +592,21 @@ class MainActivity : Activity() {
                     imageCount = 0
                     previewToken++
                     preview.setImageDrawable(null)
-                    selectedLabel.text = "当前文件：" + pair.first.relativeTo(root).invariantSeparatorsPath
+                    selectedLabel.text = "WIL：" + pair.first.relativeTo(root).invariantSeparatorsPath
+                    syncingPickers = true
+                    val pairPosition = entries.indexOf(pair)
+                    if (pairPosition >= 0) {
+                        if (wixSpinner.selectedItemPosition != pairPosition) wixSpinner.setSelection(pairPosition)
+                    }
+                    syncingPickers = false
+                    val wixHeader = try { pair.second.inputStream().use { input ->
+                        val bytes = ByteArray(32)
+                        val read = input.read(bytes)
+                        if (read > 0) bytes.take(read).joinToString(" ") { "%02X".format(it) } else "(空文件)"
+                    } } catch (_: Exception) { "读取失败" }
+                    val timeFormat = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)
+                    wixInfoLabel.text = "WIX：${pair.second.name}\n路径：${pair.second.absolutePath}\n大小：${pair.second.length()} bytes · 修改：${timeFormat.format(java.util.Date(pair.second.lastModified()))}\n文件头(前32字节)：$wixHeader"
+                    wilInfoLabel.text = "WIL：${pair.first.name}\n路径：${pair.first.absolutePath}\n大小：${pair.first.length()} bytes · 修改：${timeFormat.format(java.util.Date(pair.first.lastModified()))}"
                     countLabel.text = "正在读取文件内全部素材数量……"
                     status.text = "正在检查 " + pair.first.name
                     indexField.setText("0")
@@ -631,8 +678,14 @@ class MainActivity : Activity() {
                         itemAdapter.clear()
                         itemAdapter.addAll(found.map { it.first.relativeTo(root).invariantSeparatorsPath })
                         itemAdapter.notifyDataSetChanged()
+                        val wixAdapter = wixSpinner.adapter as android.widget.ArrayAdapter<String>
+                        wixAdapter.clear()
+                        wixAdapter.addAll(found.map { it.second.relativeTo(root).invariantSeparatorsPath })
+                        wixAdapter.notifyDataSetChanged()
                         spinner.isEnabled = true
+                        wixSpinner.isEnabled = true
                         spinner.setSelection(0)
+                        wixSpinner.setSelection(0)
                     }
                 }
             }
