@@ -403,7 +403,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setTextColor(0xffc5b58f.toInt())
         }, android.widget.LinearLayout.LayoutParams(-1, dp(48)))
-        root.addView(stoneButton("跳过动画") { if (generation == flowGeneration) showFlowScene("character") },
+        root.addView(stoneButton("跳过动画", { if (generation == flowGeneration) showFlowScene("character") }),
             android.widget.LinearLayout.LayoutParams(-1, -2))
         flowLayer.addView(root, FrameLayout.LayoutParams(-1, -1))
         fun tick(frame: Int) {
@@ -461,7 +461,7 @@ class MainActivity : Activity() {
                 canvas.drawLine(center + shift, y, center + half + shift, y, paint)
             }
             paint.color = 0xffe0c58d.toInt()
-            paint.textSize = dp(12).toFloat()
+            paint.textSize = resources.displayMetrics.density * 12f
             paint.textAlign = Paint.Align.CENTER
             canvas.drawText("石门动画 " + (frame + 1) + "/10", center, h * .96f, paint)
         }
