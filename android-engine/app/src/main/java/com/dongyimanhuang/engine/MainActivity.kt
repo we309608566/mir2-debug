@@ -685,7 +685,7 @@ class MainActivity : Activity() {
                                 "WIX 索引记录解析失败：请检查 WIX/WIL 配对及文件格式。"
                             } else {
                                 buildString {
-                                    append("记录数：").append(recordInfo.size / 7).append("  ·  每行：编号 / WIL偏移 / 宽 / 高 / 锚点X / 锚点Y / 记录长度\\n")
+                                    append("记录数：").append(recordInfo.size / 7).append("  ·  每行：编号 / WIL偏移 / 宽 / 高 / 锚点X / 锚点Y / 记录长度\n")
                                     for (i in 0 until recordInfo.size / 7) {
                                         val p = i * 7
                                         val offset = recordInfo[p + 1].toLong() and 0xffffffffL
@@ -697,7 +697,7 @@ class MainActivity : Activity() {
                                             "%05d  0x%08X  %4d×%-4d  锚点(%d,%d)  记录%d字节",
                                             recordInfo[p], offset, width, height, anchorX, anchorY, recordInfo[p + 6]))
                                         if (width <= 0 || height <= 0) append("  [空项/无效项]")
-                                        append('\\n')
+                                        append('\n')
                                     }
                                 }
                             }
