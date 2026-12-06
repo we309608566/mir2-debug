@@ -11,6 +11,12 @@
 #include <dirent.h>
 #include <fstream>
 #include <list>
+#include <condition_variable>
+#include <atomic>
+#include <deque>
+#include <mutex>
+#include <thread>
+#include <unordered_set>
 #include <string>
 #include <sys/stat.h>
 #include <unordered_map>
@@ -44,6 +50,16 @@ MapScene mapScene;
 std::unordered_map<std::string,MapLibrary> mapLibraries;
 std::unordered_map<std::string,MapTexture> mapTextureCache;
 std::list<std::string> mapTextureLru;
+struct MapDecodeRequest { std::string root,library,key; int index=0; };
+struct MapDecodeResult { std::string root,key; Frame frame; };
+std::mutex mapDecodeMutex;
+std::condition_variable mapDecodeCv;
+std::deque<MapDecodeRequest> mapDecodeRequests;
+std::deque<MapDecodeResult> mapDecodeResults;
+std::unordered_set<std::string> mapDecodePending;
+std::once_flag mapDecodeWorkerOnce;
+std::atomic<bool> mapDecodeWorkerStarted{false};
+uint64_t mapDecodeCompleted=0,mapUploadCount=0;
 static constexpr size_t MAP_TEXTURE_CACHE_LIMIT=384;
 uint64_t mapTextureHits=0,mapTextureMisses=0,mapTextureEvictions=0;
 std::chrono::steady_clock::time_point sceneClock{};
@@ -189,10 +205,82 @@ bool loadWilLibraryFiles(const std::string&wilPath,const std::string&wixPath,Map
  LOGI("WIL/WIX ready: %s (%u images, %s layout, %u-bit)",wilPath.c_str(),indexCount,anniversary?"#ILIB/#INDX":"standard",bytesPerPixel*8u);
  return true;
 }
-bool loadMapLibrary(const std::string&base,MapLibrary&lib){
+bool loadMapLibraryFromRoot(const std::string&root,const std::string&base,MapLibrary&lib){
  std::string wilPath,wixPath;
- if(!findNamedFile(resourceRoot,base+".wil",0,wilPath)||!findNamedFile(resourceRoot,base+".wix",0,wixPath))return false;
+ if(!findNamedFile(root,base+".wil",0,wilPath)||!findNamedFile(root,base+".wix",0,wixPath))return false;
  return loadWilLibraryFiles(wilPath,wixPath,lib);
+}
+bool loadMapLibrary(const std::string&base,MapLibrary&lib){return loadMapLibraryFromRoot(resourceRoot,base,lib);}
+
+void mapDecodeWorker(){
+ std::unordered_map<std::string,MapLibrary> workerLibraries;
+ for(;;){
+  MapDecodeRequest request;
+  {
+   std::unique_lock<std::mutex> lock(mapDecodeMutex);
+   mapDecodeCv.wait(lock,[]{return !mapDecodeRequests.empty();});
+   request=std::move(mapDecodeRequests.front());mapDecodeRequests.pop_front();
+  }
+  const std::string libraryKey=request.root+"|"+request.library;
+  auto it=workerLibraries.find(libraryKey);
+  if(it==workerLibraries.end()){
+   MapLibrary library;
+   if(!loadMapLibraryFromRoot(request.root,request.library,library)) {
+    std::lock_guard<std::mutex> lock(mapDecodeMutex);mapDecodePending.erase(request.key);continue;
+   }
+   it=workerLibraries.emplace(libraryKey,std::move(library)).first;
+  }
+  MapDecodeResult result;result.root=request.root;result.key=request.key;
+  if(decodeMapFrame(it->second,uint32_t(request.index),result.frame)){
+   std::lock_guard<std::mutex> lock(mapDecodeMutex);
+   mapDecodeResults.push_back(std::move(result));++mapDecodeCompleted;
+  }else{
+   std::lock_guard<std::mutex> lock(mapDecodeMutex);mapDecodePending.erase(request.key);
+  }
+ }
+}
+void startMapDecodeWorker(){
+ std::call_once(mapDecodeWorkerOnce,[]{
+  std::thread(mapDecodeWorker).detach();mapDecodeWorkerStarted.store(true);
+  LOGI("Map decode worker started; file IO and WIL/WIX pixel decode are off render thread");
+ });
+}
+void requestMapDecode(const std::string&libraryName,int index,const std::string&key){
+ std::lock_guard<std::mutex> lock(mapDecodeMutex);
+ if(mapDecodePending.insert(key).second){
+  mapDecodeRequests.push_back({resourceRoot,libraryName,key,index});mapDecodeCv.notify_one();
+ }
+}
+void uploadOneDecodedMapTexture(){
+ MapDecodeResult result;
+ {
+  std::lock_guard<std::mutex> lock(mapDecodeMutex);
+  while(!mapDecodeResults.empty()){
+   result=std::move(mapDecodeResults.front());mapDecodeResults.pop_front();
+   if(result.root==resourceRoot)break;
+   mapDecodePending.erase(result.key);result.frame=Frame{};
+  }
+  if(result.frame.rgba.empty())return;
+ }
+ GLuint tex=0;glGenTextures(1,&tex);if(!tex)return;
+ glBindTexture(GL_TEXTURE_2D,tex);
+ glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
+ glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+ glPixelStorei(GL_UNPACK_ALIGNMENT,1);
+ glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,result.frame.w,result.frame.h,0,GL_RGBA,GL_UNSIGNED_BYTE,result.frame.rgba.data());
+ glBindTexture(GL_TEXTURE_2D,0);
+ MapTexture meta{tex,result.frame.w,result.frame.h,result.frame.px,result.frame.py};
+ mapTextureCache[result.key]=meta;mapTextureLru.push_front(result.key);++mapUploadCount;
+ {
+  std::lock_guard<std::mutex> lock(mapDecodeMutex);mapDecodePending.erase(result.key);
+ }
+ // Bound GPU work to one map texture per frame to avoid upload bursts.
+ while(mapTextureCache.size()>MAP_TEXTURE_CACHE_LIMIT&&!mapTextureLru.empty()){
+  const std::string victim=mapTextureLru.back();mapTextureLru.pop_back();
+  auto old=mapTextureCache.find(victim);if(old==mapTextureCache.end())continue;
+  if(old->second.id)glDeleteTextures(1,&old->second.id);
+  mapTextureCache.erase(old);++mapTextureEvictions;
+ }
 }
 bool decodeMapFrame(const MapLibrary&lib,uint32_t index,Frame&out){
  if(index>=lib.offsets.size())return false;uint32_t off=lib.offsets[index];
@@ -261,22 +349,8 @@ GLuint mapTexture(const std::string&libraryName,int index,MapTexture&meta){
  if(index<0)return 0;const std::string key=libraryName+":"+std::to_string(index);
  auto cached=mapTextureCache.find(key);if(cached!=mapTextureCache.end()){++mapTextureHits;mapTextureLru.remove(key);mapTextureLru.push_front(key);meta=cached->second;return meta.id;}
  ++mapTextureMisses;
- auto it=mapLibraries.find(libraryName);
- if(it==mapLibraries.end()){MapLibrary lib;if(!loadMapLibrary(libraryName,lib))return 0;it=mapLibraries.emplace(libraryName,std::move(lib)).first;}
- Frame frame;if(!decodeMapFrame(it->second,uint32_t(index),frame))return 0;
- GLuint tex=0;glGenTextures(1,&tex);if(!tex)return 0;glBindTexture(GL_TEXTURE_2D,tex);
- glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
- glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
- glPixelStorei(GL_UNPACK_ALIGNMENT,1);glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,frame.w,frame.h,0,GL_RGBA,GL_UNSIGNED_BYTE,frame.rgba.data());glBindTexture(GL_TEXTURE_2D,0);
- meta={tex,frame.w,frame.h,frame.px,frame.py};mapTextureCache.emplace(key,meta);mapTextureLru.push_front(key);
- // All cache mutation and GL deletion happen from nativeRenderFrame on the GL thread.
- while(mapTextureCache.size()>MAP_TEXTURE_CACHE_LIMIT&&!mapTextureLru.empty()){
-  const std::string victim=mapTextureLru.back();mapTextureLru.pop_back();
-  auto old=mapTextureCache.find(victim);if(old==mapTextureCache.end())continue;
-  if(old->second.id)glDeleteTextures(1,&old->second.id);
-  mapTextureCache.erase(old);++mapTextureEvictions;
- }
- return tex;
+ requestMapDecode(libraryName,index,key);
+ return 0;
 }
 void drawMapTexture(GLuint tex,float left,float top,float width,float height,bool additive=false){
  if(!tex||width<=0||height<=0)return;
@@ -460,7 +534,12 @@ void drawMapScene(){
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_dongyimanhuang_engine_MainActivity_nativeSetResourceRoot(JNIEnv*env,jclass,jstring path){
- const char*p=env->GetStringUTFChars(path,nullptr);if(p){resourceRoot=p;env->ReleaseStringUTFChars(path,p);scanAttempted=false;mapLoadAttempted=false;mapLoaded=false;mapScene=MapScene{};mapLibraries.clear();mapTextureCache.clear();mapTextureLru.clear();mapTextureHits=mapTextureMisses=mapTextureEvictions=0;frames.clear();frameSlot.clear();textures.clear();texturesReady=false;statusText="Scanning "+resourceRoot+"/data and Map";LOGI("%s",statusText.c_str());}
+ const char*p=env->GetStringUTFChars(path,nullptr);if(p){
+  resourceRoot=p;env->ReleaseStringUTFChars(path,p);scanAttempted=false;mapLoadAttempted=false;mapLoaded=false;mapScene=MapScene{};
+  mapLibraries.clear();mapTextureCache.clear();mapTextureLru.clear();mapTextureHits=mapTextureMisses=mapTextureEvictions=0;
+  {std::lock_guard<std::mutex> lock(mapDecodeMutex);mapDecodeRequests.clear();mapDecodeResults.clear();mapDecodePending.clear();}
+  frames.clear();frameSlot.clear();textures.clear();texturesReady=false;statusText="Scanning "+resourceRoot+"/data and Map";LOGI("%s",statusText.c_str());
+ }
 }
 extern "C" JNIEXPORT void JNICALL
 Java_com_dongyimanhuang_engine_MainActivity_nativeSetMovementMode(JNIEnv*,jclass,jint mode){
@@ -478,6 +557,7 @@ Java_com_dongyimanhuang_engine_MainActivity_nativeSetMoveVector(JNIEnv*,jclass,j
 }
 extern "C" JNIEXPORT void JNICALL
 Java_com_dongyimanhuang_engine_MainActivity_nativeSurfaceCreated(JNIEnv*,jclass){
+ startMapDecodeWorker();
  const char*sv="attribute vec2 aPosition;void main(){gl_Position=vec4(aPosition,0.,1.);}";
  const char*sf="precision mediump float;uniform vec4 uColor;void main(){gl_FragColor=uColor;}";
  const char*tv="attribute vec2 aPosition;attribute vec2 aUv;varying vec2 vUv;void main(){gl_Position=vec4(aPosition,0.,1.);vUv=aUv;}";
@@ -492,6 +572,7 @@ Java_com_dongyimanhuang_engine_MainActivity_nativeSurfaceChanged(JNIEnv*,jclass,
 extern "C" JNIEXPORT void JNICALL
 Java_com_dongyimanhuang_engine_MainActivity_nativeRenderFrame(JNIEnv*,jclass){
  glClearColor(.02f,.025f,.022f,1);glClear(GL_COLOR_BUFFER_BIT);
+ uploadOneDecodedMapTexture();
  if(!scanAttempted&&!resourceRoot.empty()){scanAttempted=true;std::string p;if(findHum(resourceRoot+"/data",0,p)||findHum(resourceRoot,0,p))decodeHuman(p);else{statusText="Hum.wil not found below "+resourceRoot;LOGE("%s",statusText.c_str());}}
  if(!mapLoadAttempted&&!resourceRoot.empty()){mapLoadAttempted=true;if(!loadMapScene())LOGE("No compatible classic MAP file found below %s",resourceRoot.c_str());}
  if(!texturesReady&&!frames.empty())uploadTextures();
