@@ -478,7 +478,7 @@ class MainActivity : Activity() {
             val galleryScroll = ScrollView(this).apply {
                 isFillViewport = true
                 overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
-                addView(galleryContent, ScrollView.LayoutParams(-1, -2))
+                addView(galleryContent, FrameLayout.LayoutParams(-1, -2))
             }
             panel.addView(galleryScroll, android.widget.LinearLayout.LayoutParams(-1, dp(286)).apply {
                 topMargin = dp(5)
