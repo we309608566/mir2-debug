@@ -450,40 +450,38 @@ class MainActivity : Activity() {
                 val pair = selectedPair
                 if (pair == null) {
                     status.text = "请先选择本位置的素材文件"
-                    return
-                }
-                if (imageCount <= 0) {
+                } else if (imageCount <= 0) {
                     status.text = "正在读取文件索引……"
-                    return
-                }
-                val index = requested.coerceIn(0, imageCount - 1)
-                indexField.setText(index.toString())
-                status.text = "正在播放 " + pair.first.name + " [" + index + "]"
-                val token = ++previewToken
-                stopAutoPlay()
-                wilDecodeExecutor.execute {
-                    val bitmap = try {
-                        val packed = nativeDecodeWilImage(pair.first.parentFile?.absolutePath ?: root.absolutePath,
-                            pair.first.nameWithoutExtension, index)
-                        if (packed != null && packed.size >= 3 && packed[0] > 0 && packed[1] > 0 &&
-                            packed.size == 2 + packed[0] * packed[1]) {
-                            Bitmap.createBitmap(packed, 2, packed[0], packed[0], packed[1], Bitmap.Config.ARGB_8888)
-                        } else null
-                    } catch (e: Exception) {
-                        Log.e(TAG, "WIL preview failed: " + pair.first.name + "[" + index + "]", e)
-                        null
-                    }
-                    runOnUiThread {
-                        if (generation != flowGeneration || token != previewToken || !preview.isAttachedToWindow) return@runOnUiThread
-                        if (bitmap != null) {
-                            preview.setImageBitmap(bitmap)
-                            status.text = pair.first.name + "  ·  素材 " + (index + 1) + "/" + imageCount +
-                                "  ·  " + bitmap.width + "×" + bitmap.height
-                        } else {
-                            preview.setImageDrawable(null)
-                            status.text = "素材读取失败：" + pair.first.name + "，请检查文件或解析器兼容性"
+                } else {
+                    val index = requested.coerceIn(0, imageCount - 1)
+                    indexField.setText(index.toString())
+                    status.text = "正在播放 " + pair.first.name + " [" + index + "]"
+                    val token = ++previewToken
+                    stopAutoPlay()
+                    wilDecodeExecutor.execute {
+                        val bitmap = try {
+                            val packed = nativeDecodeWilImage(pair.first.parentFile?.absolutePath ?: root.absolutePath,
+                                pair.first.nameWithoutExtension, index)
+                            if (packed != null && packed.size >= 3 && packed[0] > 0 && packed[1] > 0 &&
+                                packed.size == 2 + packed[0] * packed[1]) {
+                                Bitmap.createBitmap(packed, 2, packed[0], packed[0], packed[1], Bitmap.Config.ARGB_8888)
+                            } else null
+                        } catch (e: Exception) {
+                            Log.e(TAG, "WIL preview failed: " + pair.first.name + "[" + index + "]", e)
+                            null
                         }
-                        scheduleNext()
+                        runOnUiThread {
+                            if (generation != flowGeneration || token != previewToken || !preview.isAttachedToWindow) return@runOnUiThread
+                            if (bitmap != null) {
+                                preview.setImageBitmap(bitmap)
+                                status.text = pair.first.name + "  ·  素材 " + (index + 1) + "/" + imageCount +
+                                    "  ·  " + bitmap.width + "×" + bitmap.height
+                            } else {
+                                preview.setImageDrawable(null)
+                                status.text = "素材读取失败：" + pair.first.name + "，请检查文件或解析器兼容性"
+                            }
+                            scheduleNext()
+                        }
                     }
                 }
             }
