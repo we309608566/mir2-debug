@@ -10,6 +10,7 @@
 #include <cstring>
 #include <dirent.h>
 #include <fstream>
+#include <list>
 #include <string>
 #include <sys/stat.h>
 #include <unordered_map>
@@ -42,6 +43,9 @@ bool scanAttempted=false, texturesReady=false, mapLoadAttempted=false, mapLoaded
 MapScene mapScene;
 std::unordered_map<std::string,MapLibrary> mapLibraries;
 std::unordered_map<std::string,MapTexture> mapTextureCache;
+std::list<std::string> mapTextureLru;
+static constexpr size_t MAP_TEXTURE_CACHE_LIMIT=384;
+uint64_t mapTextureHits=0,mapTextureMisses=0,mapTextureEvictions=0;
 std::chrono::steady_clock::time_point sceneClock{};
 int direction=4, standFrame=0, walkFrame=0;
 bool moveRequested=false, walking=false, runMode=false;
@@ -255,7 +259,8 @@ bool loadMapScene(){
 std::string objectLibraryName(int area){if(area<0||area>14)area=0;if(area==0)return "Objects";return "Objects"+std::to_string(area+1);}
 GLuint mapTexture(const std::string&libraryName,int index,MapTexture&meta){
  if(index<0)return 0;const std::string key=libraryName+":"+std::to_string(index);
- auto cached=mapTextureCache.find(key);if(cached!=mapTextureCache.end()){meta=cached->second;return meta.id;}
+ auto cached=mapTextureCache.find(key);if(cached!=mapTextureCache.end()){++mapTextureHits;mapTextureLru.remove(key);mapTextureLru.push_front(key);meta=cached->second;return meta.id;}
+ ++mapTextureMisses;
  auto it=mapLibraries.find(libraryName);
  if(it==mapLibraries.end()){MapLibrary lib;if(!loadMapLibrary(libraryName,lib))return 0;it=mapLibraries.emplace(libraryName,std::move(lib)).first;}
  Frame frame;if(!decodeMapFrame(it->second,uint32_t(index),frame))return 0;
@@ -263,7 +268,15 @@ GLuint mapTexture(const std::string&libraryName,int index,MapTexture&meta){
  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
  glPixelStorei(GL_UNPACK_ALIGNMENT,1);glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,frame.w,frame.h,0,GL_RGBA,GL_UNSIGNED_BYTE,frame.rgba.data());glBindTexture(GL_TEXTURE_2D,0);
- meta={tex,frame.w,frame.h,frame.px,frame.py};mapTextureCache.emplace(key,meta);return tex;
+ meta={tex,frame.w,frame.h,frame.px,frame.py};mapTextureCache.emplace(key,meta);mapTextureLru.push_front(key);
+ // All cache mutation and GL deletion happen from nativeRenderFrame on the GL thread.
+ while(mapTextureCache.size()>MAP_TEXTURE_CACHE_LIMIT&&!mapTextureLru.empty()){
+  const std::string victim=mapTextureLru.back();mapTextureLru.pop_back();
+  auto old=mapTextureCache.find(victim);if(old==mapTextureCache.end())continue;
+  if(old->second.id)glDeleteTextures(1,&old->second.id);
+  mapTextureCache.erase(old);++mapTextureEvictions;
+ }
+ return tex;
 }
 void drawMapTexture(GLuint tex,float left,float top,float width,float height,bool additive=false){
  if(!tex||width<=0||height<=0)return;
@@ -447,7 +460,7 @@ void drawMapScene(){
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_dongyimanhuang_engine_MainActivity_nativeSetResourceRoot(JNIEnv*env,jclass,jstring path){
- const char*p=env->GetStringUTFChars(path,nullptr);if(p){resourceRoot=p;env->ReleaseStringUTFChars(path,p);scanAttempted=false;mapLoadAttempted=false;mapLoaded=false;mapScene=MapScene{};mapLibraries.clear();mapTextureCache.clear();frames.clear();frameSlot.clear();textures.clear();texturesReady=false;statusText="Scanning "+resourceRoot+"/data and Map";LOGI("%s",statusText.c_str());}
+ const char*p=env->GetStringUTFChars(path,nullptr);if(p){resourceRoot=p;env->ReleaseStringUTFChars(path,p);scanAttempted=false;mapLoadAttempted=false;mapLoaded=false;mapScene=MapScene{};mapLibraries.clear();mapTextureCache.clear();mapTextureLru.clear();mapTextureHits=mapTextureMisses=mapTextureEvictions=0;frames.clear();frameSlot.clear();textures.clear();texturesReady=false;statusText="Scanning "+resourceRoot+"/data and Map";LOGI("%s",statusText.c_str());}
 }
 extern "C" JNIEXPORT void JNICALL
 Java_com_dongyimanhuang_engine_MainActivity_nativeSetMovementMode(JNIEnv*,jclass,jint mode){
@@ -472,7 +485,7 @@ Java_com_dongyimanhuang_engine_MainActivity_nativeSurfaceCreated(JNIEnv*,jclass)
  solidProgram=program(sv,sf);textureProgram=program(tv,tf);
  solidPos=glGetAttribLocation(solidProgram,"aPosition");solidColor=glGetUniformLocation(solidProgram,"uColor");
  texPos=glGetAttribLocation(textureProgram,"aPosition");texUv=glGetAttribLocation(textureProgram,"aUv");texSampler=glGetUniformLocation(textureProgram,"uTexture");
- textures.clear();texturesReady=false;mapTextureCache.clear();glDisable(GL_DEPTH_TEST);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);LOGI("GLES2 adaptive full-screen camera viewport ready");
+ textures.clear();texturesReady=false;mapTextureCache.clear();mapTextureLru.clear();mapTextureHits=mapTextureMisses=mapTextureEvictions=0;glDisable(GL_DEPTH_TEST);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);LOGI("GLES2 adaptive full-screen camera viewport ready");
 }
 extern "C" JNIEXPORT void JNICALL
 Java_com_dongyimanhuang_engine_MainActivity_nativeSurfaceChanged(JNIEnv*,jclass,jint w,jint h){screenW=std::max(1,int(w));screenH=std::max(1,int(h));glViewport(0,0,screenW,screenH);}
