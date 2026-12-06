@@ -410,7 +410,10 @@ class MainActivity : Activity() {
             var previewToken = 0
             var autoPlay = true
             var autoPlayTask: Runnable? = null
-            val playButton = stoneButton("暂停自动播放", {
+            lateinit var playButton: TextView
+            lateinit var previewIndex: (Int) -> Unit
+            lateinit var playButtonLabel: () -> Unit
+            playButton = stoneButton("暂停自动播放", {
                 autoPlay = !autoPlay
                 playButtonLabel()
                 if (autoPlay) {
@@ -421,7 +424,7 @@ class MainActivity : Activity() {
                     status.text = "自动播放已暂停，可手动切换编号或文件"
                 }
             })
-            fun playButtonLabel() {
+            playButtonLabel = {
                 playButton.text = if (autoPlay) "暂停自动播放" else "开始自动播放"
             }
 
@@ -443,7 +446,7 @@ class MainActivity : Activity() {
                 flowHandler.postDelayed(task, 650L)
             }
 
-            fun previewIndex(requested: Int) {
+            previewIndex = { requested ->
                 val pair = selectedPair
                 if (pair == null) {
                     status.text = "请先选择本位置的素材文件"
