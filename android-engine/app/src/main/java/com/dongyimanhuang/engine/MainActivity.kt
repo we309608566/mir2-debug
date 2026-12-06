@@ -273,7 +273,7 @@ class MainActivity : Activity() {
                 loadWilInto(gate, "Prguse", 84 + frame, generation)
                 frame++
                 if (frame < 10) flowHandler.postDelayed(this, 300L)
-                else flowHandler.postDelayed({ if (generation == flowGeneration) showFlowScene("character") }, 300L)
+                else flowHandler.postDelayed({ if (generation == flowGeneration) showGameScene() }, 300L)
             }
         }
         flowHandler.postDelayed(tick, 300L)
@@ -348,7 +348,7 @@ class MainActivity : Activity() {
             contentDescription = "传奇原版石门场景背景"
         }
         flowLayer.addView(gateBackground, FrameLayout.LayoutParams(-1, -1))
-        loadWilInto(gateBackground, "Prguse", 83, generation)
+        loadWilInto(gateBackground, "Prguse", 160, generation)
 
         val overlay = FrameLayout(this)
         flowLayer.addView(overlay, FrameLayout.LayoutParams(-1, -1))
@@ -394,11 +394,8 @@ class MainActivity : Activity() {
 
         when (scene) {
             "region" -> {
-                addText("服务器选择", 20f)
-                addText("请选择服务器并继续登录")
-                addButton("进入账号登录") { showFlowScene("login") }
-                addButton("注册账号") { showFlowScene("register") }
-                addButton("退出游戏") { finish() }
+                // Single-player resource test only: no server list, account or registration UI.
+                addButton("单机测试") { showFlowScene("gate") }
             }
             "login", "register" -> {
                 addText(if (scene == "login") "用户登录" else "用户注册", 20f)
@@ -489,6 +486,16 @@ class MainActivity : Activity() {
                 addBackButton("返回登录", "login")
             }
         }
+    }
+
+    private fun showGameScene() {
+        flowLayer.visibility = View.GONE
+        gameStage.visibility = View.VISIBLE
+        surface.queueEvent {
+            nativeSetResourceRoot(Environment.getExternalStorageDirectory().absolutePath + "/mir2")
+            nativeSetCameraZoom(cameraZoom)
+        }
+        Log.i(TAG, "Entered offline single-player resource test scene")
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density + 0.5f).toInt()
