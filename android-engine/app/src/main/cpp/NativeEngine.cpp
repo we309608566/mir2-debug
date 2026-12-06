@@ -33,11 +33,14 @@ std::vector<GLuint> textures;
 std::unordered_map<uint32_t,size_t> frameSlot;
 bool scanAttempted=false, texturesReady=false;
 int direction=4, standFrame=0, walkFrame=0;
-bool moveRequested=false, walking=false;
+bool moveRequested=false, walking=false, runMode=false;
 int requestedDirection=4, stepDx=0, stepDy=1;
 int64_t worldTileX=0, worldTileY=0;
 std::chrono::steady_clock::time_point standClock{}, walkClock{};
 double walkProgress=0.0;
+int64_t movementStepMs(){return runMode?300:200;}
+int movementFrameMs(){return runMode?120:90;}
+uint32_t movementActionStart(){return runMode?128u:64u;}
 
 uint16_t U16(const unsigned char*p){return static_cast<uint16_t>(p[0]|(uint16_t(p[1])<<8));}
 int16_t I16(const unsigned char*p){return static_cast<int16_t>(U16(p));}
@@ -157,16 +160,27 @@ void beginStep(std::chrono::steady_clock::time_point now){
 }
 void updateActor(std::chrono::steady_clock::time_point now){
  if(moveRequested&&!walking)beginStep(now);
- if(walking){
+ // Carry the exact step boundary forward instead of restarting the clock at the
+ // render timestamp. This removes the small pause that accumulated between tiles.
+ int completed=0;
+ while(walking && completed<4){
   const double elapsed=std::chrono::duration<double,std::milli>(now-walkClock).count();
-  walkProgress=std::min(1.0,elapsed/(6.0*90.0));
-  int f=std::min(5,int(elapsed/90.0));walkFrame=f;
-  if(elapsed>=6.0*90.0){
-   worldTileX+=stepDx;worldTileY+=stepDy;walking=false;walkProgress=0.0;walkFrame=0;
-   if(moveRequested)beginStep(now);
+  const double stepMs=double(movementStepMs());
+  if(elapsed<stepMs){
+   walkProgress=std::clamp(elapsed/stepMs,0.0,1.0);
+   walkFrame=int(elapsed/double(movementFrameMs()))%6;
+   break;
   }
- }else if(now-standClock>=std::chrono::milliseconds(200)){
-  standFrame=(standFrame+1)%4;standClock=now;
+  worldTileX+=stepDx;worldTileY+=stepDy;
+  walking=false;walkProgress=0.0;walkFrame=0;
+  walkClock+=std::chrono::milliseconds(movementStepMs());
+  completed++;
+  if(moveRequested)beginStep(walkClock);
+ }
+ if(!walking && now-standClock>=std::chrono::milliseconds(200)){
+  const auto ticks=std::chrono::duration_cast<std::chrono::milliseconds>(now-standClock).count()/200;
+  standFrame=(standFrame+int(ticks))%4;
+  standClock+=std::chrono::milliseconds(ticks*200);
  }
 }
 void drawRectPx(float l,float t,float r,float b,float cr,float cg,float cb,float a){
@@ -188,7 +202,7 @@ void drawSceneGrid(){
 }
 void drawActor(){
  if(textures.empty())return;
- const uint32_t frameIndex=walking?(64u+uint32_t(direction)*8u+uint32_t(walkFrame)):(uint32_t(direction)*8u+uint32_t(standFrame));
+ const uint32_t frameIndex=walking?(movementActionStart()+uint32_t(direction)*8u+uint32_t(walkFrame)):(uint32_t(direction)*8u+uint32_t(standFrame));
  auto it=frameSlot.find(frameIndex);if(it==frameSlot.end())return;
  size_t slot=it->second;if(slot>=textures.size())return;
  const Frame&f=frames[slot];const float s=worldToScreenScale();
@@ -208,6 +222,10 @@ void drawActor(){
 extern "C" JNIEXPORT void JNICALL
 Java_com_dongyimanhuang_engine_MainActivity_nativeSetResourceRoot(JNIEnv*env,jclass,jstring path){
  const char*p=env->GetStringUTFChars(path,nullptr);if(p){resourceRoot=p;env->ReleaseStringUTFChars(path,p);scanAttempted=false;frames.clear();frameSlot.clear();textures.clear();texturesReady=false;statusText="Scanning "+resourceRoot+"/data";LOGI("%s",statusText.c_str());}
+}
+extern "C" JNIEXPORT void JNICALL
+Java_com_dongyimanhuang_engine_MainActivity_nativeSetMovementMode(JNIEnv*,jclass,jint mode){
+ runMode=(mode==1);LOGI("Movement mode: %s",runMode?"RUN":"WALK");
 }
 extern "C" JNIEXPORT void JNICALL
 Java_com_dongyimanhuang_engine_MainActivity_nativeSetCameraZoom(JNIEnv*,jclass,jfloat zoom){
