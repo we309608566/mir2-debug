@@ -926,64 +926,97 @@ class MainActivity : Activity() {
         } finally { cursor?.close() }
     }
 
-    // Main menu keeps the playable single-player entry separate from the
-    // optional WIL asset inspection tool.
+    // Four-entry selection screen: original server-selection stone panel and
+    // server-row artwork are reused as the four feature entry buttons.
     private fun showMainMenu(generation: Int) {
         flowLayer.removeAllViews()
-        flowLayer.setBackgroundColor(0xff10110f.toInt())
-        val menu = android.widget.LinearLayout(this).apply {
-            orientation = android.widget.LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(dp(28), dp(24), dp(28), dp(24))
-            background = GradientDrawable().apply {
-                setColor(0xff171914.toInt())
-                setStroke(dp(2), 0xff8c744d.toInt())
-                cornerRadius = dp(10).toFloat()
+        flowLayer.setBackgroundColor(Color.BLACK)
+
+        val background = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = "原版选区背景"
+        }
+        flowLayer.addView(background, FrameLayout.LayoutParams(-1, -1))
+        loadWilInto(background, "Prguse", 83, generation)
+
+        val panel = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = "原版选区石质面板"
+        }
+        flowLayer.addView(panel, FrameLayout.LayoutParams(-1, -1))
+        loadWilInto(panel, "Prguse", 160, generation)
+
+        // The original Delphi client uses an 800x600 logical canvas. All four
+        // buttons share one fit/center transform so their hit areas follow art.
+        val content = FrameLayout(this)
+        flowLayer.addView(content, FrameLayout.LayoutParams(-1, -1))
+        data class Entry(val label: String, val imageIndex: Int, val x: Int, val y: Int, val action: () -> Unit)
+        val entries = listOf(
+            Entry("单机游戏", 161, 134, 102) {
+                if (generation == flowGeneration) showFlowScene("gate")
+            },
+            Entry("联机游戏", 162, 236, 101) {
+                android.widget.Toast.makeText(this, "联机游戏功能暂未开放", android.widget.Toast.LENGTH_SHORT).show()
+            },
+            Entry("游戏存/读档", 163, 87, 190) {
+                android.widget.Toast.makeText(this, "游戏存/读档功能暂未开放", android.widget.Toast.LENGTH_SHORT).show()
+            },
+            Entry("素材预览", 164, 280, 190) {
+                if (generation == flowGeneration) showFlowScene("resourcePreview")
+            }
+        )
+        val buttonViews = mutableListOf<Triple<View, Int, Int>>()
+        entries.forEach { entry ->
+            val button = FrameLayout(this).apply {
+                isClickable = true
+                isFocusable = true
+                contentDescription = entry.label
+                setOnClickListener {
+                    animate().cancel()
+                    animate().scaleX(0.96f).scaleY(0.96f).alpha(0.82f).setDuration(75L)
+                        .withEndAction {
+                            animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(75L).start()
+                            entry.action()
+                        }.start()
+                }
+            }
+            val artwork = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                contentDescription = "原版区服按钮素材 ${entry.imageIndex}"
+            }
+            button.addView(artwork, FrameLayout.LayoutParams(-1, -1))
+            loadWilInto(artwork, "Prguse", entry.imageIndex, generation)
+
+            val caption = TextView(this).apply {
+                text = entry.label
+                gravity = Gravity.CENTER
+                textSize = 17f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(0xffffedc6.toInt())
+                setShadowLayer(dp(2).toFloat(), 0f, dp(1).toFloat(), Color.BLACK)
+                isClickable = false
+            }
+            button.addView(caption, FrameLayout.LayoutParams(-1, -1))
+            content.addView(button)
+            buttonViews.add(Triple(button, entry.x, entry.y))
+        }
+        content.addOnLayoutChangeListener { _, left, top, right, bottom, _, _, _, _ ->
+            val width = right - left
+            val height = bottom - top
+            if (width <= 0 || height <= 0) return@addOnLayoutChangeListener
+            val scale = min(width / 800f, height / 600f)
+            val offsetX = (width - 800f * scale) / 2f
+            val offsetY = (height - 600f * scale) / 2f
+            buttonViews.forEach { (view, x, y) ->
+                val lp = view.layoutParams as FrameLayout.LayoutParams
+                lp.width = (154f * scale).toInt().coerceAtLeast(1)
+                lp.height = (52f * scale).toInt().coerceAtLeast(1)
+                lp.leftMargin = (offsetX + x * scale).toInt()
+                lp.topMargin = (offsetY + y * scale).toInt()
+                view.layoutParams = lp
             }
         }
-        val title = TextView(this).apply {
-            text = "东夷蛮荒"
-            textSize = 30f
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            setTextColor(0xffffe3ad.toInt())
-        }
-        val subtitle = TextView(this).apply {
-            text = "热血传奇 · Android 客户端"
-            textSize = 13f
-            gravity = Gravity.CENTER
-            setTextColor(0xffc6c0ae.toInt())
-        }
-        menu.addView(title, android.widget.LinearLayout.LayoutParams(-1, -2))
-        menu.addView(subtitle, android.widget.LinearLayout.LayoutParams(-1, -2).apply {
-            topMargin = dp(7)
-            bottomMargin = dp(30)
-        })
-        menu.addView(stoneButton("单机游戏", {
-            if (generation == flowGeneration) showFlowScene("gate")
-        }), android.widget.LinearLayout.LayoutParams(-1, dp(54)))
-        menu.addView(stoneButton("素材预览", {
-            if (generation == flowGeneration) showFlowScene("resourcePreview")
-        }), android.widget.LinearLayout.LayoutParams(-1, dp(50)).apply {
-            topMargin = dp(12)
-        })
-        val hint = TextView(this).apply {
-            text = "素材预览为独立工具，不影响游戏流程"
-            textSize = 11f
-            gravity = Gravity.CENTER
-            setTextColor(0xffaaa18f.toInt())
-        }
-        menu.addView(hint, android.widget.LinearLayout.LayoutParams(-1, -2).apply {
-            topMargin = dp(18)
-        })
-        val wrapper = FrameLayout(this)
-        wrapper.addView(menu, FrameLayout.LayoutParams(
-            -1, -2, Gravity.CENTER
-        ).apply {
-            leftMargin = dp(24)
-            rightMargin = dp(24)
-        })
-        flowLayer.addView(wrapper, FrameLayout.LayoutParams(-1, -1))
+        Log.i(TAG, "Selection menu: original Prguse[83,160,161..164], four entries; 800x600 fit-center hitboxes")
     }
 
     private fun showFlowScene(scene: String) {
