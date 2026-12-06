@@ -434,13 +434,36 @@ class MainActivity : Activity() {
                 addText("创建角色", 19f)
                 val preview = ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
                 controls.addView(preview, android.widget.LinearLayout.LayoutParams(-1, dp(180)))
-                loadWilInto(preview, "ChrSel", 60, generation)
-                addText("职业与性别素材")
-                val row = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.HORIZONTAL }
-                controls.addView(row, android.widget.LinearLayout.LayoutParams(-1, dp(48)))
-                for (idx in 74..76) {
-                    val b = stoneButton(listOf("战士", "法师", "道士")[idx - 74]) { loadWilInto(preview, "ChrSel", 60 + (idx - 74) * 40, generation) }
-                    row.addView(b, android.widget.LinearLayout.LayoutParams(0, -1, 1f))
+                var selectedJob = 0
+                var selectedSex = 0
+                fun refreshPreview() {
+                    // Official IntroScn uses ChrSel base 60 + job*40 + sex*120.
+                    loadWilInto(preview, "ChrSel", 60 + selectedJob * 40 + selectedSex * 120, generation)
+                }
+                refreshPreview()
+                fun artworkChoiceRow(items: List<Pair<Int, String>>, onChoose: (Int) -> Unit) {
+                    val row = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.HORIZONTAL }
+                    controls.addView(row, android.widget.LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(4) })
+                    items.forEachIndexed { position, item ->
+                        val b = stoneButton(item.second) { onChoose(position) }
+                        applyWilButtonArtwork(b, item.first, generation)
+                        row.addView(b, android.widget.LinearLayout.LayoutParams(0, -1, 1f).apply {
+                            marginEnd = dp(3)
+                        })
+                    }
+                }
+                addText("职业")
+                artworkChoiceRow(listOf(74 to "战士", 75 to "法师", 76 to "道士")) { selectedJob = it; refreshPreview() }
+                addText("性别")
+                artworkChoiceRow(listOf(77 to "男", 78 to "女")) { selectedSex = it; refreshPreview() }
+                val hairRow = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.HORIZONTAL }
+                controls.addView(hairRow, android.widget.LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(4) })
+                for ((idx, label) in listOf(79 to "上一个发型", 80 to "下一个发型")) {
+                    val b = stoneButton(label) {
+                        addText("发型按钮素材已接入；发型帧映射待按十周年角色数据核对。", 11f)
+                    }
+                    applyWilButtonArtwork(b, idx, generation)
+                    hairRow.addView(b, android.widget.LinearLayout.LayoutParams(0, -1, 1f))
                 }
                 addButton("确定", 62) {
                     addText("角色创建需等待官方协议接入，未提交角色数据。", 12f, 0xffffb18c.toInt())
