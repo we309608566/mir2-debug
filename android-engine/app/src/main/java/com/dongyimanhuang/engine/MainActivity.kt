@@ -407,6 +407,8 @@ class MainActivity : Activity() {
 
             var selectedPair: Pair<File, File>? = null
             var imageCount = 0
+            var currentBitmapWidth = 0
+            var currentBitmapHeight = 0
             var previewToken = 0
             var isPlaying = false
             var autoPlayTask: Runnable? = null
@@ -484,10 +486,14 @@ class MainActivity : Activity() {
                         runOnUiThread {
                             if (generation != flowGeneration || token != previewToken || !preview.isAttachedToWindow) return@runOnUiThread
                             if (bitmap != null) {
+                                currentBitmapWidth = bitmap.width
+                                currentBitmapHeight = bitmap.height
                                 preview.setImageBitmap(bitmap)
                                 status.text = pair.first.name + "  ·  素材 " + (index + 1) + "/" + imageCount +
                                     "  ·  " + bitmap.width + "×" + bitmap.height
                             } else {
+                                currentBitmapWidth = 0
+                                currentBitmapHeight = 0
                                 preview.setImageDrawable(null)
                                 status.text = "素材读取失败：" + pair.first.name + "，请检查文件或解析器兼容性"
                             }
@@ -518,8 +524,11 @@ class MainActivity : Activity() {
                         .putString(role + ".wixPath", File(pair.first.parentFile, pair.first.nameWithoutExtension + ".wix").absolutePath)
                         .putInt(role + ".imageCount", imageCount)
                         .putInt(role + ".selectedIndex", (indexField.text.toString().toIntOrNull() ?: 0).coerceIn(0, imageCount - 1))
+                        .putInt(role + ".previewWidth", currentBitmapWidth)
+                        .putInt(role + ".previewHeight", currentBitmapHeight)
                         .putLong(role + ".wilBytes", pair.first.length())
                         .putLong(role + ".wixBytes", File(pair.first.parentFile, pair.first.nameWithoutExtension + ".wix").length())
+                        .putString(role + ".wixPath", File(pair.first.parentFile, pair.first.nameWithoutExtension + ".wix").absolutePath)
                         .putLong(role + ".lockedAt", System.currentTimeMillis())
                         .putBoolean(role + ".locked", true)
                         .apply()
@@ -595,10 +604,10 @@ class MainActivity : Activity() {
                         val wix = wil.parentFile?.listFiles()?.firstOrNull {
                             it.isFile && it.name.equals(wil.nameWithoutExtension + ".wix", true)
                         }
-                        val base = wil.nameWithoutExtension.lowercase()
-                        val uiOrCharacter = listOf("prguse", "chr", "hum", "hair", "weapon", "body", "role", "login", "select", "create", "human", "dress", "cloth", "sword")
-                            .any { base.contains(it) }
-                        if (wix != null && uiOrCharacter) wil to wix else null
+                        // The user identifies the correct UI/character library manually.
+                        // Do not guess from filenames: include every paired WIL/WIX file so
+                        // unusual or numbered library names are never silently omitted.
+                        if (wix != null) wil to wix else null
                     }
                     .sortedBy { it.first.relativeTo(root).invariantSeparatorsPath.lowercase() }
                     .toList()
@@ -609,7 +618,7 @@ class MainActivity : Activity() {
                 entries.clear()
                 entries.addAll(found)
                 scanStatus.text = if (root.isDirectory) {
-                    "扫描完成：找到 " + found.size + " 个 WIL/WIX 配对文件。请在三个列表中手动选择 UI 或人物素材文件。"
+                    "扫描完成：找到 " + found.size + " 个 WIL/WIX 配对文件。列表不按文件名猜测分类，请手动选择 UI 或人物素材文件。"
                 } else {
                     "客户端资源目录不存在：" + root.absolutePath
                 }
