@@ -542,6 +542,11 @@ void drawMapScene(){
  const int rx=int(screenW/tileW/2.0f)+2,ry=int(screenH/tileH/2.0f)+3;
  const int minX=std::max(0,int(std::floor(px))-rx),maxX=std::min(mapScene.width-1,int(std::floor(px))+rx);
  const int minY=std::max(0,int(std::floor(py))-ry),maxY=std::min(mapScene.height-1,int(std::floor(py))+ry);
+ // Tall foreground objects are anchored on ground rows well below their visible
+ // crowns. The official PlayScn renderer scans LONGHEIGHT_IMAGE (35) extra rows
+ // past the viewport bottom so trees/walls can be drawn and depth-sorted.
+ constexpr int LONGHEIGHT_IMAGE=35;
+ const int frontMaxY=std::min(mapScene.height-1,maxY+LONGHEIGHT_IMAGE);
  auto sx=[&](int x){return float(screenW)*.5f+float(double(x)-px)*tileW;};
  auto sy=[&](int y){return float(screenH)*.5f+float(double(y)-py)*tileH;};
  for(int y=minY;y<=maxY;y++)for(int x=minX;x<=maxX;x++){
@@ -569,10 +574,12 @@ void drawMapScene(){
   else top+=tileH-float(m.h)*s;
   drawMapTexture(tex,left,top,float(m.w)*s,float(m.h)*s,c->blend);
  };
- // Pass 1: all ordinary 48x32 front tiles, before moving actors.
- for(int y=minY;y<=maxY;y++)for(int x=minX;x<=maxX;x++)drawFrontCell(x,y,mapScene.at(x,y),true);
+ // Pass 1: all ordinary 48x32 front tiles, before moving actors. Include
+ // the official extra foreground rows so objects anchored below the viewport
+ // are not omitted while their upper portions should still be visible.
+ for(int y=minY;y<=frontMaxY;y++)for(int x=minX;x<=maxX;x++)drawFrontCell(x,y,mapScene.at(x,y),true);
  // Pass 2: tall scenery and alpha/cached-offset objects, with actor row interleaving.
- for(int y=minY;y<=maxY;y++){
+ for(int y=minY;y<=frontMaxY;y++){
   for(int x=minX;x<=maxX;x++)drawFrontCell(x,y,mapScene.at(x,y),false);
   if(!actorDrawn&&y==actorRow){drawActor();actorDrawn=true;}
  }
