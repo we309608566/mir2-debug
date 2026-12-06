@@ -437,9 +437,9 @@ class MainActivity : Activity() {
             val displaySpeeds = listOf(0.5f, 1f, 2f, 3f, 5f)
             val displaySpeedLabels = listOf("0.5×", "1×", "2×", "3×", "5×")
             val displaySpeedSpinner = android.widget.Spinner(this).apply {
-                adapter = android.widget.ArrayAdapter(
+                setAdapter(android.widget.ArrayAdapter(
                     this@MainActivity, android.R.layout.simple_spinner_item, displaySpeedLabels
-                ).also { it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
+                ).also { it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) })
                 setSelection(1)
             }
             speedRow.addView(displaySpeedSpinner, android.widget.LinearLayout.LayoutParams(dp(112), dp(38)))
