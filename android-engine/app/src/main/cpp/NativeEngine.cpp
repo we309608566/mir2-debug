@@ -461,7 +461,10 @@ bool canMoveTo(int x,int y){
  return cell!=nullptr&&!cell->blocked;
 }
 void beginStep(std::chrono::steady_clock::time_point now){
- // Match the official HA action table: 6 frames at 90ms for walk,\n // 6 frames at 120ms for run. SM_RUN advances two map cells per action.\n activeRun=runMode;activeFrameMs=activeRun?120:90;activeMoveTiles=activeRun?2:1;\n activeStepMs=6*activeFrameMs;
+ // Match the official HA action table: 6 frames at 90ms for walk,
+ // 6 frames at 120ms for run. SM_RUN advances two map cells per action.
+ activeRun=runMode;activeFrameMs=activeRun?120:90;activeMoveTiles=activeRun?2:1;
+ activeStepMs=6*activeFrameMs;
  direction=requestedDirection;
  static const int dx[8]={0,1,1,1,0,-1,-1,-1};
  static const int dy[8]={-1,-1,0,1,1,1,0,-1};
