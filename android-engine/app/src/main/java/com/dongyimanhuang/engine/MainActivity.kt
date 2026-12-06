@@ -4,6 +4,10 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.graphics.Canvas
+import android.graphics.Bitmap
+import android.graphics.RectF
+import android.widget.ImageView
+import java.util.concurrent.Executors
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.drawable.GradientDrawable
@@ -43,6 +47,11 @@ class MainActivity : Activity() {
     private var characterName = ""
     private var characterClass = "战士"
     private var bgmPlayer: MediaPlayer? = null
+    private val wilDecodeExecutor = Executors.newSingleThreadExecutor()
+    private val wilBitmapCache = HashMap<String, Bitmap>()
+    private var activeWilArtwork: Pair<String, Int>? = null
+    private var activeWilImageView: ImageView? = null
+    private var activeWilArtworkGeneration = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -203,6 +212,50 @@ class MainActivity : Activity() {
             }
         }
 
+    private fun showWilArtwork(library: String, imageIndex: Int, generation: Int) {
+        activeWilArtwork = library to imageIndex
+        activeWilArtworkGeneration = generation
+        val image = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setBackgroundColor(Color.BLACK)
+            alpha = 0.96f
+        }
+        activeWilImageView = image
+        flowLayer.addView(image, 1, FrameLayout.LayoutParams(-1, -1))
+        loadActiveWilArtwork()
+    }
+
+    private fun loadActiveWilArtwork() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !Environment.isExternalStorageManager()) return
+        val request = activeWilArtwork ?: return
+        val target = activeWilImageView ?: return
+        val generation = activeWilArtworkGeneration
+        val key = request.first.lowercase() + ":" + request.second
+        synchronized(wilBitmapCache) {
+            wilBitmapCache[key]?.let { bitmap ->
+                if (generation == flowGeneration && target.parent === flowLayer) target.setImageBitmap(bitmap)
+                return
+            }
+        }
+        wilDecodeExecutor.execute {
+            val root = Environment.getExternalStorageDirectory().absolutePath + "/mir2"
+            val packed = nativeDecodeWilImage(root, request.first, request.second)
+            val bitmap = if (packed != null && packed.size >= 3 && packed[0] > 0 && packed[1] > 0 &&
+                packed.size == 2 + packed[0] * packed[1]) {
+                Bitmap.createBitmap(packed, 2, packed[0], packed[0], packed[1], Bitmap.Config.ARGB_8888)
+            } else null
+            if (bitmap != null) synchronized(wilBitmapCache) { wilBitmapCache[key] = bitmap }
+            runOnUiThread {
+                if (bitmap != null && generation == flowGeneration && generation == activeWilArtworkGeneration &&
+                    target === activeWilImageView && target.parent === flowLayer) {
+                    target.setImageBitmap(bitmap)
+                } else if (bitmap == null) {
+                    Log.w(TAG, "Original WIL artwork unavailable: ${request.first}[${request.second}]")
+                }
+            }
+        }
+    }
+
     private fun showFlowScene(scene: String) {
         flowGeneration++
         val generation = flowGeneration
@@ -214,6 +267,12 @@ class MainActivity : Activity() {
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
                 intArrayOf(0xff171b17.toInt(), 0xff353126.toInt(), 0xff111510.toInt()))
         }, FrameLayout.LayoutParams(-1, -1))
+        when (scene) {
+            "region" -> showWilArtwork("Prguse2", 160, generation)
+            "login", "register", "account", "character", "createCharacter", "beforeGame" ->
+                showWilArtwork("ChrSel", 22, generation)
+            "notice" -> showWilArtwork("ChrSel", 22, generation)
+        }
         val scroll = ScrollView(this)
         val column = android.widget.LinearLayout(this).apply {
             orientation = android.widget.LinearLayout.VERTICAL
@@ -406,14 +465,34 @@ class MainActivity : Activity() {
         root.addView(stoneButton("跳过动画", { if (generation == flowGeneration) showFlowScene("character") }),
             android.widget.LinearLayout.LayoutParams(-1, -2))
         flowLayer.addView(root, FrameLayout.LayoutParams(-1, -1))
-        fun tick(frame: Int) {
+        fun tick(frame: Int, frames: List<Bitmap>) {
             if (generation != flowGeneration || flowLayer.visibility != View.VISIBLE) return
+            gate.frames = frames
             gate.frame = frame
             gate.invalidate()
-            if (frame < 9) flowHandler.postDelayed({ tick(frame + 1) }, 300L)
+            if (frame < 9) flowHandler.postDelayed({ tick(frame + 1, frames) }, 300L)
             else flowHandler.postDelayed({ if (generation == flowGeneration) showFlowScene("character") }, 350L)
         }
-        tick(0)
+        // Original IntroScn.pas uses ChrSel.wil images 23..32 (10 frames).
+        // Some custom-library clients place the same sequence at Prguse[84..93].
+        wilDecodeExecutor.execute {
+            val root = Environment.getExternalStorageDirectory().absolutePath + "/mir2"
+            fun readSequence(library: String, first: Int): List<Bitmap> {
+                val decoded = ArrayList<Bitmap>(10)
+                for (index in first until first + 10) {
+                    val packed = nativeDecodeWilImage(root, library, index) ?: continue
+                    if (packed.size < 3 || packed[0] <= 0 || packed[1] <= 0 ||
+                        packed.size != 2 + packed[0] * packed[1]) continue
+                    decoded.add(Bitmap.createBitmap(packed, 2, packed[0], packed[0], packed[1], Bitmap.Config.ARGB_8888))
+                }
+                return decoded
+            }
+            var frames = readSequence("ChrSel", 23)
+            if (frames.size != 10) frames = readSequence("Prguse", 84)
+            runOnUiThread {
+                if (generation == flowGeneration) tick(0, frames)
+            }
+        }
     }
 
     private fun playOfficialBgm(relativePath: String) {
@@ -434,9 +513,21 @@ class MainActivity : Activity() {
 
     private class GateAnimationView(context: Context) : View(context) {
         var frame: Int = 0
+        var frames: List<Bitmap> = emptyList()
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
+            if (frames.size == 10) {
+                val bitmap = frames[frame.coerceIn(0, 9)]
+                val scale = min(width.toFloat() / bitmap.width, height.toFloat() / bitmap.height)
+                val dw = bitmap.width * scale
+                val dh = bitmap.height * scale
+                val dst = RectF((width - dw) / 2f, (height - dh) / 2f,
+                    (width + dw) / 2f, (height + dh) / 2f)
+                canvas.drawColor(Color.BLACK)
+                canvas.drawBitmap(bitmap, null, dst, paint)
+                return
+            }
             val w = width.toFloat()
             val h = height.toFloat()
             paint.color = 0xff151711.toInt()
@@ -478,6 +569,9 @@ class MainActivity : Activity() {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && Environment.isExternalStorageManager()) {
                     nativeSetResourceRoot(Environment.getExternalStorageDirectory().absolutePath + "/mir2")
                 }
+            }
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || Environment.isExternalStorageManager()) {
+                loadActiveWilArtwork()
             }
         }
     }
@@ -531,6 +625,7 @@ class MainActivity : Activity() {
         private const val TAG = "Mir2Engine"
         init { System.loadLibrary("mir2engine") }
         @JvmStatic private external fun nativeSetResourceRoot(path: String)
+        @JvmStatic private external fun nativeDecodeWilImage(root: String, library: String, index: Int): IntArray?
         @JvmStatic private external fun nativeSetMoveVector(x: Float, y: Float)
         @JvmStatic private external fun nativeSetCameraZoom(zoom: Float)
         @JvmStatic private external fun nativeSetMovementMode(mode: Int)
