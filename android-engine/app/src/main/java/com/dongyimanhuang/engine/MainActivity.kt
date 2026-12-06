@@ -515,6 +515,12 @@ class MainActivity : Activity() {
                     prefs.edit()
                         .putString(role + ".library", pair.first.nameWithoutExtension)
                         .putString(role + ".path", pair.first.absolutePath)
+                        .putString(role + ".wixPath", File(pair.first.parentFile, pair.first.nameWithoutExtension + ".wix").absolutePath)
+                        .putInt(role + ".imageCount", imageCount)
+                        .putInt(role + ".selectedIndex", (indexField.text.toString().toIntOrNull() ?: 0).coerceIn(0, imageCount - 1))
+                        .putLong(role + ".wilBytes", pair.first.length())
+                        .putLong(role + ".wixBytes", File(pair.first.parentFile, pair.first.nameWithoutExtension + ".wix").length())
+                        .putLong(role + ".lockedAt", System.currentTimeMillis())
                         .putBoolean(role + ".locked", true)
                         .apply()
                     status.text = "已锁定：" + pair.first.name + " → " + title
@@ -589,7 +595,10 @@ class MainActivity : Activity() {
                         val wix = wil.parentFile?.listFiles()?.firstOrNull {
                             it.isFile && it.name.equals(wil.nameWithoutExtension + ".wix", true)
                         }
-                        if (wix != null) wil to wix else null
+                        val base = wil.nameWithoutExtension.lowercase()
+                        val uiOrCharacter = listOf("prguse", "chr", "hum", "hair", "weapon", "body", "role", "login", "select", "create", "human", "dress", "cloth", "sword")
+                            .any { base.contains(it) }
+                        if (wix != null && uiOrCharacter) wil to wix else null
                     }
                     .sortedBy { it.first.relativeTo(root).invariantSeparatorsPath.lowercase() }
                     .toList()
