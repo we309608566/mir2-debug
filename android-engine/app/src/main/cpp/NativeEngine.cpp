@@ -483,8 +483,16 @@ void updateActor(std::chrono::steady_clock::time_point now){
   const double elapsed=std::chrono::duration<double,std::milli>(now-walkClock).count();
   const double stepMs=double(activeStepMs);
   if(elapsed<stepMs){
-   walkProgress=std::clamp(elapsed/stepMs,0.0,1.0);
-   walkFrame=int(elapsed/double(activeFrameMs))%6;
+   // One authoritative action phase drives BOTH the sprite frame and world
+   // displacement. This follows the original Actor.pas human action table:
+   // HA.ActWalk = 6 frames x 90ms / 1 tile; HA.ActRun = 6 x 120ms / 2 tiles.
+   // Derive movement from the same frame phase instead of maintaining a
+   // separately calculated camera progress value.
+   const double framePhase=std::clamp(elapsed/double(activeFrameMs),0.0,6.0);
+   const int frameIndex=std::min(5,int(framePhase));
+   const double frameFraction=std::clamp(framePhase-double(frameIndex),0.0,1.0);
+   walkFrame=frameIndex;
+   walkProgress=(double(frameIndex)+frameFraction)/6.0;
    break;
   }
   worldTileX+=stepDx*stepTiles;worldTileY+=stepDy*stepTiles;
