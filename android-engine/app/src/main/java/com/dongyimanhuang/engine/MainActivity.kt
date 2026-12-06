@@ -398,20 +398,63 @@ class MainActivity : Activity() {
                 textSize = 12f; setTextColor(0xffd8d0bd.toInt())
             }
             card.addView(libraryLabel)
-            val browse = stoneButton("浏览并选择完整 .WIL 文件", {
-                wilPickerRole = role
-                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                    addCategory(Intent.CATEGORY_OPENABLE); type = "*/*"
-                    putExtra(Intent.EXTRA_TITLE, "选择 $title 对应的 WIL 素材文件")
+            val libraryList = android.widget.LinearLayout(this).apply {
+                orientation = android.widget.LinearLayout.VERTICAL
+                setPadding(dp(4), dp(4), dp(4), dp(4))
+            }
+            val discoveredLibraries = if (root.isDirectory) root.walkTopDown()
+                .filter { it.isFile && it.extension.equals("wil", true) }
+                .mapNotNull { wil ->
+                    val wix = wil.parentFile?.listFiles()?.firstOrNull {
+                        it.isFile && it.name.equals(wil.nameWithoutExtension + ".wix", true)
+                    }
+                    if (wix != null) wil to wix else null
+                }.toList() else emptyList()
+            if (discoveredLibraries.isEmpty()) {
+                libraryList.addView(TextView(this).apply {
+                    text = "未发现配对完整的 WIL/WIX 文件。请检查 /storage/emulated/0/mir2/ 目录。"
+                    textSize = 12f; setTextColor(0xffffb7a8.toInt())
+                })
+            } else {
+                discoveredLibraries.forEach { pair ->
+                    val wil = pair.first
+                    val wix = pair.second
+                    val relative = wil.relativeTo(root).invariantSeparatorsPath
+                    val row = android.widget.LinearLayout(this).apply {
+                        orientation = android.widget.LinearLayout.VERTICAL
+                        setPadding(dp(7), dp(5), dp(7), dp(5))
+                        background = GradientDrawable().apply {
+                            setColor(0xff292b27.toInt()); cornerRadius = dp(5).toFloat()
+                            setStroke(dp(1), 0xff4f5149.toInt())
+                        }
+                    }
+                    row.addView(TextView(this).apply {
+                        text = relative + "\\nWIX：配对成功 · " + (wil.length()/1024) + " KB"
+                        textSize = 11f; setTextColor(0xffe2ddcf.toInt())
+                    })
+                    row.addView(stoneButton("选择此素材库", {
+                        val lib = wil.nameWithoutExtension
+                        prefs.edit().putString("$role.library", lib)
+                            .putString("$role.path", wil.absolutePath)
+                            .putBoolean("$role.locked", false).apply()
+                        Log.i(TAG, "WIL/WIX selected from library list: role=$role wil=$relative wix=${wix.name}")
+                        showFlowScene("region")
+                    }), android.widget.LinearLayout.LayoutParams(-1, dp(36)).apply { topMargin = dp(3) })
+                    libraryList.addView(row, android.widget.LinearLayout.LayoutParams(-1, -2).apply {
+                        bottomMargin = dp(5)
+                    })
                 }
-                startActivityForResult(intent, 7101)
+            }
+            card.addView(TextView(this).apply {
+                text = "自动扫描到 ${discoveredLibraries.size} 个完整配对资源库（仅列出 WIL 与同目录 WIX 均存在的文件）"
+                textSize = 11f; setTextColor(0xffc6c0ae.toInt())
             })
-            card.addView(browse, android.widget.LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(6) })
+            card.addView(libraryList)
             val countLabel = TextView(this).apply {
-                text = if (selected.isBlank()) "素材总数：待选择文件" else "正在读取完整索引..."
+                text = if (selected.isBlank()) "素材总数：先从下方列表选择" else "正在读取完整索引..."
                 textSize = 11f; setTextColor(0xffc6c0ae.toInt())
             }
-            card.addView(countLabel)
+
             val index = makeField(prefs.getInt("$role.index", 0).toString(), "素材编号")
             val preview = ImageView(this).apply {
                 scaleType = ImageView.ScaleType.FIT_CENTER; setBackgroundColor(Color.BLACK)
