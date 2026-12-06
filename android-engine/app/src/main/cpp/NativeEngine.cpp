@@ -656,7 +656,7 @@ Java_com_dongyimanhuang_engine_MainActivity_nativeDecodeWilImage(
  const jsize count=jsize(pixelCount+2ull);
  jintArray result=env->NewIntArray(count);
  if(!result)return nullptr;
- std::vector<jint> packed(size_t(count));
+ std::vector<jint> packed(static_cast<size_t>(count));
  packed[0]=frame.w;packed[1]=frame.h;
  for(size_t i=0;i<size_t(pixelCount);++i){
   const size_t p=i*4u;
