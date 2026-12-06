@@ -22,7 +22,7 @@
 
 namespace {
 struct Frame { int w=0,h=0,px=0,py=0; uint32_t sourceIndex=0; std::vector<unsigned char> rgba; };
-struct MapCell { int back=-1,middle=-1,front=-1,frontArea=0,animationFrames=0,animationTick=0; bool blend=false,blocked=false; };
+struct MapCell { int back=-1,middle=-1,front=-1,frontArea=0,doorIndex=0,doorOffset=0,animationFrames=0,animationTick=0,light=0; bool blend=false,blocked=false; };
 struct MapScene {
  int width=0,height=0,stride=0; std::string path; std::vector<MapCell> cells;
  const MapCell* at(int x,int y) const { if(x<0||y<0||x>=width||y>=height)return nullptr; return &cells[size_t(x)*size_t(height)+size_t(y)]; }
@@ -187,8 +187,12 @@ bool loadMapScene(){
  for(int x=0;x<width;x++)for(int y=0;y<height;y++){
   uint16_t rb=U16(bytes.data()+off),rm=U16(bytes.data()+off+2),rf=U16(bytes.data()+off+4);MapCell c;
   auto imageIndex=[](uint16_t raw){int n=int(raw&0x7fffu);return n>0?n-1:-1;};
-  c.back=imageIndex(rb);c.middle=imageIndex(rm);c.front=imageIndex(rf);c.blocked=((rb|rf)&0x8000u)!=0;
-  c.animationFrames=int(bytes[off+8]&0x7fu);c.blend=(bytes[off+8]&0x80u)!=0;c.animationTick=int(bytes[off+9]);c.frontArea=int(bytes[off+10]);
+  c.back=imageIndex(rb);c.middle=imageIndex(rm);c.front=imageIndex(rf);
+  c.doorIndex=int(bytes[off+6]);c.doorOffset=int(bytes[off+7]);
+  c.animationFrames=int(bytes[off+8]&0x7fu);c.blend=(bytes[off+8]&0x80u)!=0;c.animationTick=int(bytes[off+9]);
+  c.frontArea=int(bytes[off+10]);c.light=int(bytes[off+11]);
+  const bool closedDoor=(c.doorIndex&0x80)!=0&&(c.doorOffset&0x80)==0;
+  c.blocked=((rb&0x8000u)!=0)||((rf&0x8000u)!=0)||closedDoor;
   mapScene.cells[size_t(x)*size_t(height)+size_t(y)]=c;off+=size_t(stride);
  }
  worldTileX=width/2;worldTileY=height/2;walking=false;walkProgress=0.0;mapLoaded=true;sceneClock=std::chrono::steady_clock::now();
@@ -284,12 +288,21 @@ int directionIndex(int dx,int dy){
  if(dx>0&&dy>0)return 3;if(dx==0&&dy>0)return 4;if(dx<0&&dy>0)return 5;
  if(dx<0&&dy==0)return 6;return 7;
 }
+bool canMoveTo(int x,int y){
+ if(!mapLoaded)return true;
+ const MapCell*cell=mapScene.at(x,y);
+ return cell!=nullptr&&!cell->blocked;
+}
 void beginStep(std::chrono::steady_clock::time_point now){
  activeRun=runMode;activeStepMs=activeRun?720:540;activeFrameMs=activeRun?120:90;activeMoveTiles=activeRun?2:1;
  direction=requestedDirection;
  static const int dx[8]={0,1,1,1,0,-1,-1,-1};
  static const int dy[8]={-1,-1,0,1,1,1,0,-1};
- stepDx=dx[direction];stepDy=dy[direction];stepTiles=activeMoveTiles;walkFrame=0;walkProgress=0.0;walking=true;walkClock=now;
+ stepDx=dx[direction];stepDy=dy[direction];stepTiles=activeMoveTiles;
+ // Official TPlayScene.CanRun checks both the intermediate and destination tiles.
+ const int nextX=int(worldTileX)+stepDx,nextY=int(worldTileY)+stepDy;
+ if(!canMoveTo(nextX,nextY)||(activeRun&&!canMoveTo(nextX+stepDx,nextY+stepDy))){walking=false;walkProgress=0.0;return;}
+ walkFrame=0;walkProgress=0.0;walking=true;walkClock=now;
 }
 void updateActor(std::chrono::steady_clock::time_point now){
  if(moveRequested&&!walking)beginStep(now);
@@ -376,6 +389,8 @@ void drawMapScene(){
    const MapCell*c=mapScene.at(x,y);if(!c||c->front<0)continue;
    int image=c->front;
    if(c->animationFrames>0){uint64_t div=uint64_t(c->animationTick+1),period=uint64_t(c->animationFrames)*div;image+=int((counter%period)/div);}
+   // PlayScn.pas applies the open-door frame offset after animation selection.
+   if((c->doorOffset&0x80)!=0&&(c->doorIndex&0x7f)>0)image+=(c->doorOffset&0x7f);
    const std::string lib=objectLibraryName(c->frontArea);MapTexture m;GLuint tex=mapTexture(lib,image,m);if(!tex)continue;
    float left=sx(x),top=sy(y);
    if(c->blend){left+=float(m.px-2)*s;top+=float(m.py-68)*s;}
