@@ -273,7 +273,7 @@ class MainActivity : Activity() {
                 loadWilInto(gate, "Prguse", 84 + frame, generation)
                 frame++
                 if (frame < 10) flowHandler.postDelayed(this, 300L)
-                else flowHandler.postDelayed({ if (generation == flowGeneration) showGameScene() }, 300L)
+                else flowHandler.postDelayed({ if (generation == flowGeneration) showFlowScene("character") }, 300L)
             }
         }
         flowHandler.postDelayed(tick, 300L)
@@ -308,7 +308,7 @@ class MainActivity : Activity() {
         val key = "prguse:60"
         fun apply(bitmap: Bitmap) {
             if (generation == flowGeneration && panel.isAttachedToWindow) {
-                panel.background = BitmapDrawable(resources, bitmap).apply { gravity = Gravity.FILL }
+                panel.background = BitmapDrawable(resources, bitmap).apply { gravity = Gravity.CENTER }
             }
         }
         synchronized(wilBitmapCache) {
@@ -340,15 +340,46 @@ class MainActivity : Activity() {
             return
         }
 
-        // All official pre-game stages share the stone-gate scene background.
-        // UI panels are layered above it; scene-specific panel art is not a background.
+        // Official Delphi scene references: login backdrop is MainImages[83];
+        // character selection uses MainImages[65]. MainImages[160] is the
+        // centered server-selection stone panel, not a full-screen backdrop.
+        val sceneBackgroundIndex = if (scene == "character" || scene == "createCharacter") 65 else 83
         val gateBackground = ImageView(this).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER
             setBackgroundColor(Color.BLACK)
             contentDescription = "传奇原版石门场景背景"
         }
         flowLayer.addView(gateBackground, FrameLayout.LayoutParams(-1, -1))
-        loadWilInto(gateBackground, "Prguse", 160, generation)
+        loadWilInto(gateBackground, "Prguse", sceneBackgroundIndex, generation)
+        if (scene == "region") {
+            val serverStonePanel = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                contentDescription = "官方选区石质面板"
+            }
+            flowLayer.addView(serverStonePanel, FrameLayout.LayoutParams(-1, -1))
+            loadWilInto(serverStonePanel, "Prguse", 160, generation)
+        } else if (scene == "login") {
+            val loginPanel = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                contentDescription = "官方登录面板"
+            }
+            flowLayer.addView(loginPanel, FrameLayout.LayoutParams(-1, -1))
+            loadWilInto(loginPanel, "Prguse", 60, generation)
+        } else if (scene == "register") {
+            val registerPanel = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                contentDescription = "官方新建账号面板"
+            }
+            flowLayer.addView(registerPanel, FrameLayout.LayoutParams(-1, -1))
+            loadWilInto(registerPanel, "Prguse", 63, generation)
+        } else if (scene == "createCharacter") {
+            val createPanel = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                contentDescription = "官方创建角色面板"
+            }
+            flowLayer.addView(createPanel, FrameLayout.LayoutParams(-1, -1))
+            loadWilInto(createPanel, "Prguse", 73, generation)
+        }
 
         val overlay = FrameLayout(this)
         flowLayer.addView(overlay, FrameLayout.LayoutParams(-1, -1))
@@ -442,7 +473,7 @@ class MainActivity : Activity() {
                 loadWilInto(preview, "ChrSel", 60, generation)
                 addButton("创建角色") { showFlowScene("createCharacter") }
                 addButton("进入游戏") {
-                    showFlowScene("gate")
+                    showGameScene()
                 }
                 addBackButton("返回登录", "login")
             }
