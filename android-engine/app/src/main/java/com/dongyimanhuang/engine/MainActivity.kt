@@ -353,7 +353,7 @@ class MainActivity : Activity() {
 
         content.addView(stoneButton("返回主菜单", { showFlowScene("mainMenu") }), android.widget.LinearLayout.LayoutParams(-1, dp(44)))
         content.addView(label("传奇客户端·WIL 素材相册", 19f, 0xffffe3ad.toInt()))
-        content.addView(label("每组12张 · 手动上下滑动 · 自动滚动可调速 · 最多保留最近两组缩略图", 12f))
+        content.addView(label("固定12格 · 每组12张 · 横向4列、纵向3行 · 手动切换批次", 12f))
         content.addView(label("素材目录：" + root.absolutePath, 11f))
         val scanStatus = label("正在扫描 WIL 素材文件……")
         content.addView(scanStatus)
@@ -413,35 +413,48 @@ class MainActivity : Activity() {
             val status = label("请选择文件；缩略图将在后台分批读取")
             panel.addView(status)
 
+            var currentGroup = 0
+            lateinit var renderBatch: (Int) -> Unit
             val controlRow = android.widget.LinearLayout(this).apply {
                 orientation = android.widget.LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
             }
-            val autoButton = stoneButton("开始自动滚动", {})
-            val speedSpinner = android.widget.Spinner(this)
-            val speeds = listOf(0.5f, 1f, 2f, 3f, 5f)
-            val speedLabels = listOf("0.5×", "1×", "2×", "3×", "5×")
-            speedSpinner.adapter = android.widget.ArrayAdapter(
-                this, android.R.layout.simple_spinner_dropdown_item, speedLabels
-            )
-            speedSpinner.setSelection(1)
-            controlRow.addView(autoButton, android.widget.LinearLayout.LayoutParams(0, dp(40), 1f))
-            controlRow.addView(speedSpinner, android.widget.LinearLayout.LayoutParams(dp(100), dp(40)).apply {
-                marginStart = dp(6)
-            })
+            val previousBatchButton = stoneButton("上一组", { if (imageCount > 0 && currentGroup > 0) renderBatch(currentGroup - 1) })
+            val batchLabel = label("等待读取素材数量", 11f, 0xffffe3ad.toInt()).apply { gravity = Gravity.CENTER }
+            val nextBatchButton = stoneButton("下一组", { if (imageCount > 0) renderBatch(currentGroup + 1) })
+            controlRow.addView(previousBatchButton, android.widget.LinearLayout.LayoutParams(0, dp(40), 1f))
+            controlRow.addView(batchLabel, android.widget.LinearLayout.LayoutParams(0, dp(40), 1f))
+            controlRow.addView(nextBatchButton, android.widget.LinearLayout.LayoutParams(0, dp(40), 1f))
             panel.addView(controlRow, android.widget.LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(5) })
 
-            val galleryScroll = ScrollView(this).apply {
+            // Fixed 4 columns x 3 rows: these twelve thumbnail slots never scroll.
+            val galleryContent = android.widget.GridLayout(this).apply {
+                columnCount = 4
+                rowCount = 3
+                useDefaultMargins = false
+                alignmentMode = android.widget.GridLayout.ALIGN_BOUNDS
+                setPadding(dp(2), dp(2), dp(2), dp(2))
                 setBackgroundColor(0xff171916.toInt())
-                isFillViewport = false
-                overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
             }
-            val galleryContent = android.widget.LinearLayout(this).apply {
-                orientation = android.widget.LinearLayout.VERTICAL
-                setPadding(dp(3), dp(3), dp(3), dp(3))
+            val thumbnailViews = ArrayList<ImageView>(12)
+            for (slot in 0 until 12) {
+                val image = ImageView(this).apply {
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    setBackgroundColor(0xff292b27.toInt())
+                    contentDescription = "素材槽位 " + (slot + 1)
+                    setPadding(dp(2), dp(2), dp(2), dp(2))
+                }
+                val lp = android.widget.GridLayout.LayoutParams().apply {
+                    width = 0
+                    height = dp(78)
+                    columnSpec = android.widget.GridLayout.spec(slot % 4, 1f)
+                    rowSpec = android.widget.GridLayout.spec(slot / 4, 1f)
+                    setMargins(dp(2), dp(2), dp(2), dp(2))
+                }
+                galleryContent.addView(image, lp)
+                thumbnailViews.add(image)
             }
-            galleryScroll.addView(galleryContent)
-            panel.addView(galleryScroll, android.widget.LinearLayout.LayoutParams(-1, dp(330)).apply {
+            panel.addView(galleryContent, android.widget.LinearLayout.LayoutParams(-1, dp(252)).apply {
                 topMargin = dp(5)
             })
 
@@ -475,69 +488,18 @@ class MainActivity : Activity() {
             var currentBitmapHeight = 0
             var previewToken = 0
             var galleryToken = 0
-            var windowStartGroup = 0
-            var isAutoScrolling = false
-            var autoPausedByTouch = false
-            var autoScrollTask: Runnable? = null
-            var loadingPrevious = false
-            var loadingNext = false
-            // Require the user to leave the edge zone before another batch can trigger.
-            // This prevents repeated onScroll callbacks at the same edge from queuing
-            // every remaining group while the viewport is still at the bottom.
-            var bottomTriggerArmed = true
-            var topTriggerArmed = true
             lateinit var previewIndex: (Int) -> Unit
 
-            fun stopAutoScroll() {
-                autoScrollTask?.let { flowHandler.removeCallbacks(it) }
-                autoScrollTask = null
-                isAutoScrolling = false
-                autoButton.text = "开始自动滚动"
-            }
-
-            fun scheduleAutoScroll() {
-                autoScrollTask?.let { flowHandler.removeCallbacks(it) }
-                if (!isAutoScrolling || autoPausedByTouch) return
-                val task = Runnable {
-                    if (generation != flowGeneration || !isAutoScrolling) return@Runnable
-                    val speed = speeds.getOrElse(speedSpinner.selectedItemPosition) { 1f }
-                    val delta = (dp(1) * speed).toInt().coerceAtLeast(1)
-                    val before = galleryScroll.scrollY
-                    galleryScroll.scrollBy(0, delta)
-                    if (galleryScroll.scrollY == before &&
-                        galleryContent.childCount >= ((imageCount + 11) / 12).coerceAtLeast(1)) {
-                        stopAutoScroll()
-                        status.text = "已自动浏览到文件末尾"
-                        return@Runnable
-                    }
-                    scheduleAutoScroll()
-                }
-                autoScrollTask = task
-                flowHandler.postDelayed(task, 32L)
-            }
-
-            fun releaseGroup(group: View) {
-                if (group !is android.view.ViewGroup) return
-                for (i in 0 until group.childCount) {
-                    val child = group.getChildAt(i)
-                    if (child is android.view.ViewGroup) {
-                        for (j in 0 until child.childCount) {
-                            val image = child.getChildAt(j) as? ImageView ?: continue
-                            image.setImageDrawable(null)
-                            (image.tag as? Bitmap)?.let { bitmap ->
-                                if (!bitmap.isRecycled) bitmap.recycle()
-                            }
-                            image.tag = null
-                        }
-                    }
-                }
-            }
-
             fun releaseAllGroups() {
-                for (i in 0 until galleryContent.childCount) {
-                    releaseGroup(galleryContent.getChildAt(i))
+                galleryToken++
+                thumbnailViews.forEach { image ->
+                    image.setImageDrawable(null)
+                    (image.tag as? Bitmap)?.let { if (!it.isRecycled) it.recycle() }
+                    image.tag = null
+                    image.setBackgroundColor(0xff292b27.toInt())
+                    image.contentDescription = "空素材槽位"
+                    image.setOnClickListener(null)
                 }
-                galleryContent.removeAllViews()
             }
 
             fun decodeThumbnail(pair: Pair<File, File>, index: Int, token: Int, image: ImageView) {
@@ -591,131 +553,37 @@ class MainActivity : Activity() {
                 }
             }
 
-            fun addGroup(groupNumber: Int, atTop: Boolean) {
-                val pair = selectedPair ?: return
-                if (groupNumber < 0 || groupNumber * 12 >= imageCount) return
-                val token = galleryToken
-                val firstIndex = groupNumber * 12
-                val lastIndex = min(imageCount - 1, firstIndex + 11)
-                val group = android.widget.LinearLayout(this).apply {
-                    orientation = android.widget.LinearLayout.VERTICAL
-                    tag = groupNumber
-                }
-                group.addView(label("素材 " + (firstIndex + 1) + "–" + (lastIndex + 1), 11f, 0xffe4d29f.toInt()))
-                val grid = android.widget.GridLayout(this).apply {
-                    columnCount = 3
-                    useDefaultMargins = false
-                    alignmentMode = android.widget.GridLayout.ALIGN_BOUNDS
-                }
-                for (index in firstIndex..lastIndex) {
-                    val image = ImageView(this).apply {
-                        scaleType = ImageView.ScaleType.FIT_CENTER
-                        setBackgroundColor(0xff292b27.toInt())
-                        contentDescription = "素材 " + (index + 1)
-                        setPadding(dp(2), dp(2), dp(2), dp(2))
-                        setOnClickListener { previewIndex(index) }
-                    }
-                    val lp = android.widget.GridLayout.LayoutParams().apply {
-                        width = 0
-                        height = dp(78)
-                        columnSpec = android.widget.GridLayout.spec(
-                            android.widget.GridLayout.UNDEFINED, 1f
-                        )
-                        setMargins(dp(2), dp(2), dp(2), dp(2))
-                    }
-                    grid.addView(image, lp)
-                    decodeThumbnail(pair, index, token, image)
-                }
-                group.addView(grid, android.widget.LinearLayout.LayoutParams(-1, -2))
-                val params = android.widget.LinearLayout.LayoutParams(-1, -2)
-                params.topMargin = dp(3)
-                if (atTop) galleryContent.addView(group, 0, params)
-                else galleryContent.addView(group, params)
-            }
-
-            fun loadNextGroup() {
-                if (loadingNext || selectedPair == null) return
-                val next = windowStartGroup + galleryContent.childCount
-                if (next * 12 >= imageCount) return
-                loadingNext = true
-                addGroup(next, false)
-                if (galleryContent.childCount > 2) {
-                    val old = galleryContent.getChildAt(0)
-                    val oldHeight = old.height
-                    releaseGroup(old)
-                    galleryContent.removeViewAt(0)
-                    windowStartGroup++
-                    galleryScroll.post { galleryScroll.scrollTo(0, (galleryScroll.scrollY - oldHeight).coerceAtLeast(0)) }
-                }
-                loadingNext = false
-            }
-
-            fun loadPreviousGroup() {
-                if (loadingPrevious || selectedPair == null || windowStartGroup <= 0) return
-                loadingPrevious = true
-                val oldY = galleryScroll.scrollY
-                val previous = windowStartGroup - 1
-                addGroup(previous, true)
-                windowStartGroup = previous
-                if (galleryContent.childCount > 2) {
-                    val last = galleryContent.getChildAt(galleryContent.childCount - 1)
-                    releaseGroup(last)
-                    galleryContent.removeViewAt(galleryContent.childCount - 1)
-                }
-                galleryContent.post {
-                    val addedHeight = galleryContent.getChildAt(0)?.height ?: dp(340)
-                    galleryScroll.scrollTo(0, oldY + addedHeight)
-                    loadingPrevious = false
-                }
-            }
-
-            galleryScroll.setOnScrollChangeListener { _, _, scrollY, _, _ ->
-                val nearTop = scrollY <= dp(8)
-                val nearBottom = scrollY + galleryScroll.height >= galleryContent.height - dp(100)
-
-                // Re-arm only after moving away from the corresponding edge.
-                if (!nearBottom) bottomTriggerArmed = true
-                if (!nearTop) topTriggerArmed = true
-
-                if (nearTop && topTriggerArmed && windowStartGroup > 0) {
-                    topTriggerArmed = false
-                    loadPreviousGroup()
-                } else if (nearBottom && bottomTriggerArmed) {
-                    bottomTriggerArmed = false
-                    loadNextGroup()
-                }
-            }
-            galleryScroll.setOnTouchListener { view, event ->
-                when (event.actionMasked) {
-                    MotionEvent.ACTION_DOWN -> {
-                        view.parent?.requestDisallowInterceptTouchEvent(true)
-                        autoPausedByTouch = isAutoScrolling
-                        autoScrollTask?.let { flowHandler.removeCallbacks(it) }
-                    }
-                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                        view.parent?.requestDisallowInterceptTouchEvent(false)
-                        if (autoPausedByTouch && isAutoScrolling) scheduleAutoScroll()
-                        autoPausedByTouch = false
-                    }
-                }
-                false
-            }
-
-            autoButton.setOnClickListener {
-                if (isAutoScrolling) {
-                    stopAutoScroll()
-                } else if (imageCount > 0) {
-                    isAutoScrolling = true
-                    autoButton.text = "暂停自动滚动"
-                    scheduleAutoScroll()
-                } else {
+            renderBatch = { requestedGroup ->
+                val pair = selectedPair
+                val totalGroups = (imageCount + 11) / 12
+                if (pair == null || totalGroups <= 0) {
                     status.text = "请先选择 WIL 文件"
-                }
-            }
-            speedSpinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
-                override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
-                override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
-                    if (isAutoScrolling && !autoPausedByTouch) scheduleAutoScroll()
+                } else if (requestedGroup in 0 until totalGroups) {
+                    currentGroup = requestedGroup
+                    galleryToken++
+                    val token = galleryToken
+                    thumbnailViews.forEachIndexed { slot, image ->
+                        image.setImageDrawable(null)
+                        (image.tag as? Bitmap)?.let { if (!it.isRecycled) it.recycle() }
+                        image.tag = null
+                        val index = currentGroup * 12 + slot
+                        if (index < imageCount) {
+                            image.setBackgroundColor(0xff292b27.toInt())
+                            image.contentDescription = "素材 " + (index + 1)
+                            image.setOnClickListener { previewIndex(index) }
+                            decodeThumbnail(pair, index, token, image)
+                        } else {
+                            image.setBackgroundColor(0xff171916.toInt())
+                            image.contentDescription = "空素材槽位"
+                            image.setOnClickListener(null)
+                        }
+                    }
+                    val first = currentGroup * 12 + 1
+                    val last = min(imageCount, first + 11)
+                    batchLabel.text = "第 ${currentGroup + 1}/$totalGroups 组"
+                    previousBatchButton.isEnabled = currentGroup > 0
+                    nextBatchButton.isEnabled = currentGroup < totalGroups - 1
+                    status.text = "正在加载素材 $first–$last，共 $imageCount 个；点击缩略图可放大"
                 }
             }
 
@@ -810,7 +678,6 @@ class MainActivity : Activity() {
 
             spinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
                 override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {
-                    stopAutoScroll()
                     selectedPair = null
                     imageCount = 0
                     galleryToken++
@@ -821,21 +688,17 @@ class MainActivity : Activity() {
                     currentPreviewBitmap = null
                     selectedLabel.text = "WIL：尚未选择文件"
                     countLabel.text = "素材数量：未读取"
+                    batchLabel.text = "等待读取素材数量"
                     status.text = "请选择 WIL 文件"
                 }
 
                 override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
                     val pair = entries.getOrNull(position) ?: return
-                    stopAutoScroll()
                     selectedPair = pair
                     imageCount = 0
                     galleryToken++
                     previewToken++
-                    windowStartGroup = 0
-                    bottomTriggerArmed = true
-                    topTriggerArmed = true
-                    loadingNext = false
-                    loadingPrevious = false
+                    currentGroup = 0
                     releaseAllGroups()
                     preview.setImageDrawable(null)
                     currentPreviewBitmap?.let { if (!it.isRecycled) it.recycle() }
@@ -845,6 +708,7 @@ class MainActivity : Activity() {
                     selectedLabel.text = "WIL：" + pair.first.relativeTo(root).invariantSeparatorsPath +
                         " · " + pair.first.length() + " bytes"
                     countLabel.text = "正在读取素材数量……"
+                    batchLabel.text = "正在读取"
                     status.text = "正在检查 " + pair.first.name
                     indexField.setText("0")
                     val requestedLibrary = pair.first.nameWithoutExtension
@@ -860,10 +724,9 @@ class MainActivity : Activity() {
                             imageCount = count.coerceAtLeast(0)
                             countLabel.text = "素材数量：" + imageCount + " · 每组12张"
                             if (imageCount > 0) {
-                                status.text = "已读取 " + pair.first.name +
-                                    "，点击缩略图预览；可手动滚动或开启自动滚动"
-                                addGroup(0, false)
+                                renderBatch(0)
                             } else {
+                                batchLabel.text = "没有可加载的组"
                                 status.text = "文件索引读取失败或没有可解码素材"
                             }
                         }
