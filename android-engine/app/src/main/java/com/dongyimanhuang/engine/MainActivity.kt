@@ -137,7 +137,7 @@ class MainActivity : Activity() {
             addView(flowLayer, FrameLayout.LayoutParams(-1, -1))
         }
         setContentView(root)
-        showFlowScene("region")
+        showFlowScene("mainMenu")
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !Environment.isExternalStorageManager()) {
             try {
@@ -351,6 +351,7 @@ class MainActivity : Activity() {
         fun label(value: String, size: Float = 12f, color: Int = 0xffc6c0ae.toInt()) =
             TextView(this).apply { text = value; textSize = size; setTextColor(color) }
 
+        content.addView(stoneButton("返回主菜单") { showFlowScene("mainMenu") }, android.widget.LinearLayout.LayoutParams(-1, dp(44)))
         content.addView(label("传奇客户端·WIL 素材相册", 19f, 0xffffe3ad.toInt()))
         content.addView(label("每组12张 · 手动上下滑动 · 自动滚动可调速 · 最多保留最近两组缩略图", 12f))
         content.addView(label("素材目录：" + root.absolutePath, 11f))
@@ -932,6 +933,66 @@ class MainActivity : Activity() {
         } finally { cursor?.close() }
     }
 
+    // Main menu keeps the playable single-player entry separate from the
+    // optional WIL asset inspection tool.
+    private fun showMainMenu(generation: Int) {
+        flowLayer.removeAllViews()
+        flowLayer.setBackgroundColor(0xff10110f.toInt())
+        val menu = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(28), dp(24), dp(28), dp(24))
+            background = GradientDrawable().apply {
+                setColor(0xff171914.toInt())
+                setStroke(dp(2), 0xff8c744d.toInt())
+                cornerRadius = dp(10).toFloat()
+            }
+        }
+        val title = TextView(this).apply {
+            text = "东夷蛮荒"
+            textSize = 30f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(0xffffe3ad.toInt())
+        }
+        val subtitle = TextView(this).apply {
+            text = "热血传奇 · Android 客户端"
+            textSize = 13f
+            gravity = Gravity.CENTER
+            setTextColor(0xffc6c0ae.toInt())
+        }
+        menu.addView(title, android.widget.LinearLayout.LayoutParams(-1, -2))
+        menu.addView(subtitle, android.widget.LinearLayout.LayoutParams(-1, -2).apply {
+            topMargin = dp(7)
+            bottomMargin = dp(30)
+        })
+        menu.addView(stoneButton("单机游戏") {
+            if (generation == flowGeneration) showFlowScene("gate")
+        }, android.widget.LinearLayout.LayoutParams(-1, dp(54)))
+        menu.addView(stoneButton("素材预览") {
+            if (generation == flowGeneration) showFlowScene("resourcePreview")
+        }, android.widget.LinearLayout.LayoutParams(-1, dp(50)).apply {
+            topMargin = dp(12)
+        })
+        val hint = TextView(this).apply {
+            text = "素材预览为独立工具，不影响游戏流程"
+            textSize = 11f
+            gravity = Gravity.CENTER
+            setTextColor(0xffaaa18f.toInt())
+        }
+        menu.addView(hint, android.widget.LinearLayout.LayoutParams(-1, -2).apply {
+            topMargin = dp(18)
+        })
+        val wrapper = FrameLayout(this)
+        wrapper.addView(menu, FrameLayout.LayoutParams(
+            -1, -2, Gravity.CENTER
+        ).apply {
+            leftMargin = dp(24)
+            rightMargin = dp(24)
+        })
+        flowLayer.addView(wrapper, FrameLayout.LayoutParams(-1, -1))
+    }
+
     private fun showFlowScene(scene: String) {
         currentFlowScene = scene
         flowGeneration++
@@ -941,11 +1002,15 @@ class MainActivity : Activity() {
         flowLayer.visibility = View.VISIBLE
         flowLayer.setBackgroundColor(Color.BLACK)
 
+        if (scene == "mainMenu") {
+            showMainMenu(generation)
+            return
+        }
         if (scene == "gate") {
             showGateAnimation(generation)
             return
         }
-        if (scene == "region") {
+        if (scene == "resourcePreview") {
             showResourceLocator(generation)
             return
         }
