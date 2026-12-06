@@ -356,6 +356,7 @@ class MainActivity : Activity() {
         content.addView(scanStatus)
         val positions = listOf("gate" to "① 石门背景素材", "slab" to "② 选区石板背景素材", "button" to "③ 选区石头按钮素材")
         val spinners = mutableListOf<android.widget.Spinner>()
+        val positionEntries = mutableListOf<MutableList<WilEntry>>()
 
         positions.forEach { (role, title) ->
             val panel = android.widget.LinearLayout(this).apply {
@@ -392,7 +393,8 @@ class MainActivity : Activity() {
                 hint = "素材索引编号"; setText("0")
             }
             panel.addView(indexField, android.widget.LinearLayout.LayoutParams(-1, dp(38)).apply { topMargin = dp(4) })
-            var entries: List<WilEntry> = emptyList()
+            val entries = mutableListOf<WilEntry>()
+            positionEntries.add(entries)
             var selectedEntry: WilEntry? = null
             var imageCount = 0
             var previewToken = 0
@@ -472,10 +474,6 @@ class MainActivity : Activity() {
                     }
                 }
             }
-            // Keep this position's mutable entry list isolated from the other two.
-            spinner.tag = role
-            spinner.setTag(android.R.id.content, adapter)
-            spinner.setTag(android.R.id.custom, { found: List<WilEntry> -> entries = found })
         }
 
         wilDecodeExecutor.execute {
@@ -496,14 +494,14 @@ class MainActivity : Activity() {
                     spinners.forEach { it.isEnabled = false }
                     content.addView(label("没有找到配对完整的 WIL/WIX 文件，请检查手机资源目录。", 12f, 0xffffb7a8.toInt()))
                 } else {
-                    spinners.forEach { spinner ->
+                    spinners.forEachIndexed { index, spinner ->
+                        positionEntries[index].clear()
+                        positionEntries[index].addAll(found)
                         @Suppress("UNCHECKED_CAST")
                         val adapter = spinner.adapter as android.widget.ArrayAdapter<String>
                         adapter.clear()
                         adapter.addAll(found.map { it.displayName })
                         adapter.notifyDataSetChanged()
-                        val setter = spinner.getTag(android.R.id.custom) as? ((List<WilEntry>) -> Unit)
-                        setter?.invoke(found)
                         spinner.setSelection(0)
                     }
                 }
