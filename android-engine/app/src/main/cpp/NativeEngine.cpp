@@ -419,19 +419,26 @@ void drawMapScene(){
  const int actorRow=int(std::floor(py+0.5));bool actorDrawn=false;
  const auto now=std::chrono::steady_clock::now();
  const uint64_t counter=uint64_t(std::chrono::duration_cast<std::chrono::milliseconds>(now-sceneClock).count()/50);
+ auto drawFrontCell=[&](int x,int y,const MapCell*c,bool smallPass){
+  if(!c||c->front<0)return;
+  int image=c->front;
+  if(c->animationFrames>0){uint64_t div=uint64_t(c->animationTick+1),period=uint64_t(c->animationFrames)*div;image+=int((counter%period)/div);}
+  // PlayScn.pas applies the open-door frame offset after animation selection.
+  if((c->doorOffset&0x80)!=0&&(c->doorIndex&0x7f)>0)image+=(c->doorOffset&0x7f);
+  const std::string lib=objectLibraryName(c->frontArea);MapTexture m;GLuint tex=mapTexture(lib,image,m);if(!tex)return;
+  // Official PlayScn first draws opaque 48x32 tiles, then tall/alpha objects.
+  if(smallPass){if(c->blend||m.w!=48||m.h!=32)return;}
+  else if(!c->blend&&m.w==48&&m.h==32)return;
+  float left=sx(x),top=sy(y);
+  if(c->blend){left+=float(m.px-2)*s;top+=float(m.py-68)*s;}
+  else top+=tileH-float(m.h)*s;
+  drawMapTexture(tex,left,top,float(m.w)*s,float(m.h)*s,c->blend);
+ };
+ // Pass 1: all ordinary 48x32 front tiles, before moving actors.
+ for(int y=minY;y<=maxY;y++)for(int x=minX;x<=maxX;x++)drawFrontCell(x,y,mapScene.at(x,y),true);
+ // Pass 2: tall scenery and alpha/cached-offset objects, with actor row interleaving.
  for(int y=minY;y<=maxY;y++){
-  for(int x=minX;x<=maxX;x++){
-   const MapCell*c=mapScene.at(x,y);if(!c||c->front<0)continue;
-   int image=c->front;
-   if(c->animationFrames>0){uint64_t div=uint64_t(c->animationTick+1),period=uint64_t(c->animationFrames)*div;image+=int((counter%period)/div);}
-   // PlayScn.pas applies the open-door frame offset after animation selection.
-   if((c->doorOffset&0x80)!=0&&(c->doorIndex&0x7f)>0)image+=(c->doorOffset&0x7f);
-   const std::string lib=objectLibraryName(c->frontArea);MapTexture m;GLuint tex=mapTexture(lib,image,m);if(!tex)continue;
-   float left=sx(x),top=sy(y);
-   if(c->blend){left+=float(m.px-2)*s;top+=float(m.py-68)*s;}
-   else top+=tileH-float(m.h)*s;
-   drawMapTexture(tex,left,top,float(m.w)*s,float(m.h)*s,c->blend);
-  }
+  for(int x=minX;x<=maxX;x++)drawFrontCell(x,y,mapScene.at(x,y),false);
   if(!actorDrawn&&y==actorRow){drawActor();actorDrawn=true;}
  }
  if(!actorDrawn)drawActor();
