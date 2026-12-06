@@ -481,6 +481,11 @@ class MainActivity : Activity() {
             var autoScrollTask: Runnable? = null
             var loadingPrevious = false
             var loadingNext = false
+            // Require the user to leave the edge zone before another batch can trigger.
+            // This prevents repeated onScroll callbacks at the same edge from queuing
+            // every remaining group while the viewport is still at the bottom.
+            var bottomTriggerArmed = true
+            var topTriggerArmed = true
             lateinit var previewIndex: (Int) -> Unit
 
             fun stopAutoScroll() {
@@ -653,9 +658,18 @@ class MainActivity : Activity() {
             }
 
             galleryScroll.setOnScrollChangeListener { _, _, scrollY, _, _ ->
-                if (scrollY <= dp(8) && windowStartGroup > 0) {
+                val nearTop = scrollY <= dp(8)
+                val nearBottom = scrollY + galleryScroll.height >= galleryContent.height - dp(100)
+
+                // Re-arm only after moving away from the corresponding edge.
+                if (!nearBottom) bottomTriggerArmed = true
+                if (!nearTop) topTriggerArmed = true
+
+                if (nearTop && topTriggerArmed && windowStartGroup > 0) {
+                    topTriggerArmed = false
                     loadPreviousGroup()
-                } else if (scrollY + galleryScroll.height >= galleryContent.height - dp(100)) {
+                } else if (nearBottom && bottomTriggerArmed) {
+                    bottomTriggerArmed = false
                     loadNextGroup()
                 }
             }
@@ -806,6 +820,10 @@ class MainActivity : Activity() {
                     galleryToken++
                     previewToken++
                     windowStartGroup = 0
+                    bottomTriggerArmed = true
+                    topTriggerArmed = true
+                    loadingNext = false
+                    loadingPrevious = false
                     releaseAllGroups()
                     preview.setImageDrawable(null)
                     currentPreviewBitmap?.let { if (!it.isRecycled) it.recycle() }
