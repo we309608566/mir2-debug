@@ -4,6 +4,7 @@ import android.app.Activity
 import android.opengl.GLSurfaceView
 import android.os.Bundle
 import android.os.Environment
+import android.os.Build
 import android.provider.Settings
 import android.content.Intent
 import android.net.Uri
@@ -37,7 +38,7 @@ class MainActivity : Activity() {
         root.addView(status, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START))
         setContentView(root)
 
-        if (!Environment.isExternalStorageManager()) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !Environment.isExternalStorageManager()) {
             try {
                 startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
                     Uri.parse("package:$packageName")))
@@ -51,7 +52,7 @@ class MainActivity : Activity() {
         super.onResume()
         if (::surface.isInitialized) {
             surface.onResume()
-            if (Environment.isExternalStorageManager()) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && Environment.isExternalStorageManager()) {
                 surface.queueEvent {
                     nativeSetResourceRoot(Environment.getExternalStorageDirectory().absolutePath + "/mir2")
                 }
