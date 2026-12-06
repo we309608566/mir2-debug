@@ -943,13 +943,12 @@ class MainActivity : Activity() {
             scaleType = ImageView.ScaleType.FIT_CENTER
             contentDescription = "原版选区石质面板"
         }
-        flowLayer.addView(panel, FrameLayout.LayoutParams(-1, -1))
-        loadWilInto(panel, "Prguse", 160, generation)
-
         // Match the supplied original selection screenshot (1536x691).
         // Keep a single uniform scale and center offset for artwork and hitboxes.
         val content = FrameLayout(this)
         flowLayer.addView(content, FrameLayout.LayoutParams(-1, -1))
+        content.addView(panel)
+        loadWilInto(panel, "Prguse", 160, generation)
         data class Entry(val label: String, val imageIndex: Int, val x: Int, val y: Int, val action: () -> Unit)
         val entries = listOf(
             Entry("单机游戏", 161, 614, 196) {
@@ -966,6 +965,32 @@ class MainActivity : Activity() {
             }
         )
         val buttonViews = mutableListOf<Triple<View, Int, Int>>()
+        val title = TextView(this).apply {
+            text = "选 择 服 务 器"
+            gravity = Gravity.CENTER
+            textSize = 19f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(0xffffc52f.toInt())
+            setShadowLayer(dp(2).toFloat(), dp(1).toFloat(), dp(2).toFloat(), Color.BLACK)
+        }
+        content.addView(title)
+        val exit = TextView(this).apply {
+            text = "退出账号"
+            gravity = Gravity.CENTER
+            textSize = 17f
+            setTextColor(0xffd0c29a.toInt())
+            setShadowLayer(dp(2).toFloat(), dp(1).toFloat(), dp(2).toFloat(), Color.BLACK)
+            setOnClickListener { android.widget.Toast.makeText(this@MainActivity, "退出账号功能暂未开放", android.widget.Toast.LENGTH_SHORT).show() }
+        }
+        content.addView(exit)
+        val notice = TextView(this).apply {
+            text = "健康游戏忠告\\n抵制不良游戏，拒绝盗版游戏。注意自我保护，谨防受骗上当。\\n适度游戏益脑，沉迷游戏伤身。合理安排时间，享受健康生活。\\n本公司积极履行《网络游戏行业防沉迷自律公约》"
+            gravity = Gravity.CENTER
+            textSize = 10f
+            setTextColor(0xffffd77d.toInt())
+            setShadowLayer(dp(1).toFloat(), 0f, dp(1).toFloat(), Color.BLACK)
+        }
+        content.addView(notice)
         entries.forEach { entry ->
             val button = FrameLayout(this).apply {
                 isClickable = true
@@ -1007,14 +1032,19 @@ class MainActivity : Activity() {
             val scale = min(width / 1536f, height / 691f)
             val offsetX = (width - 1536f * scale) / 2f
             val offsetY = (height - 691f * scale) / 2f
-            buttonViews.forEach { (view, x, y) ->
+            fun place(view: View, x: Float, y: Float, w: Float, h: Float) {
                 val lp = view.layoutParams as FrameLayout.LayoutParams
-                lp.width = (284f * scale).toInt().coerceAtLeast(1)
-                lp.height = (66f * scale).toInt().coerceAtLeast(1)
+                lp.width = (w * scale).toInt().coerceAtLeast(1)
+                lp.height = (h * scale).toInt().coerceAtLeast(1)
                 lp.leftMargin = (offsetX + x * scale).toInt()
                 lp.topMargin = (offsetY + y * scale).toInt()
                 view.layoutParams = lp
             }
+            place(panel, 580f, 90f, 376f, 485f)
+            place(title, 650f, 112f, 235f, 42f)
+            place(exit, 1208f, 326f, 132f, 48f)
+            place(notice, 515f, 599f, 515f, 86f)
+            buttonViews.forEach { (view, x, y) -> place(view, x.toFloat(), y.toFloat(), 284f, 66f) }
         }
         Log.i(TAG, "Selection menu: original Prguse[83,160,161..164], four entries; 1536x691 fit-center hitboxes")
     }
