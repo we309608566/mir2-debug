@@ -27,7 +27,7 @@ struct MapScene {
  int width=0,height=0,stride=0; std::string path; std::vector<MapCell> cells;
  const MapCell* at(int x,int y) const { if(x<0||y<0||x>=width||y>=height)return nullptr; return &cells[size_t(x)*size_t(height)+size_t(y)]; }
 };
-struct MapLibrary { std::string wilPath; uint64_t wilSize=0; uint32_t wilHeader=0,wixHeader=0,recordSize=0; std::vector<uint32_t> offsets; std::array<unsigned char,1024> palette{}; };
+struct MapLibrary { std::string wilPath; uint64_t wilSize=0; uint32_t wilHeader=0,wixHeader=0,recordSize=0,colorCount=256,bytesPerPixel=1; std::vector<uint32_t> offsets; std::array<unsigned char,1024> palette{}; };
 struct MapTexture { GLuint id=0; int w=0,h=0,px=0,py=0; };
 GLuint solidProgram=0, textureProgram=0;
 GLint solidPos=-1, solidColor=-1, texPos=-1, texUv=-1, texSampler=-1;
@@ -88,7 +88,7 @@ void drawRect(float l,float t,float r,float b,float cr,float cg,float cb,float a
  const GLfloat v[]={l,t,r,t,l,b,r,b};glUseProgram(solidProgram);glEnableVertexAttribArray(solidPos);
  glVertexAttribPointer(solidPos,2,GL_FLOAT,GL_FALSE,0,v);glUniform4f(solidColor,cr,cg,cb,a);glDrawArrays(GL_TRIANGLE_STRIP,0,4);glDisableVertexAttribArray(solidPos);
 }
-bool validLayout(std::ifstream&wil,std::ifstream&wix,uint64_t ws,uint64_t xs,const unsigned char*header,uint32_t count,bool modern){
+bool validLayout(std::ifstream&wil,std::ifstream&wix,uint64_t ws,uint64_t xs,const unsigned char*header,uint32_t count,bool modern,uint32_t bytesPerPixel){
  const uint32_t wh=modern?60:56,xh=modern?52:48,rs=modern?12:8;
  if(ws<uint64_t(wh)+1024||xs<xh)return false;
  if(modern&&U32(header+56)==0)return false;
@@ -102,7 +102,24 @@ bool validLayout(std::ifstream&wil,std::ifstream&wix,uint64_t ws,uint64_t xs,con
   unsigned char info[12]{};if(uint64_t(off)+rs>ws||!readAt(wil,off,info,rs))return false;
   int w=I16(info),h=I16(info+2);if(w==0&&h==0)continue;
   if(w<=0||h<=0||w>8192||h>8192)return false;
-  uint64_t stride=uint64_t((w+3)/4*4);if(uint64_t(off)+rs+stride*h>ws)return false;
+  uint64_t stride=(uint64_t(w)*bytesPerPixel*8u+31u)/32u*4u;
+  if(uint64_t(off)+rs+stride*uint64_t(h)>ws)return false;
+ }
+ return true;
+}
+bool validAnniversaryLayout(std::ifstream&wil,std::ifstream&wix,uint64_t ws,uint64_t xs,uint32_t count,uint32_t recordSize,uint32_t bytesPerPixel){
+ if(ws<56u+1024u||xs<48u)return false;
+ unsigned char ixHeader[48]{};if(!readAt(wix,0,ixHeader,sizeof(ixHeader)))return false;
+ if(std::memcmp(ixHeader,"#INDX",5)!=0)return false;
+ uint32_t indexCount=U32(ixHeader+44);
+ if(indexCount!=count||uint64_t(48)+uint64_t(indexCount)*4u>xs)return false;
+ for(uint32_t i=0;i<count;i++){
+  unsigned char ob[4]{};if(!readAt(wix,48u+uint64_t(i)*4u,ob,4))return false;
+  uint32_t off=U32(ob);if(off<1080u)continue;
+  unsigned char info[12]{};if(uint64_t(off)+recordSize>ws||!readAt(wil,off,info,recordSize))return false;
+  int w=I16(info),h=I16(info+2);if(w<=0||h<=0||w>8192||h>8192)return false;
+  uint64_t stride=(uint64_t(w)*bytesPerPixel*8u+31u)/32u*4u;
+  if(uint64_t(off)+recordSize+stride*uint64_t(h)>ws)return false;
  }
  return true;
 }
@@ -133,43 +150,80 @@ bool findFirstMapFile(const std::string&dir,int depth,std::string&out){
  std::sort(dirs.begin(),dirs.end());for(const auto&p:dirs)if(findFirstMapFile(p,depth+1,out))return true;
  return false;
 }
-bool loadMapLibrary(const std::string&base,MapLibrary&lib){
- std::string wilPath,wixPath;
- if(!findNamedFile(resourceRoot,base+".wil",0,wilPath)||!findNamedFile(resourceRoot,base+".wix",0,wixPath))return false;
+bool loadWilLibraryFiles(const std::string&wilPath,const std::string&wixPath,MapLibrary&lib){
  std::ifstream wil(wilPath,std::ios::binary),wix(wixPath,std::ios::binary);
  if(!wil.good()||!wix.good())return false;
  wil.seekg(0,std::ios::end);uint64_t ws=uint64_t(wil.tellg());wix.seekg(0,std::ios::end);uint64_t xs=uint64_t(wix.tellg());
- unsigned char header[60]{};if(ws<56+1024||xs<48||!readAt(wil,0,header,60))return false;
+ unsigned char header[60]{};if(ws<56u+1024u||xs<48u||!readAt(wil,0,header,60))return false;
+ const bool anniversary=std::memcmp(header,"#ILIB",5)==0;
  uint32_t count=U32(header+44);if(!count||count>1000000)return false;
- bool modern=validLayout(wil,wix,ws,xs,header,count,true),legacy=validLayout(wil,wix,ws,xs,header,count,false);
- if(modern==legacy)return false;
- const uint32_t wh=modern?60u:56u,xh=modern?52u:48u,rs=modern?12u:8u;
+ uint32_t colorCount=anniversary?U32(header+48):U32(header+48);
+ if(colorCount<1||colorCount>65536)colorCount=256;
+ const uint32_t bytesPerPixel=colorCount>256?2u:1u;
+ uint32_t wh=0,xh=0,rs=0;
+ if(anniversary){
+  // The existing Android resource reader in sjmir2's android-onebox-bootstrap
+  // branch documents this paired #ILIB/#INDX layout. Its version flag controls
+  // the 12-byte vs 8-byte image record while the headers remain 56/48 bytes.
+  const uint32_t versionFlag=U32(header+40);
+  rs=versionFlag==0?12u:8u;wh=56u;xh=48u;
+  if(!validAnniversaryLayout(wil,wix,ws,xs,count,rs,bytesPerPixel))return false;
+ }else{
+  bool modern=validLayout(wil,wix,ws,xs,header,count,true,bytesPerPixel);
+  bool legacy=validLayout(wil,wix,ws,xs,header,count,false,bytesPerPixel);
+  if(modern==legacy)return false;
+  wh=modern?60u:56u;xh=modern?52u:48u;rs=modern?12u:8u;
+ }
  unsigned char ixHeader[52]{};if(!readAt(wix,0,ixHeader,xh))return false;
  uint32_t indexCount=U32(ixHeader+44);
- if(indexCount<count||uint64_t(xh)+uint64_t(indexCount)*4u>xs)return false;
- lib=MapLibrary{};lib.wilPath=wilPath;lib.wilSize=ws;lib.wilHeader=wh;lib.wixHeader=xh;lib.recordSize=rs;lib.offsets.resize(indexCount);
+ if((anniversary&&indexCount!=count)||(!anniversary&&indexCount<count)||
+    indexCount>1000000||uint64_t(xh)+uint64_t(indexCount)*4u>xs)return false;
+ lib=MapLibrary{};lib.wilPath=wilPath;lib.wilSize=ws;lib.wilHeader=wh;lib.wixHeader=xh;
+ lib.recordSize=rs;lib.colorCount=colorCount;lib.bytesPerPixel=bytesPerPixel;lib.offsets.resize(indexCount);
  if(!readAt(wil,wh,lib.palette.data(),lib.palette.size()))return false;
  for(uint32_t i=0;i<indexCount;i++){unsigned char b[4]{};if(!readAt(wix,uint64_t(xh)+uint64_t(i)*4u,b,4))return false;lib.offsets[i]=U32(b);}
- LOGI("Map library ready: %s (%u images)",base.c_str(),indexCount);return true;
+ LOGI("WIL/WIX ready: %s (%u images, %s layout, %u-bit)",wilPath.c_str(),indexCount,anniversary?"#ILIB/#INDX":"standard",bytesPerPixel*8u);
+ return true;
+}
+bool loadMapLibrary(const std::string&base,MapLibrary&lib){
+ std::string wilPath,wixPath;
+ if(!findNamedFile(resourceRoot,base+".wil",0,wilPath)||!findNamedFile(resourceRoot,base+".wix",0,wixPath))return false;
+ return loadWilLibraryFiles(wilPath,wixPath,lib);
 }
 bool decodeMapFrame(const MapLibrary&lib,uint32_t index,Frame&out){
  if(index>=lib.offsets.size())return false;uint32_t off=lib.offsets[index];
- if(!off||uint64_t(off)+lib.recordSize>lib.wilSize)return false;
+ if(off<lib.wilHeader+1024u||uint64_t(off)+lib.recordSize>lib.wilSize)return false;
  std::ifstream wil(lib.wilPath,std::ios::binary);if(!wil.good())return false;
  unsigned char info[12]{};if(!readAt(wil,off,info,lib.recordSize))return false;
  int w=I16(info),h=I16(info+2),px=I16(info+4),py=I16(info+6);
  if(w<=0||h<=0||w>2048||h>2048)return false;
- uint32_t stride=uint32_t((w+3)/4*4);uint64_t bytes=uint64_t(stride)*uint64_t(h);
+ uint32_t stride=uint32_t((uint64_t(w)*lib.bytesPerPixel*8u+31u)/32u*4u);
+ uint64_t bytes=uint64_t(stride)*uint64_t(h);
  if(uint64_t(off)+lib.recordSize+bytes>lib.wilSize)return false;
  std::vector<unsigned char> indexed(static_cast<size_t>(bytes));
  if(!readAt(wil,uint64_t(off)+lib.recordSize,indexed.data(),indexed.size()))return false;
  out=Frame{};out.w=w;out.h=h;out.px=px;out.py=py;out.sourceIndex=index;out.rgba.resize(size_t(w)*size_t(h)*4u);
  for(int y=0;y<h;y++)for(int x=0;x<w;x++){
-  unsigned char pi=indexed[size_t(h-1-y)*stride+size_t(x)];size_t d=(size_t(y)*size_t(w)+size_t(x))*4u,c=size_t(pi)*4u;
-  out.rgba[d]=lib.palette[c+2];out.rgba[d+1]=lib.palette[c+1];out.rgba[d+2]=lib.palette[c];out.rgba[d+3]=pi==0?0:255;
+  size_t src=size_t(h-1-y)*stride+size_t(x)*lib.bytesPerPixel;
+  size_t dst=(size_t(y)*size_t(w)+size_t(x))*4u;
+  if(lib.bytesPerPixel==1){
+   unsigned char pi=indexed[src];size_t c=size_t(pi)*4u;
+   out.rgba[dst]=lib.palette[c+2];out.rgba[dst+1]=lib.palette[c+1];out.rgba[dst+2]=lib.palette[c];out.rgba[dst+3]=pi==0?0:255;
+  }else{
+   uint16_t value=U16(indexed.data()+src);
+   if(value==0){out.rgba[dst]=out.rgba[dst+1]=out.rgba[dst+2]=out.rgba[dst+3]=0;}
+   else{
+    int r5=(value>>11)&31,g6=(value>>5)&63,b5=value&31;
+    out.rgba[dst]=static_cast<unsigned char>((r5<<3)|(r5>>2));
+    out.rgba[dst+1]=static_cast<unsigned char>((g6<<2)|(g6>>4));
+    out.rgba[dst+2]=static_cast<unsigned char>((b5<<3)|(b5>>2));
+    out.rgba[dst+3]=255;
+   }
+  }
  }
  return true;
 }
+
 bool loadMapScene(){
  std::string path,preferred;
  if(findNamedFile(resourceRoot,"0.map",0,preferred))path=preferred;
@@ -229,21 +283,12 @@ void drawMapCellLayer(const std::string&libName,int index,float left,float top,f
 
 bool decodeHuman(const std::string&path){
  size_t dot=path.find_last_of('.');std::string stem=dot==std::string::npos?path:path.substr(0,dot);
- std::ifstream wil(path,std::ios::binary),wix(stem+".WIX",std::ios::binary);
- if(!wix.good()){wix.clear();wix.open(stem+".wix",std::ios::binary);}
- if(!wil.good()||!wix.good()){statusText="Hum.wil/WIX pair missing";return false;}
- wil.seekg(0,std::ios::end);uint64_t ws=uint64_t(wil.tellg());wix.seekg(0,std::ios::end);uint64_t xs=uint64_t(wix.tellg());
- unsigned char h[60]{};if(ws<56+1024||!readAt(wil,0,h,60)){statusText="Invalid Hum.wil header";return false;}
- uint32_t count=U32(h+44);if(!count||count>1000000){statusText="Invalid Hum.wil image count";return false;}
- // Version selection is intentionally guarded by validating the complete paired WIL/WIX layout.
- bool modern=validLayout(wil,wix,ws,xs,h,count,true);
- bool legacy=validLayout(wil,wix,ws,xs,h,count,false);
- if(modern==legacy){statusText=modern?"Ambiguous WIL/WIX headers":"WIL/WIX header/index validation failed";return false;}
- uint32_t wh=modern?60:56,xh=modern?52:48,rs=modern?12:8;
- unsigned char palette[1024]{};if(!readAt(wil,wh,palette,sizeof(palette))){statusText="Palette read failed";return false;}
-
- // Human action addressing from the reference Actor.pas:
- // DR_* = 0..7; stand start=0, 4 frames, skip=4; walk start=64, 6 frames, skip=2.
+ std::string wixPath=stem+".WIX";struct stat st{};
+ if(stat(wixPath.c_str(),&st)!=0){wixPath=stem+".wix";}
+ MapLibrary library;
+ if(!loadWilLibraryFiles(path,wixPath,library)){statusText="Hum WIL/WIX format or paired index validation failed";return false;}
+ const uint32_t count=uint32_t(library.offsets.size());
+ // Action/direction addressing follows Actor.pas: stand 0.., walk 64.., run 128..
  std::vector<uint32_t> wanted;
  for(uint32_t dir=0;dir<8;dir++)for(uint32_t f=0;f<4;f++)wanted.push_back(dir*8+f);
  for(uint32_t dir=0;dir<8;dir++)for(uint32_t f=0;f<6;f++)wanted.push_back(64+dir*8+f);
@@ -251,18 +296,8 @@ bool decodeHuman(const std::string&path){
  frames.clear();frameSlot.clear();
  for(uint32_t idx:wanted){
   if(idx>=count)continue;
-  unsigned char ob[4]{};if(!readAt(wix,xh+uint64_t(idx)*4,ob,4))continue;uint32_t off=U32(ob);if(!off)continue;
-  unsigned char info[12]{};if(!readAt(wil,off,info,rs))continue;
-  int w=I16(info),hh=I16(info+2),px=I16(info+4),py=I16(info+6);
-  if(w<=0||hh<=0||w>2048||hh>2048)continue;
-  uint32_t stride=uint32_t((w+3)/4*4);std::vector<unsigned char> indexed(size_t(stride)*hh);
-  if(!readAt(wil,uint64_t(off)+rs,indexed.data(),indexed.size()))continue;
-  Frame f;f.w=w;f.h=hh;f.px=px;f.py=py;f.sourceIndex=idx;f.rgba.resize(size_t(w)*hh*4);
-  for(int y=0;y<hh;y++)for(int x=0;x<w;x++){
-   unsigned char pi=indexed[size_t(hh-1-y)*stride+x];size_t d=(size_t(y)*w+x)*4,c=size_t(pi)*4;
-   f.rgba[d]=palette[c+2];f.rgba[d+1]=palette[c+1];f.rgba[d+2]=palette[c];f.rgba[d+3]=pi==0?0:255;
-  }
-  frameSlot[idx]=frames.size();frames.push_back(std::move(f));
+  Frame frame;if(!decodeMapFrame(library,idx,frame))continue;
+  frameSlot[idx]=frames.size();frames.push_back(std::move(frame));
  }
  int standCount=0,walkCount=0,runCount=0;
  for(uint32_t dir=0;dir<8;dir++){
