@@ -671,11 +671,14 @@ Java_com_dongyimanhuang_engine_MainActivity_nativeGetWilIndexInfo(
  // Each row: index, WIL byte offset, width, height, anchorX, anchorY, record size.
  const size_t count=library.offsets.size();
  if(count>1000000)return nullptr;
- const jsize total=jsize(count*7u);
+ // Bound JNI and TextView allocations on low-memory Android devices.
+ static constexpr size_t MAX_INDEX_PREVIEW_ROWS=250;
+ const size_t displayCount=std::min(count,MAX_INDEX_PREVIEW_ROWS);
+ const jsize total=jsize(displayCount*7u);
  jintArray result=env->NewIntArray(total);
  if(!result)return nullptr;
  std::vector<jint> rows(static_cast<size_t>(total),0);
- for(size_t i=0;i<count;i++){
+ for(size_t i=0;i<displayCount;i++){
   const uint32_t off=library.offsets[i];
   rows[i*7u]=jint(i);
   rows[i*7u+1]=jint(off);
