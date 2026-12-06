@@ -1,7 +1,7 @@
 name: Android Engine Smoke Build
 on:
   push:
-    branches: [main]
+    branches: ["**"]
     paths:
       - "android-engine/**"
       - ".github/workflows/android-engine-smoke.yml"
