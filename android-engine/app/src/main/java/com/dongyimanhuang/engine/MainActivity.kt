@@ -334,24 +334,11 @@ class MainActivity : Activity() {
 
     // Resource binding station: select a complete WIL file, validate its paired WIX,
     // browse the complete indexed image range, then explicitly lock each role.
+    // Browse all paired WIL/WIX libraries from the local client resource folder.
+    // File discovery and index decoding run on the worker executor, not the UI thread.
     private fun showResourceLocator(generation: Int) {
         val prefs = getSharedPreferences("mir2_resource_bindings", Context.MODE_PRIVATE)
         val root = File(Environment.getExternalStorageDirectory(), "mir2")
-        // Pin the two user-confirmed original resource libraries as browser defaults.
-        // ChrSel.wil: full stone-gate backdrop; Prguse2.wil: server-selection slab/buttons.
-        fun pinOfficialLibrary(role: String, fileName: String) {
-            if (!root.isDirectory) return
-            val wil = root.walkTopDown().firstOrNull { it.isFile && it.name.equals(fileName, true) } ?: return
-            val wix = wil.parentFile?.listFiles()?.firstOrNull {
-                it.isFile && it.name.equals(wil.nameWithoutExtension + ".wix", true)
-            } ?: return
-            prefs.edit().putString("$role.library", wil.nameWithoutExtension)
-                .putString("$role.path", wil.absolutePath).putBoolean("$role.locked", false).apply()
-            Log.i(TAG, "Pinned official browse library: role=$role wil=${wil.absolutePath} wix=${wix.absolutePath}")
-        }
-        pinOfficialLibrary("gate", "ChrSel.wil")
-        pinOfficialLibrary("slab", "Prguse2.wil")
-        pinOfficialLibrary("button", "Prguse2.wil")
         val scroll = ScrollView(this)
         val content = android.widget.LinearLayout(this).apply {
             orientation = android.widget.LinearLayout.VERTICAL
@@ -361,220 +348,162 @@ class MainActivity : Activity() {
         scroll.addView(content)
         flowLayer.addView(scroll, FrameLayout.LayoutParams(-1, -1))
 
-        fun heading(value: String) {
-            content.addView(TextView(this).apply {
-                text = value; textSize = 17f; gravity = Gravity.CENTER_VERTICAL
-                setTextColor(0xffe7d8b7.toInt()); typeface = Typeface.DEFAULT_BOLD
-                setPadding(0, dp(7), 0, dp(5))
-            })
+        fun label(value: String, size: Float = 12f, color: Int = 0xffc6c0ae.toInt()) =
+            TextView(this).apply { text = value; textSize = size; setTextColor(color) }
+
+        content.addView(label("传奇客户端 WIL 素材库列表", 19f, 0xffffe3ad.toInt()))
+        content.addView(label("列出本地 mir2 目录中所有 WIL 文件及其同目录 WIX 配对。点击任意文件后，可查看该文件的完整索引，逐张确认素材。", 12f))
+        val scanStatus = label("正在扫描本地资源目录……")
+        content.addView(scanStatus)
+        val libraryList = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.VERTICAL }
+        content.addView(libraryList)
+
+        val viewer = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(dp(10), dp(9), dp(10), dp(10))
+            background = GradientDrawable().apply {
+                setColor(0xff20221e.toInt()); cornerRadius = dp(7).toFloat()
+                setStroke(dp(1), 0xff77705c.toInt())
+            }
         }
-        fun makeField(value: String, hint: String): EditText = EditText(this).apply {
+        content.addView(viewer, android.widget.LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+        viewer.addView(label("素材逐张预览", 16f, 0xffffe3ad.toInt()))
+        val selectedLabel = label("尚未选择文件")
+        viewer.addView(selectedLabel)
+        val countLabel = label("完整索引数量：未读取")
+        viewer.addView(countLabel)
+        val preview = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setBackgroundColor(Color.BLACK)
+        }
+        viewer.addView(preview, android.widget.LinearLayout.LayoutParams(-1, dp(230)).apply { topMargin = dp(7) })
+        val status = label("请先从上方列表选择一个 WIL 文件")
+        viewer.addView(status)
+        val indexField = EditText(this).apply {
             setSingleLine(true); textSize = 14f; setTextColor(Color.WHITE)
             setHintTextColor(0xffa9a9a0.toInt()); setPadding(dp(9), 0, dp(9), 0)
             setBackgroundColor(0xff292b27.toInt()); inputType = InputType.TYPE_CLASS_NUMBER
-            setText(value); this.hint = hint
+            hint = "素材索引编号"; setText("0")
         }
-        fun decodeInto(library: String, index: Int, preview: ImageView, status: TextView, token: Int) {
-            val packed = nativeDecodeWilImage(root.absolutePath, library, index)
-            val bitmap = if (packed != null && packed.size >= 3 && packed[0] > 0 && packed[1] > 0 &&
-                packed.size == 2 + packed[0] * packed[1]) {
-                Bitmap.createBitmap(packed, 2, packed[0], packed[0], packed[1], Bitmap.Config.ARGB_8888)
-            } else null
-            runOnUiThread {
-                if (generation != flowGeneration || !preview.isAttachedToWindow || token != activeWilArtworkGeneration) return@runOnUiThread
-                if (bitmap != null) {
-                    preview.setImageBitmap(bitmap)
-                    status.text = "$library[$index] · ${bitmap.width}×${bitmap.height}"
-                } else {
-                    preview.setImageDrawable(null)
-                    status.text = "读取失败：检查该 WIL/WIX 配对及索引"
-                }
-            }
-        }
-        fun createLibraryCard(role: String, title: String, description: String, hasStaticAndAnimation: Boolean = false) {
-            val card = android.widget.LinearLayout(this).apply {
-                orientation = android.widget.LinearLayout.VERTICAL
-                setPadding(dp(10), dp(8), dp(10), dp(10))
-                background = GradientDrawable().apply {
-                    setColor(0xff20221e.toInt()); cornerRadius = dp(7).toFloat()
-                    setStroke(dp(1), 0xff5e5b4e.toInt())
-                }
-            }
-            content.addView(card, android.widget.LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
-            card.addView(TextView(this).apply {
-                text = title; textSize = 16f; setTextColor(0xffffe3ad.toInt()); typeface = Typeface.DEFAULT_BOLD
-            })
-            card.addView(TextView(this).apply {
-                text = description; textSize = 11f; setTextColor(0xffbcb8aa.toInt())
-            })
-            val selected = prefs.getString("$role.library", "") ?: ""
-            val libraryLabel = TextView(this).apply {
-                text = if (selected.isBlank()) "尚未选择素材文件" else "已选：$selected"
-                textSize = 12f; setTextColor(0xffd8d0bd.toInt())
-            }
-            card.addView(libraryLabel)
-            val libraryList = android.widget.LinearLayout(this).apply {
-                orientation = android.widget.LinearLayout.VERTICAL
-                setPadding(dp(4), dp(4), dp(4), dp(4))
-            }
-            val discoveredLibraries = if (root.isDirectory) root.walkTopDown()
-                .filter { it.isFile && it.extension.equals("wil", true) }
-                .mapNotNull { wil ->
-                    val wix = wil.parentFile?.listFiles()?.firstOrNull {
-                        it.isFile && it.name.equals(wil.nameWithoutExtension + ".wix", true)
-                    }
-                    if (wix != null) wil to wix else null
-                }.toList() else emptyList()
-            if (discoveredLibraries.isEmpty()) {
-                libraryList.addView(TextView(this).apply {
-                    text = "未发现配对完整的 WIL/WIX 文件。请检查 /storage/emulated/0/mir2/ 目录。"
-                    textSize = 12f; setTextColor(0xffffb7a8.toInt())
-                })
-            } else {
-                discoveredLibraries.forEach { pair ->
-                    val wil = pair.first
-                    val wix = pair.second
-                    val relative = wil.relativeTo(root).invariantSeparatorsPath
-                    val row = android.widget.LinearLayout(this).apply {
-                        orientation = android.widget.LinearLayout.VERTICAL
-                        setPadding(dp(7), dp(5), dp(7), dp(5))
-                        background = GradientDrawable().apply {
-                            setColor(0xff292b27.toInt()); cornerRadius = dp(5).toFloat()
-                            setStroke(dp(1), 0xff4f5149.toInt())
-                        }
-                    }
-                    row.addView(TextView(this).apply {
-                        text = relative + "\\nWIX：配对成功 · " + (wil.length()/1024) + " KB"
-                        textSize = 11f; setTextColor(0xffe2ddcf.toInt())
-                    })
-                    row.addView(stoneButton("选择此素材库", {
-                        val lib = wil.nameWithoutExtension
-                        prefs.edit().putString("$role.library", lib)
-                            .putString("$role.path", wil.absolutePath)
-                            .putBoolean("$role.locked", false).apply()
-                        Log.i(TAG, "WIL/WIX selected from library list: role=$role wil=$relative wix=${wix.name}")
-                        showFlowScene("region")
-                    }), android.widget.LinearLayout.LayoutParams(-1, dp(36)).apply { topMargin = dp(3) })
-                    libraryList.addView(row, android.widget.LinearLayout.LayoutParams(-1, -2).apply {
-                        bottomMargin = dp(5)
-                    })
-                }
-            }
-            card.addView(TextView(this).apply {
-                text = "自动扫描到 ${discoveredLibraries.size} 个完整配对资源库（仅列出 WIL 与同目录 WIX 均存在的文件）"
-                textSize = 11f; setTextColor(0xffc6c0ae.toInt())
-            })
-            card.addView(libraryList)
-            val countLabel = TextView(this).apply {
-                text = if (selected.isBlank()) "素材总数：先从下方列表选择" else "正在读取完整索引..."
-                textSize = 11f; setTextColor(0xffc6c0ae.toInt())
-            }
+        viewer.addView(indexField)
 
-            val index = makeField(prefs.getInt("$role.index", 0).toString(), "素材编号")
-            val preview = ImageView(this).apply {
-                scaleType = ImageView.ScaleType.FIT_CENTER; setBackgroundColor(Color.BLACK)
-            }
-            card.addView(preview, android.widget.LinearLayout.LayoutParams(-1, dp(175)).apply { topMargin = dp(7) })
-            val status = TextView(this).apply {
-                text = "先选择文件，再浏览素材"; textSize = 11f; setTextColor(0xffc6c0ae.toInt())
-            }
-            card.addView(status)
-            var imageCount = 0
-            var token = 0
-            fun previewIndex(value: Int) {
-                val lib = prefs.getString("$role.library", "") ?: ""
-                if (lib.isBlank()) { status.text = "请先浏览并选择 WIL 文件"; return }
-                if (imageCount <= 0) { status.text = "索引数量尚未读取"; return }
-                val safe = value.coerceIn(0, imageCount - 1)
-                index.setText(safe.toString())
-                prefs.edit().putInt("$role.index", safe).apply()
-                token++; val localToken = token
-                status.text = "正在读取 $lib[$safe] ..."
-                val requestToken = ++activeWilArtworkGeneration
-                wilDecodeExecutor.execute { decodeInto(lib, safe, preview, status, requestToken) }
-            }
-            val nav = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.HORIZONTAL }
-            nav.addView(stoneButton("上一张", {
-                previewIndex((index.text.toString().toIntOrNull() ?: 0) - 1)
-            }), android.widget.LinearLayout.LayoutParams(0, dp(42), 1f))
-            nav.addView(stoneButton("预览编号", {
-                previewIndex(index.text.toString().toIntOrNull() ?: 0)
-            }), android.widget.LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginStart = dp(5) })
-            nav.addView(stoneButton("下一张", {
-                previewIndex((index.text.toString().toIntOrNull() ?: 0) + 1)
-            }), android.widget.LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginStart = dp(5) })
-            card.addView(index)
-            card.addView(nav, android.widget.LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(5) })
-            if (hasStaticAndAnimation) {
-                val animationStart = makeField(prefs.getInt("$role.animStart", 0).toString(), "动画起始编号")
-                val animationEnd = makeField(prefs.getInt("$role.animEnd", 0).toString(), "动画结束编号")
-                card.addView(TextView(this).apply {
-                    text = "静态石门使用上方单张素材；开门动画单独设置起止编号，不限制为 10 帧。"
-                    textSize = 11f; setTextColor(0xffd5c8aa.toInt())
-                })
-                card.addView(animationStart)
-                card.addView(animationEnd)
-                card.addView(stoneButton("保存动画帧范围", {
-                    val a = animationStart.text.toString().toIntOrNull()
-                    val b = animationEnd.text.toString().toIntOrNull()
-                    if (a == null || b == null || a < 0 || b < a || (imageCount > 0 && b >= imageCount)) {
-                        status.text = "动画范围无效，请检查起止编号和素材总数"
+        var selectedLibrary = ""
+        var selectedWilPath = ""
+        var imageCount = 0
+        var previewToken = 0
+
+        fun previewIndex(requested: Int) {
+            val library = selectedLibrary
+            if (library.isBlank()) { status.text = "请先选择 WIL 文件"; return }
+            if (imageCount <= 0) { status.text = "索引数量尚未读取或无效"; return }
+            val index = requested.coerceIn(0, imageCount - 1)
+            indexField.setText(index.toString())
+            status.text = "正在解码 $library[$index]……"
+            val token = ++previewToken
+            wilDecodeExecutor.execute {
+                val packed = nativeDecodeWilImage(root.absolutePath, library, index)
+                val bitmap = if (packed != null && packed.size >= 3 && packed[0] > 0 && packed[1] > 0 &&
+                    packed.size == 2 + packed[0] * packed[1]) {
+                    Bitmap.createBitmap(packed, 2, packed[0], packed[0], packed[1], Bitmap.Config.ARGB_8888)
+                } else null
+                runOnUiThread {
+                    if (generation != flowGeneration || token != previewToken || !preview.isAttachedToWindow) return@runOnUiThread
+                    if (bitmap != null) {
+                        preview.setImageBitmap(bitmap)
+                        status.text = "$library[$index] · ${bitmap.width}×${bitmap.height}"
                     } else {
-                        prefs.edit().putInt("$role.animStart", a).putInt("$role.animEnd", b).apply()
-                        status.text = "已保存开门动画范围：$a–$b（共 ${b - a + 1} 张）"
+                        preview.setImageDrawable(null)
+                        status.text = "读取失败：检查 WIL/WIX 配对、文件完整性和索引"
                     }
-                }), android.widget.LinearLayout.LayoutParams(-1, dp(42)))
-                card.addView(stoneButton("预览开门动画", {
-                    val a = prefs.getInt("$role.animStart", animationStart.text.toString().toIntOrNull() ?: 0)
-                    val b = prefs.getInt("$role.animEnd", animationEnd.text.toString().toIntOrNull() ?: a)
-                    if (imageCount <= 0 || a < 0 || b < a || b >= imageCount) {
-                        status.text = "请先保存有效的动画起止编号"
-                    } else {
-                        val animationGeneration = generation
-                        var current = a
-                        val runner = object : Runnable {
-                            override fun run() {
-                                if (animationGeneration != flowGeneration || !preview.isAttachedToWindow) return
-                                previewIndex(current)
-                                current++
-                                if (current > b) current = a
-                                flowHandler.postDelayed(this, 180L)
+                }
+            }
+        }
+
+        val nav = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.HORIZONTAL }
+        nav.addView(stoneButton("上一张", { previewIndex((indexField.text.toString().toIntOrNull() ?: 0) - 1) }),
+            android.widget.LinearLayout.LayoutParams(0, dp(42), 1f))
+        nav.addView(stoneButton("查看编号", { previewIndex(indexField.text.toString().toIntOrNull() ?: 0) }),
+            android.widget.LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginStart = dp(5) })
+        nav.addView(stoneButton("下一张", { previewIndex((indexField.text.toString().toIntOrNull() ?: 0) + 1) }),
+            android.widget.LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginStart = dp(5) })
+        viewer.addView(nav, android.widget.LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(5) })
+
+        viewer.addView(label("确认用途后再绑定（仅浏览不会自动修改正式界面）：", 12f, 0xffe0d3b7.toInt()))
+        listOf("gate" to "绑定为石门素材库", "slab" to "绑定为选区石板素材库", "button" to "绑定为选区按钮素材库").forEach { (role, title) ->
+            viewer.addView(stoneButton(title, {
+                if (selectedLibrary.isBlank() || imageCount <= 0) {
+                    status.text = "请先选择并成功读取素材库"
+                } else {
+                    prefs.edit().putString("$role.library", selectedLibrary)
+                        .putString("$role.path", selectedWilPath)
+                        .putBoolean("$role.locked", true).apply()
+                    status.text = "已绑定：$selectedLibrary → $title"
+                    Log.i(TAG, "WIL library bound: role=$role path=$selectedWilPath count=$imageCount")
+                }
+            }), android.widget.LinearLayout.LayoutParams(-1, dp(40)).apply { topMargin = dp(5) })
+        }
+
+        fun selectLibrary(wil: File, wix: File) {
+            selectedLibrary = wil.nameWithoutExtension
+            selectedWilPath = wil.absolutePath
+            imageCount = 0
+            previewToken++
+            preview.setImageDrawable(null)
+            selectedLabel.text = "当前文件：${wil.relativeTo(root).invariantSeparatorsPath}\n配对索引：${wix.name} · WIL ${wil.length() / 1024} KB"
+            countLabel.text = "正在读取完整索引数量……"
+            status.text = "正在检查 $selectedLibrary"
+            indexField.setText("0")
+            val requestedLibrary = selectedLibrary
+            wilDecodeExecutor.execute {
+                val count = nativeGetWilImageCount(root.absolutePath, requestedLibrary)
+                runOnUiThread {
+                    if (generation != flowGeneration || selectedLibrary != requestedLibrary) return@runOnUiThread
+                    imageCount = count
+                    countLabel.text = "完整索引数量：$count（编号 0 至 ${(count - 1).coerceAtLeast(0)}）"
+                    if (count > 0) previewIndex(0)
+                    else status.text = "索引读取失败：文件可能损坏或当前解析器不兼容"
+                }
+            }
+        }
+
+        wilDecodeExecutor.execute {
+            val found = if (root.isDirectory) {
+                root.walkTopDown().filter { it.isFile && it.extension.equals("wil", true) }
+                    .mapNotNull { wil ->
+                        val wix = wil.parentFile?.listFiles()?.firstOrNull {
+                            it.isFile && it.name.equals(wil.nameWithoutExtension + ".wix", true)
+                        }
+                        if (wix != null) wil to wix else null
+                    }.sortedBy { it.first.relativeTo(root).invariantSeparatorsPath.lowercase() }.toList()
+            } else emptyList()
+            runOnUiThread {
+                if (generation != flowGeneration) return@runOnUiThread
+                libraryList.removeAllViews()
+                scanStatus.text = if (root.isDirectory) "扫描完成：共找到 ${found.size} 个完整 WIL/WIX 配对文件"
+                    else "资源目录不存在：${root.absolutePath}"
+                if (found.isEmpty()) {
+                    libraryList.addView(label("没有找到配对完整的 WIL/WIX 文件。请检查手机资源目录。", 12f, 0xffffb7a8.toInt()))
+                } else {
+                    found.forEachIndexed { position, pair ->
+                        val wil = pair.first
+                        val wix = pair.second
+                        val row = android.widget.LinearLayout(this).apply {
+                            orientation = android.widget.LinearLayout.VERTICAL
+                            setPadding(dp(8), dp(6), dp(8), dp(6))
+                            background = GradientDrawable().apply {
+                                setColor(0xff292b27.toInt()); cornerRadius = dp(5).toFloat()
+                                setStroke(dp(1), 0xff4f5149.toInt())
                             }
                         }
-                        flowHandler.removeCallbacksAndMessages(null)
-                        flowHandler.post(runner)
-                        status.text = "正在循环预览石门动画：$a–$b"
+                        row.addView(label("${position + 1}. ${wil.relativeTo(root).invariantSeparatorsPath}", 13f, 0xffeee5d2.toInt()))
+                        row.addView(label("WIL ${wil.length() / 1024} KB · WIX ${wix.length() / 1024} KB · 配对成功", 11f))
+                        row.addView(stoneButton("选择并逐张查看", { selectLibrary(wil, wix) }),
+                            android.widget.LinearLayout.LayoutParams(-1, dp(36)).apply { topMargin = dp(4) })
+                        libraryList.addView(row, android.widget.LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
                     }
-                }), android.widget.LinearLayout.LayoutParams(-1, dp(42)))
-            }
-            card.addView(stoneButton("确定并锁定此素材库", {
-                val lib = prefs.getString("$role.library", "") ?: ""
-                if (lib.isBlank() || imageCount <= 0) status.text = "请先选择有效的 WIL/WIX 文件"
-                else {
-                    prefs.edit().putBoolean("$role.locked", true).apply()
-                    status.text = "已锁定：$lib（完整索引 $imageCount 张）"
-                    Log.i(TAG, "Resource binding locked: role=$role library=$lib count=$imageCount")
                 }
-            }), android.widget.LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(7) })
-            if (selected.isNotBlank()) {
-                imageCount = nativeGetWilImageCount(root.absolutePath, selected)
-                countLabel.text = "完整素材数量：$imageCount"
-                if (imageCount > 0) previewIndex(prefs.getInt("$role.index", 0))
-                else status.text = "索引读取失败：请重新选择匹配的 WIL/WIX 文件"
             }
         }
-
-        heading("传奇原始素材库选择与锁定")
-        content.addView(TextView(this).apply {
-            text = "分别选择完整 WIL 文件。程序要求同目录存在同名 WIX 索引，并读取索引中的全部素材数量；浏览确认后再锁定。"
-            textSize = 12f; setTextColor(0xffc6c0ae.toInt())
-        })
-        createLibraryCard("gate", "① 石门背景：ChrSel.wil",
-            "原版定位：登录后选人界面的石柱 + 大门完整静态背景；浏览全部索引核对静态画面及动画帧。", true)
-        createLibraryCard("slab", "② 选区石板 / 界面基底：Prguse2.wil",
-            "原版定位：服务器选择界面的石板背景与界面基底；浏览全部索引核对帧号。")
-        createLibraryCard("button", "③ 选区石头按钮：Prguse2.wil",
-            "与选区石板使用同一组 Prguse2.wil；浏览全部索引核对石头按钮素材。")
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
