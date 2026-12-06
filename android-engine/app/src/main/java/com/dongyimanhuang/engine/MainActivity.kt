@@ -466,6 +466,28 @@ class MainActivity : Activity() {
                         status.text = "已保存开门动画范围：$a–$b（共 ${b - a + 1} 张）"
                     }
                 }), android.widget.LinearLayout.LayoutParams(-1, dp(42)))
+                card.addView(stoneButton("预览开门动画", {
+                    val a = prefs.getInt("$role.animStart", animationStart.text.toString().toIntOrNull() ?: 0)
+                    val b = prefs.getInt("$role.animEnd", animationEnd.text.toString().toIntOrNull() ?: a)
+                    if (imageCount <= 0 || a < 0 || b < a || b >= imageCount) {
+                        status.text = "请先保存有效的动画起止编号"
+                    } else {
+                        val animationGeneration = generation
+                        var current = a
+                        val runner = object : Runnable {
+                            override fun run() {
+                                if (animationGeneration != flowGeneration || !preview.isAttachedToWindow) return
+                                previewIndex(current)
+                                current++
+                                if (current > b) current = a
+                                flowHandler.postDelayed(this, 180L)
+                            }
+                        }
+                        flowHandler.removeCallbacksAndMessages(null)
+                        flowHandler.post(runner)
+                        status.text = "正在循环预览石门动画：$a–$b"
+                    }
+                }), android.widget.LinearLayout.LayoutParams(-1, dp(42)))
             }
             card.addView(stoneButton("确定并锁定此素材库", {
                 val lib = prefs.getString("$role.library", "") ?: ""
