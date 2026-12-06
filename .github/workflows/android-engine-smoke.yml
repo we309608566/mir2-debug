@@ -35,8 +35,12 @@ jobs:
         run: |
           APK="android-engine/app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump xmltree "$APK" AndroidManifest.xml > /tmp/mir2-manifest.txt
-          grep -E 'screenOrientation.*landscape' /tmp/mir2-manifest.txt
+          AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
+          "$AAPT" dump xmltree "$APK" AndroidManifest.xml > /tmp/mir2-manifest.txt
+          ORIENTATION="$(grep 'screenOrientation' /tmp/mir2-manifest.txt || true)"
+          echo "$ORIENTATION"
+          test -n "$ORIENTATION"
+          echo "$ORIENTATION" | grep -Eq '=(landscape|0x0)([[:space:]]|$)'
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
