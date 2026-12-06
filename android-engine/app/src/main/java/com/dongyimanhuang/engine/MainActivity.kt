@@ -214,6 +214,68 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun loadWilInto(target: ImageView, library: String, imageIndex: Int, generation: Int) {
+        val key = library.lowercase() + ":" + imageIndex
+        synchronized(wilBitmapCache) {
+            wilBitmapCache[key]?.let { bitmap ->
+                if (generation == flowGeneration && target.isAttachedToWindow) target.setImageBitmap(bitmap)
+                return
+            }
+        }
+        wilDecodeExecutor.execute {
+            val root = Environment.getExternalStorageDirectory().absolutePath + "/mir2"
+            val packed = nativeDecodeWilImage(root, library, imageIndex)
+            val bitmap = if (packed != null && packed.size >= 3 && packed[0] > 0 && packed[1] > 0 &&
+                packed.size == 2 + packed[0] * packed[1]) {
+                Bitmap.createBitmap(packed, 2, packed[0], packed[0], packed[1], Bitmap.Config.ARGB_8888)
+            } else null
+            if (bitmap != null) synchronized(wilBitmapCache) { wilBitmapCache[key] = bitmap }
+            runOnUiThread {
+                if (bitmap != null && generation == flowGeneration && target.isAttachedToWindow) {
+                    target.setImageBitmap(bitmap)
+                } else if (bitmap == null) {
+                    Log.w(TAG, "Original WIL artwork unavailable: $library[$imageIndex]")
+                }
+            }
+        }
+    }
+
+    private fun addWilButton(parent: FrameLayout, library: String, imageIndex: Int, label: String,
+                             generation: Int, action: () -> Unit) {
+        val button = TextView(this).apply {
+            text = label
+            gravity = Gravity.CENTER
+            textSize = 14f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(0xffffedc6.toInt())
+            setBackgroundColor(Color.TRANSPARENT)
+            setOnClickListener { action() }
+        }
+        parent.addView(button, FrameLayout.LayoutParams(-1, dp(48)))
+        if (library == "Prguse") applyWilButtonArtwork(button, imageIndex, generation)
+    }
+
+    private fun showGateAnimation(generation: Int) {
+        flowLayer.removeAllViews()
+        flowLayer.setBackgroundColor(Color.BLACK)
+        val base = ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
+        flowLayer.addView(base, FrameLayout.LayoutParams(-1, -1))
+        loadWilInto(base, "Prguse", 83, generation)
+        val gate = ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
+        flowLayer.addView(gate, FrameLayout.LayoutParams(-1, -1))
+        var frame = 0
+        val tick = object : Runnable {
+            override fun run() {
+                if (generation != flowGeneration || !gate.isAttachedToWindow) return
+                loadWilInto(gate, "Prguse", 84 + frame, generation)
+                frame++
+                if (frame < 10) flowHandler.postDelayed(this, 300L)
+                else flowHandler.postDelayed({ if (generation == flowGeneration) showFlowScene("character") }, 300L)
+            }
+        }
+        flowHandler.postDelayed(tick, 300L)
+    }
+
     private fun applyWilButtonArtwork(button: TextView, imageIndex: Int, generation: Int) {
         val key = "prguse:$imageIndex"
         fun apply(bitmap: Bitmap) {
@@ -267,91 +329,124 @@ class MainActivity : Activity() {
         flowHandler.removeCallbacksAndMessages(null)
         flowLayer.removeAllViews()
         flowLayer.visibility = View.VISIBLE
-        flowLayer.setBackgroundColor(0xff10130f.toInt())
-        flowLayer.addView(View(this).apply {
-            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                intArrayOf(0xff171b17.toInt(), 0xff353126.toInt(), 0xff111510.toInt()))
-        }, FrameLayout.LayoutParams(-1, -1))
-        when (scene) {
-            "region" -> showWilArtwork("Prguse", 160, generation)
-            "login" -> showWilArtwork("Prguse", 60, generation)
-            "notice" -> showWilArtwork("ChrSel", 22, generation)
+        flowLayer.setBackgroundColor(Color.BLACK)
+
+        if (scene == "gate") {
+            showGateAnimation(generation)
+            return
         }
-        val scroll = ScrollView(this)
-        val column = android.widget.LinearLayout(this).apply {
+
+        val backgroundIndex = when (scene) {
+            "region" -> 160
+            "login" -> 60
+            "character" -> 65
+            "createCharacter" -> 73
+            "notice" -> 22
+            else -> -1
+        }
+        val backgroundLibrary = when (scene) {
+            "notice" -> "ChrSel"
+            else -> "Prguse"
+        }
+        if (backgroundIndex >= 0) {
+            val artwork = ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
+            flowLayer.addView(artwork, FrameLayout.LayoutParams(-1, -1))
+            loadWilInto(artwork, backgroundLibrary, backgroundIndex, generation)
+        }
+
+        val controls = android.widget.LinearLayout(this).apply {
             orientation = android.widget.LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(dp(22), dp(24), dp(22), dp(24))
+            setPadding(dp(24), dp(16), dp(24), dp(16))
+            background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
         }
-        val panel = android.widget.LinearLayout(this).apply {
-            orientation = android.widget.LinearLayout.VERTICAL
-            setPadding(dp(18), dp(18), dp(18), dp(18))
-            // The original scene artwork is the panel; avoid an opaque duplicate card.
-            setBackgroundColor(Color.TRANSPARENT)
-        }
-        fun addText(value: String, size: Float = 14f, color: Int = 0xffc3b99f.toInt(), bold: Boolean = false) {
-            panel.addView(TextView(this).apply {
+        val overlay = FrameLayout(this)
+        flowLayer.addView(overlay, FrameLayout.LayoutParams(-1, -1))
+        val centered = FrameLayout.LayoutParams(-1, -2, Gravity.CENTER)
+        overlay.addView(controls, centered)
+
+        fun addText(value: String, size: Float = 14f, color: Int = 0xffe6d2a6.toInt()) {
+            controls.addView(TextView(this).apply {
                 text = value
                 textSize = size
                 gravity = Gravity.CENTER
                 setTextColor(color)
-                if (bold) typeface = Typeface.DEFAULT_BOLD
-                setPadding(dp(3), dp(5), dp(3), dp(10))
+                typeface = Typeface.DEFAULT_BOLD
+                setShadowLayer(3f, 1f, 1f, Color.BLACK)
+                setPadding(dp(5), dp(6), dp(5), dp(8))
+            }, android.widget.LinearLayout.LayoutParams(-1, -2))
+        }
+        fun addButton(label: String, index: Int = -1, action: () -> Unit) {
+            val button = stoneButton(label, action)
+            if (index >= 0) applyWilButtonArtwork(button, index, generation)
+            controls.addView(button, android.widget.LinearLayout.LayoutParams(-1, dp(48)).apply {
+                topMargin = dp(5)
             })
         }
-        fun addButton(value: String, action: () -> Unit) {
-            val b = stoneButton(value, action)
-            if (scene == "login") {
-                val imageIndex = when (value) {
-                    "登录" -> 62
-                    "返回选区" -> 52
-                    else -> -1
-                }
-                if (imageIndex >= 0) applyWilButtonArtwork(b, imageIndex, generation)
-            }
-            panel.addView(b, android.widget.LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
-        }
-        fun field(hintText: String, password: Boolean = false, initial: String = ""): EditText {
-            val e = EditText(this).apply {
-                hint = hintText
-                setSingleLine(true)
-                textSize = 14f
-                setTextColor(0xffffedcf.toInt())
-                setHintTextColor(0xff8d846f.toInt())
-                setPadding(dp(10), dp(7), dp(10), dp(7))
-                background = null
-                if (password) inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-                setText(initial)
-            }
-            panel.addView(e, android.widget.LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(7) })
-            return e
-        }
-        // Keep controls over the original scene art without a second logo/header.
-        column.addView(panel, android.widget.LinearLayout.LayoutParams(-1, -2))
-        scroll.addView(column)
-        flowLayer.addView(scroll, FrameLayout.LayoutParams(-1, -1))
 
         when (scene) {
             "region" -> {
-                addText("服务器列表尚未配置", 16f, 0xffe6d2a6.toInt(), true)
-                addText("请先配置官方区服地址与端口。当前不显示虚构区服。")
+                addText("服务器选择", 19f)
+                addText("请配置官方服务器地址与端口；当前不显示虚构区服。")
+                addButton("进入账号登录") { showFlowScene("login") }
                 addButton("退出") { finish() }
             }
             "login" -> {
-                addText("用户登录", 19f, 0xffe6d2a6.toInt(), true)
-                val account = field("账号")
-                val password = field("密码", true)
-                addButton("登录") {
-                    val a = account.text.toString().trim()
-                    val p = password.text.toString()
-                    if (a.isBlank() || p.isBlank()) {
+                addText("用户登录", 19f)
+                val account = EditText(this).apply {
+                    hint = "账号"; setSingleLine(true); textSize = 15f
+                    setTextColor(0xffffedcf.toInt()); setHintTextColor(0xffb9aa8c.toInt())
+                    setBackgroundColor(0x66302a20)
+                }
+                val password = EditText(this).apply {
+                    hint = "密码"; setSingleLine(true); textSize = 15f
+                    setTextColor(0xffffedcf.toInt()); setHintTextColor(0xffb9aa8c.toInt())
+                    inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+                    setBackgroundColor(0x66302a20)
+                }
+                controls.addView(account, android.widget.LinearLayout.LayoutParams(-1, dp(46)))
+                controls.addView(password, android.widget.LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(6) })
+                addButton("登录", 61) {
+                    if (account.text.isNullOrBlank() || password.text.isNullOrBlank()) {
                         addText("请输入账号和密码。", 13f, 0xffffb18c.toInt())
                     } else {
-                        addText("尚未配置官方服务器地址及登录协议，本次不会伪造登录成功。", 13f, 0xffffb18c.toInt())
+                        addText("尚未配置官方服务器通信协议，未执行登录。", 13f, 0xffffb18c.toInt())
                         Log.w(TAG, "Login blocked: official server transport/protocol is not configured")
                     }
                 }
-                addButton("返回选区") { showFlowScene("region") }
+                addButton("播放原版石门动画预览") { showFlowScene("gate") }
+                addButton("角色选择素材预览") { showFlowScene("character") }
+                addButton("返回选区", 52) { showFlowScene("region") }
+            }
+            "character" -> {
+                addText("角色选择", 19f)
+                val preview = ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
+                controls.addView(preview, android.widget.LinearLayout.LayoutParams(-1, dp(210)))
+                loadWilInto(preview, "ChrSel", 60, generation)
+                addText("角色预览素材：ChrSel[60]")
+                addButton("创建人物", 69) { showFlowScene("createCharacter") }
+                addButton("返回登录") { showFlowScene("login") }
+            }
+            "createCharacter" -> {
+                addText("创建角色", 19f)
+                val preview = ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
+                controls.addView(preview, android.widget.LinearLayout.LayoutParams(-1, dp(180)))
+                loadWilInto(preview, "ChrSel", 60, generation)
+                addText("职业与性别素材")
+                val row = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.HORIZONTAL }
+                controls.addView(row, android.widget.LinearLayout.LayoutParams(-1, dp(48)))
+                for (idx in 74..76) {
+                    val b = stoneButton(listOf("战士", "法师", "道士")[idx - 74]) { loadWilInto(preview, "ChrSel", 60 + (idx - 74) * 40, generation) }
+                    row.addView(b, android.widget.LinearLayout.LayoutParams(0, -1, 1f))
+                }
+                addButton("确定", 62) {
+                    addText("角色创建需等待官方协议接入，未提交角色数据。", 12f, 0xffffb18c.toInt())
+                }
+                addButton("返回角色选择") { showFlowScene("character") }
+            }
+            "notice" -> {
+                addText("公告", 19f)
+                addButton("返回登录") { showFlowScene("login") }
             }
         }
     }
