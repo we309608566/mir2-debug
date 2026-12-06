@@ -404,6 +404,8 @@ bool decodeHuman(const std::string&path){
  std::vector<uint32_t> wanted;
  for(uint32_t dir=0;dir<8;dir++)for(uint32_t f=0;f<4;f++)wanted.push_back(dir*8+f);
  for(uint32_t dir=0;dir<8;dir++)for(uint32_t f=0;f<6;f++)wanted.push_back(64+dir*8+f);
+ // Run is a separate official HA action group, not a faster playback of Walk.
+ for(uint32_t dir=0;dir<8;dir++)for(uint32_t f=0;f<6;f++)wanted.push_back(128+dir*8+f);
 
  frames.clear();frameSlot.clear();
  for(uint32_t idx:wanted){
@@ -411,14 +413,19 @@ bool decodeHuman(const std::string&path){
   Frame frame;if(!decodeMapFrame(library,idx,frame))continue;
   frameSlot[idx]=frames.size();frames.push_back(std::move(frame));
  }
- int standCount=0,walkCount=0;
+ int standCount=0,walkCount=0,runCount=0;
  for(uint32_t dir=0;dir<8;dir++){
   for(uint32_t f=0;f<4;f++)if(frameSlot.count(dir*8+f))standCount++;
-  for(uint32_t f=0;f<6;f++)if(frameSlot.count(64+dir*8+f))walkCount++;
+  for(uint32_t f=0;f<6;f++){
+   if(frameSlot.count(64+dir*8+f))walkCount++;
+   if(frameSlot.count(128+dir*8+f))runCount++;
+  }
  }
  if(standCount<32){statusText="Only "+std::to_string(standCount)+"/32 directional stand frames decoded";return false;}
- if(walkCount<48){statusText="Stand OK; walk "+std::to_string(walkCount)+"/48";LOGI("%s",statusText.c_str());}
- else statusText="Decoded 8-way stand and shared walk/run action frames";
+ if(walkCount<48||runCount<48){
+  statusText="Actor actions incomplete: stand "+std::to_string(standCount)+"/32 walk "+std::to_string(walkCount)+"/48 run "+std::to_string(runCount)+"/48";
+  LOGI("%s",statusText.c_str());
+ }else statusText="Decoded official 8-way stand, walk and run action groups";
  LOGI("%s: %s",statusText.c_str(),path.c_str());return true;
 }
 void uploadHumanTextureBatch(){
