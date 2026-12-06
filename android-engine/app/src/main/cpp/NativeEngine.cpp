@@ -194,7 +194,7 @@ bool loadMapScene(){
  worldTileX=width/2;worldTileY=height/2;walking=false;walkProgress=0.0;mapLoaded=true;sceneClock=std::chrono::steady_clock::now();
  LOGI("Map scene loaded: %s %dx%d (%d-byte cells)",path.c_str(),width,height,stride);return true;
 }
-std::string objectLibraryName(int area){if(area<=0)return "Objects";return "Objects"+std::to_string(area+1);}
+std::string objectLibraryName(int area){if(area<0||area>14)area=0;if(area==0)return "Objects";return "Objects"+std::to_string(area+1);}
 GLuint mapTexture(const std::string&libraryName,int index,MapTexture&meta){
  if(index<0)return 0;const std::string key=libraryName+":"+std::to_string(index);
  auto cached=mapTextureCache.find(key);if(cached!=mapTextureCache.end()){meta=cached->second;return meta.id;}
