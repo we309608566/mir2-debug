@@ -326,6 +326,165 @@ class MainActivity : Activity() {
         }
     }
 
+
+    // Development-only WIL locator. User-editable IDs avoid assuming legacy indices
+    // match the installed 10th-anniversary client resources.
+    private fun showResourceLocator(generation: Int) {
+        val scroll = ScrollView(this)
+        val content = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(dp(12), dp(10), dp(12), dp(18))
+            setBackgroundColor(0xff10110f.toInt())
+        }
+        scroll.addView(content)
+        flowLayer.addView(scroll, FrameLayout.LayoutParams(-1, -1))
+
+        fun heading(text: String) {
+            content.addView(TextView(this).apply {
+                this.text = text
+                textSize = 17f
+                gravity = Gravity.CENTER_VERTICAL
+                setTextColor(0xffe7d8b7.toInt())
+                typeface = Typeface.DEFAULT_BOLD
+                setPadding(0, dp(7), 0, dp(5))
+            })
+        }
+        fun field(value: String, hint: String, numeric: Boolean = true): EditText =
+            EditText(this).apply {
+                setSingleLine(true)
+                textSize = 14f
+                setTextColor(Color.WHITE)
+                setHintTextColor(0xffa9a9a0.toInt())
+                setPadding(dp(9), 0, dp(9), 0)
+                setBackgroundColor(0xff292b27.toInt())
+                inputType = if (numeric) InputType.TYPE_CLASS_NUMBER else InputType.TYPE_CLASS_TEXT
+                setText(value)
+                this.hint = hint
+            }
+        fun makeBlock(title: String, description: String, indexDefault: String,
+                      animate: Boolean, defaultFrames: String = "10", defaultDelay: String = "250") {
+            val card = android.widget.LinearLayout(this).apply {
+                orientation = android.widget.LinearLayout.VERTICAL
+                setPadding(dp(10), dp(8), dp(10), dp(10))
+                background = GradientDrawable().apply {
+                    setColor(0xff20221e.toInt())
+                    cornerRadius = dp(7).toFloat()
+                    setStroke(dp(1), 0xff5e5b4e.toInt())
+                }
+            }
+            content.addView(card, android.widget.LinearLayout.LayoutParams(-1, -2).apply {
+                bottomMargin = dp(10)
+            })
+            card.addView(TextView(this).apply {
+                text = title
+                textSize = 16f
+                setTextColor(0xffffe3ad.toInt())
+                typeface = Typeface.DEFAULT_BOLD
+            })
+            card.addView(TextView(this).apply {
+                text = description
+                textSize = 11f
+                setTextColor(0xffbcb8aa.toInt())
+            })
+            val library = field("Prguse", "WIL资源库", false)
+            val index = field(indexDefault, "素材编号")
+            val frameCount = if (animate) field(defaultFrames, "帧数") else null
+            val delay = if (animate) field(defaultDelay, "帧间隔毫秒") else null
+            fun fieldRow(vararg views: View) {
+                val row = android.widget.LinearLayout(this@MainActivity).apply {
+                    orientation = android.widget.LinearLayout.HORIZONTAL
+                }
+                views.forEachIndexed { i, v ->
+                    row.addView(v, android.widget.LinearLayout.LayoutParams(0, dp(42), 1f).apply {
+                        if (i > 0) marginStart = dp(5)
+                    })
+                }
+                card.addView(row)
+            }
+            fieldRow(library, index)
+            if (animate && frameCount != null && delay != null) fieldRow(frameCount, delay)
+            val preview = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                setBackgroundColor(Color.BLACK)
+                contentDescription = "$title 素材预览"
+            }
+            card.addView(preview, android.widget.LinearLayout.LayoutParams(-1, dp(170)).apply {
+                topMargin = dp(7)
+            })
+            val status = TextView(this).apply {
+                text = "等待预览；输入编号后自动读取原始素材"
+                textSize = 11f
+                setTextColor(0xffc6c0ae.toInt())
+            }
+            card.addView(status)
+            var animationToken = 0
+            fun renderFrame(frameIndex: Int, frameNo: Int, total: Int, interval: Long, token: Int) {
+                if (generation != flowGeneration || !preview.isAttachedToWindow || token != animationToken) return
+                val root = Environment.getExternalStorageDirectory().absolutePath + "/mir2"
+                val lib = library.text.toString().trim().ifBlank { "Prguse" }
+                val key = lib.lowercase() + ":" + frameIndex
+                val cachedBitmap = synchronized(wilBitmapCache) { wilBitmapCache[key] }
+                if (cachedBitmap != null) {
+                    preview.setImageBitmap(cachedBitmap)
+                    status.text = "$lib[$frameIndex]  |  帧 $frameNo/$total  |  ${cachedBitmap.width}×${cachedBitmap.height}"
+                } else {
+                    status.text = "正在读取 $lib[$frameIndex] ..."
+                    wilDecodeExecutor.execute {
+                        val packed = nativeDecodeWilImage(root, lib, frameIndex)
+                        val bitmap = if (packed != null && packed.size >= 3 && packed[0] > 0 && packed[1] > 0 &&
+                            packed.size == 2 + packed[0] * packed[1]) {
+                            Bitmap.createBitmap(packed, 2, packed[0], packed[0], packed[1], Bitmap.Config.ARGB_8888)
+                        } else null
+                        if (bitmap != null) synchronized(wilBitmapCache) { wilBitmapCache[key] = bitmap }
+                        runOnUiThread {
+                            if (generation == flowGeneration && preview.isAttachedToWindow && token == animationToken) {
+                                if (bitmap != null) {
+                                    preview.setImageBitmap(bitmap)
+                                    status.text = "$lib[$frameIndex]  |  帧 $frameNo/$total  |  ${bitmap.width}×${bitmap.height}"
+                                } else {
+                                    status.text = "$lib[$frameIndex] 读取失败：检查资源库名称、编号及本地资源"
+                                    preview.setImageDrawable(null)
+                                }
+                            }
+                        }
+                    }
+                }
+                if (animate && frameNo < total) {
+                    flowHandler.postDelayed({
+                        renderFrame(frameIndex + 1, frameNo + 1, total, interval, token)
+                    }, interval.coerceAtLeast(50L))
+                }
+            }
+            fun play() {
+                animationToken++
+                val token = animationToken
+                val start = index.text.toString().toIntOrNull()
+                val total = if (animate) frameCount?.text.toString().toIntOrNull() else 1
+                val interval = if (animate) delay?.text.toString().toLongOrNull() ?: 250L else 0L
+                if (start == null || start < 0 || total == null || total < 1 || total > 120) {
+                    status.text = "编号需为非负整数；帧数需为 1–120"
+                    return
+                }
+                status.text = "开始预览..."
+                renderFrame(start, 1, total, interval, token)
+            }
+            val playButton = stoneButton(if (animate) "自动播放帧序列" else "预览该素材", { play() })
+            card.addView(playButton, android.widget.LinearLayout.LayoutParams(-1, dp(42)).apply {
+                topMargin = dp(6)
+            })
+            play()
+        }
+        heading("传奇原始素材定位台")
+        content.addView(TextView(this).apply {
+            text = "开发期工具：按本地 /mir2 资源库和素材编号预览。图片保持原始比例；编号由你确认后再绑定正式界面。"
+            textSize = 12f
+            setTextColor(0xffc6c0ae.toInt())
+        })
+        makeBlock("① 石门 / 开门动画", "连续编号逐帧播放；起始编号、帧数、间隔均可修改", "0", true)
+        makeBlock("② 石刻 / 面板素材", "单帧预览，用于定位选区石板或其他石刻面板", "0", false)
+        makeBlock("③ 功能按钮素材", "单帧预览，用于定位原版功能按钮图", "0", false)
+    }
+
     private fun showFlowScene(scene: String) {
         currentFlowScene = scene
         flowGeneration++
@@ -337,6 +496,10 @@ class MainActivity : Activity() {
 
         if (scene == "gate") {
             showGateAnimation(generation)
+            return
+        }
+        if (scene == "region") {
+            showResourceLocator(generation)
             return
         }
 
@@ -381,142 +544,9 @@ class MainActivity : Activity() {
             loadWilInto(createPanel, "Prguse", 73, generation)
         }
 
-        val overlay = FrameLayout(this)
-        flowLayer.addView(overlay, FrameLayout.LayoutParams(-1, -1))
-
-        val controls = android.widget.LinearLayout(this).apply {
-            orientation = android.widget.LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(dp(18), dp(12), dp(18), dp(12))
-            background = GradientDrawable().apply {
-                setColor(0x990d0b08.toInt())
-                cornerRadius = dp(8).toFloat()
-                setStroke(dp(1), 0x887e6a48.toInt())
-            }
-        }
-        val screenWidth = resources.displayMetrics.widthPixels
-        val panelWidth = (screenWidth * 0.68f).toInt().coerceAtLeast(dp(280))
-            .coerceAtMost(screenWidth - dp(32))
-        val centered = FrameLayout.LayoutParams(panelWidth, -2, Gravity.CENTER)
-        centered.leftMargin = dp(16)
-        centered.rightMargin = dp(16)
-        overlay.addView(controls, centered)
-
-        fun addText(value: String, size: Float = 14f, color: Int = 0xffe6d2a6.toInt()) {
-            controls.addView(TextView(this).apply {
-                text = value
-                textSize = size
-                gravity = Gravity.CENTER
-                setTextColor(color)
-                typeface = Typeface.DEFAULT_BOLD
-                setShadowLayer(3f, 1f, 1f, Color.BLACK)
-                setPadding(dp(5), dp(5), dp(5), dp(6))
-            }, android.widget.LinearLayout.LayoutParams(-1, -2))
-        }
-        fun addButton(label: String, action: () -> Unit) {
-            val button = stoneButton(label, action)
-            controls.addView(button, android.widget.LinearLayout.LayoutParams(-1, dp(44)).apply {
-                topMargin = dp(5)
-            })
-        }
-        fun addBackButton(label: String, target: String) {
-            addButton(label) { showFlowScene(target) }
-        }
-
-        when (scene) {
-            "region" -> {
-                // Single-player resource test only: no server list, account or registration UI.
-                addButton("单机测试") { showFlowScene("gate") }
-            }
-            "login", "register" -> {
-                addText(if (scene == "login") "用户登录" else "用户注册", 20f)
-                val account = EditText(this).apply {
-                    hint = "账号"
-                    setSingleLine(true)
-                    textSize = 15f
-                    setTextColor(0xffffedcf.toInt())
-                    setHintTextColor(0xffb9aa8c.toInt())
-                    setPadding(dp(12), 0, dp(12), 0)
-                    setBackgroundColor(0x66302a20)
-                }
-                val password = EditText(this).apply {
-                    hint = "密码"
-                    setSingleLine(true)
-                    textSize = 15f
-                    setTextColor(0xffffedcf.toInt())
-                    setHintTextColor(0xffb9aa8c.toInt())
-                    setPadding(dp(12), 0, dp(12), 0)
-                    inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-                    setBackgroundColor(0x66302a20)
-                }
-                controls.addView(account, android.widget.LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(5) })
-                controls.addView(password, android.widget.LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(5) })
-                addButton(if (scene == "login") "登录" else "注册") {
-                    if (account.text.isNullOrBlank() || password.text.isNullOrBlank()) {
-                        addText("请输入账号和密码。", 12f, 0xffffb18c.toInt())
-                    } else {
-                        addText("官方服务器通信协议尚未接入，未提交请求。", 12f, 0xffffb18c.toInt())
-                        Log.w(TAG, "Account action blocked: official server transport/protocol is not configured")
-                    }
-                }
-                if (scene == "login") addBackButton("注册账号", "register")
-                else addBackButton("返回登录", "login")
-                addBackButton("返回选区", "region")
-            }
-            "character" -> {
-                addText("角色选择", 20f)
-                val preview = ImageView(this).apply {
-                    scaleType = ImageView.ScaleType.FIT_CENTER
-                    adjustViewBounds = true
-                }
-                controls.addView(preview, android.widget.LinearLayout.LayoutParams(-1, dp(190)))
-                loadWilInto(preview, "ChrSel", 60, generation)
-                addButton("创建角色") { showFlowScene("createCharacter") }
-                addButton("进入游戏") {
-                    showGameScene()
-                }
-                addBackButton("返回登录", "login")
-            }
-            "createCharacter" -> {
-                addText("创建角色", 20f)
-                val preview = ImageView(this).apply {
-                    scaleType = ImageView.ScaleType.FIT_CENTER
-                    adjustViewBounds = true
-                }
-                controls.addView(preview, android.widget.LinearLayout.LayoutParams(-1, dp(150)))
-                var selectedJob = 0
-                var selectedSex = 0
-                fun refreshPreview() {
-                    loadWilInto(preview, "ChrSel", 60 + selectedJob * 40 + selectedSex * 120, generation)
-                }
-                refreshPreview()
-                fun choiceRow(labels: List<String>, onChoose: (Int) -> Unit) {
-                    val row = android.widget.LinearLayout(this).apply {
-                        orientation = android.widget.LinearLayout.HORIZONTAL
-                    }
-                    controls.addView(row, android.widget.LinearLayout.LayoutParams(-1, dp(40)).apply { topMargin = dp(4) })
-                    labels.forEachIndexed { index, label ->
-                        val button = stoneButton(label, { onChoose(index) })
-                        row.addView(button, android.widget.LinearLayout.LayoutParams(0, -1, 1f).apply {
-                            marginEnd = dp(4)
-                        })
-                    }
-                }
-                addText("职业")
-                choiceRow(listOf("战士", "法师", "道士")) { selectedJob = it; refreshPreview() }
-                addText("性别")
-                choiceRow(listOf("男", "女")) { selectedSex = it; refreshPreview() }
-                addButton("确定") {
-                    addText("官方角色创建协议尚未接入，未提交角色数据。", 12f, 0xffffb18c.toInt())
-                }
-                addBackButton("返回角色选择", "character")
-            }
-            "notice" -> {
-                addText("公告", 20f)
-                addText("公告内容将在接入官方公告数据后显示。")
-                addBackButton("返回登录", "login")
-            }
-        }
+        // Formal pre-game scenes render original WIL artwork only until the
+        // exact 10th-anniversary button and panel indices are confirmed.
+        // Do not overlay Android-drawn labels, forms, buttons or placeholder panels.
     }
 
     private fun showGameScene() {
