@@ -26,6 +26,7 @@ import kotlin.math.sqrt
 class MainActivity : Activity() {
     private lateinit var surface: EngineSurface
     private var cameraZoom = 1.0f
+    private var runMode = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -88,6 +89,51 @@ class MainActivity : Activity() {
             zoomPanel,
             FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
                 topMargin = dp(12)
+                rightMargin = dp(12)
+            }
+        )
+
+        // Walk/run are explicit modes; the native actor chooses the matching
+        // official HA action table rather than merely changing joystick speed.
+        val movementModes = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                setColor(0x99090d0b.toInt())
+                cornerRadius = dp(9).toFloat()
+                setStroke(dp(1), 0x887e806f.toInt())
+            }
+            setPadding(dp(3), dp(3), dp(3), dp(3))
+        }
+        lateinit var walkButton: TextView
+        lateinit var runButton: TextView
+        fun refreshMovementMode() {
+            walkButton.setBackgroundColor(if (!runMode) 0xff88734d.toInt() else Color.TRANSPARENT)
+            runButton.setBackgroundColor(if (runMode) 0xff88734d.toInt() else Color.TRANSPARENT)
+            walkButton.setTextColor(Color.WHITE)
+            runButton.setTextColor(Color.WHITE)
+        }
+        fun modeButton(label: String, running: Boolean): TextView =
+            TextView(this).apply {
+                text = label
+                textSize = 14f
+                gravity = Gravity.CENTER
+                setPadding(dp(12), dp(8), dp(12), dp(8))
+                setOnClickListener {
+                    runMode = running
+                    surface.queueEvent { nativeSetMovementMode(if (runMode) 1 else 0) }
+                    refreshMovementMode()
+                }
+            }
+        walkButton = modeButton("走", false)
+        runButton = modeButton("跑", true)
+        movementModes.addView(walkButton)
+        movementModes.addView(runButton)
+        refreshMovementMode()
+        stage.addView(
+            movementModes,
+            FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
+                topMargin = dp(76)
                 rightMargin = dp(12)
             }
         )
@@ -167,6 +213,7 @@ class MainActivity : Activity() {
         @JvmStatic private external fun nativeSetResourceRoot(path: String)
         @JvmStatic private external fun nativeSetMoveVector(x: Float, y: Float)
         @JvmStatic private external fun nativeSetCameraZoom(zoom: Float)
+        @JvmStatic private external fun nativeSetMovementMode(mode: Int)
         @JvmStatic private external fun nativeSurfaceCreated()
         @JvmStatic private external fun nativeSurfaceChanged(width: Int, height: Int)
         @JvmStatic private external fun nativeRenderFrame()
