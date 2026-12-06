@@ -77,7 +77,7 @@ double walkProgress=0.0;
 int activeStepMs=540, activeFrameMs=90, activeMoveTiles=1;
 bool activeRun=false;
 // Official Actor.pas routes both SM_WALK and SM_RUSH through ActWalk.
-uint32_t movementActionStart(){return 64u;}
+uint32_t movementActionStart(){return activeRun?128u:64u;}
 
 uint16_t U16(const unsigned char*p){return static_cast<uint16_t>(p[0]|(uint16_t(p[1])<<8));}
 int16_t I16(const unsigned char*p){return static_cast<int16_t>(U16(p));}
@@ -454,7 +454,7 @@ bool canMoveTo(int x,int y){
  return cell!=nullptr&&!cell->blocked;
 }
 void beginStep(std::chrono::steady_clock::time_point now){
- activeRun=runMode;activeStepMs=activeRun?720:540;activeFrameMs=90;activeMoveTiles=activeRun?2:1;
+ // Match the official HA action table: 6 frames at 90ms for walk,\n // 6 frames at 120ms for run. SM_RUN advances two map cells per action.\n activeRun=runMode;activeFrameMs=activeRun?120:90;activeMoveTiles=activeRun?2:1;\n activeStepMs=6*activeFrameMs;
  direction=requestedDirection;
  static const int dx[8]={0,1,1,1,0,-1,-1,-1};
  static const int dy[8]={-1,-1,0,1,1,1,0,-1};
