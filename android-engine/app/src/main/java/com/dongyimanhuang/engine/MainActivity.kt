@@ -337,6 +337,21 @@ class MainActivity : Activity() {
     private fun showResourceLocator(generation: Int) {
         val prefs = getSharedPreferences("mir2_resource_bindings", Context.MODE_PRIVATE)
         val root = File(Environment.getExternalStorageDirectory(), "mir2")
+        // Pin the two user-confirmed original resource libraries as browser defaults.
+        // ChrSel.wil: full stone-gate backdrop; Prguse2.wil: server-selection slab/buttons.
+        fun pinOfficialLibrary(role: String, fileName: String) {
+            if (!root.isDirectory) return
+            val wil = root.walkTopDown().firstOrNull { it.isFile && it.name.equals(fileName, true) } ?: return
+            val wix = wil.parentFile?.listFiles()?.firstOrNull {
+                it.isFile && it.name.equals(wil.nameWithoutExtension + ".wix", true)
+            } ?: return
+            prefs.edit().putString("$role.library", wil.nameWithoutExtension)
+                .putString("$role.path", wil.absolutePath).putBoolean("$role.locked", false).apply()
+            Log.i(TAG, "Pinned official browse library: role=$role wil=${wil.absolutePath} wix=${wix.absolutePath}")
+        }
+        pinOfficialLibrary("gate", "ChrSel.wil")
+        pinOfficialLibrary("slab", "Prguse2.wil")
+        pinOfficialLibrary("button", "Prguse2.wil")
         val scroll = ScrollView(this)
         val content = android.widget.LinearLayout(this).apply {
             orientation = android.widget.LinearLayout.VERTICAL
@@ -554,12 +569,12 @@ class MainActivity : Activity() {
             text = "分别选择完整 WIL 文件。程序要求同目录存在同名 WIX 索引，并读取索引中的全部素材数量；浏览确认后再锁定。"
             textSize = 12f; setTextColor(0xffc6c0ae.toInt())
         })
-        createLibraryCard("gate", "① 石门素材库（静态石门 + 开门动画）",
-            "同一石门库内分别确定一张平面石门，以及开门动画的起止编号。", true)
-        createLibraryCard("slab", "② 石板 / 面板素材库",
-            "单独选择石板素材文件，浏览完整素材序列后锁定。")
-        createLibraryCard("button", "③ 石板按钮素材库",
-            "单独选择按钮素材文件，浏览完整素材序列后锁定。")
+        createLibraryCard("gate", "① 石门背景：ChrSel.wil",
+            "原版定位：登录后选人界面的石柱 + 大门完整静态背景；浏览全部索引核对静态画面及动画帧。", true)
+        createLibraryCard("slab", "② 选区石板 / 界面基底：Prguse2.wil",
+            "原版定位：服务器选择界面的石板背景与界面基底；浏览全部索引核对帧号。")
+        createLibraryCard("button", "③ 选区石头按钮：Prguse2.wil",
+            "与选区石板使用同一组 Prguse2.wil；浏览全部索引核对石头按钮素材。")
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
