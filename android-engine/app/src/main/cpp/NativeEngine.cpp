@@ -633,6 +633,24 @@ Java_com_dongyimanhuang_engine_MainActivity_nativeSetResourceRoot(JNIEnv*env,jcl
 // Decode one original WIL/WIX UI frame for Android's native login/selection
 // screens. The file reader and pixel decoder are shared with map/actor assets,
 // so the UI does not introduce a second, incompatible WIL parser.
+extern "C" JNIEXPORT jint JNICALL
+Java_com_dongyimanhuang_engine_MainActivity_nativeGetWilImageCount(
+    JNIEnv* env,jclass,jstring rootPath,jstring libraryName){
+ const char*rootChars=env->GetStringUTFChars(rootPath,nullptr);
+ const char*nameChars=env->GetStringUTFChars(libraryName,nullptr);
+ if(!rootChars||!nameChars){
+  if(rootChars)env->ReleaseStringUTFChars(rootPath,rootChars);
+  if(nameChars)env->ReleaseStringUTFChars(libraryName,nameChars);
+  return 0;
+ }
+ const std::string root(rootChars),name(nameChars);
+ env->ReleaseStringUTFChars(rootPath,rootChars);
+ env->ReleaseStringUTFChars(libraryName,nameChars);
+ MapLibrary library;
+ if(!loadMapLibraryFromRoot(root,name,library))return 0;
+ return static_cast<jint>(std::min<size_t>(library.offsets.size(),static_cast<size_t>(std::numeric_limits<jint>::max())));
+}
+
 extern "C" JNIEXPORT jintArray JNICALL
 Java_com_dongyimanhuang_engine_MainActivity_nativeDecodeWilImage(
     JNIEnv* env,jclass,jstring rootPath,jstring libraryName,jint imageIndex){
