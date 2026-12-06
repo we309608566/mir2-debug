@@ -454,7 +454,7 @@ class MainActivity : Activity() {
                 setBackgroundColor(0xff171916.toInt())
                 isFillViewport = false
             }
-            wixRecordsScroll.addView(wixRecordsText, ScrollView.LayoutParams(-1, -2))
+            wixRecordsScroll.addView(wixRecordsText, android.view.ViewGroup.LayoutParams(-1, -2))
             panel.addView(wixRecordsScroll, android.widget.LinearLayout.LayoutParams(-1, dp(150)).apply {
                 topMargin = dp(4)
             })
