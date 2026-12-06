@@ -946,22 +946,22 @@ class MainActivity : Activity() {
         flowLayer.addView(panel, FrameLayout.LayoutParams(-1, -1))
         loadWilInto(panel, "Prguse", 160, generation)
 
-        // The original Delphi client uses an 800x600 logical canvas. All four
-        // buttons share one fit/center transform so their hit areas follow art.
+        // Match the supplied original selection screenshot (1536x691).
+        // Keep a single uniform scale and center offset for artwork and hitboxes.
         val content = FrameLayout(this)
         flowLayer.addView(content, FrameLayout.LayoutParams(-1, -1))
         data class Entry(val label: String, val imageIndex: Int, val x: Int, val y: Int, val action: () -> Unit)
         val entries = listOf(
-            Entry("单机游戏", 161, 134, 102) {
+            Entry("单机游戏", 161, 614, 196) {
                 if (generation == flowGeneration) showFlowScene("gate")
             },
-            Entry("联机游戏", 162, 236, 101) {
+            Entry("联机游戏", 162, 614, 286) {
                 android.widget.Toast.makeText(this, "联机游戏功能暂未开放", android.widget.Toast.LENGTH_SHORT).show()
             },
-            Entry("游戏存/读档", 163, 87, 190) {
+            Entry("游戏存/读档", 163, 614, 376) {
                 android.widget.Toast.makeText(this, "游戏存/读档功能暂未开放", android.widget.Toast.LENGTH_SHORT).show()
             },
-            Entry("素材预览", 164, 280, 190) {
+            Entry("素材预览", 164, 614, 466) {
                 if (generation == flowGeneration) showFlowScene("resourcePreview")
             }
         )
@@ -1004,19 +1004,19 @@ class MainActivity : Activity() {
             val width = right - left
             val height = bottom - top
             if (width <= 0 || height <= 0) return@addOnLayoutChangeListener
-            val scale = min(width / 800f, height / 600f)
-            val offsetX = (width - 800f * scale) / 2f
-            val offsetY = (height - 600f * scale) / 2f
+            val scale = min(width / 1536f, height / 691f)
+            val offsetX = (width - 1536f * scale) / 2f
+            val offsetY = (height - 691f * scale) / 2f
             buttonViews.forEach { (view, x, y) ->
                 val lp = view.layoutParams as FrameLayout.LayoutParams
-                lp.width = (154f * scale).toInt().coerceAtLeast(1)
-                lp.height = (52f * scale).toInt().coerceAtLeast(1)
+                lp.width = (284f * scale).toInt().coerceAtLeast(1)
+                lp.height = (66f * scale).toInt().coerceAtLeast(1)
                 lp.leftMargin = (offsetX + x * scale).toInt()
                 lp.topMargin = (offsetY + y * scale).toInt()
                 view.layoutParams = lp
             }
         }
-        Log.i(TAG, "Selection menu: original Prguse[83,160,161..164], four entries; 800x600 fit-center hitboxes")
+        Log.i(TAG, "Selection menu: original Prguse[83,160,161..164], four entries; 1536x691 fit-center hitboxes")
     }
 
     private fun showFlowScene(scene: String) {
