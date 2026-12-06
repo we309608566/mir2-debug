@@ -49,7 +49,7 @@ class MainActivity : Activity() {
     private var resourcePermissionReady = false
     private val wilDecodeExecutor = Executors.newSingleThreadExecutor()
     private val wilBitmapCache = object : LinkedHashMap<String, Bitmap>(48, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Bitmap>?): Boolean = size > 40
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Bitmap>?): Boolean = size > 8
     }
     private var activeWilArtwork: Pair<String, Int>? = null
     private var activeWilImageView: ImageView? = null
@@ -480,7 +480,7 @@ class MainActivity : Activity() {
                 overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
                 addView(galleryContent, FrameLayout.LayoutParams(-1, -2))
             }
-            panel.addView(galleryScroll, android.widget.LinearLayout.LayoutParams(-1, dp(286)).apply {
+            panel.addView(galleryScroll, android.widget.LinearLayout.LayoutParams(-1, dp(210)).apply {
                 topMargin = dp(5)
             })
             galleryScroll.setOnScrollChangeListener { view: View, _, scrollY, _, _ ->
