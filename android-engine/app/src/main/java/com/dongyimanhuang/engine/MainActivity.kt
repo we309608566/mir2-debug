@@ -414,14 +414,16 @@ class MainActivity : Activity() {
             panel.addView(status)
 
             var currentGroup = 0
-            lateinit var renderBatch: (Int) -> Unit
+            var renderBatch: ((Int) -> Unit)? = null
             val controlRow = android.widget.LinearLayout(this).apply {
                 orientation = android.widget.LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
             }
-            val previousBatchButton = stoneButton("上一组", { if (imageCount > 0 && currentGroup > 0) renderBatch(currentGroup - 1) })
+            val previousBatchButton = stoneButton("上一组", { renderBatch?.invoke(currentGroup - 1) })
             val batchLabel = label("等待读取素材数量", 11f, 0xffffe3ad.toInt()).apply { gravity = Gravity.CENTER }
-            val nextBatchButton = stoneButton("下一组", { if (imageCount > 0) renderBatch(currentGroup + 1) })
+            val nextBatchButton = stoneButton("下一组", { renderBatch?.invoke(currentGroup + 1) })
+            previousBatchButton.isEnabled = false
+            nextBatchButton.isEnabled = false
             controlRow.addView(previousBatchButton, android.widget.LinearLayout.LayoutParams(0, dp(40), 1f))
             controlRow.addView(batchLabel, android.widget.LinearLayout.LayoutParams(0, dp(40), 1f))
             controlRow.addView(nextBatchButton, android.widget.LinearLayout.LayoutParams(0, dp(40), 1f))
@@ -724,7 +726,7 @@ class MainActivity : Activity() {
                             imageCount = count.coerceAtLeast(0)
                             countLabel.text = "素材数量：" + imageCount + " · 每组12张"
                             if (imageCount > 0) {
-                                renderBatch(0)
+                                renderBatch?.invoke(0)
                             } else {
                                 batchLabel.text = "没有可加载的组"
                                 status.text = "文件索引读取失败或没有可解码素材"
