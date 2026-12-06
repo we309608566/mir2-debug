@@ -11,6 +11,7 @@
 #include <dirent.h>
 #include <fstream>
 #include <list>
+#include <limits>
 #include <condition_variable>
 #include <atomic>
 #include <deque>
@@ -343,7 +344,26 @@ bool loadMapScene(){
   c.blocked=((rb&0x8000u)!=0)||((rf&0x8000u)!=0)||closedDoor;
   mapScene.cells[size_t(x)*size_t(height)+size_t(y)]=c;off+=size_t(stride);
  }
- worldTileX=width/2;worldTileY=height/2;walking=false;walkProgress=0.0;mapLoaded=true;sceneClock=std::chrono::steady_clock::now();
+ // Never spawn at the geometric map center blindly: that tile can be inside a
+ // wall/building. Prefer the nearest walkable ground tile with no tall front
+ // object on it; retain the real foreground layers for normal occlusion.
+ const int centerX=width/2,centerY=height/2;
+ int bestX=-1,bestY=-1,bestScore=std::numeric_limits<int>::max();
+ for(int y=0;y<height;y++)for(int x=0;x<width;x++){
+  const MapCell* candidate=mapScene.at(x,y);
+  if(!candidate||candidate->blocked||candidate->back<0)continue;
+  const int distance=std::abs(x-centerX)+std::abs(y-centerY);
+  const int score=distance*100+(candidate->front>=0?20:0)+(candidate->middle>=0?5:0);
+  if(score<bestScore){bestScore=score;bestX=x;bestY=y;}
+ }
+ if(bestX<0){
+  LOGE("Map has no walkable ground tile with a background layer: %s",path.c_str());
+  mapScene=MapScene{};return false;
+ }
+ worldTileX=bestX;worldTileY=bestY;walking=false;walkProgress=0.0;mapLoaded=true;sceneClock=std::chrono::steady_clock::now();
+ const MapCell*spawn=mapScene.at(bestX,bestY);
+ LOGI("Map spawn relocated: center=(%d,%d) spawn=(%d,%d) distance=%d back=%d middle=%d front=%d blocked=%d",
+      centerX,centerY,bestX,bestY,bestScore/100,spawn?spawn->back:-1,spawn?spawn->middle:-1,spawn?spawn->front:-1,spawn?int(spawn->blocked):1);
  LOGI("Map scene loaded: %s %dx%d (%d-byte cells)",path.c_str(),width,height,stride);return true;
 }
 std::string objectLibraryName(int area){if(area<0||area>14)area=0;if(area==0)return "Objects";return "Objects"+std::to_string(area+1);}
