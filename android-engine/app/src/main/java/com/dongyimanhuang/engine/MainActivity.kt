@@ -350,7 +350,7 @@ class MainActivity : Activity() {
             TextView(this).apply { text = value; textSize = size; setTextColor(color) }
 
         content.addView(label("传奇客户端·进入游戏前素材总览", 19f, 0xffffe3ad.toInt()))
-        content.addView(label("三个独立预览位均可切换全部素材文件；选中文件后自动逐项播放其中的素材图片。", 12f))
+        content.addView(label("三个预览框各自手动选择文件；点击开始播放后，自动播放所选文件的全部素材项，到末尾停止，不循环。" , 12f))
         content.addView(label("素材目录： " + root.absolutePath, 11f))
         val scanStatus = label("正在扫描全部 WIL/WIX 素材文件……")
         content.addView(scanStatus)
@@ -389,7 +389,7 @@ class MainActivity : Activity() {
                 setBackgroundColor(Color.BLACK)
             }
             panel.addView(preview, android.widget.LinearLayout.LayoutParams(-1, dp(190)).apply { topMargin = dp(5) })
-            val status = label("选择文件后自动播放")
+            val status = label("选择文件后显示当前项；点击开始播放才会连续播放整个文件")
             panel.addView(status)
 
             val indexField = EditText(this).apply {
@@ -408,24 +408,28 @@ class MainActivity : Activity() {
             var selectedPair: Pair<File, File>? = null
             var imageCount = 0
             var previewToken = 0
-            var autoPlay = true
+            var isPlaying = false
             var autoPlayTask: Runnable? = null
             lateinit var playButton: TextView
             lateinit var previewIndex: (Int) -> Unit
             lateinit var playButtonLabel: () -> Unit
-            playButton = stoneButton("暂停自动播放", {
-                autoPlay = !autoPlay
-                playButtonLabel()
-                if (autoPlay) {
-                    previewIndex((indexField.text.toString().toIntOrNull() ?: 0) + 1)
-                } else {
+            playButton = stoneButton("开始播放", {
+                if (isPlaying) {
+                    isPlaying = false
                     autoPlayTask?.let { flowHandler.removeCallbacks(it) }
                     autoPlayTask = null
-                    status.text = "自动播放已暂停，可手动切换编号或文件"
+                    playButtonLabel()
+                    status.text = "已停止；点击开始播放可从当前编号继续"
+                } else if (selectedPair == null || imageCount <= 0) {
+                    status.text = "请先从文件列表选择一个素材文件"
+                } else {
+                    isPlaying = true
+                    playButtonLabel()
+                    previewIndex(indexField.text.toString().toIntOrNull() ?: 0)
                 }
             })
             playButtonLabel = {
-                playButton.text = if (autoPlay) "暂停自动播放" else "开始自动播放"
+                playButton.text = if (isPlaying) "停止播放" else "开始播放"
             }
 
             fun stopAutoPlay() {
@@ -435,11 +439,18 @@ class MainActivity : Activity() {
 
             fun scheduleNext() {
                 stopAutoPlay()
-                if (!autoPlay || imageCount <= 1 || selectedPair == null) return
+                if (!isPlaying || imageCount <= 1 || selectedPair == null) return
+                val current = indexField.text.toString().toIntOrNull() ?: 0
+                if (current + 1 >= imageCount) {
+                    isPlaying = false
+                    playButtonLabel()
+                    status.text = "当前文件全部 " + imageCount + " 项已播放完毕，已停止。"
+                    return
+                }
                 val task = Runnable {
-                    if (generation == flowGeneration && autoPlay && selectedPair != null) {
-                        val current = indexField.text.toString().toIntOrNull() ?: 0
-                        previewIndex(if (current + 1 >= imageCount) 0 else current + 1)
+                    if (generation == flowGeneration && isPlaying && selectedPair != null) {
+                        val next = (indexField.text.toString().toIntOrNull() ?: 0) + 1
+                        previewIndex(next)
                     }
                 }
                 autoPlayTask = task
@@ -527,6 +538,8 @@ class MainActivity : Activity() {
                 override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
                     val pair = entries.getOrNull(position) ?: return
                     stopAutoPlay()
+                    isPlaying = false
+                    playButtonLabel()
                     selectedPair = pair
                     imageCount = 0
                     previewToken++
@@ -549,11 +562,12 @@ class MainActivity : Activity() {
                             countLabel.text = "文件内素材数量：" + count +
                                 "（编号 0 至 " + (count - 1).coerceAtLeast(0) + "）"
                             if (count > 0) {
-                                autoPlay = true
+                                isPlaying = false
                                 playButtonLabel()
                                 previewIndex(0)
+                                status.text = "已载入文件并显示第 1 项；点击“开始播放”自动播放此文件全部素材。"
                             } else {
-                                autoPlay = false
+                                isPlaying = false
                                 playButtonLabel()
                                 status.text = "文件索引读取失败或没有可解码素材"
                             }
@@ -586,7 +600,7 @@ class MainActivity : Activity() {
                 entries.clear()
                 entries.addAll(found)
                 scanStatus.text = if (root.isDirectory) {
-                    "扫描完成：找到 " + found.size + " 个 WIL/WIX 配对素材文件；每个预览位均可独立切换并自动播放。"
+                    "扫描完成：找到 " + found.size + " 个 WIL/WIX 配对文件。请在三个列表中手动选择 UI 或人物素材文件。"
                 } else {
                     "客户端资源目录不存在：" + root.absolutePath
                 }
