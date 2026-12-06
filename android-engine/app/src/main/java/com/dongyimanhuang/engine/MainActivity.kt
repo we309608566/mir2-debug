@@ -672,20 +672,24 @@ class MainActivity : Activity() {
                 if (found.isEmpty()) {
                     content.addView(label("没有找到可解析的 WIL/WIX 文件，请检查客户端目录和文件权限。", 12f, 0xffffb7a8.toInt()))
                 } else {
-                    spinners.forEach { spinner ->
+                    spinners.forEachIndexed { index, spinner ->
                         @Suppress("UNCHECKED_CAST")
                         val itemAdapter = spinner.adapter as android.widget.ArrayAdapter<String>
                         itemAdapter.clear()
                         itemAdapter.addAll(found.map { it.first.relativeTo(root).invariantSeparatorsPath })
                         itemAdapter.notifyDataSetChanged()
-                        val wixAdapter = wixSpinner.adapter as android.widget.ArrayAdapter<String>
-                        wixAdapter.clear()
-                        wixAdapter.addAll(found.map { it.second.relativeTo(root).invariantSeparatorsPath })
-                        wixAdapter.notifyDataSetChanged()
+                        val wixSpinner = wixSpinners.getOrNull(index)
+                        if (wixSpinner != null) {
+                            @Suppress("UNCHECKED_CAST")
+                            val wixAdapter = wixSpinner.adapter as android.widget.ArrayAdapter<String>
+                            wixAdapter.clear()
+                            wixAdapter.addAll(found.map { it.second.relativeTo(root).invariantSeparatorsPath })
+                            wixAdapter.notifyDataSetChanged()
+                            wixSpinner.isEnabled = true
+                            wixSpinner.setSelection(0)
+                        }
                         spinner.isEnabled = true
-                        wixSpinner.isEnabled = true
                         spinner.setSelection(0)
-                        wixSpinner.setSelection(0)
                     }
                 }
             }
