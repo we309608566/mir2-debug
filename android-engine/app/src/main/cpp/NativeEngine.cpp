@@ -38,9 +38,9 @@ int requestedDirection=4, stepDx=0, stepDy=1;
 int64_t worldTileX=0, worldTileY=0;
 std::chrono::steady_clock::time_point standClock{}, walkClock{};
 double walkProgress=0.0;
-int64_t movementStepMs(){return runMode?300:200;}
-int movementFrameMs(){return runMode?120:90;}
-uint32_t movementActionStart(){return runMode?128u:64u;}
+int activeStepMs=200, activeFrameMs=90;
+bool activeRun=false;
+uint32_t movementActionStart(){return activeRun?128u:64u;}
 
 uint16_t U16(const unsigned char*p){return static_cast<uint16_t>(p[0]|(uint16_t(p[1])<<8));}
 int16_t I16(const unsigned char*p){return static_cast<int16_t>(U16(p));}
@@ -157,6 +157,7 @@ int directionIndex(int dx,int dy){
  if(dx<0&&dy==0)return 6;return 7;
 }
 void beginStep(std::chrono::steady_clock::time_point now){
+ activeRun=runMode;activeStepMs=activeRun?300:200;activeFrameMs=activeRun?120:90;
  direction=requestedDirection;
  static const int dx[8]={0,1,1,1,0,-1,-1,-1};
  static const int dy[8]={-1,-1,0,1,1,1,0,-1};
@@ -169,15 +170,15 @@ void updateActor(std::chrono::steady_clock::time_point now){
  int completed=0;
  while(walking && completed<4){
   const double elapsed=std::chrono::duration<double,std::milli>(now-walkClock).count();
-  const double stepMs=double(movementStepMs());
+  const double stepMs=double(activeStepMs);
   if(elapsed<stepMs){
    walkProgress=std::clamp(elapsed/stepMs,0.0,1.0);
-   walkFrame=int(elapsed/double(movementFrameMs()))%6;
+   walkFrame=int(elapsed/double(activeFrameMs))%6;
    break;
   }
   worldTileX+=stepDx;worldTileY+=stepDy;
   walking=false;walkProgress=0.0;walkFrame=0;
-  walkClock+=std::chrono::milliseconds(movementStepMs());
+  walkClock+=std::chrono::milliseconds(activeStepMs);
   completed++;
   if(moveRequested)beginStep(walkClock);
  }
