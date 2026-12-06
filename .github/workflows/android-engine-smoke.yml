@@ -31,6 +31,12 @@ jobs:
       - name: Build debug APK
         working-directory: android-engine
         run: gradle --no-daemon :app:assembleDebug
+      - name: Verify compiled APK is locked to landscape
+        run: |
+          APK="android-engine/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump xmltree "$APK" AndroidManifest.xml > /tmp/mir2-manifest.txt
+          grep -E 'screenOrientation.*landscape' /tmp/mir2-manifest.txt
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
