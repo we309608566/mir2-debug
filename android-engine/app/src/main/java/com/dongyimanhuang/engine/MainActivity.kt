@@ -450,7 +450,7 @@ class MainActivity : Activity() {
             canvas.drawRect(center + shift, h * .12f, center + half + shift, h * .88f, paint)
             paint.color = 0xffb09a6b.toInt()
             paint.style = Paint.Style.STROKE
-            paint.strokeWidth = dp(3).toFloat()
+            paint.strokeWidth = resources.displayMetrics.density * 3f
             canvas.drawRect(center - half - shift, h * .12f, center - shift, h * .88f, paint)
             canvas.drawRect(center + shift, h * .12f, center + half + shift, h * .88f, paint)
             paint.style = Paint.Style.FILL
