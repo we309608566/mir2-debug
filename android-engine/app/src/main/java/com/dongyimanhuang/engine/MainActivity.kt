@@ -753,28 +753,55 @@ class MainActivity : Activity() {
                     currentBitmapWidth = 0
                     currentBitmapHeight = 0
                     selectedLabel.text = "WIL：" + pair.first.relativeTo(root).invariantSeparatorsPath +
-                        " · " + pair.first.length() + " bytes"
-                    countLabel.text = "正在读取素材数量……"
+                        " · WIL " + pair.first.length() + " B · WIX " + pair.second.length() + " B"
+                    countLabel.text = "正在校验同名 WIX/WIL 文件……"
                     batchLabel.text = "正在读取"
-                    status.text = "正在检查 " + pair.first.name
+                    status.text = "检查文件头、索引数量和帧偏移"
                     indexField.setText("0")
                     val requestedLibrary = pair.first.nameWithoutExtension
+                    if (pair.first.length() <= 0L || pair.second.length() <= 0L) {
+                        countLabel.text = "素材数量：无法读取"
+                        batchLabel.text = "文件为空"
+                        status.text = if (pair.first.length() <= 0L) {
+                            "WIL 文件为空（0 bytes），请先补齐客户端资源"
+                        } else {
+                            "WIX 索引文件为空（0 bytes），无法定位 WIL 帧"
+                        }
+                        return@onItemSelected
+                    }
                     wilDecodeExecutor.execute {
                         val count = try {
                             nativeGetWilImageCount(pair.first.parentFile?.absolutePath ?: root.absolutePath, requestedLibrary)
                         } catch (e: Exception) {
-                            Log.e(TAG, "WIL item count failed: " + requestedLibrary, e)
+                            Log.e(TAG, "WIL/WIX pair validation failed: " + requestedLibrary, e)
                             0
+                        }
+                        val indexInfo = if (count > 0) try {
+                            nativeGetWilIndexInfo(pair.first.parentFile?.absolutePath ?: root.absolutePath, requestedLibrary)
+                        } catch (e: Exception) {
+                            Log.e(TAG, "WIX index diagnostic failed: " + requestedLibrary, e)
+                            null
+                        } else null
+                        val inspected = (indexInfo?.size ?: 0) / 7
+                        var validFrameHeaders = 0
+                        if (indexInfo != null) {
+                            for (row in 0 until inspected) {
+                                val base = row * 7
+                                if (indexInfo[base + 2] > 0 && indexInfo[base + 3] > 0) validFrameHeaders++
+                            }
                         }
                         runOnUiThread {
                             if (generation != flowGeneration || selectedPair != pair) return@runOnUiThread
                             imageCount = count.coerceAtLeast(0)
-                            countLabel.text = "素材数量：" + imageCount + " · 每批25张"
+                            countLabel.text = "WIX 索引：" + imageCount + " · 每批25张"
                             if (imageCount > 0) {
                                 renderBatch?.invoke(0)
+                                status.text = "配对校验通过 · WIL " + pair.first.length() + " B / WIX " +
+                                    pair.second.length() + " B · 抽查前" + inspected + "项，帧头有效 " +
+                                    validFrameHeaders + " 项；逐帧解码失败会标红"
                             } else {
-                                batchLabel.text = "没有可加载的组"
-                                status.text = "文件索引读取失败或没有可解码素材"
+                                batchLabel.text = "配对校验失败"
+                                status.text = "WIX/WIL 头标识、索引数量、偏移或帧结构校验未通过；请查看文件大小与日志"
                             }
                         }
                     }
