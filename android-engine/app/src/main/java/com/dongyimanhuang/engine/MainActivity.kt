@@ -13,7 +13,6 @@ import android.graphics.Paint
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.GradientDrawable
 import android.opengl.GLSurfaceView
-import android.media.MediaPlayer
 import android.os.Handler
 import android.os.Looper
 import android.graphics.Typeface
@@ -43,11 +42,6 @@ class MainActivity : Activity() {
     private lateinit var flowLayer: FrameLayout
     private val flowHandler = Handler(Looper.getMainLooper())
     private var flowGeneration = 0
-    private var localAccount = ""
-    private var localPassword = ""
-    private var characterName = ""
-    private var characterClass = "战士"
-    private var bgmPlayer: MediaPlayer? = null
     private val wilDecodeExecutor = Executors.newSingleThreadExecutor()
     private val wilBitmapCache = HashMap<String, Bitmap>()
     private var activeWilArtwork: Pair<String, Int>? = null
@@ -363,32 +357,6 @@ class MainActivity : Activity() {
                 addButton("进入账号登录") { showFlowScene("login") }
                 addButton("退出") { finish() }
             }
-            "account" -> {
-                addText("账号服务", 19f, 0xffe6d2a6.toInt(), true)
-                addText("先注册本地测试账号，再登录进入石门场景。")
-                addButton("注册账号") { showFlowScene("register") }
-                addButton("账号登录") { showFlowScene("login") }
-                addButton("返回选区") { showFlowScene("region") }
-            }
-            "register" -> {
-                addText("新用户注册", 19f, 0xffe6d2a6.toInt(), true)
-                addText("仅保存本次运行期间的本地测试账号，不会向服务器发送注册请求。")
-                val account = field("账号（至少 3 个字符）")
-                val password = field("密码（至少 4 个字符）", true)
-                val confirm = field("再次输入密码", true)
-                addButton("确认注册") {
-                    val a = account.text.toString().trim()
-                    val p = password.text.toString()
-                    if (a.length < 3 || p.length < 4 || p != confirm.text.toString()) {
-                        addText("账号或密码不符合要求，请检查后重试。", 13f, 0xffffb18c.toInt())
-                    } else {
-                        localAccount = a
-                        localPassword = p
-                        showFlowScene("login")
-                    }
-                }
-                addButton("返回") { showFlowScene("account") }
-            }
             "login" -> {
                 addText("用户登录", 19f, 0xffe6d2a6.toInt(), true)
                 addText("账号登录 · 等待正式服务器协议接入")
@@ -405,150 +373,6 @@ class MainActivity : Activity() {
                     }
                 }
                 addButton("返回选区") { showFlowScene("region") }
-            }
-            "character" -> {
-                playOfficialBgm("wav/sellect-loop2.wav")
-                addText("选择人物", 19f, 0xffe6d2a6.toInt(), true)
-                addText(if (characterName.isEmpty()) "当前账号尚无角色，请先创建人物。" else "已创建角色：$characterName（$characterClass）")
-                if (characterName.isNotEmpty()) addButton("选择 $characterName") { showFlowScene("beforeGame") }
-                addButton("创建人物") { showFlowScene("createCharacter") }
-                addButton("返回登录") { showFlowScene("login") }
-            }
-            "createCharacter" -> {
-                addText("创建人物", 19f, 0xffe6d2a6.toInt(), true)
-                addText("选择职业并填写角色名称。角色数据暂存在本地。")
-                val name = field("人物名称", initial = characterName)
-                val classes = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.HORIZONTAL }
-                listOf("战士", "法师", "道士").forEach { role ->
-                    classes.addView(stoneButton(role, { characterClass = role; showFlowScene("createCharacter") }),
-                        android.widget.LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(2), dp(8), dp(2), dp(4)) })
-                }
-                panel.addView(classes)
-                addText("当前职业：$characterClass")
-                addButton("确认创建") {
-                    val n = name.text.toString().trim()
-                    if (n.isBlank() || n.length > 12) addText("人物名称不能为空，且最多 12 个字符。", 13f, 0xffffb18c.toInt())
-                    else { characterName = n; showFlowScene("character") }
-                }
-                addButton("返回选人") { showFlowScene("character") }
-            }
-            "beforeGame" -> {
-                addText("进入游戏前", 19f, 0xffe6d2a6.toInt(), true)
-                addText("区服：经典一区（本地模拟）\n人物：$characterName\n职业：$characterClass")
-                addText("确认人物信息后继续。")
-                addButton("确认进入") { showFlowScene("notice") }
-                addButton("返回选人") { showFlowScene("character") }
-            }
-            "notice" -> {
-                addText("游戏公告", 19f, 0xffe6d2a6.toInt(), true)
-                addText("公告牌\n\n欢迎进入东夷蛮荒。当前版本正在进行 Android 客户端资源与渲染引擎适配。\n\n本版为本地流程演示：账号、角色与服务器通信尚未接入，地图素材和移动功能仍在持续验证。")
-                addButton("我已阅读，进入游戏") {
-                    playOfficialBgm("wav/Field2.wav")
-                    flowLayer.visibility = View.GONE
-                    gameStage.visibility = View.VISIBLE
-                }
-                addButton("返回进入确认") { showFlowScene("beforeGame") }
-            }
-        }
-    }
-
-    private fun showDoorScene(parentGeneration: Int) {
-        if (parentGeneration != flowGeneration) return
-        flowGeneration++
-        val generation = flowGeneration
-        flowLayer.removeAllViews()
-        val root = android.widget.LinearLayout(this).apply {
-            orientation = android.widget.LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(dp(22), dp(24), dp(22), dp(24))
-            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                intArrayOf(0xff090c0a.toInt(), 0xff383226.toInt(), 0xff090c0a.toInt()))
-        }
-        root.addView(TextView(this).apply {
-            text = "石门开启"
-            textSize = 24f
-            gravity = Gravity.CENTER
-            setTextColor(0xffe1c995.toInt())
-            typeface = Typeface.DEFAULT_BOLD
-        }, android.widget.LinearLayout.LayoutParams(-1, dp(58)))
-        val gate = GateAnimationView(this)
-        root.addView(gate, android.widget.LinearLayout.LayoutParams(-1, dp(250)))
-        root.addView(TextView(this).apply {
-            text = "正在开启古老的石门……"
-            textSize = 13f
-            gravity = Gravity.CENTER
-            setTextColor(0xffc5b58f.toInt())
-        }, android.widget.LinearLayout.LayoutParams(-1, dp(48)))
-        root.addView(stoneButton("跳过动画", { if (generation == flowGeneration) showFlowScene("character") }),
-            android.widget.LinearLayout.LayoutParams(-1, -2))
-        flowLayer.addView(root, FrameLayout.LayoutParams(-1, -1))
-        fun tick(frame: Int, frames: List<Bitmap>) {
-            if (generation != flowGeneration || flowLayer.visibility != View.VISIBLE) return
-            gate.frames = frames
-            gate.frame = frame
-            gate.invalidate()
-            if (frame < 9) flowHandler.postDelayed({ tick(frame + 1, frames) }, 300L)
-            else flowHandler.postDelayed({ if (generation == flowGeneration) showFlowScene("character") }, 350L)
-        }
-        // Original IntroScn.pas uses ChrSel.wil images 23..32 (10 frames).
-        // Some custom-library clients place the same sequence at Prguse[84..93].
-        wilDecodeExecutor.execute {
-            val root = Environment.getExternalStorageDirectory().absolutePath + "/mir2"
-            fun readSequence(library: String, first: Int): List<Bitmap> {
-                val decoded = ArrayList<Bitmap>(10)
-                for (index in first until first + 10) {
-                    val packed = nativeDecodeWilImage(root, library, index) ?: continue
-                    if (packed.size < 3 || packed[0] <= 0 || packed[1] <= 0 ||
-                        packed.size != 2 + packed[0] * packed[1]) continue
-                    decoded.add(Bitmap.createBitmap(packed, 2, packed[0], packed[0], packed[1], Bitmap.Config.ARGB_8888))
-                }
-                return decoded
-            }
-            var frames = readSequence("ChrSel", 23)
-            if (frames.size != 10) frames = readSequence("Prguse", 84)
-            runOnUiThread {
-                if (generation == flowGeneration) tick(0, frames)
-            }
-        }
-    }
-
-    private fun playOfficialBgm(relativePath: String) {
-        try {
-            val file = java.io.File(Environment.getExternalStorageDirectory(), "mir2/$relativePath")
-            if (!file.isFile) return
-            bgmPlayer?.release()
-            bgmPlayer = MediaPlayer().apply {
-                setDataSource(file.absolutePath)
-                isLooping = true
-                prepare()
-                start()
-            }
-        } catch (e: Exception) {
-            Log.w(TAG, "Official BGM unavailable: $relativePath", e)
-        }
-    }
-
-    private class GateAnimationView(context: Context) : View(context) {
-        var frame: Int = 0
-        var frames: List<Bitmap> = emptyList()
-        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        override fun onDraw(canvas: Canvas) {
-            super.onDraw(canvas)
-            canvas.drawColor(Color.BLACK)
-            if (frames.size == 10) {
-                val bitmap = frames[frame.coerceIn(0, 9)]
-                val scale = min(width.toFloat() / bitmap.width, height.toFloat() / bitmap.height)
-                val dw = bitmap.width * scale
-                val dh = bitmap.height * scale
-                val dst = RectF((width - dw) / 2f, (height - dh) / 2f,
-                    (width + dw) / 2f, (height + dh) / 2f)
-                canvas.drawBitmap(bitmap, null, dst, paint)
-            } else {
-                // Never substitute a hand-drawn gate for missing original client frames.
-                paint.color = 0xffffc98a.toInt()
-                paint.textSize = resources.displayMetrics.density * 12f
-                paint.textAlign = Paint.Align.CENTER
-                canvas.drawText("原版石门素材缺失", width / 2f, height / 2f, paint)
             }
         }
     }
@@ -581,8 +405,6 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         flowHandler.removeCallbacksAndMessages(null)
-        bgmPlayer?.release()
-        bgmPlayer = null
         super.onDestroy()
     }
 
