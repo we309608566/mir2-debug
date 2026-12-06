@@ -22,6 +22,13 @@
 
 namespace {
 struct Frame { int w=0,h=0,px=0,py=0; uint32_t sourceIndex=0; std::vector<unsigned char> rgba; };
+struct MapCell { int back=-1,middle=-1,front=-1,frontLibrary=2,backLibrary=0,middleLibrary=0,animationFrames=0,animationTick=0; bool blend=false,blocked=false; };
+struct MapScene {
+ int width=0,height=0,stride=0; std::string path; std::vector<MapCell> cells;
+ const MapCell* at(int x,int y) const { if(x<0||y<0||x>=width||y>=height)return nullptr; return &cells[size_t(x)*size_t(height)+size_t(y)]; }
+};
+struct MapLibrary { std::string wilPath; uint64_t wilSize=0; uint32_t wilHeader=0,wixHeader=0,recordSize=0; std::vector<uint32_t> offsets; std::array<unsigned char,1024> palette{}; };
+struct MapTexture { GLuint id=0; int w=0,h=0,px=0,py=0; };
 GLuint solidProgram=0, textureProgram=0;
 GLint solidPos=-1, solidColor=-1, texPos=-1, texUv=-1, texSampler=-1;
 int screenW=1, screenH=1;
@@ -31,7 +38,7 @@ std::string resourceRoot, statusText="Waiting for /mir2/data/Hum.wil";
 std::vector<Frame> frames;
 std::vector<GLuint> textures;
 std::unordered_map<uint32_t,size_t> frameSlot;
-bool scanAttempted=false, texturesReady=false;
+bool scanAttempted=false, texturesReady=false, mapLoadAttempted=false, mapLoaded=false;\nMapScene mapScene;\nstd::unordered_map<std::string,MapLibrary> mapLibraries;\nstd::unordered_map<std::string,MapTexture> mapTextureCache;\nstd::chrono::steady_clock::time_point sceneClock{};
 int direction=4, standFrame=0, walkFrame=0;
 bool moveRequested=false, walking=false, runMode=false;
 int requestedDirection=4, stepDx=0, stepDy=1, stepTiles=1;
@@ -95,6 +102,124 @@ bool validLayout(std::ifstream&wil,std::ifstream&wix,uint64_t ws,uint64_t xs,con
  }
  return true;
 }
+
+bool findNamedFile(const std::string&dir,const std::string&name,int depth,std::string&out){
+ if(depth>8)return false;
+ DIR*d=opendir(dir.c_str());if(!d)return false;
+ dirent*e;const std::string wanted=lower(name);
+ while((e=readdir(d))){
+  if(!strcmp(e->d_name,".")||!strcmp(e->d_name,".."))continue;
+  std::string p=dir+"/"+e->d_name;
+  if(isDir(p)){if(findNamedFile(p,name,depth+1,out)){closedir(d);return true;}}
+  else if(lower(e->d_name)==wanted){out=p;closedir(d);return true;}
+ }
+ closedir(d);return false;
+}
+bool findFirstMapFile(const std::string&dir,int depth,std::string&out){
+ if(depth>8)return false;
+ DIR*d=opendir(dir.c_str());if(!d)return false;
+ dirent*e;std::vector<std::string> dirs,files;
+ while((e=readdir(d))){
+  if(!strcmp(e->d_name,".")||!strcmp(e->d_name,".."))continue;
+  std::string p=dir+"/"+e->d_name;
+  if(isDir(p))dirs.push_back(p);
+  else {std::string n=lower(e->d_name);if(n.size()>4&&n.substr(n.size()-4)==".map")files.push_back(p);}
+ }
+ closedir(d);std::sort(files.begin(),files.end());if(!files.empty()){out=files.front();return true;}
+ std::sort(dirs.begin(),dirs.end());for(const auto&p:dirs)if(findFirstMapFile(p,depth+1,out))return true;
+ return false;
+}
+bool loadMapLibrary(const std::string&base,MapLibrary&lib){
+ std::string wilPath,wixPath;
+ if(!findNamedFile(resourceRoot,base+".wil",0,wilPath)||!findNamedFile(resourceRoot,base+".wix",0,wixPath))return false;
+ std::ifstream wil(wilPath,std::ios::binary),wix(wixPath,std::ios::binary);
+ if(!wil.good()||!wix.good())return false;
+ wil.seekg(0,std::ios::end);uint64_t ws=uint64_t(wil.tellg());wix.seekg(0,std::ios::end);uint64_t xs=uint64_t(wix.tellg());
+ unsigned char header[60]{};if(ws<56+1024||xs<48||!readAt(wil,0,header,60))return false;
+ uint32_t count=U32(header+44);if(!count||count>1000000)return false;
+ bool modern=validLayout(wil,wix,ws,xs,header,count,true),legacy=validLayout(wil,wix,ws,xs,header,count,false);
+ if(modern==legacy)return false;
+ const uint32_t wh=modern?60u:56u,xh=modern?52u:48u,rs=modern?12u:8u;
+ unsigned char ixHeader[52]{};if(!readAt(wix,0,ixHeader,xh))return false;
+ uint32_t indexCount=U32(ixHeader+44);
+ if(indexCount<count||uint64_t(xh)+uint64_t(indexCount)*4u>xs)return false;
+ lib=MapLibrary{};lib.wilPath=wilPath;lib.wilSize=ws;lib.wilHeader=wh;lib.wixHeader=xh;lib.recordSize=rs;lib.offsets.resize(indexCount);
+ if(!readAt(wil,wh,lib.palette.data(),lib.palette.size()))return false;
+ for(uint32_t i=0;i<indexCount;i++){unsigned char b[4]{};if(!readAt(wix,uint64_t(xh)+uint64_t(i)*4u,b,4))return false;lib.offsets[i]=U32(b);}
+ LOGI("Map library ready: %s (%u images)",base.c_str(),indexCount);return true;
+}
+bool decodeMapFrame(const MapLibrary&lib,uint32_t index,Frame&out){
+ if(index>=lib.offsets.size())return false;uint32_t off=lib.offsets[index];
+ if(!off||uint64_t(off)+lib.recordSize>lib.wilSize)return false;
+ std::ifstream wil(lib.wilPath,std::ios::binary);if(!wil.good())return false;
+ unsigned char info[12]{};if(!readAt(wil,off,info,lib.recordSize))return false;
+ int w=I16(info),h=I16(info+2),px=I16(info+4),py=I16(info+6);
+ if(w<=0||h<=0||w>2048||h>2048)return false;
+ uint32_t stride=uint32_t((w+3)/4*4);uint64_t bytes=uint64_t(stride)*uint64_t(h);
+ if(uint64_t(off)+lib.recordSize+bytes>lib.wilSize)return false;
+ std::vector<unsigned char> indexed(static_cast<size_t>(bytes));
+ if(!readAt(wil,uint64_t(off)+lib.recordSize,indexed.data(),indexed.size()))return false;
+ out=Frame{};out.w=w;out.h=h;out.px=px;out.py=py;out.sourceIndex=index;out.rgba.resize(size_t(w)*size_t(h)*4u);
+ for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+  unsigned char pi=indexed[size_t(h-1-y)*stride+size_t(x)];size_t d=(size_t(y)*size_t(w)+size_t(x))*4u,c=size_t(pi)*4u;
+  out.rgba[d]=lib.palette[c+2];out.rgba[d+1]=lib.palette[c+1];out.rgba[d+2]=lib.palette[c];out.rgba[d+3]=pi==0?0:255;
+ }
+ return true;
+}
+bool loadMapScene(){
+ std::string path,preferred;
+ if(findNamedFile(resourceRoot,"0.map",0,preferred))path=preferred;
+ else if(!findFirstMapFile(resourceRoot,0,path))return false;
+ std::ifstream f(path,std::ios::binary);if(!f.good())return false;
+ f.seekg(0,std::ios::end);uint64_t size=uint64_t(f.tellg());
+ if(size<52||size>128ull*1024ull*1024ull)return false;
+ std::vector<unsigned char> bytes(static_cast<size_t>(size));if(!readAt(f,0,bytes.data(),bytes.size()))return false;
+ int width=U16(bytes.data()),height=U16(bytes.data()+2);
+ if(width<1||height<1||width>2048||height>2048)return false;
+ uint64_t cells=uint64_t(width)*uint64_t(height),payload=size-52;if(payload%cells!=0)return false;
+ int stride=int(payload/cells);if(stride!=12&&stride!=14)return false;
+ mapScene=MapScene{};mapScene.width=width;mapScene.height=height;mapScene.stride=stride;mapScene.path=path;mapScene.cells.resize(size_t(cells));
+ size_t off=52;
+ for(int x=0;x<width;x++)for(int y=0;y<height;y++){
+  uint16_t rb=U16(bytes.data()+off),rm=U16(bytes.data()+off+2),rf=U16(bytes.data()+off+4);MapCell c;
+  auto imageIndex=[](uint16_t raw){int n=int(raw&0x7fffu);return n>0?n-1:-1;};
+  c.back=imageIndex(rb);c.middle=imageIndex(rm);c.front=imageIndex(rf);c.blocked=((rb|rm|rf)&0x8000u)!=0;
+  c.animationFrames=int(bytes[off+8]&0x7fu);c.blend=(bytes[off+8]&0x80u)!=0;c.animationTick=int(bytes[off+9]);c.frontLibrary=int(bytes[off+10])+2;
+  if(stride>=14){c.backLibrary=bytes[off+12]?int(bytes[off+12])+1:0;c.middleLibrary=bytes[off+13]?int(bytes[off+13])+1:0;}
+  mapScene.cells[size_t(x)*size_t(height)+size_t(y)]=c;off+=size_t(stride);
+ }
+ worldTileX=width/2;worldTileY=height/2;walking=false;walkProgress=0.0;mapLoaded=true;sceneClock=std::chrono::steady_clock::now();
+ LOGI("Map scene loaded: %s %dx%d (%d-byte cells)",path.c_str(),width,height,stride);return true;
+}
+std::string objectLibraryName(int index){if(index<=2)return "Objects";return "Objects"+std::to_string(index-1);}
+GLuint mapTexture(const std::string&libraryName,int index,MapTexture&meta){
+ if(index<0)return 0;const std::string key=libraryName+":"+std::to_string(index);
+ auto cached=mapTextureCache.find(key);if(cached!=mapTextureCache.end()){meta=cached->second;return meta.id;}
+ auto it=mapLibraries.find(libraryName);
+ if(it==mapLibraries.end()){MapLibrary lib;if(!loadMapLibrary(libraryName,lib))return 0;it=mapLibraries.emplace(libraryName,std::move(lib)).first;}
+ Frame frame;if(!decodeMapFrame(it->second,uint32_t(index),frame))return 0;
+ GLuint tex=0;glGenTextures(1,&tex);if(!tex)return 0;glBindTexture(GL_TEXTURE_2D,tex);
+ glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
+ glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+ glPixelStorei(GL_UNPACK_ALIGNMENT,1);glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,frame.w,frame.h,0,GL_RGBA,GL_UNSIGNED_BYTE,frame.rgba.data());glBindTexture(GL_TEXTURE_2D,0);
+ meta={tex,frame.w,frame.h,frame.px,frame.py};mapTextureCache.emplace(key,meta);return tex;
+}
+void drawMapTexture(GLuint tex,float left,float top,float width,float height,bool additive=false){
+ if(!tex||width<=0||height<=0)return;
+ const float l=left*2.0f/screenW-1.0f,r=(left+width)*2.0f/screenW-1.0f,t=1.0f-top*2.0f/screenH,b=1.0f-(top+height)*2.0f/screenH;
+ const GLfloat v[]={l,t,0,0,r,t,1,0,l,b,0,1,r,b,1,1};
+ glUseProgram(textureProgram);glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,tex);glUniform1i(texSampler,0);
+ glEnableVertexAttribArray(texPos);glEnableVertexAttribArray(texUv);
+ glVertexAttribPointer(texPos,2,GL_FLOAT,GL_FALSE,4*sizeof(GLfloat),v);glVertexAttribPointer(texUv,2,GL_FLOAT,GL_FALSE,4*sizeof(GLfloat),v+2);
+ glBlendFunc(GL_SRC_ALPHA,additive?GL_ONE:GL_ONE_MINUS_SRC_ALPHA);glDrawArrays(GL_TRIANGLE_STRIP,0,4);
+ glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);glDisableVertexAttribArray(texPos);glDisableVertexAttribArray(texUv);glBindTexture(GL_TEXTURE_2D,0);
+}
+void drawMapCellLayer(const std::string&libName,int index,float left,float top,float scale,bool bottomAlign){
+ if(index<0)return;MapTexture m;GLuint tex=mapTexture(libName,index,m);if(!tex)return;
+ float y=bottomAlign?top+32.0f*scale-float(m.h)*scale:top;
+ drawMapTexture(tex,left,y,float(m.w)*scale,float(m.h)*scale,false);
+}
+
 bool decodeHuman(const std::string&path){
  size_t dot=path.find_last_of('.');std::string stem=dot==std::string::npos?path:path.substr(0,dot);
  std::ifstream wil(path,std::ios::binary),wix(stem+".WIX",std::ios::binary);
@@ -222,11 +347,48 @@ void drawActor(){
  glVertexAttribPointer(texPos,2,GL_FLOAT,GL_FALSE,4*sizeof(GLfloat),v);glVertexAttribPointer(texUv,2,GL_FLOAT,GL_FALSE,4*sizeof(GLfloat),v+2);
  glDrawArrays(GL_TRIANGLE_STRIP,0,4);glDisableVertexAttribArray(texPos);glDisableVertexAttribArray(texUv);glBindTexture(GL_TEXTURE_2D,0);
 }
+
+void drawMapScene(){
+ if(!mapLoaded||mapScene.width<=0||mapScene.height<=0){drawSceneGrid();drawActor();return;}
+ const float s=worldToScreenScale(),tileW=48.0f*s,tileH=32.0f*s;
+ const double px=double(worldTileX)+(walking?double(stepDx*stepTiles)*walkProgress:0.0);
+ const double py=double(worldTileY)+(walking?double(stepDy*stepTiles)*walkProgress:0.0);
+ const int rx=int(screenW/tileW/2.0f)+2,ry=int(screenH/tileH/2.0f)+3;
+ const int minX=std::max(0,int(std::floor(px))-rx),maxX=std::min(mapScene.width-1,int(std::floor(px))+rx);
+ const int minY=std::max(0,int(std::floor(py))-ry),maxY=std::min(mapScene.height-1,int(std::floor(py))+ry);
+ auto sx=[&](int x){return float(screenW)*.5f+float(double(x)-px)*tileW;};
+ auto sy=[&](int y){return float(screenH)*.5f+float(double(y)-py)*tileH;};
+ for(int y=minY;y<=maxY;y++)for(int x=minX;x<=maxX;x++){
+  const MapCell*c=mapScene.at(x,y);if(c&&c->back>=0&&(x&1)==0&&(y&1)==0)drawMapCellLayer("Tiles",c->back,sx(x),sy(y),s,false);
+ }
+ for(int y=minY;y<=maxY;y++)for(int x=minX;x<=maxX;x++){
+  const MapCell*c=mapScene.at(x,y);if(!c||c->middle<0)continue;
+  std::string lib="SmTiles";if(c->middleLibrary>0)lib+=std::to_string(c->middleLibrary);
+  drawMapCellLayer(lib,c->middle,sx(x),sy(y),s,true);
+ }
+ const int actorRow=int(std::floor(py+0.5));bool actorDrawn=false;
+ const auto now=std::chrono::steady_clock::now();
+ const uint64_t counter=uint64_t(std::chrono::duration_cast<std::chrono::milliseconds>(now-sceneClock).count()/50);
+ for(int y=minY;y<=maxY;y++){
+  for(int x=minX;x<=maxX;x++){
+   const MapCell*c=mapScene.at(x,y);if(!c||c->front<0)continue;
+   int image=c->front;
+   if(c->animationFrames>0){uint64_t div=uint64_t(c->animationTick+1),period=uint64_t(c->animationFrames)*div;image+=int((counter%period)/div);}
+   const std::string lib=objectLibraryName(c->frontLibrary);MapTexture m;GLuint tex=mapTexture(lib,image,m);if(!tex)continue;
+   float left=sx(x),top=sy(y);
+   if(c->blend){left+=float(m.px-2)*s;top+=float(m.py-68)*s;}
+   else top+=tileH-float(m.h)*s;
+   drawMapTexture(tex,left,top,float(m.w)*s,float(m.h)*s,c->blend);
+  }
+  if(!actorDrawn&&y==actorRow){drawActor();actorDrawn=true;}
+ }
+ if(!actorDrawn)drawActor();
+}
 }
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_dongyimanhuang_engine_MainActivity_nativeSetResourceRoot(JNIEnv*env,jclass,jstring path){
- const char*p=env->GetStringUTFChars(path,nullptr);if(p){resourceRoot=p;env->ReleaseStringUTFChars(path,p);scanAttempted=false;frames.clear();frameSlot.clear();textures.clear();texturesReady=false;statusText="Scanning "+resourceRoot+"/data";LOGI("%s",statusText.c_str());}
+ const char*p=env->GetStringUTFChars(path,nullptr);if(p){resourceRoot=p;env->ReleaseStringUTFChars(path,p);scanAttempted=false;mapLoadAttempted=false;mapLoaded=false;mapScene=MapScene{};mapLibraries.clear();mapTextureCache.clear();frames.clear();frameSlot.clear();textures.clear();texturesReady=false;statusText="Scanning "+resourceRoot+"/data and Map";LOGI("%s",statusText.c_str());}
 }
 extern "C" JNIEXPORT void JNICALL
 Java_com_dongyimanhuang_engine_MainActivity_nativeSetMovementMode(JNIEnv*,jclass,jint mode){
@@ -251,7 +413,7 @@ Java_com_dongyimanhuang_engine_MainActivity_nativeSurfaceCreated(JNIEnv*,jclass)
  solidProgram=program(sv,sf);textureProgram=program(tv,tf);
  solidPos=glGetAttribLocation(solidProgram,"aPosition");solidColor=glGetUniformLocation(solidProgram,"uColor");
  texPos=glGetAttribLocation(textureProgram,"aPosition");texUv=glGetAttribLocation(textureProgram,"aUv");texSampler=glGetUniformLocation(textureProgram,"uTexture");
- textures.clear();texturesReady=false;glDisable(GL_DEPTH_TEST);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);LOGI("GLES2 adaptive full-screen camera viewport ready");
+ textures.clear();texturesReady=false;mapTextureCache.clear();glDisable(GL_DEPTH_TEST);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);LOGI("GLES2 adaptive full-screen camera viewport ready");
 }
 extern "C" JNIEXPORT void JNICALL
 Java_com_dongyimanhuang_engine_MainActivity_nativeSurfaceChanged(JNIEnv*,jclass,jint w,jint h){screenW=std::max(1,int(w));screenH=std::max(1,int(h));glViewport(0,0,screenW,screenH);}
