@@ -76,7 +76,8 @@ std::chrono::steady_clock::time_point standClock{}, walkClock{};
 double walkProgress=0.0;
 int activeStepMs=540, activeFrameMs=90, activeMoveTiles=1;
 bool activeRun=false;
-uint32_t movementActionStart(){return activeRun?128u:64u;}
+// Official Actor.pas routes both SM_WALK and SM_RUSH through ActWalk.
+uint32_t movementActionStart(){return 64u;}
 
 uint16_t U16(const unsigned char*p){return static_cast<uint16_t>(p[0]|(uint16_t(p[1])<<8));}
 int16_t I16(const unsigned char*p){return static_cast<int16_t>(U16(p));}
@@ -403,21 +404,21 @@ bool decodeHuman(const std::string&path){
  std::vector<uint32_t> wanted;
  for(uint32_t dir=0;dir<8;dir++)for(uint32_t f=0;f<4;f++)wanted.push_back(dir*8+f);
  for(uint32_t dir=0;dir<8;dir++)for(uint32_t f=0;f<6;f++)wanted.push_back(64+dir*8+f);
- for(uint32_t dir=0;dir<8;dir++)for(uint32_t f=0;f<6;f++)wanted.push_back(128+dir*8+f);
+
  frames.clear();frameSlot.clear();
  for(uint32_t idx:wanted){
   if(idx>=count)continue;
   Frame frame;if(!decodeMapFrame(library,idx,frame))continue;
   frameSlot[idx]=frames.size();frames.push_back(std::move(frame));
  }
- int standCount=0,walkCount=0,runCount=0;
+ int standCount=0,walkCount=0;
  for(uint32_t dir=0;dir<8;dir++){
   for(uint32_t f=0;f<4;f++)if(frameSlot.count(dir*8+f))standCount++;
-  for(uint32_t f=0;f<6;f++){if(frameSlot.count(64+dir*8+f))walkCount++;if(frameSlot.count(128+dir*8+f))runCount++;}
+  for(uint32_t f=0;f<6;f++)if(frameSlot.count(64+dir*8+f))walkCount++;
  }
  if(standCount<32){statusText="Only "+std::to_string(standCount)+"/32 directional stand frames decoded";return false;}
- if(walkCount<48||runCount<48){statusText="Stand OK; walk "+std::to_string(walkCount)+"/48; run "+std::to_string(runCount)+"/48";LOGI("%s",statusText.c_str());}
- else statusText="Decoded 8-way stand, walk and run frame sets";
+ if(walkCount<48){statusText="Stand OK; walk "+std::to_string(walkCount)+"/48";LOGI("%s",statusText.c_str());}
+ else statusText="Decoded 8-way stand and shared walk/run action frames";
  LOGI("%s: %s",statusText.c_str(),path.c_str());return true;
 }
 void uploadHumanTextureBatch(){
@@ -453,7 +454,7 @@ bool canMoveTo(int x,int y){
  return cell!=nullptr&&!cell->blocked;
 }
 void beginStep(std::chrono::steady_clock::time_point now){
- activeRun=runMode;activeStepMs=activeRun?720:540;activeFrameMs=activeRun?120:90;activeMoveTiles=activeRun?2:1;
+ activeRun=runMode;activeStepMs=activeRun?720:540;activeFrameMs=90;activeMoveTiles=activeRun?2:1;
  direction=requestedDirection;
  static const int dx[8]={0,1,1,1,0,-1,-1,-1};
  static const int dy[8]={-1,-1,0,1,1,1,0,-1};
