@@ -349,6 +349,24 @@ class MainActivity : Activity() {
         fun label(value: String, size: Float = 12f, color: Int = 0xffc6c0ae.toInt()) =
             TextView(this).apply { text = value; textSize = size; setTextColor(color) }
 
+        // Names below are only the image indices explicitly identified by the user.
+        fun materialName(library: String, index: Int): String {
+            val names = when (library.substringAfterLast('/').substringBeforeLast('.').lowercase()) {
+                "prguse" -> mapOf(
+                    50 to "修改密码素材", 60 to "登录素材", 61 to "注册按钮", 62 to "提交按钮",
+                    63 to "注册面板", 64 to "关闭按钮", 65 to "选择人物", 66 to "选择按钮",
+                    67 to "选择按钮（弹起/按下状态）", 68 to "确定按钮", 69 to "创建人物按钮",
+                    70 to "删除人物按钮", 72 to "退出按钮", 73 to "创建人物面板",
+                    74 to "战士按钮", 75 to "法师按钮", 76 to "道士按钮", 77 to "男性按钮",
+                    78 to "女性按钮", 81 to "同意按钮", 123 to "新建按钮", 124 to "添加按钮",
+                    125 to "删除按钮"
+                )
+                "ui3" -> mapOf(0 to "选区石板背景图")
+                else -> emptyMap()
+            }
+            return names[index] ?: "未标注素材"
+        }
+
         content.addView(label("传奇客户端·进入游戏前素材总览", 19f, 0xffffe3ad.toInt()))
         content.addView(label("三个预览框各自手动选择文件；点击开始播放后，自动播放所选文件的全部素材项，到末尾停止，不循环。" , 12f))
         content.addView(label("素材目录： " + root.absolutePath, 11f))
@@ -382,10 +400,33 @@ class MainActivity : Activity() {
             val wixSpinner = android.widget.Spinner(this)
             val spinner = android.widget.Spinner(this)
             fun makePicker(target: android.widget.Spinner): android.widget.ArrayAdapter<String> {
-                val a = android.widget.ArrayAdapter(this, android.R.layout.simple_spinner_item, mutableListOf<String>())
+                val a = object : android.widget.ArrayAdapter<String>(
+                    this, android.R.layout.simple_spinner_item, mutableListOf<String>()
+                ) {
+                    private fun style(view: View): View {
+                        (view as? TextView)?.apply {
+                            setTextColor(Color.WHITE)
+                            textSize = 12f
+                            maxLines = 1
+                            ellipsize = android.text.TextUtils.TruncateAt.END
+                        }
+                        return view
+                    }
+                    override fun getView(position: Int, convertView: View?, parent: android.view.ViewGroup): View =
+                        style(super.getView(position, convertView, parent))
+                    override fun getDropDownView(position: Int, convertView: View?, parent: android.view.ViewGroup): View =
+                        style(super.getDropDownView(position, convertView, parent)).apply {
+                            setBackgroundColor(0xff292b27.toInt())
+                            setPadding(dp(10), dp(10), dp(10), dp(10))
+                        }
+                }
                 a.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
                 target.adapter = a
                 target.isEnabled = false
+                target.setPopupBackgroundDrawable(GradientDrawable().apply {
+                    setColor(0xff292b27.toInt())
+                    setStroke(dp(1), 0xff77705c.toInt())
+                })
                 return a
             }
             makePicker(wixSpinner)
@@ -406,6 +447,8 @@ class MainActivity : Activity() {
             panel.addView(wilInfoLabel)
             val countLabel = label("文件内素材数量：未读取")
             panel.addView(countLabel)
+            val materialNameLabel = label("WIX 素材名称：尚未选择素材", 12f, Color.WHITE)
+            panel.addView(materialNameLabel)
             val preview = ImageView(this).apply {
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 setBackgroundColor(Color.BLACK)
@@ -490,6 +533,8 @@ class MainActivity : Activity() {
                 } else {
                     val index = requested.coerceIn(0, imageCount - 1)
                     indexField.setText(index.toString())
+                    materialNameLabel.text = "WIX 索引素材名：[" + index + "] " +
+                        materialName(pair.first.name, index)
                     status.text = "正在播放 " + pair.first.name + " [" + index + "]"
                     val token = ++previewToken
                     stopAutoPlay()
