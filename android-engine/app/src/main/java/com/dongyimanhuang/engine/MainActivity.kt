@@ -997,10 +997,10 @@ class MainActivity : Activity() {
                 isFocusable = true
                 contentDescription = entry.label
                 // Diagnostic anchor frame: clearly exposes the exact clickable bounds.
-                background = android.graphics.drawable.GradientDrawable().apply {
+                setBackground(android.graphics.drawable.GradientDrawable().apply {
                     setColor(Color.TRANSPARENT)
                     setStroke(dp(2), 0xffff3b30.toInt())
-                }
+                })
                 setOnClickListener {
                     animate().cancel()
                     animate().scaleX(0.96f).scaleY(0.96f).alpha(0.82f).setDuration(75L)
@@ -1030,11 +1030,11 @@ class MainActivity : Activity() {
             // Crosshair marks the anchor center without intercepting button touches.
             val anchorMark = View(this).apply {
                 isClickable = false
-                background = android.graphics.drawable.GradientDrawable().apply {
+                setBackground(android.graphics.drawable.GradientDrawable().apply {
                     shape = android.graphics.drawable.GradientDrawable.OVAL
                     setColor(0xffff3b30.toInt())
                     setStroke(dp(1), Color.WHITE)
-                }
+                })
             }
             val anchorSize = dp(8)
             button.addView(anchorMark, FrameLayout.LayoutParams(anchorSize, anchorSize, Gravity.CENTER))
