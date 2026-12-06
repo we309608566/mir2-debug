@@ -35,6 +35,8 @@ struct MapScene {
  const MapCell* at(int x,int y) const { if(x<0||y<0||x>=width||y>=height)return nullptr; return &cells[size_t(x)*size_t(height)+size_t(y)]; }
 };
 struct MapLibrary { std::string wilPath; uint64_t wilSize=0; uint32_t wilHeader=0,wixHeader=0,recordSize=0,colorCount=256,bytesPerPixel=1; std::vector<uint32_t> offsets; std::array<unsigned char,1024> palette{}; };
+// Worker thread calls the decoder before its implementation below.
+bool decodeMapFrame(const MapLibrary&lib,uint32_t index,Frame&out);
 struct MapTexture { GLuint id=0; int w=0,h=0,px=0,py=0; };
 GLuint solidProgram=0, textureProgram=0;
 GLint solidPos=-1, solidColor=-1, texPos=-1, texUv=-1, texSampler=-1;
