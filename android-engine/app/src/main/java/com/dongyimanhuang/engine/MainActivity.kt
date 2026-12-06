@@ -416,14 +416,15 @@ class MainActivity : Activity() {
             panel.addView(status)
 
             var currentGroup = 0
+            var autoAdvancePending = false
             var renderBatch: ((Int) -> Unit)? = null
             val controlRow = android.widget.LinearLayout(this).apply {
                 orientation = android.widget.LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
             }
-            val previousBatchButton = stoneButton("上一组", { renderBatch?.invoke(currentGroup - 1) })
+            val previousBatchButton = stoneButton("上一批", { renderBatch?.invoke(currentGroup - 1) })
             val batchLabel = label("等待读取素材数量", 11f, 0xffffe3ad.toInt()).apply { gravity = Gravity.CENTER }
-            val nextBatchButton = stoneButton("下一组", { renderBatch?.invoke(currentGroup + 1) })
+            val nextBatchButton = stoneButton("下一批", { renderBatch?.invoke(currentGroup + 1) })
             previousBatchButton.isEnabled = false
             nextBatchButton.isEnabled = false
             controlRow.addView(previousBatchButton, android.widget.LinearLayout.LayoutParams(0, dp(40), 1f))
@@ -484,9 +485,13 @@ class MainActivity : Activity() {
             })
             galleryScroll.setOnScrollChangeListener { view: View, _, scrollY, _, _ ->
                 val child = (view as ScrollView).getChildAt(0) ?: return@setOnScrollChangeListener
-                val atBottom = scrollY + view.height >= child.height - dp(12)
-                if (atBottom && nextBatchButton.isEnabled) {
-                    view.post { renderBatch?.invoke(currentGroup + 1) }
+                val atBottom = scrollY > dp(2) && scrollY + view.height >= child.height - dp(4)
+                if (atBottom && nextBatchButton.isEnabled && !autoAdvancePending) {
+                    autoAdvancePending = true
+                    view.post {
+                        renderBatch?.invoke(currentGroup + 1)
+                        autoAdvancePending = false
+                    }
                 }
             }
 
@@ -592,6 +597,7 @@ class MainActivity : Activity() {
                     status.text = "请先选择 WIL 文件"
                 } else if (requestedGroup in 0 until totalGroups) {
                     currentGroup = requestedGroup
+                    galleryScroll.scrollTo(0, 0)
                     galleryToken++
                     val token = galleryToken
                     val displaySpeed = displaySpeeds.getOrElse(displaySpeedSpinner.selectedItemPosition) { 1f }
@@ -605,8 +611,8 @@ class MainActivity : Activity() {
                             image.setBackgroundColor(0xff292b27.toInt())
                             image.contentDescription = "素材 " + (index + 1) + " 等待显示"
                             image.setOnClickListener { previewIndex(index) }
-                            // Stagger the twelve decode requests so the selected display
-                            // multiplier visibly controls how quickly thumbnails appear.
+                            // Stagger thumbnail decoding so the selected display multiplier
+                            // visibly controls how quickly this batch appears.
                             flowHandler.postDelayed({
                                 if (generation == flowGeneration && token == galleryToken &&
                                     selectedPair == pair && image.isAttachedToWindow) {
@@ -621,7 +627,7 @@ class MainActivity : Activity() {
                     }
                     val first = currentGroup * 25 + 1
                     val last = min(imageCount, first + 24)
-                    batchLabel.text = "第 ${currentGroup + 1}/$totalGroups 组"
+                    batchLabel.text = "第 ${currentGroup + 1}/$totalGroups 批"
                     previousBatchButton.isEnabled = currentGroup > 0
                     nextBatchButton.isEnabled = currentGroup < totalGroups - 1
                     status.text = "正在加载素材 $first–$last，共 $imageCount 个；上滑到本批底部可继续加载"
