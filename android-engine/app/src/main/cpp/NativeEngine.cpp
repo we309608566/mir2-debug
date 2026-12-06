@@ -652,6 +652,47 @@ Java_com_dongyimanhuang_engine_MainActivity_nativeGetWilImageCount(
 }
 
 extern "C" JNIEXPORT jintArray JNICALL
+Java_com_dongyimanhuang_engine_MainActivity_nativeGetWilIndexInfo(
+    JNIEnv* env,jclass,jstring rootPath,jstring libraryName){
+ const char*rootChars=env->GetStringUTFChars(rootPath,nullptr);
+ const char*nameChars=env->GetStringUTFChars(libraryName,nullptr);
+ if(!rootChars||!nameChars){
+  if(rootChars)env->ReleaseStringUTFChars(rootPath,rootChars);
+  if(nameChars)env->ReleaseStringUTFChars(libraryName,nameChars);
+  return nullptr;
+ }
+ const std::string root(rootChars),name(nameChars);
+ env->ReleaseStringUTFChars(rootPath,rootChars);
+ env->ReleaseStringUTFChars(libraryName,nameChars);
+ MapLibrary library;
+ if(!loadMapLibraryFromRoot(root,name,library))return nullptr;
+ std::ifstream wil(library.wilPath,std::ios::binary);
+ if(!wil.good())return nullptr;
+ // Each row: index, WIL byte offset, width, height, anchorX, anchorY, record size.
+ const size_t count=library.offsets.size();
+ if(count>1000000)return nullptr;
+ const jsize total=jsize(count*7u);
+ jintArray result=env->NewIntArray(total);
+ if(!result)return nullptr;
+ std::vector<jint> rows(static_cast<size_t>(total),0);
+ for(size_t i=0;i<count;i++){
+  const uint32_t off=library.offsets[i];
+  rows[i*7u]=jint(i);
+  rows[i*7u+1]=jint(off);
+  rows[i*7u+6]=jint(library.recordSize);
+  if(off<library.wilHeader+1024u||uint64_t(off)+library.recordSize>library.wilSize)continue;
+  unsigned char info[12]{};
+  if(!readAt(wil,off,info,library.recordSize))continue;
+  rows[i*7u+2]=jint(I16(info));
+  rows[i*7u+3]=jint(I16(info+2));
+  rows[i*7u+4]=jint(I16(info+4));
+  rows[i*7u+5]=jint(I16(info+6));
+ }
+ env->SetIntArrayRegion(result,0,total,rows.data());
+ return result;
+}
+
+extern "C" JNIEXPORT jintArray JNICALL
 Java_com_dongyimanhuang_engine_MainActivity_nativeDecodeWilImage(
     JNIEnv* env,jclass,jstring rootPath,jstring libraryName,jint imageIndex){
  const char*rootChars=env->GetStringUTFChars(rootPath,nullptr);
