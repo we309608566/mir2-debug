@@ -38,13 +38,14 @@ std::uint64_t EngineRuntime::resourceGeneration() const {
     return resourceGeneration_;
 }
 
-void EngineRuntime::onGlContextCreated() {
-    gpuResources_.bindToCurrentThread();
+bool EngineRuntime::onGlContextCreated() {
+    return gpuResources_.bindToCurrentThread();
 }
 
-void EngineRuntime::onGlContextAboutToBeDestroyed() {
-    if (gpuResources_.isOwnerThread()) gpuResources_.releaseAll();
-    else gpuResources_.abandonAll();
+bool EngineRuntime::onGlContextAboutToBeDestroyed() {
+    // Never mutate the registry from a non-owner thread. The caller must arrange
+    // teardown on the GL thread while its EGL context is still current.
+    return gpuResources_.releaseAll();
 }
 
 } // namespace mir2::engine
