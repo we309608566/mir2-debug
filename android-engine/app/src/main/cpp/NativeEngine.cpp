@@ -205,10 +205,10 @@ bool loadWilLibraryFiles(const std::string&wilPath,const std::string&wixPath,Map
   // Delphi TWMImageHeader is String[40] followed by four 32-bit fields:
   // ImageCount@44, ColorCount@48, PaletteSize@52, VerFlag@56.
   // WIL.pas couples the WIL, WIX and frame-record sizes to VerFlag:
-  // VerFlag==0 keeps the full 60/52/12-byte structures; nonzero seeks
-  // back four bytes and uses the compact 56/48/8-byte structures.
+  // VerFlag==0 makes WIL.pas seek back four bytes and use compact
+  // 56/48/8-byte structures; nonzero uses the full 60/52/12-byte records.
   const uint32_t versionFlag=U32(header+56);
-  const bool compact=versionFlag!=0;
+  const bool compact=versionFlag==0;
   wh=compact?56u:60u;
   xh=compact?48u:52u;
   rs=compact?8u:12u;
