@@ -57,6 +57,12 @@ MapScene mapScene;
 std::unordered_map<std::string,MapLibrary> mapLibraries;
 std::unordered_map<std::string,MapTexture> mapTextureCache;
 std::list<std::string> mapTextureLru;
+void releaseGpuAssets(){
+ for(GLuint& texture:textures){if(texture)glDeleteTextures(1,&texture);texture=0;}
+ textures.clear();
+ for(auto& entry:mapTextureCache){if(entry.second.id)glDeleteTextures(1,&entry.second.id);}
+ mapTextureCache.clear();mapTextureLru.clear();
+}
 struct MapDecodeRequest { std::string root,library,key; int index=0; };
 struct MapDecodeResult { std::string root,key; Frame frame; };
 std::mutex mapDecodeMutex;
@@ -226,6 +232,7 @@ bool loadMapLibrary(const std::string&base,MapLibrary&lib){return loadMapLibrary
 
 void mapDecodeWorker(){
  std::unordered_map<std::string,MapLibrary> workerLibraries;
+ std::string workerRoot;
  for(;;){
   MapDecodeRequest request;
   {
@@ -233,6 +240,7 @@ void mapDecodeWorker(){
    mapDecodeCv.wait(lock,[]{return !mapDecodeRequests.empty();});
    request=std::move(mapDecodeRequests.front());mapDecodeRequests.pop_front();
   }
+  if(workerRoot!=request.root){workerLibraries.clear();workerRoot=request.root;}
   const std::string libraryKey=request.root+"|"+request.library;
   auto it=workerLibraries.find(libraryKey);
   if(it==workerLibraries.end()){
@@ -606,10 +614,10 @@ extern "C" JNIEXPORT void JNICALL
 Java_com_dongyimanhuang_engine_MainActivity_nativeSetResourceRoot(JNIEnv*env,jclass,jstring path){
  const char*p=env->GetStringUTFChars(path,nullptr);if(p){
   resourceGeneration.fetch_add(1,std::memory_order_acq_rel);
-  {std::lock_guard<std::mutex> assetLock(humanAssetMutex);frames.clear();frameSlot.clear();textures.clear();texturesReady=false;humanUploadCursor=0;}
+  {std::lock_guard<std::mutex> assetLock(humanAssetMutex);releaseGpuAssets();frames.clear();frameSlot.clear();texturesReady=false;humanUploadCursor=0;}
   humanDecodeStarted.store(false,std::memory_order_release);humanDecodeReady.store(false,std::memory_order_release);
   resourceRoot=p;env->ReleaseStringUTFChars(path,p);scanAttempted=false;mapLoadAttempted=false;mapLoaded=false;mapScene=MapScene{};
-  mapLibraries.clear();mapTextureCache.clear();mapTextureLru.clear();mapTextureHits=mapTextureMisses=mapTextureEvictions=0;
+  mapLibraries.clear();mapTextureHits=mapTextureMisses=mapTextureEvictions=0;
   {std::lock_guard<std::mutex> lock(mapDecodeMutex);mapDecodeRequests.clear();mapDecodeResults.clear();mapDecodePending.clear();}
   statusText="Scanning "+resourceRoot+"/data and Map";LOGI("%s",statusText.c_str());
  }
@@ -741,7 +749,9 @@ Java_com_dongyimanhuang_engine_MainActivity_nativeSurfaceCreated(JNIEnv*,jclass)
  solidProgram=program(sv,sf);textureProgram=program(tv,tf);
  solidPos=glGetAttribLocation(solidProgram,"aPosition");solidColor=glGetUniformLocation(solidProgram,"uColor");
  texPos=glGetAttribLocation(textureProgram,"aPosition");texUv=glGetAttribLocation(textureProgram,"aUv");texSampler=glGetUniformLocation(textureProgram,"uTexture");
- textures.clear();texturesReady=false;humanUploadCursor=0;mapTextureCache.clear();mapTextureLru.clear();mapTextureHits=mapTextureMisses=mapTextureEvictions=0;glDisable(GL_DEPTH_TEST);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);LOGI("GLES2 renderer ready for fixed 800x600 logical canvas");
+ releaseGpuAssets();texturesReady=false;humanUploadCursor=0;mapTextureHits=mapTextureMisses=mapTextureEvictions=0;
+ if(solidProgram)glDeleteProgram(solidProgram);if(textureProgram)glDeleteProgram(textureProgram);
+ glDisable(GL_DEPTH_TEST);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);LOGI("GLES2 renderer ready for fixed 800x600 logical canvas");
 }
 extern "C" JNIEXPORT void JNICALL
 Java_com_dongyimanhuang_engine_MainActivity_nativeSurfaceChanged(JNIEnv*,jclass,jint w,jint h){
