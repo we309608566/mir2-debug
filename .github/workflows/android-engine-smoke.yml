@@ -43,9 +43,12 @@ jobs:
           echo "$ORIENTATION" | grep -Eq 'screenOrientation.*(unspecified|landscape|0x0)'
       - name: Install and launch on Android emulator
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 35
           arch: x86_64
+          emulator-boot-timeout: 900
           disable-animations: true
           script: |
             adb install -r android-engine/app/build/outputs/apk/debug/app-debug.apk
