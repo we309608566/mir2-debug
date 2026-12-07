@@ -1,4 +1,5 @@
 #pragma once
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -18,5 +19,7 @@ struct MapScene {
   return &cells[size_t(x)*size_t(height)+size_t(y)];
  }
 };
+// Parses the original 52-byte MAP header followed by 12-byte cells in X-major/Y-minor order.
+// spawnX/spawnY are only a walkable local fallback; authoritative character spawn must override them.
 bool loadMapAsset(const std::string& path,MapScene& out,int& spawnX,int& spawnY);
 } // namespace mir2::assets
