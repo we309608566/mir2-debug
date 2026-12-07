@@ -88,7 +88,7 @@ int requestedDirection=4, stepDx=0, stepDy=1, stepTiles=1;
 int64_t worldTileX=0, worldTileY=0;
 std::chrono::steady_clock::time_point standClock{}, walkClock{};
 double walkProgress=0.0;
-int activeStepMs=540, activeFrameMs=90, activeMoveTiles=1;
+int activeStepMs=540, activeFrameMs=90;
 bool activeRun=false;
 // Official Actor.pas routes both SM_WALK and SM_RUSH through ActWalk.
 uint32_t movementActionStart(){return activeRun?128u:64u;}
@@ -352,17 +352,17 @@ bool canMoveTo(int x,int y){
  return cell!=nullptr&&!cell->blocked;
 }
 void beginStep(std::chrono::steady_clock::time_point now){
- // Match the official HA action table: 6 frames at 90ms for walk,
- // 6 frames at 120ms for run. SM_RUN advances two map cells per action.
- activeRun=runMode;activeFrameMs=activeRun?120:90;activeMoveTiles=activeRun?2:1;
+ // The official HA action table uses six frames for walk and run groups.
+ // Both action groups shift one map cell; run must not skip an intermediate cell.
+ activeRun=runMode;activeFrameMs=activeRun?120:90;
  activeStepMs=6*activeFrameMs;
  direction=requestedDirection;
  static const int dx[8]={0,1,1,1,0,-1,-1,-1};
  static const int dy[8]={-1,-1,0,1,1,1,0,-1};
- stepDx=dx[direction];stepDy=dy[direction];stepTiles=activeMoveTiles;
+ stepDx=dx[direction];stepDy=dy[direction];stepTiles=1;
  // Official TPlayScene.CanRun checks both the intermediate and destination tiles.
  const int nextX=int(worldTileX)+stepDx,nextY=int(worldTileY)+stepDy;
- if(!canMoveTo(nextX,nextY)||(activeRun&&!canMoveTo(nextX+stepDx,nextY+stepDy))){walking=false;walkProgress=0.0;return;}
+ if(!canMoveTo(nextX,nextY)){walking=false;walkProgress=0.0;return;}
  walkFrame=0;walkProgress=0.0;walking=true;walkClock=now;
 }
 void updateActor(std::chrono::steady_clock::time_point now){
