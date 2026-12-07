@@ -523,14 +523,14 @@ class MainActivity : Activity() {
             // Five-column compact thumbnail batch; vertical swipe advances to the next batch.
             val galleryContent = android.widget.GridLayout(this).apply {
                 columnCount = 5
-                rowCount = 5
+                rowCount = 8
                 useDefaultMargins = false
                 alignmentMode = android.widget.GridLayout.ALIGN_BOUNDS
                 setPadding(dp(2), dp(2), dp(2), dp(2))
                 setBackgroundColor(0xff171916.toInt())
             }
-            val thumbnailViews = ArrayList<ImageView>(25)
-            for (slot in 0 until 25) {
+            val thumbnailViews = ArrayList<ImageView>(40)
+            for (slot in 0 until 40) {
                 val image = ImageView(this).apply {
                     scaleType = ImageView.ScaleType.FIT_CENTER
                     setBackgroundColor(0xff292b27.toInt())
@@ -552,7 +552,7 @@ class MainActivity : Activity() {
                 overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
                 addView(galleryContent, FrameLayout.LayoutParams(-1, -2))
             }
-            panel.addView(galleryScroll, android.widget.LinearLayout.LayoutParams(-1, dp(210)).apply {
+            panel.addView(galleryScroll, android.widget.LinearLayout.LayoutParams(-1, dp(470)).apply {
                 topMargin = dp(5)
             })
             galleryScroll.setOnScrollChangeListener { view: View, _, scrollY, _, _ ->
@@ -684,7 +684,7 @@ class MainActivity : Activity() {
 
             renderBatch = { requestedGroup ->
                 val pair = selectedPair
-                val totalGroups = (imageCount + 24) / 25
+                val totalGroups = (imageCount + 39) / 40
                 if (pair == null || totalGroups <= 0) {
                     status.text = "请先选择 WIL 文件"
                 } else if (requestedGroup in 0 until totalGroups) {
@@ -698,7 +698,7 @@ class MainActivity : Activity() {
                         image.setImageDrawable(null)
                         (image.tag as? Bitmap)?.let { if (!it.isRecycled) it.recycle() }
                         image.tag = null
-                        val index = currentGroup * 25 + slot
+                        val index = currentGroup * 40 + slot
                         if (index < imageCount) {
                             image.setBackgroundColor(0xff292b27.toInt())
                             image.contentDescription = "素材 " + (index + 1) + " 等待显示"
@@ -717,8 +717,8 @@ class MainActivity : Activity() {
                             image.setOnClickListener(null)
                         }
                     }
-                    val first = currentGroup * 25 + 1
-                    val last = min(imageCount, first + 24)
+                    val first = currentGroup * 40 + 1
+                    val last = min(imageCount, first + 39)
                     batchLabel.text = "第 ${currentGroup + 1}/$totalGroups 批"
                     previousBatchButton.isEnabled = currentGroup > 0
                     nextBatchButton.isEnabled = currentGroup < totalGroups - 1
@@ -778,42 +778,7 @@ class MainActivity : Activity() {
                 }
             }
 
-            val nav = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.HORIZONTAL }
-            nav.addView(stoneButton("上一项", {
-                previewIndex((indexField.text.toString().toIntOrNull() ?: 0) - 1)
-            }), android.widget.LinearLayout.LayoutParams(0, dp(38), 1f))
-            nav.addView(stoneButton("预览编号", {
-                previewIndex(indexField.text.toString().toIntOrNull() ?: 0)
-            }), android.widget.LinearLayout.LayoutParams(0, dp(38), 1f).apply { marginStart = dp(4) })
-            nav.addView(stoneButton("下一项", {
-                previewIndex((indexField.text.toString().toIntOrNull() ?: 0) + 1)
-            }), android.widget.LinearLayout.LayoutParams(0, dp(38), 1f).apply { marginStart = dp(4) })
-            panel.addView(nav, android.widget.LinearLayout.LayoutParams(-1, dp(38)).apply { topMargin = dp(4) })
-
-            panel.addView(stoneButton("锁定当前素材为本位置素材", {
-                val pair = selectedPair
-                if (pair == null || imageCount <= 0) {
-                    status.text = "请先选择文件并成功读取素材数量"
-                } else {
-                    val index = (indexField.text.toString().toIntOrNull() ?: 0).coerceIn(0, imageCount - 1)
-                    prefs.edit()
-                        .putString("$role.library", pair.first.nameWithoutExtension)
-                        .putString("$role.path", pair.first.absolutePath)
-                        .putString("$role.wixPath", File(pair.first.parentFile, pair.first.nameWithoutExtension + ".wix").absolutePath)
-                        .putInt("$role.imageCount", imageCount)
-                        .putInt("$role.selectedIndex", index)
-                        .putInt("$role.previewWidth", currentBitmapWidth)
-                        .putInt("$role.previewHeight", currentBitmapHeight)
-                        .putLong("$role.wilBytes", pair.first.length())
-                        .putLong("$role.wixBytes", pair.second.length())
-                        .putLong("$role.lockedAt", System.currentTimeMillis())
-                        .putBoolean("$role.locked", true)
-                        .apply()
-                    status.text = "已锁定：" + pair.first.name + " · 素材 " + index + " → " + title
-                    Log.i(TAG, "WIL gallery item locked: role=" + role + " path=" + pair.first.absolutePath +
-                        " index=" + index + " count=" + imageCount)
-                }
-            }), android.widget.LinearLayout.LayoutParams(-1, dp(38)).apply { topMargin = dp(5) })
+            // Removed the four bottom navigation/lock buttons; tap a thumbnail to preview it.
 
             spinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
                 override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {
@@ -885,7 +850,7 @@ class MainActivity : Activity() {
                         runOnUiThread {
                             if (generation != flowGeneration || selectedPair != pair) return@runOnUiThread
                             imageCount = count.coerceAtLeast(0)
-                            countLabel.text = "WIX 索引：" + imageCount + " · 每批25张"
+                            countLabel.text = "WIX 索引：" + imageCount + " · 每屏40张（8排）"
                             if (imageCount > 0) {
                                 renderBatch?.invoke(0)
                                 status.text = "配对校验通过 · WIL " + pair.first.length() + " B / WIX " +
@@ -901,9 +866,7 @@ class MainActivity : Activity() {
             }
         }
 
-        addBrowserPanel("gate", "① 石门 / 登录 / 创建角色素材")
-        addBrowserPanel("slab", "② 选区背景与界面面板素材")
-        addBrowserPanel("button", "③ 选区 / 登录 / 创建角色按钮素材")
+        addBrowserPanel("prguse", "Prguse.wil / Prguse.wix · 登录与界面 UI 素材")
 
         wilDecodeExecutor.execute {
             val found = if (root.isDirectory) {
@@ -941,15 +904,8 @@ class MainActivity : Activity() {
                         itemAdapter.addAll(displayNames)
                         itemAdapter.notifyDataSetChanged()
                         view.isEnabled = true
-                        // Preload the already-identified original client libraries.
-                        // The gate gallery starts with ChrSel; both stone-slab and
-                        // button galleries start with Prguse2. If absent, use the
-                        // first available paired WIL/WIX library.
-                        val preferred = when (role) {
-                            "gate" -> "ChrSel"
-                            "slab", "button" -> "Prguse2"
-                            else -> ""
-                        }
+                        // The UI preview is anchored to the Prguse.wil / Prguse.wix pair.
+                        val preferred = "Prguse"
                         val preferredIndex = found.indexOfFirst {
                             it.first.nameWithoutExtension.equals(preferred, true)
                         }
