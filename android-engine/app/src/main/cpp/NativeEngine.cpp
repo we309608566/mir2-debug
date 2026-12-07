@@ -71,6 +71,8 @@ static constexpr size_t MAP_TEXTURE_CACHE_LIMIT=384;
 uint64_t mapTextureHits=0,mapTextureMisses=0,mapTextureEvictions=0;
 std::chrono::steady_clock::time_point sceneClock{};
 std::atomic<bool> humanDecodeStarted{false},humanDecodeReady{false};
+std::atomic<uint64_t> resourceGeneration{0};
+std::mutex humanAssetMutex;
 size_t humanUploadCursor=0;
 int direction=4, standFrame=0, walkFrame=0;
 bool moveRequested=false, walking=false, runMode=false;
@@ -397,7 +399,7 @@ void drawMapCellLayer(const std::string&libName,int index,float left,float top,f
  drawMapTexture(tex,left,y,float(m.w)*scale,float(m.h)*scale,false);
 }
 
-bool decodeHuman(const std::string&path){
+bool decodeHuman(const std::string&path,uint64_t generation){
  size_t dot=path.find_last_of('.');std::string stem=dot==std::string::npos?path:path.substr(0,dot);
  std::string wixPath=stem+".WIX";struct stat st{};
  if(stat(wixPath.c_str(),&st)!=0){wixPath=stem+".wix";}
@@ -411,18 +413,19 @@ bool decodeHuman(const std::string&path){
  // Run is a separate official HA action group, not a faster playback of Walk.
  for(uint32_t dir=0;dir<8;dir++)for(uint32_t f=0;f<6;f++)wanted.push_back(128+dir*8+f);
 
- frames.clear();frameSlot.clear();
+ std::vector<Frame> decodedFrames;
+ std::unordered_map<uint32_t,size_t> decodedFrameSlot;
  for(uint32_t idx:wanted){
   if(idx>=count)continue;
   Frame frame;if(!decodeMapFrame(library,idx,frame))continue;
-  frameSlot[idx]=frames.size();frames.push_back(std::move(frame));
+  decodedFrameSlot[idx]=decodedFrames.size();decodedFrames.push_back(std::move(frame));
  }
  int standCount=0,walkCount=0,runCount=0;
  for(uint32_t dir=0;dir<8;dir++){
-  for(uint32_t f=0;f<4;f++)if(frameSlot.count(dir*8+f))standCount++;
+  for(uint32_t f=0;f<4;f++)if(decodedFrameSlot.count(dir*8+f))standCount++;
   for(uint32_t f=0;f<6;f++){
-   if(frameSlot.count(64+dir*8+f))walkCount++;
-   if(frameSlot.count(128+dir*8+f))runCount++;
+   if(decodedFrameSlot.count(64+dir*8+f))walkCount++;
+   if(decodedFrameSlot.count(128+dir*8+f))runCount++;
   }
  }
  if(standCount<32){statusText="Only "+std::to_string(standCount)+"/32 directional stand frames decoded";return false;}
@@ -430,9 +433,17 @@ bool decodeHuman(const std::string&path){
   statusText="Actor actions incomplete: stand "+std::to_string(standCount)+"/32 walk "+std::to_string(walkCount)+"/48 run "+std::to_string(runCount)+"/48";
   LOGI("%s",statusText.c_str());
  }else statusText="Decoded official 8-way stand, walk and run action groups";
- LOGI("%s: %s",statusText.c_str(),path.c_str());return true;
+ LOGI("%s: %s",statusText.c_str(),path.c_str());
+ {
+  std::lock_guard<std::mutex> lock(humanAssetMutex);
+  if(generation!=resourceGeneration.load(std::memory_order_acquire))return false;
+  frames=std::move(decodedFrames);
+  frameSlot=std::move(decodedFrameSlot);
+ }
+ return true;
 }
 void uploadHumanTextureBatch(){
+ std::lock_guard<std::mutex> assetLock(humanAssetMutex);
  if(!humanDecodeReady.load(std::memory_order_acquire)||frames.empty()||texturesReady)return;
  if(textures.empty())textures.assign(frames.size(),0);
  int uploaded=0;
@@ -520,6 +531,7 @@ void drawSceneGrid(){
  for(float y=oy;y<float(screenH);y+=tileH)drawRectPx(0.0f,y,float(screenW),y+std::max(1.0f,s),.09f,.12f,.10f,.8f);
 }
 void drawActor(){
+ std::lock_guard<std::mutex> assetLock(humanAssetMutex);
  if(textures.empty())return;
  const uint32_t frameIndex=walking?(movementActionStart()+uint32_t(direction)*8u+uint32_t(walkFrame)):(uint32_t(direction)*8u+uint32_t(standFrame));
  auto it=frameSlot.find(frameIndex);if(it==frameSlot.end())return;
@@ -593,10 +605,13 @@ void drawMapScene(){
 extern "C" JNIEXPORT void JNICALL
 Java_com_dongyimanhuang_engine_MainActivity_nativeSetResourceRoot(JNIEnv*env,jclass,jstring path){
  const char*p=env->GetStringUTFChars(path,nullptr);if(p){
+  resourceGeneration.fetch_add(1,std::memory_order_acq_rel);
+  {std::lock_guard<std::mutex> assetLock(humanAssetMutex);frames.clear();frameSlot.clear();textures.clear();texturesReady=false;humanUploadCursor=0;}
+  humanDecodeStarted.store(false,std::memory_order_release);humanDecodeReady.store(false,std::memory_order_release);
   resourceRoot=p;env->ReleaseStringUTFChars(path,p);scanAttempted=false;mapLoadAttempted=false;mapLoaded=false;mapScene=MapScene{};
   mapLibraries.clear();mapTextureCache.clear();mapTextureLru.clear();mapTextureHits=mapTextureMisses=mapTextureEvictions=0;
   {std::lock_guard<std::mutex> lock(mapDecodeMutex);mapDecodeRequests.clear();mapDecodeResults.clear();mapDecodePending.clear();}
-  frames.clear();frameSlot.clear();textures.clear();texturesReady=false;statusText="Scanning "+resourceRoot+"/data and Map";LOGI("%s",statusText.c_str());
+  statusText="Scanning "+resourceRoot+"/data and Map";LOGI("%s",statusText.c_str());
  }
 }
 // Decode one original WIL/WIX UI frame for Android's native login/selection
@@ -754,7 +769,10 @@ Java_com_dongyimanhuang_engine_MainActivity_nativeRenderFrame(JNIEnv*,jclass){
   if(findHum(resourceRoot+"/data",0,p)||findHum(resourceRoot,0,p)){
    if(!humanDecodeStarted.exchange(true)){
     LOGI("Actor decode worker started: %s",p.c_str());
-    std::thread([p](){bool ok=decodeHuman(p);humanDecodeReady.store(true,std::memory_order_release);LOGI("Actor decode worker finished: success=%d",ok?1:0);}).detach();
+    const uint64_t generation=resourceGeneration.load(std::memory_order_acquire);
+    std::thread([p,generation](){bool ok=decodeHuman(p,generation);
+     if(ok&&generation==resourceGeneration.load(std::memory_order_acquire))humanDecodeReady.store(true,std::memory_order_release);
+     LOGI("Actor decode worker finished: success=%d generation=%llu",ok?1:0,static_cast<unsigned long long>(generation));}).detach();
    }
   }else{statusText="Hum.wil not found below "+resourceRoot;LOGE("%s",statusText.c_str());}
  }
