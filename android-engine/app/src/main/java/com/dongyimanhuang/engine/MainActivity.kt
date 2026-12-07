@@ -141,7 +141,7 @@ class MainActivity : Activity() {
             addView(flowLayer, FrameLayout.LayoutParams(-1, -1))
         }
         setContentView(root)
-        showFlowScene("mainMenu")
+        showFlowScene("region")
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !Environment.isExternalStorageManager()) {
             try {
@@ -1389,34 +1389,20 @@ class MainActivity : Activity() {
                 val action: () -> Unit
             )
             val buttons = mutableListOf<Triple<AlphaHitFrameLayout, RegionButton, ImageView>>()
+            // 首页只保留两个入口，使用十周年 Prguse 素材映射。
             val regionButtons = listOf(
-                RegionButton("单机一区", 161, 134, 102) {
-                    Log.i(TAG, "Mock server selected: ${MockLocalServer.SERVER_NAME} / frame=161 / transition=region->character")
+                RegionButton("开始游戏", 286, 65, 100) {
+                    Log.i(TAG, "Home action: start game; transition=region->gate")
+                    requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
                     showFlowScene("gate")
                 },
-                RegionButton("单机二区", 162, 236, 101) {
-                    Log.i(TAG, "Mock server selected: ${MockLocalServer.SERVER_NAME} / frame=162 / status=${MockLocalServer.SERVER_STATUS}")
-                    showFlowScene("gate")
+                RegionButton("素材预览", 286, 65, 145) {
+                    Log.i(TAG, "Home action: resource preview")
+                    showFlowScene("resourcePreview")
                 },
-                RegionButton("单机三区", 163, 87, 190) {
-                    Log.i(TAG, "Region selected: local-single-player / frame=163")
-                    showFlowScene("gate")
-                },
-                RegionButton("单机四区", 164, 280, 190) {
-                    Log.i(TAG, "Region selected: local-single-player / frame=164")
-                    showFlowScene("gate")
-                },
-                RegionButton("单机五区", 165, 134, 280) {
-                    Log.i(TAG, "Region selected: local-single-player / frame=165")
-                    showFlowScene("gate")
-                },
-                RegionButton("单机六区", 166, 236, 280) {
-                    Log.i(TAG, "Region selected: local-single-player / frame=166")
-                    showFlowScene("gate")
-                },
-                RegionButton("返回", 64, 245, 31) {
-                    Log.i(TAG, "Region selection returned to main menu")
-                    showFlowScene("mainMenu")
+                RegionButton("关闭", 64, 0, 0) {
+                    Log.i(TAG, "Server selection close tapped")
+                    showFlowScene("region")
                 }
             )
 
@@ -1447,10 +1433,13 @@ class MainActivity : Activity() {
                     (800 - panelSize.first) / 2f,
                     (600 - panelSize.second) / 2f,
                     panelSize.first.toFloat(), panelSize.second.toFloat())
+                val panelX = (800 - panelSize.first) / 2f
+                val panelY = (600 - panelSize.second) / 2f
                 buttons.forEach { (button, spec, _) ->
                     val size = decodedSizes[button] ?: (100 to 40)
-                    place(button, spec.x.toFloat(), spec.y.toFloat(),
-                        size.first.toFloat(), size.second.toFloat())
+                    val x = if (spec.label == "关闭") panelX + 245f else spec.x.toFloat()
+                    val y = if (spec.label == "关闭") panelY + 31f else spec.y.toFloat()
+                    place(button, x, y, size.first.toFloat(), size.second.toFloat())
                 }
             }
 
@@ -1486,7 +1475,7 @@ class MainActivity : Activity() {
             controls.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
                 layoutRegionViewport()
             }
-            Log.i(TAG, "Region scene ready: panel=Prguse[160], buttons=Prguse[161..166], close=Prguse[64], logical=800x600")
+            Log.i(TAG, "Home selection ready: panel=Prguse[256] centered; entries=Prguse[286] at (65,100)/(65,145); close=Prguse[64] at panel-relative (245,31); logical=800x600")
         } else if (scene == "login") {
             showMockLoginScene(generation)
         } else if (scene == "register") {
