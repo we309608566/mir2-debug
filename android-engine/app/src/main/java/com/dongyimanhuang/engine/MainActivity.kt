@@ -971,12 +971,11 @@ class MainActivity : Activity() {
                     lp.topMargin = (offsetY + y * scale).toInt()
                     view.layoutParams = lp
                 }
-                val panelX = (800 - panelSize.first) / 2f
-                val panelY = (600 - panelSize.second) / 2f
-                place(panel, panelX, panelY, panelSize.first, panelSize.second)
-                // Source ShowSelectServerDlg: for exactly one server, DSServer1.Top=204.
-                place(serverButton, panelX + 65f, panelY + 204f, serverSize.first, serverSize.second)
-                place(closeButton, panelX + 245f, panelY + 31f, closeSize.first, closeSize.second)
+                // The Delphi control tree is the single source of truth for layout.
+                // TDControl.Left/Top are parent-relative; panel coordinates are screen-relative.
+                place(panel, panelNode.bounds.x, panelNode.bounds.y, panelSize.first, panelSize.second)
+                place(serverButton, serverNode.bounds.x, serverNode.bounds.y, serverSize.first, serverSize.second)
+                place(closeButton, closeNode.bounds.x, closeNode.bounds.y, closeSize.first, closeSize.second)
             }
             controls.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> layoutServerDialog() }
 
