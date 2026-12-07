@@ -28,8 +28,9 @@ public:
     DecodeScheduler& decoder() { return decoder_; }
     GpuResourceRegistry& gpuResources() { return gpuResources_; }
 
-    void onGlContextCreated();
-    void onGlContextAboutToBeDestroyed();
+    bool onGlContextCreated();
+    // Must be called on the GL owner thread while the context is still current.
+    bool onGlContextAboutToBeDestroyed();
 
 private:
     mutable std::mutex stateMutex_;
