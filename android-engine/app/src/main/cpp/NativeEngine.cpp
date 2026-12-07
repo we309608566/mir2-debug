@@ -596,6 +596,108 @@ Java_com_dongyimanhuang_engine_MainActivity_nativeSetResourceRoot(JNIEnv*env,jcl
   frames.clear();frameSlot.clear();textures.clear();texturesReady=false;statusText="Scanning "+resourceRoot+"/data and Map";LOGI("%s",statusText.c_str());
  }
 }
+// Decode one original WIL/WIX UI frame for Android's native login/selection
+// screens. The file reader and pixel decoder are shared with map/actor assets,
+// so the UI does not introduce a second, incompatible WIL parser.
+extern "C" JNIEXPORT jint JNICALL
+Java_com_dongyimanhuang_engine_MainActivity_nativeGetWilImageCount(
+    JNIEnv* env,jclass,jstring rootPath,jstring libraryName){
+ const char*rootChars=env->GetStringUTFChars(rootPath,nullptr);
+ const char*nameChars=env->GetStringUTFChars(libraryName,nullptr);
+ if(!rootChars||!nameChars){
+  if(rootChars)env->ReleaseStringUTFChars(rootPath,rootChars);
+  if(nameChars)env->ReleaseStringUTFChars(libraryName,nameChars);
+  return 0;
+ }
+ const std::string root(rootChars),name(nameChars);
+ env->ReleaseStringUTFChars(rootPath,rootChars);
+ env->ReleaseStringUTFChars(libraryName,nameChars);
+ MapLibrary library;
+ if(!loadMapLibraryFromRoot(root,name,library))return 0;
+ return static_cast<jint>(std::min<size_t>(library.offsets.size(),static_cast<size_t>(std::numeric_limits<jint>::max())));
+}
+
+extern "C" JNIEXPORT jintArray JNICALL
+Java_com_dongyimanhuang_engine_MainActivity_nativeGetWilIndexInfo(
+    JNIEnv* env,jclass,jstring rootPath,jstring libraryName){
+ const char*rootChars=env->GetStringUTFChars(rootPath,nullptr);
+ const char*nameChars=env->GetStringUTFChars(libraryName,nullptr);
+ if(!rootChars||!nameChars){
+  if(rootChars)env->ReleaseStringUTFChars(rootPath,rootChars);
+  if(nameChars)env->ReleaseStringUTFChars(libraryName,nameChars);
+  return nullptr;
+ }
+ const std::string root(rootChars),name(nameChars);
+ env->ReleaseStringUTFChars(rootPath,rootChars);
+ env->ReleaseStringUTFChars(libraryName,nameChars);
+ MapLibrary library;
+ if(!loadMapLibraryFromRoot(root,name,library))return nullptr;
+ std::ifstream wil(library.wilPath,std::ios::binary);
+ if(!wil.good())return nullptr;
+ // Each row: index, WIL byte offset, width, height, anchorX, anchorY, record size.
+ const size_t count=library.offsets.size();
+ if(count>1000000)return nullptr;
+ // Bound JNI and TextView allocations on low-memory Android devices.
+ static constexpr size_t MAX_INDEX_PREVIEW_ROWS=250;
+ const size_t displayCount=std::min(count,MAX_INDEX_PREVIEW_ROWS);
+ const jsize total=jsize(displayCount*7u);
+ jintArray result=env->NewIntArray(total);
+ if(!result)return nullptr;
+ std::vector<jint> rows(static_cast<size_t>(total),0);
+ for(size_t i=0;i<displayCount;i++){
+  const uint32_t off=library.offsets[i];
+  rows[i*7u]=jint(i);
+  rows[i*7u+1]=jint(off);
+  rows[i*7u+6]=jint(library.recordSize);
+  if(off<library.wilHeader+1024u||uint64_t(off)+library.recordSize>library.wilSize)continue;
+  unsigned char info[12]{};
+  if(!readAt(wil,off,info,library.recordSize))continue;
+  rows[i*7u+2]=jint(I16(info));
+  rows[i*7u+3]=jint(I16(info+2));
+  rows[i*7u+4]=jint(I16(info+4));
+  rows[i*7u+5]=jint(I16(info+6));
+ }
+ env->SetIntArrayRegion(result,0,total,rows.data());
+ return result;
+}
+
+extern "C" JNIEXPORT jintArray JNICALL
+Java_com_dongyimanhuang_engine_MainActivity_nativeDecodeWilImage(
+    JNIEnv* env,jclass,jstring rootPath,jstring libraryName,jint imageIndex){
+ const char*rootChars=env->GetStringUTFChars(rootPath,nullptr);
+ const char*nameChars=env->GetStringUTFChars(libraryName,nullptr);
+ if(!rootChars||!nameChars){
+  if(rootChars)env->ReleaseStringUTFChars(rootPath,rootChars);
+  if(nameChars)env->ReleaseStringUTFChars(libraryName,nameChars);
+  return nullptr;
+ }
+ const std::string root(rootChars),name(nameChars);
+ env->ReleaseStringUTFChars(rootPath,rootChars);
+ env->ReleaseStringUTFChars(libraryName,nameChars);
+ if(imageIndex<0)return nullptr;
+ MapLibrary library;
+ if(!loadMapLibraryFromRoot(root,name,library))return nullptr;
+ Frame frame;
+ if(!decodeMapFrame(library,uint32_t(imageIndex),frame))return nullptr;
+ const uint64_t pixelCount=uint64_t(frame.w)*uint64_t(frame.h);
+ if(pixelCount==0||pixelCount>4ull*1024ull*1024ull)return nullptr;
+ const jsize count=jsize(pixelCount+2ull);
+ jintArray result=env->NewIntArray(count);
+ if(!result)return nullptr;
+ std::vector<jint> packed(static_cast<size_t>(count));
+ packed[0]=frame.w;packed[1]=frame.h;
+ for(size_t i=0;i<size_t(pixelCount);++i){
+  const size_t p=i*4u;
+  packed[i+2]=(jint(frame.rgba[p+3])<<24)|
+              (jint(frame.rgba[p])<<16)|
+              (jint(frame.rgba[p+1])<<8)|
+               jint(frame.rgba[p+2]);
+ }
+ env->SetIntArrayRegion(result,0,count,packed.data());
+ return result;
+}
+
+
 extern "C" JNIEXPORT void JNICALL
 Java_com_dongyimanhuang_engine_MainActivity_nativeSetMovementMode(JNIEnv*,jclass,jint mode){
  runMode=(mode==1);LOGI("Movement mode: %s",runMode?"RUN":"WALK");
