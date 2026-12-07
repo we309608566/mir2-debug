@@ -32,7 +32,6 @@ import kotlin.math.sqrt
 
 class MainActivity : Activity() {
     private lateinit var surface: EngineSurface
-    private var cameraZoom = 1.0f
     private var runMode = false
     private lateinit var gameStage: FrameLayout
     private lateinit var flowLayer: FrameLayout
@@ -59,7 +58,7 @@ class MainActivity : Activity() {
         val stage = gameStage
 
         val status = TextView(this).apply {
-            text = "东夷蛮荒 · 自适应场景测试"
+            text = "东夷蛮荒 · 800×600 原版画布"
             setTextColor(Color.WHITE)
             textSize = 10f
             setPadding(dp(8), dp(5), dp(8), dp(5))
@@ -75,38 +74,6 @@ class MainActivity : Activity() {
             FrameLayout.LayoutParams(dp(132), dp(132), Gravity.BOTTOM or Gravity.START).apply {
                 leftMargin = dp(14)
                 bottomMargin = dp(14)
-            }
-        )
-
-        val zoomPanel = android.widget.LinearLayout(this).apply {
-            orientation = android.widget.LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            background = GradientDrawable().apply {
-                setColor(0x99090d0b.toInt())
-                cornerRadius = dp(10).toFloat()
-                setStroke(dp(1), 0x887e806f.toInt())
-            }
-            setPadding(dp(4), dp(4), dp(4), dp(4))
-        }
-        fun zoomButton(label: String, delta: Float): TextView =
-            TextView(this).apply {
-                text = label
-                textSize = 22f
-                gravity = Gravity.CENTER
-                setTextColor(Color.WHITE)
-                setPadding(dp(10), dp(2), dp(10), dp(2))
-                setOnClickListener {
-                    cameraZoom = (cameraZoom + delta).coerceIn(0.60f, 2.00f)
-                    surface.queueEvent { nativeSetCameraZoom(cameraZoom) }
-                }
-            }
-        zoomPanel.addView(zoomButton("+", 0.10f))
-        zoomPanel.addView(zoomButton("−", -0.10f))
-        stage.addView(
-            zoomPanel,
-            FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
-                topMargin = dp(12)
-                rightMargin = dp(12)
             }
         )
 
@@ -532,7 +499,6 @@ class MainActivity : Activity() {
         init { System.loadLibrary("mir2engine") }
         @JvmStatic private external fun nativeSetResourceRoot(path: String)
         @JvmStatic private external fun nativeSetMoveVector(x: Float, y: Float)
-        @JvmStatic private external fun nativeSetCameraZoom(zoom: Float)
         @JvmStatic private external fun nativeSetMovementMode(mode: Int)
         @JvmStatic private external fun nativeSurfaceCreated()
         @JvmStatic private external fun nativeSurfaceChanged(width: Int, height: Int)

@@ -41,9 +41,10 @@ bool decodeMapFrame(const MapLibrary&lib,uint32_t index,Frame&out);
 struct MapTexture { GLuint id=0; int w=0,h=0,px=0,py=0; };
 GLuint solidProgram=0, textureProgram=0;
 GLint solidPos=-1, solidColor=-1, texPos=-1, texUv=-1, texSampler=-1;
-int screenW=1, screenH=1;
-float cameraZoom=1.0f;
-float worldToScreenScale(){return (float(screenH)/600.0f)*cameraZoom;}
+constexpr int LOGICAL_WIDTH=800, LOGICAL_HEIGHT=600;
+int screenW=LOGICAL_WIDTH, screenH=LOGICAL_HEIGHT;
+int surfaceW=1, surfaceH=1;
+float worldToScreenScale(){return 1.0f;}
 std::string resourceRoot, statusText="Waiting for /mir2/data/Hum.wil";
 std::vector<Frame> frames;
 std::vector<GLuint> textures;
@@ -505,8 +506,7 @@ void drawRectPx(float l,float t,float r,float b,float cr,float cg,float cb,float
  drawRect(nl,nb,nr,nt,cr,cg,cb,a);
 }
 void drawSceneGrid(){
- // Full-screen adaptive camera: zoom=1 preserves a 600-world-pixel vertical field.
- // Wider phone aspect ratios reveal more world columns rather than stretching assets.
+ // Fixed 800x600 logical canvas; the GL viewport handles physical-screen letterboxing.
  drawRect(-1.0f,-1.0f,1.0f,1.0f,.045f,.062f,.055f,1.0f);
  const float s=worldToScreenScale(),tileW=48.0f*s,tileH=32.0f*s;
  const double worldX=double(worldTileX)*48.0+(walking?double(stepDx*48.0*stepTiles*walkProgress):0.0);
@@ -601,11 +601,6 @@ Java_com_dongyimanhuang_engine_MainActivity_nativeSetMovementMode(JNIEnv*,jclass
  runMode=(mode==1);LOGI("Movement mode: %s",runMode?"RUN":"WALK");
 }
 extern "C" JNIEXPORT void JNICALL
-Java_com_dongyimanhuang_engine_MainActivity_nativeSetCameraZoom(JNIEnv*,jclass,jfloat zoom){
- cameraZoom=std::clamp(float(zoom),0.60f,2.00f);
- LOGI("Camera zoom %.2f; world scale %.3f px",cameraZoom,worldToScreenScale());
-}
-extern "C" JNIEXPORT void JNICALL
 Java_com_dongyimanhuang_engine_MainActivity_nativeSetMoveVector(JNIEnv*,jclass,jfloat x,jfloat y){
  const int dx=(x>0.35f)?1:((x<-.35f)?-1:0),dy=(y>0.35f)?1:((y<-.35f)?-1:0);
  moveRequested=(dx!=0||dy!=0);if(moveRequested)requestedDirection=directionIndex(dx,dy);
@@ -620,10 +615,19 @@ Java_com_dongyimanhuang_engine_MainActivity_nativeSurfaceCreated(JNIEnv*,jclass)
  solidProgram=program(sv,sf);textureProgram=program(tv,tf);
  solidPos=glGetAttribLocation(solidProgram,"aPosition");solidColor=glGetUniformLocation(solidProgram,"uColor");
  texPos=glGetAttribLocation(textureProgram,"aPosition");texUv=glGetAttribLocation(textureProgram,"aUv");texSampler=glGetUniformLocation(textureProgram,"uTexture");
- textures.clear();texturesReady=false;humanUploadCursor=0;mapTextureCache.clear();mapTextureLru.clear();mapTextureHits=mapTextureMisses=mapTextureEvictions=0;glDisable(GL_DEPTH_TEST);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);LOGI("GLES2 adaptive full-screen camera viewport ready");
+ textures.clear();texturesReady=false;humanUploadCursor=0;mapTextureCache.clear();mapTextureLru.clear();mapTextureHits=mapTextureMisses=mapTextureEvictions=0;glDisable(GL_DEPTH_TEST);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);LOGI("GLES2 renderer ready for fixed 800x600 logical canvas");
 }
 extern "C" JNIEXPORT void JNICALL
-Java_com_dongyimanhuang_engine_MainActivity_nativeSurfaceChanged(JNIEnv*,jclass,jint w,jint h){screenW=std::max(1,int(w));screenH=std::max(1,int(h));glViewport(0,0,screenW,screenH);}
+Java_com_dongyimanhuang_engine_MainActivity_nativeSurfaceChanged(JNIEnv*,jclass,jint w,jint h){
+ surfaceW=std::max(1,int(w));surfaceH=std::max(1,int(h));
+ const float scale=std::min(float(surfaceW)/float(LOGICAL_WIDTH),float(surfaceH)/float(LOGICAL_HEIGHT));
+ const int viewportW=std::max(1,int(std::lround(float(LOGICAL_WIDTH)*scale)));
+ const int viewportH=std::max(1,int(std::lround(float(LOGICAL_HEIGHT)*scale)));
+ const int viewportX=(surfaceW-viewportW)/2;
+ const int viewportY=(surfaceH-viewportH)/2;
+ glViewport(viewportX,viewportY,viewportW,viewportH);
+ LOGI("Fixed logical viewport %dx%d -> surface %dx%d, viewport %d,%d %dx%d, scale %.4f",LOGICAL_WIDTH,LOGICAL_HEIGHT,surfaceW,surfaceH,viewportX,viewportY,viewportW,viewportH,scale);
+}
 extern "C" JNIEXPORT void JNICALL
 Java_com_dongyimanhuang_engine_MainActivity_nativeRenderFrame(JNIEnv*,jclass){
  glClearColor(.02f,.025f,.022f,1);glClear(GL_COLOR_BUFFER_BIT);
