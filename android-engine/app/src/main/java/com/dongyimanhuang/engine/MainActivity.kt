@@ -1028,7 +1028,8 @@ class MainActivity : Activity() {
         }
         form.addView(heading, android.widget.LinearLayout.LayoutParams(-1, dp(38)))
         val account = EditText(this).apply {
-            hint = "账号（测试：test001）"
+            setText("test001")
+            hint = "账号"
             setSingleLine(true)
             textSize = 14f
             setTextColor(Color.WHITE)
@@ -1038,7 +1039,8 @@ class MainActivity : Activity() {
         }
         form.addView(account, android.widget.LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(8) })
         val password = EditText(this).apply {
-            hint = "密码（测试：123456）"
+            setText("123456")
+            hint = "密码"
             setSingleLine(true)
             textSize = 14f
             setTextColor(Color.WHITE)
@@ -1054,7 +1056,7 @@ class MainActivity : Activity() {
             setTextColor(0xffd6c49d.toInt())
         }
         form.addView(status, android.widget.LinearLayout.LayoutParams(-1, dp(30)))
-        form.addView(stoneButton("登录") {
+        form.addView(stoneButton("确定") {
             if (generation != flowGeneration) return@stoneButton
             val user = account.text.toString().trim()
             val pass = password.text.toString()
