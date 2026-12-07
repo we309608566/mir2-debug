@@ -1355,7 +1355,6 @@ class MainActivity : Activity() {
                     contentDescription = "官方角色选择按钮 ${spec.image}"
                 }
                 button.addView(artwork, FrameLayout.LayoutParams(-1, -1))
-                button.addView(HitboxDebugOverlay(this, "热区·${spec.label}"), FrameLayout.LayoutParams(-1, -1))
                 controls.addView(button)
                 buttons.add(Triple(button, spec, artwork))
                 loadWilInto(artwork, "Prguse", spec.image, generation) { bitmap ->
@@ -1469,10 +1468,6 @@ class MainActivity : Activity() {
                     contentDescription = "选区按钮素材 ${spec.frame}"
                 }
                 button.addView(artwork, FrameLayout.LayoutParams(-1, -1))
-                button.addView(
-                    HitboxDebugOverlay(this, "热区·${spec.label}"),
-                    FrameLayout.LayoutParams(-1, -1)
-                )
                 controls.addView(button)
                 buttons.add(Triple(button, spec, artwork))
                 loadWilInto(artwork, "Prguse", spec.frame, generation) { bitmap ->
@@ -1602,51 +1597,6 @@ class MainActivity : Activity() {
 }
 
 /** Mirrors Delphi TDControl.InRange: only non-transparent WIL pixels are clickable. */
-/**
- * Debug guide: red rectangle marks bitmap-sized bounds; green cross marks
- * the source top-left anchor. Actual touch acceptance follows the WIL alpha mask.
- */
-private class HitboxDebugOverlay(context: Context, private val caption: String) : View(context) {
-    private val density = resources.displayMetrics.density
-    private val border = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xffff4b45.toInt()
-        style = Paint.Style.STROKE
-        strokeWidth = 2.5f * density
-    }
-    private val anchor = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xff54ff78.toInt()
-        style = Paint.Style.STROKE
-        strokeWidth = 2f * density
-    }
-    private val labelBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xcc260d0d.toInt()
-        style = Paint.Style.FILL
-    }
-    private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.WHITE
-        textSize = 10f * density
-        typeface = Typeface.DEFAULT_BOLD
-    }
-
-    override fun onDraw(canvas: Canvas) {
-        super.onDraw(canvas)
-        val half = border.strokeWidth / 2f
-        canvas.drawRect(half, half, width - half, height - half, border)
-        val mark = 6f * density
-        val ax = half + 1f
-        val ay = half + 1f
-        canvas.drawLine(ax - mark, ay, ax + mark, ay, anchor)
-        canvas.drawLine(ax, ay - mark, ax, ay + mark, anchor)
-        canvas.drawCircle(ax, ay, 3f * density, anchor)
-        val textY = min(height - 3f * density, 14f * density)
-        val textWidth = labelPaint.measureText(caption)
-        canvas.drawRoundRect(3f * density, 3f * density,
-            textWidth + 10f * density, textY + 3f * density,
-            2f * density, 2f * density, labelBg)
-        canvas.drawText(caption, 5f * density, textY, labelPaint)
-    }
-}
-
 private class AlphaHitFrameLayout(context: Context) : FrameLayout(context) {
     var hitBitmap: Bitmap? = null
     private var pressedInside = false
