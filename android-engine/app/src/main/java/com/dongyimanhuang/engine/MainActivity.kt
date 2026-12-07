@@ -894,19 +894,27 @@ class MainActivity : Activity() {
             flowLayer.addView(controls, FrameLayout.LayoutParams(-1, -1))
 
             val returnedServers = MockLocalServer.serverEntries.take(6)
-            val selectedServerName = returnedServers.firstOrNull()?.first ?: MockLocalServer.SERVER_NAME
+            val baseServerTops = listOf(100f, 145f, 190f, 235f, 280f, 325f)
+            val serverTops = when (returnedServers.size) {
+                1 -> listOf(204f)
+                2 -> listOf(190f, 235f)
+                else -> baseServerTops.take(returnedServers.size)
+            }
             val rootNode = ClientUiNode("TFrmDlg.DSelServerDlg", UiRect(0f, 0f, 800f, 600f))
             val panelNode = rootNode.add(ClientUiNode("DSelServerDlg", UiRect(0f, 0f, 0f, 0f), artwork = UiArtworkRef("WMain", 256)))
-            val serverNode = panelNode.add(ClientUiNode("DSServer1", UiRect(65f, 204f, 0f, 0f), artwork = UiArtworkRef("WMain2", 2)))
-            // FState.Initialize creates all six controls; ShowSelectServerDlg
-            // hides entries beyond g_ServerList.Count. The mock list currently has one.
-            val hiddenServerNodes = listOf(
-                panelNode.add(ClientUiNode("DSServer2", UiRect(65f, 145f, 0f, 0f), visible = false, artwork = UiArtworkRef("WMain", 79))),
-                panelNode.add(ClientUiNode("DSServer3", UiRect(65f, 190f, 0f, 0f), visible = false, artwork = UiArtworkRef("WMain", 79))),
-                panelNode.add(ClientUiNode("DSServer4", UiRect(65f, 235f, 0f, 0f), visible = false, artwork = UiArtworkRef("WMain", 79))),
-                panelNode.add(ClientUiNode("DSServer5", UiRect(65f, 280f, 0f, 0f), visible = false, artwork = UiArtworkRef("WMain", 79))),
-                panelNode.add(ClientUiNode("DSServer6", UiRect(65f, 325f, 0f, 0f), visible = false, artwork = UiArtworkRef("WMain", 79)))
-            )
+            // FState.Initialize creates six distinct controls. Their source artwork,
+            // initial positions and one/two-server overrides mirror Delphi.
+            val serverNodes = (0 until 6).map { index ->
+                val artwork = if (index == 0) UiArtworkRef("WMain2", 2) else UiArtworkRef("WMain", 79)
+                panelNode.add(
+                    ClientUiNode(
+                        "DSServer${index + 1}",
+                        UiRect(65f, serverTops.getOrNull(index) ?: baseServerTops[index], 0f, 0f),
+                        visible = index < returnedServers.size,
+                        artwork = artwork
+                    )
+                )
+            }
             val closeNode = panelNode.add(ClientUiNode("DSSrvClose", UiRect(245f, 31f, 0f, 0f), artwork = UiArtworkRef("WMain", 64)))
 
             val scene = object : ClientScene {
@@ -930,28 +938,31 @@ class MainActivity : Activity() {
                 contentDescription = "原版区服选择面板 WMainImages[256]"
             }
             controls.addView(panel)
-            val serverButton = AlphaHitFrameLayout(this).apply {
-                isClickable = true
-                isFocusable = true
-                contentDescription = "区服：$selectedServerName"
+            val serverButtons = serverNodes.mapIndexed { index, node ->
+                val button = AlphaHitFrameLayout(this).apply {
+                    isClickable = true
+                    isFocusable = true
+                    val entry = returnedServers.getOrNull(index)
+                    contentDescription = entry?.let { "区服：${it.first}" } ?: node.name
+                }
+                val artwork = ImageView(this).apply {
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    isClickable = false
+                    contentDescription = if (index == 0) "原版区服控件 WMain2Images[2]" else "原版区服控件 WMainImages[79]"
+                }
+                val caption = TextView(this).apply {
+                    text = returnedServers.getOrNull(index)?.first.orEmpty()
+                    gravity = Gravity.CENTER
+                    textSize = 12f
+                    setTextColor(0xffffe7a0.toInt())
+                    setShadowLayer(dp(2).toFloat(), 1f, 1f, Color.BLACK)
+                    isClickable = false
+                }
+                button.addView(artwork, FrameLayout.LayoutParams(-1, -1))
+                button.addView(caption, FrameLayout.LayoutParams(-1, -1))
+                controls.addView(button)
+                Triple(button, artwork, caption)
             }
-            val serverArtwork = ImageView(this).apply {
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                isClickable = false
-                contentDescription = "原版区服控件 WMain2Images[2]"
-            }
-            val serverCaption = TextView(this).apply {
-                text = selectedServerName
-                gravity = Gravity.CENTER
-                textSize = 12f
-                setTextColor(0xffffe7a0.toInt())
-                setShadowLayer(dp(2).toFloat(), 1f, 1f, Color.BLACK)
-                isClickable = false
-            }
-            serverButton.addView(serverArtwork, FrameLayout.LayoutParams(-1, -1))
-            serverButton.addView(serverCaption, FrameLayout.LayoutParams(-1, -1))
-            controls.addView(serverButton)
-
             val closeButton = AlphaHitFrameLayout(this).apply {
                 isClickable = true
                 isFocusable = true
@@ -966,7 +977,7 @@ class MainActivity : Activity() {
             controls.addView(closeButton)
 
             var panelSize = 0 to 0
-            var serverSize = 0 to 0
+            val serverSizes = MutableList(6) { 0 to 0 }
             var closeSize = 0 to 0
             fun layoutServerDialog() {
                 val width = controls.width
@@ -985,16 +996,19 @@ class MainActivity : Activity() {
                     lp.topMargin = (offsetY + y * scale).toInt()
                     view.layoutParams = lp
                 }
-                // The Delphi control tree is the single source of truth for layout.
-                // TDControl.Left/Top are parent-relative; panel coordinates are screen-relative.
+                // Parent-relative TDControl coordinates are offset by DSelServerDlg.
                 place(panel, panelNode.bounds.x, panelNode.bounds.y, panelSize.first, panelSize.second)
-                place(
-                    serverButton,
-                    panelNode.bounds.x + serverNode.bounds.x,
-                    panelNode.bounds.y + serverNode.bounds.y,
-                    serverSize.first,
-                    serverSize.second
-                )
+                serverButtons.forEachIndexed { index, triple ->
+                    val node = serverNodes[index]
+                    val size = serverSizes[index]
+                    place(
+                        triple.first,
+                        panelNode.bounds.x + node.bounds.x,
+                        panelNode.bounds.y + node.bounds.y,
+                        size.first,
+                        size.second
+                    )
+                }
                 place(
                     closeButton,
                     panelNode.bounds.x + closeNode.bounds.x,
@@ -1012,21 +1026,26 @@ class MainActivity : Activity() {
                     Log.w(TAG, "Delphi control tree rejected pointer: ${node.name} at $point")
                 }
             }
-            serverNode.onActivate = {
-                // Mirrors DSServer1Click -> SendSelectServer; the connection result
-                // is still a local mock until the socket layer is implemented.
-                MockLocalServer.selectedServer = selectedServerName
-                Log.i(TAG, "DSServer1Click: selected=${MockLocalServer.selectedServer}; dispatch=SendSelectServer")
-                Log.i(TAG, "Mock SendSelectServer: server=${MockLocalServer.selectedServer}; next=cnsSelChr")
-                Log.i(TAG, "Mock connection state cnsSelChr: connected=true; dispatch=LoginScene.OpenLoginDoor")
-                requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-                showFlowScene("gate")
+            serverNodes.forEachIndexed { index, node ->
+                node.onActivate = {
+                    val selectedServerName = returnedServers.getOrNull(index)?.first
+                    if (selectedServerName != null) {
+                        MockLocalServer.selectedServer = selectedServerName
+                        Log.i(TAG, "${node.name}Click: selected=${MockLocalServer.selectedServer}; dispatch=SendSelectServer")
+                        Log.i(TAG, "Mock SendSelectServer: server=${MockLocalServer.selectedServer}; next=cnsSelChr")
+                        Log.i(TAG, "Mock connection state cnsSelChr: connected=true; dispatch=LoginScene.OpenLoginDoor")
+                        requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                        showFlowScene("gate")
+                    }
+                }
+                serverButtons[index].first.setOnClickListener {
+                    if (generation == flowGeneration && node.visible) dispatchOriginalControl(node)
+                }
             }
             closeNode.onActivate = {
                 Log.i(TAG, "Original DSSrvCloseClick: close server dialog and exit client")
                 finish()
             }
-            serverButton.setOnClickListener { if (generation == flowGeneration) dispatchOriginalControl(serverNode) }
             closeButton.setOnClickListener { if (generation == flowGeneration) dispatchOriginalControl(closeNode) }
 
             loadWilInto(panel, "WMain", 256, generation) { bitmap ->
@@ -1040,12 +1059,22 @@ class MainActivity : Activity() {
                 controls.post { layoutServerDialog() }
                 Log.i(TAG, "Delphi server panel loaded: WMain[256] size=${bitmap.width}x${bitmap.height}")
             }
-            loadWilInto(serverArtwork, "WMain2", 2, generation) { bitmap ->
-                serverSize = bitmap.width to bitmap.height
-                serverNode.bounds = UiRect(65f, 204f, bitmap.width.toFloat(), bitmap.height.toFloat())
-                serverButton.hitBitmap = bitmap
-                controls.post { layoutServerDialog() }
-                Log.i(TAG, "Delphi server control loaded: WMain2[2] size=${bitmap.width}x${bitmap.height}; visible=${returnedServers.isNotEmpty()} (serverCount=${returnedServers.size})")
+            serverButtons.forEachIndexed { index, triple ->
+                val library = if (index == 0) "WMain2" else "WMain"
+                val imageIndex = if (index == 0) 2 else 79
+                loadWilInto(triple.second, library, imageIndex, generation) { bitmap ->
+                    serverSizes[index] = bitmap.width to bitmap.height
+                    val node = serverNodes[index]
+                    node.bounds = UiRect(
+                        65f,
+                        serverTops.getOrNull(index) ?: baseServerTops[index],
+                        bitmap.width.toFloat(),
+                        bitmap.height.toFloat()
+                    )
+                    triple.first.hitBitmap = bitmap
+                    controls.post { layoutServerDialog() }
+                    Log.i(TAG, "Delphi ${node.name} loaded: $library[$imageIndex] size=${bitmap.width}x${bitmap.height}; visible=${node.visible}; caption=${returnedServers.getOrNull(index)?.first.orEmpty()}")
+                }
             }
             loadWilInto(closeArtwork, "WMain", 64, generation) { bitmap ->
                 closeSize = bitmap.width to bitmap.height
@@ -1054,7 +1083,7 @@ class MainActivity : Activity() {
                 controls.post { layoutServerDialog() }
                 Log.i(TAG, "Delphi server close control loaded: WMain[64] size=${bitmap.width}x${bitmap.height}")
             }
-            Log.i(TAG, "ShowSelectServerDlg: localServerCount=${returnedServers.size}; DSServer1 visible=${returnedServers.isNotEmpty()}; DSServer2..6 hidden until multi-server controls are bound; logical=800x600")
+            Log.i(TAG, "ShowSelectServerDlg: localServerCount=${returnedServers.size}; visibleControls=${returnedServers.size}; source=FState.pas; logical=800x600")
         } else if (scene == "login") {
             showMockLoginScene(generation)
         } else if (scene == "register") {
