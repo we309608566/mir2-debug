@@ -64,6 +64,11 @@ std::once_flag mapDecodeWorkerOnce;
 std::atomic<bool> mapDecodeWorkerStarted{false};
 uint64_t mapDecodeCompleted=0,mapUploadCount=0;
 static constexpr size_t MAP_TEXTURE_CACHE_LIMIT=384;
+static constexpr size_t MAP_DECODE_REQUEST_LIMIT=128;
+static constexpr size_t MAP_DECODE_RESULT_LIMIT=8;
+static constexpr uint64_t MAP_TEXTURE_CACHE_BYTE_LIMIT=96ull*1024ull*1024ull;
+static constexpr uint64_t MAP_DECODED_FRAME_BYTE_LIMIT=8ull*1024ull*1024ull;
+uint64_t mapTextureCacheBytes=0,mapDecodeQueueDrops=0,mapOversizeFrameDrops=0;
 uint64_t mapTextureHits=0,mapTextureMisses=0,mapTextureEvictions=0;
 std::chrono::steady_clock::time_point sceneClock{};
 std::atomic<bool> humanDecodeStarted{false},humanDecodeReady{false};
@@ -258,7 +263,15 @@ void mapDecodeWorker(){
   MapDecodeResult result;result.root=request.root;result.key=request.key;
   if(decodeMapFrame(it->second,uint32_t(request.index),result.frame)){
    std::lock_guard<std::mutex> lock(mapDecodeMutex);
-   mapDecodeResults.push_back(std::move(result));++mapDecodeCompleted;
+   if(result.frame.rgba.size()>MAP_DECODED_FRAME_BYTE_LIMIT){
+    ++mapOversizeFrameDrops;mapDecodePending.erase(result.key);
+   }else{
+    while(mapDecodeResults.size()>=MAP_DECODE_RESULT_LIMIT){
+     mapDecodePending.erase(mapDecodeResults.front().key);
+     mapDecodeResults.pop_front();++mapDecodeQueueDrops;
+    }
+    mapDecodeResults.push_back(std::move(result));++mapDecodeCompleted;
+   }
   }else{
    std::lock_guard<std::mutex> lock(mapDecodeMutex);mapDecodePending.erase(request.key);
   }
@@ -273,6 +286,9 @@ void startMapDecodeWorker(){
 void requestMapDecode(const std::string&libraryName,int index,const std::string&key){
  std::lock_guard<std::mutex> lock(mapDecodeMutex);
  if(mapDecodePending.insert(key).second){
+  if(mapDecodeRequests.size()>=MAP_DECODE_REQUEST_LIMIT){
+   mapDecodePending.erase(key);++mapDecodeQueueDrops;return;
+  }
   mapDecodeRequests.push_back({resourceRoot,libraryName,key,index});mapDecodeCv.notify_one();
  }
 }
@@ -287,6 +303,11 @@ void uploadOneDecodedMapTexture(){
   }
   if(result.frame.rgba.empty())return;
  }
+ const uint64_t uploadBytes=uint64_t(result.frame.w)*uint64_t(result.frame.h)*4ull;
+ if(uploadBytes>MAP_DECODED_FRAME_BYTE_LIMIT){
+  std::lock_guard<std::mutex> lock(mapDecodeMutex);mapDecodePending.erase(result.key);
+  ++mapOversizeFrameDrops;return;
+ }
  GLuint tex=0;glGenTextures(1,&tex);if(!tex)return;
  glBindTexture(GL_TEXTURE_2D,tex);
  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
@@ -295,15 +316,24 @@ void uploadOneDecodedMapTexture(){
  glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,result.frame.w,result.frame.h,0,GL_RGBA,GL_UNSIGNED_BYTE,result.frame.rgba.data());
  glBindTexture(GL_TEXTURE_2D,0);
  MapTexture meta{tex,result.frame.w,result.frame.h,result.frame.px,result.frame.py};
- mapTextureCache[result.key]=meta;mapTextureLru.push_front(result.key);++mapUploadCount;
+ auto replaced=mapTextureCache.find(result.key);
+ if(replaced!=mapTextureCache.end()){
+  if(replaced->second.id)glDeleteTextures(1,&replaced->second.id);
+  mapTextureCacheBytes-=uint64_t(replaced->second.w)*uint64_t(replaced->second.h)*4ull;
+  mapTextureLru.remove(result.key);
+ }
+ mapTextureCache[result.key]=meta;mapTextureLru.push_front(result.key);
+ mapTextureCacheBytes+=uploadBytes;++mapUploadCount;
  {
   std::lock_guard<std::mutex> lock(mapDecodeMutex);mapDecodePending.erase(result.key);
  }
  // Bound GPU work to one map texture per frame to avoid upload bursts.
- while(mapTextureCache.size()>MAP_TEXTURE_CACHE_LIMIT&&!mapTextureLru.empty()){
+ while((mapTextureCache.size()>MAP_TEXTURE_CACHE_LIMIT||
+        mapTextureCacheBytes>MAP_TEXTURE_CACHE_BYTE_LIMIT)&&!mapTextureLru.empty()){
   const std::string victim=mapTextureLru.back();mapTextureLru.pop_back();
   auto old=mapTextureCache.find(victim);if(old==mapTextureCache.end())continue;
   if(old->second.id)glDeleteTextures(1,&old->second.id);
+  mapTextureCacheBytes-=uint64_t(old->second.w)*uint64_t(old->second.h)*4ull;
   mapTextureCache.erase(old);++mapTextureEvictions;
  }
 }
@@ -659,7 +689,8 @@ extern "C" JNIEXPORT void JNICALL
 Java_com_dongyimanhuang_engine_MainActivity_nativeSetResourceRoot(JNIEnv*env,jclass,jstring path){
  const char*p=env->GetStringUTFChars(path,nullptr);if(p){
   resourceRoot=p;env->ReleaseStringUTFChars(path,p);scanAttempted=false;mapLoadAttempted=false;mapLoaded=false;mapScene=MapScene{};
-  mapLibraries.clear();mapTextureCache.clear();mapTextureLru.clear();mapTextureHits=mapTextureMisses=mapTextureEvictions=0;
+  mapLibraries.clear();mapTextureCache.clear();mapTextureLru.clear();mapTextureCacheBytes=0;
+  mapTextureHits=mapTextureMisses=mapTextureEvictions=0;
   {std::lock_guard<std::mutex> lock(mapDecodeMutex);mapDecodeRequests.clear();mapDecodeResults.clear();mapDecodePending.clear();}
   frames.clear();frameSlot.clear();textures.clear();texturesReady=false;statusText="Scanning "+resourceRoot+"/data and Map";LOGI("%s",statusText.c_str());
  }
@@ -789,7 +820,7 @@ Java_com_dongyimanhuang_engine_MainActivity_nativeSurfaceCreated(JNIEnv*,jclass)
  solidProgram=program(sv,sf);textureProgram=program(tv,tf);
  solidPos=glGetAttribLocation(solidProgram,"aPosition");solidColor=glGetUniformLocation(solidProgram,"uColor");
  texPos=glGetAttribLocation(textureProgram,"aPosition");texUv=glGetAttribLocation(textureProgram,"aUv");texSampler=glGetUniformLocation(textureProgram,"uTexture");
- textures.clear();texturesReady=false;humanUploadCursor=0;mapTextureCache.clear();mapTextureLru.clear();mapTextureHits=mapTextureMisses=mapTextureEvictions=0;glDisable(GL_DEPTH_TEST);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);LOGI("GLES2 adaptive full-screen camera viewport ready");
+ textures.clear();texturesReady=false;humanUploadCursor=0;mapTextureCache.clear();mapTextureLru.clear();mapTextureCacheBytes=0;mapTextureHits=mapTextureMisses=mapTextureEvictions=0;glDisable(GL_DEPTH_TEST);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);LOGI("GLES2 adaptive full-screen camera viewport ready");
 }
 extern "C" JNIEXPORT void JNICALL
 Java_com_dongyimanhuang_engine_MainActivity_nativeSurfaceChanged(JNIEnv*,jclass,jint w,jint h){screenW=std::max(1,int(w));screenH=std::max(1,int(h));glViewport(0,0,screenW,screenH);}
