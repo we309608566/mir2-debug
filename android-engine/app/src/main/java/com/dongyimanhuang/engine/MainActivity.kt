@@ -1349,6 +1349,17 @@ class MainActivity : Activity() {
             addCharacterInfo(MockLocalServer.characters.firstOrNull() ?: "", 117, 493)
             addCharacterInfo("1", 117, 522)
             addCharacterInfo("战士", 117, 552)
+            // Character-selection buttons use the confirmed Prguse
+            // pressed/released artwork set. Cache it inside this scene.
+            val characterButtonStateBitmaps = mutableMapOf<Int, Bitmap>()
+            val characterStateLoader = ImageView(this)
+            controls.addView(characterStateLoader, FrameLayout.LayoutParams(1, 1))
+            listOf(286, 287, 282, 281).forEach { frame ->
+                loadWilInto(characterStateLoader, "Prguse", frame, generation) { bitmap ->
+                    characterButtonStateBitmaps[frame] = bitmap
+                    Log.i(TAG, "Character button state asset loaded: Prguse[$frame] ${bitmap.width}x${bitmap.height}")
+                }
+            }
             characterButtons.forEach { spec ->
                 val button = AlphaHitFrameLayout(this).apply {
                     isClickable = true
@@ -1380,7 +1391,7 @@ class MainActivity : Activity() {
                             MotionEvent.ACTION_CANCEL -> 281
                             else -> 286
                         }
-                        buttonStateBitmaps[frame]?.let { bitmap ->
+                        characterButtonStateBitmaps[frame]?.let { bitmap ->
                             artwork.setImageBitmap(bitmap)
                         }
                         false
