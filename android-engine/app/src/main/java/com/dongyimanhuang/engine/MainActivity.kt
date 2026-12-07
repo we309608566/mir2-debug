@@ -143,7 +143,9 @@ class MainActivity : Activity() {
             addView(flowLayer, FrameLayout.LayoutParams(-1, -1))
         }
         setContentView(root)
-        showFlowScene("region")
+        // The original client reaches stLogin after the login-server connection is established.
+        // Do not bypass account authentication by opening server selection at Activity startup.
+        showFlowScene("login")
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !Environment.isExternalStorageManager()) {
             try {
@@ -890,7 +892,9 @@ class MainActivity : Activity() {
             // This remains the first in-client server-selection step for the game path.
             val regionButtons = listOf(
                 RegionButton("开始游戏", 286, 65, 100) {
-                    Log.i(TAG, "Server selection: continue into original login flow")
+                    // Mock cnsSelChr connection-success callback: the original client opens
+                    // the login door only after the selected game server connection succeeds.
+                    Log.i(TAG, "Mock connection state cnsSelChr: server=${MockLocalServer.SERVER_NAME}; connected=true; dispatch=LoginScene.OpenLoginDoor")
                     requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
                     showFlowScene("gate")
                 },
