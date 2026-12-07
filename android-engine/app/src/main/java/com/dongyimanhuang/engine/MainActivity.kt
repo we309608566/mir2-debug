@@ -953,8 +953,9 @@ class MainActivity : Activity() {
         flowLayer.setBackgroundColor(Color.BLACK)
 
         val background = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            contentDescription = "原版选区背景"
+            // Adaptive bottom layer; UI artwork and hitboxes stay in 800x600 logical space.
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            contentDescription = "自适应选区背景"
         }
         flowLayer.addView(background, FrameLayout.LayoutParams(-1, -1))
         loadWilInto(background, "Prguse", 83, generation)
@@ -1001,7 +1002,7 @@ class MainActivity : Activity() {
         data class Entry(val label: String, val imageIndex: Int, val x: Int, val y: Int, val action: () -> Unit)
         val entries = listOf(
             Entry("单机游戏", 161, 134, 102) {
-                if (generation == flowGeneration) showFlowScene("gate")
+                if (generation == flowGeneration) showFlowScene("region")
             },
             Entry("联机游戏", 162, 236, 101) {
                 android.widget.Toast.makeText(this, "联机游戏功能暂未开放", android.widget.Toast.LENGTH_SHORT).show()
@@ -1108,9 +1109,9 @@ class MainActivity : Activity() {
         // centered server-selection stone panel, not a full-screen backdrop.
         val sceneBackgroundIndex = if (scene == "character" || scene == "createCharacter") 65 else 83
         val gateBackground = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.FIT_CENTER
+            scaleType = ImageView.ScaleType.CENTER_CROP
             setBackgroundColor(Color.BLACK)
-            contentDescription = "传奇原版石门场景背景"
+            contentDescription = "传奇原版场景自适应背景"
         }
         flowLayer.addView(gateBackground, FrameLayout.LayoutParams(-1, -1))
         loadWilInto(gateBackground, "Prguse", sceneBackgroundIndex, generation)
@@ -1180,12 +1181,119 @@ class MainActivity : Activity() {
         }
 
         if (scene == "region") {
+            // Original FState.pas: WMainImages[160] panel and server frames
+            // 161..166 at the original 800x600 logical coordinates.
+            val controls = FrameLayout(this)
+            flowLayer.addView(controls, FrameLayout.LayoutParams(-1, -1))
+            val decodedSizes = java.util.IdentityHashMap<View, Pair<Int, Int>>()
+
+            data class RegionButton(
+                val label: String, val frame: Int, val x: Int, val y: Int,
+                val action: () -> Unit
+            )
+            val buttons = mutableListOf<Triple<AlphaHitFrameLayout, RegionButton, ImageView>>()
+            val regionButtons = listOf(
+                RegionButton("单机一区", 161, 134, 102) {
+                    Log.i(TAG, "Region selected: local-single-player / frame=161")
+                    showFlowScene("login")
+                },
+                RegionButton("单机二区", 162, 236, 101) {
+                    Log.i(TAG, "Region selected: local-single-player / frame=162")
+                    showFlowScene("login")
+                },
+                RegionButton("单机三区", 163, 87, 190) {
+                    Log.i(TAG, "Region selected: local-single-player / frame=163")
+                    showFlowScene("login")
+                },
+                RegionButton("单机四区", 164, 280, 190) {
+                    Log.i(TAG, "Region selected: local-single-player / frame=164")
+                    showFlowScene("login")
+                },
+                RegionButton("单机五区", 165, 134, 280) {
+                    Log.i(TAG, "Region selected: local-single-player / frame=165")
+                    showFlowScene("login")
+                },
+                RegionButton("单机六区", 166, 236, 280) {
+                    Log.i(TAG, "Region selected: local-single-player / frame=166")
+                    showFlowScene("login")
+                },
+                RegionButton("返回", 64, 448, 33) {
+                    Log.i(TAG, "Region selection returned to main menu")
+                    showFlowScene("mainMenu")
+                }
+            )
+
             val serverStonePanel = ImageView(this).apply {
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 contentDescription = "官方选区石质面板"
             }
-            flowLayer.addView(serverStonePanel, FrameLayout.LayoutParams(-1, -1))
-            loadWilInto(serverStonePanel, "Prguse", 160, generation)
+            controls.addView(serverStonePanel)
+
+            fun layoutRegionViewport() {
+                val width = controls.width
+                val height = controls.height
+                if (width <= 0 || height <= 0) return
+                val scale = min(width / 800f, height / 600f)
+                val offsetX = (width - 800f * scale) / 2f
+                val offsetY = (height - 600f * scale) / 2f
+                fun place(view: View, x: Float, y: Float, w: Float, h: Float) {
+                    val lp = (view.layoutParams as? FrameLayout.LayoutParams)
+                        ?: FrameLayout.LayoutParams(1, 1)
+                    lp.width = (w * scale).toInt().coerceAtLeast(1)
+                    lp.height = (h * scale).toInt().coerceAtLeast(1)
+                    lp.leftMargin = (offsetX + x * scale).toInt()
+                    lp.topMargin = (offsetY + y * scale).toInt()
+                    view.layoutParams = lp
+                }
+                val panelSize = decodedSizes[serverStonePanel] ?: (376 to 485)
+                place(serverStonePanel,
+                    (800 - panelSize.first) / 2f,
+                    (600 - panelSize.second) / 2f,
+                    panelSize.first.toFloat(), panelSize.second.toFloat())
+                buttons.forEach { (button, spec, _) ->
+                    val size = decodedSizes[button] ?: (100 to 40)
+                    place(button, spec.x.toFloat(), spec.y.toFloat(),
+                        size.first.toFloat(), size.second.toFloat())
+                }
+            }
+
+            loadWilInto(serverStonePanel, "Prguse", 160, generation) { bitmap ->
+                decodedSizes[serverStonePanel] = bitmap.width to bitmap.height
+                controls.post { layoutRegionViewport() }
+            }
+
+            regionButtons.forEach { spec ->
+                val button = AlphaHitFrameLayout(this).apply {
+                    isClickable = true
+                    isFocusable = true
+                    contentDescription = spec.label
+                    setBackgroundColor(Color.TRANSPARENT)
+                    setOnClickListener {
+                        if (generation == flowGeneration) spec.action()
+                    }
+                }
+                val artwork = ImageView(this).apply {
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    isClickable = false
+                    contentDescription = "选区按钮素材 ${spec.frame}"
+                }
+                button.addView(artwork, FrameLayout.LayoutParams(-1, -1))
+                button.addView(
+                    HitboxDebugOverlay(this, "热区·${spec.label}"),
+                    FrameLayout.LayoutParams(-1, -1)
+                )
+                controls.addView(button)
+                buttons.add(Triple(button, spec, artwork))
+                loadWilInto(artwork, "Prguse", spec.frame, generation) { bitmap ->
+                    button.hitBitmap = bitmap
+                    decodedSizes[button] = bitmap.width to bitmap.height
+                    controls.post { layoutRegionViewport() }
+                }
+            }
+            controls.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+                layoutRegionViewport()
+            }
+            Log.i(TAG, "Region scene ready: panel=Prguse[160], buttons=Prguse[161..166], close=Prguse[64], logical=800x600")
         } else if (scene == "login") {
             val loginPanel = ImageView(this).apply {
                 scaleType = ImageView.ScaleType.FIT_CENTER
