@@ -133,7 +133,10 @@ class MainActivity : Activity() {
             }
         )
 
-        stage.visibility = View.GONE
+        // Keep GLSurfaceView attached and resumed from Activity startup.
+        // The flow UI is layered above it; hiding the GL parent until game entry
+        // can leave some devices without an initialized EGL surface after reveal.
+        stage.visibility = View.VISIBLE
         flowLayer = FrameLayout(this)
         val root = FrameLayout(this).apply {
             addView(stage, FrameLayout.LayoutParams(-1, -1))
