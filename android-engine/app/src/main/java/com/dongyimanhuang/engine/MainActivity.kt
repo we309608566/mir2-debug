@@ -1011,11 +1011,11 @@ class MainActivity : Activity() {
             orientation = android.widget.LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(dp(18), dp(12), dp(18), dp(12))
-            background = GradientDrawable().apply {
+            setBackground(GradientDrawable().apply {
                 setColor(0xdd171512.toInt())
                 cornerRadius = dp(8).toFloat()
                 setStroke(dp(1), 0xffa88b5b.toInt())
-            }
+            })
         }
         val formParams = FrameLayout.LayoutParams(dp(300), dp(250), Gravity.CENTER)
         flowLayer.addView(form, formParams)
