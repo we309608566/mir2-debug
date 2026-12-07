@@ -1,6 +1,7 @@
 #include <jni.h>
 #include "EngineCore.h"
 #include "engine/assets/ResourceArchive.h"
+#include "engine/assets/MapAsset.h"
 #include <GLES2/gl2.h>
 #include <android/log.h>
 #include <algorithm>
@@ -33,11 +34,8 @@
 namespace {
 mir2::ClientEngine clientEngine;
 using Frame = mir2::assets::Frame;
-struct MapCell { int back=-1,middle=-1,front=-1,frontArea=0,doorIndex=0,doorOffset=0,animationFrames=0,animationTick=0,light=0; bool blend=false,blocked=false; };
-struct MapScene {
- int width=0,height=0,stride=0; std::string path; std::vector<MapCell> cells;
- const MapCell* at(int x,int y) const { if(x<0||y<0||x>=width||y>=height)return nullptr; return &cells[size_t(x)*size_t(height)+size_t(y)]; }
-};
+using MapCell = mir2::assets::MapCell;
+using MapScene = mir2::assets::MapScene;
 using MapLibrary = mir2::assets::WilArchive;
 using mir2::assets::loadWilLibraryFiles;
 using mir2::assets::decodeWilImage;
@@ -246,48 +244,12 @@ bool loadMapScene(){
  std::string path,preferred;
  if(findNamedFile(resourceRoot,"0.map",0,preferred))path=preferred;
  else if(!findFirstMapFile(resourceRoot,0,path))return false;
- std::ifstream f(path,std::ios::binary);if(!f.good())return false;
- f.seekg(0,std::ios::end);uint64_t size=uint64_t(f.tellg());
- if(size<52||size>128ull*1024ull*1024ull)return false;
- std::vector<unsigned char> bytes(static_cast<size_t>(size));if(!readAt(f,0,bytes.data(),bytes.size()))return false;
- int width=U16(bytes.data()),height=U16(bytes.data()+2);
- if(width<1||height<1||width>2048||height>2048)return false;
- uint64_t cells=uint64_t(width)*uint64_t(height),payload=size-52;if(payload%cells!=0)return false;
- int stride=int(payload/cells);if(stride!=12)return false;
- mapScene=MapScene{};mapScene.width=width;mapScene.height=height;mapScene.stride=stride;mapScene.path=path;mapScene.cells.resize(size_t(cells));
- size_t off=52;
- for(int x=0;x<width;x++)for(int y=0;y<height;y++){
-  uint16_t rb=U16(bytes.data()+off),rm=U16(bytes.data()+off+2),rf=U16(bytes.data()+off+4);MapCell c;
-  auto imageIndex=[](uint16_t raw){int n=int(raw&0x7fffu);return n>0?n-1:-1;};
-  c.back=imageIndex(rb);c.middle=imageIndex(rm);c.front=imageIndex(rf);
-  c.doorIndex=int(bytes[off+6]);c.doorOffset=int(bytes[off+7]);
-  c.animationFrames=int(bytes[off+8]&0x7fu);c.blend=(bytes[off+8]&0x80u)!=0;c.animationTick=int(bytes[off+9]);
-  c.frontArea=int(bytes[off+10]);c.light=int(bytes[off+11]);
-  const bool closedDoor=(c.doorIndex&0x80)!=0&&(c.doorOffset&0x80)==0;
-  c.blocked=((rb&0x8000u)!=0)||((rf&0x8000u)!=0)||closedDoor;
-  mapScene.cells[size_t(x)*size_t(height)+size_t(y)]=c;off+=size_t(stride);
- }
- // Never spawn at the geometric map center blindly: that tile can be inside a
- // wall/building. Prefer the nearest walkable ground tile with no tall front
- // object on it; retain the real foreground layers for normal occlusion.
- const int centerX=width/2,centerY=height/2;
- int bestX=-1,bestY=-1,bestScore=std::numeric_limits<int>::max();
- for(int y=0;y<height;y++)for(int x=0;x<width;x++){
-  const MapCell* candidate=mapScene.at(x,y);
-  if(!candidate||candidate->blocked||candidate->back<0)continue;
-  const int distance=std::abs(x-centerX)+std::abs(y-centerY);
-  const int score=distance*100+(candidate->front>=0?20:0)+(candidate->middle>=0?5:0);
-  if(score<bestScore){bestScore=score;bestX=x;bestY=y;}
- }
- if(bestX<0){
-  LOGE("Map has no walkable ground tile with a background layer: %s",path.c_str());
-  mapScene=MapScene{};return false;
- }
- worldTileX=bestX;worldTileY=bestY;walking=false;walkProgress=0.0;mapLoaded=true;sceneClock=std::chrono::steady_clock::now();
- const MapCell*spawn=mapScene.at(bestX,bestY);
- LOGI("Map spawn relocated: center=(%d,%d) spawn=(%d,%d) distance=%d back=%d middle=%d front=%d blocked=%d",
-      centerX,centerY,bestX,bestY,bestScore/100,spawn?spawn->back:-1,spawn?spawn->middle:-1,spawn?spawn->front:-1,spawn?int(spawn->blocked):1);
- LOGI("Map scene loaded: %s %dx%d (%d-byte cells)",path.c_str(),width,height,stride);return true;
+ int spawnX=-1,spawnY=-1;
+ if(!mir2::assets::loadMapAsset(path,mapScene,spawnX,spawnY))return false;
+ worldTileX=spawnX;worldTileY=spawnY;walking=false;walkProgress=0.0;mapLoaded=true;
+ sceneClock=std::chrono::steady_clock::now();
+ LOGI("Map scene loaded: %s %dx%d (%d-byte cells)",path.c_str(),mapScene.width,mapScene.height,mapScene.stride);
+ return true;
 }
 std::string objectLibraryName(int area){if(area<0||area>14)area=0;if(area==0)return "Objects";return "Objects"+std::to_string(area+1);}
 GLuint mapTexture(const std::string&libraryName,int index,MapTexture&meta){
