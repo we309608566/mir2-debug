@@ -746,6 +746,9 @@ Java_com_dongyimanhuang_engine_MainActivity_nativeSetCameraZoom(JNIEnv*,jclass,j
 extern "C" JNIEXPORT void JNICALL
 Java_com_dongyimanhuang_engine_MainActivity_nativeSurfaceCreated(JNIEnv*,jclass){
  startMapDecodeWorker();
+ releaseGpuAssets();
+ if(solidProgram)glDeleteProgram(solidProgram);
+ if(textureProgram)glDeleteProgram(textureProgram);
  const char*sv="attribute vec2 aPosition;void main(){gl_Position=vec4(aPosition,0.,1.);}";
  const char*sf="precision mediump float;uniform vec4 uColor;void main(){gl_FragColor=uColor;}";
  const char*tv="attribute vec2 aPosition;attribute vec2 aUv;varying vec2 vUv;void main(){gl_Position=vec4(aPosition,0.,1.);vUv=aUv;}";
@@ -753,8 +756,7 @@ Java_com_dongyimanhuang_engine_MainActivity_nativeSurfaceCreated(JNIEnv*,jclass)
  solidProgram=program(sv,sf);textureProgram=program(tv,tf);
  solidPos=glGetAttribLocation(solidProgram,"aPosition");solidColor=glGetUniformLocation(solidProgram,"uColor");
  texPos=glGetAttribLocation(textureProgram,"aPosition");texUv=glGetAttribLocation(textureProgram,"aUv");texSampler=glGetUniformLocation(textureProgram,"uTexture");
- releaseGpuAssets();texturesReady=false;humanUploadCursor=0;mapTextureHits=mapTextureMisses=mapTextureEvictions=0;
- if(solidProgram)glDeleteProgram(solidProgram);if(textureProgram)glDeleteProgram(textureProgram);
+ texturesReady=false;humanUploadCursor=0;mapTextureHits=mapTextureMisses=mapTextureEvictions=0;
  glDisable(GL_DEPTH_TEST);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);LOGI("GLES2 renderer ready for fixed 800x600 logical canvas");
 }
 extern "C" JNIEXPORT void JNICALL
