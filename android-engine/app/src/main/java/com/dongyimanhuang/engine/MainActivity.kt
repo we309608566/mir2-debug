@@ -441,7 +441,6 @@ class MainActivity : Activity() {
         if (::surface.isInitialized) {
             surface.onResume()
             surface.queueEvent {
-                nativeSetCameraZoom(cameraZoom)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && Environment.isExternalStorageManager()) {
                     nativeSetResourceRoot(Environment.getExternalStorageDirectory().absolutePath + "/mir2")
                 }
