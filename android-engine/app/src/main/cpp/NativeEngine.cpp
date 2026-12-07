@@ -1,4 +1,5 @@
 #include <jni.h>
+#include "EngineCore.h"
 #include <GLES2/gl2.h>
 #include <android/log.h>
 #include <algorithm>
@@ -29,6 +30,7 @@
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
 
 namespace {
+mir2::ClientEngine clientEngine;
 struct Frame { int w=0,h=0,px=0,py=0; uint32_t sourceIndex=0; std::vector<unsigned char> rgba; };
 struct MapCell { int back=-1,middle=-1,front=-1,frontArea=0,doorIndex=0,doorOffset=0,animationFrames=0,animationTick=0,light=0; bool blend=false,blocked=false; };
 struct MapScene {
@@ -729,6 +731,7 @@ Java_com_dongyimanhuang_engine_MainActivity_nativeSurfaceCreated(JNIEnv*,jclass)
 extern "C" JNIEXPORT void JNICALL
 Java_com_dongyimanhuang_engine_MainActivity_nativeSurfaceChanged(JNIEnv*,jclass,jint w,jint h){
  surfaceW=std::max(1,int(w));surfaceH=std::max(1,int(h));
+ clientEngine.resize(surfaceW,surfaceH);
  const float scale=std::min(float(surfaceW)/float(LOGICAL_WIDTH),float(surfaceH)/float(LOGICAL_HEIGHT));
  const int viewportW=std::max(1,int(std::lround(float(LOGICAL_WIDTH)*scale)));
  const int viewportH=std::max(1,int(std::lround(float(LOGICAL_HEIGHT)*scale)));
@@ -739,6 +742,11 @@ Java_com_dongyimanhuang_engine_MainActivity_nativeSurfaceChanged(JNIEnv*,jclass,
 }
 extern "C" JNIEXPORT void JNICALL
 Java_com_dongyimanhuang_engine_MainActivity_nativeRenderFrame(JNIEnv*,jclass){
+ static auto previousFrame=std::chrono::steady_clock::now();
+ const auto now=std::chrono::steady_clock::now();
+ const double deltaSeconds=std::chrono::duration<double>(now-previousFrame).count();
+ previousFrame=now;
+ clientEngine.update(std::clamp(deltaSeconds,0.0,0.1));
  glClearColor(.02f,.025f,.022f,1);glClear(GL_COLOR_BUFFER_BIT);
  uploadOneDecodedMapTexture();
  if(!scanAttempted&&!resourceRoot.empty()){
