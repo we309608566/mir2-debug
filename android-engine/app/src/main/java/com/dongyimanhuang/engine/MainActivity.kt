@@ -967,7 +967,7 @@ class MainActivity : Activity() {
             controls.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> layoutServerDialog() }
 
             fun dispatchOriginalControl(node: ClientUiNode) {
-                val bounds = node.absoluteBounds()
+                val bounds = node.absoluteBounds(UiPoint(panelNode.bounds.x, panelNode.bounds.y))
                 val point = UiPoint(bounds.x + bounds.width / 2f, bounds.y + bounds.height / 2f)
                 if (!sceneRuntime.pointerDown(point)) {
                     Log.w(TAG, "Delphi control tree rejected pointer: ${node.name} at $point")
