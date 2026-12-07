@@ -71,3 +71,12 @@ Delphi `FState.pas` 的 `FormCreate` 初始化逻辑明确给出：
 6. 用真机横屏截图、按钮点击命中测试和音频播放测试验收。仅 Actions 构建成功不代表通过。
 
 不得修改 `references/` 下的参考源码；所有实现仅落在本仓库 Android 工程。
+
+
+## 2026-12-07 Android loader repair notes
+
+- The Delphi reference `wmUtil.pas` places `VerFlag` after `ImageCount`, `ColorCount`, and `PaletteSize`; with the 40-character Pascal string field this is byte offset 56, not byte offset 40.
+- `WIL.pas` couples WIL palette offset, WIX header size, and frame record size: `VerFlag == 0` selects compact 56/48/8-byte structures; nonzero selects full 60/52/12-byte structures.
+- The Android anniversary parser now follows that coupled decision and validates offsets against the selected header size. Frame payload bounds use the nearest greater WIX offset across the entire index table, not only later frame numbers.
+- The four-entry Android launcher now uses the same 800x600 logical viewport for artwork and touch hitboxes. Button rectangles are sized from decoded WIL frame dimensions instead of a guessed fixed rectangle. A missing image does not remove its clickable parent.
+- Remaining acceptance is device-dependent: scan the actual phone resource directory, verify exact frame identity and anchor behavior against the local 10th-anniversary files, then capture real screenshots and tap each hitbox. A successful APK build is not visual acceptance.

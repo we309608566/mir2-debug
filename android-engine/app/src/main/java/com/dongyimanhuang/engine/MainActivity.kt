@@ -224,27 +224,47 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun loadWilInto(target: ImageView, library: String, imageIndex: Int, generation: Int) {
+    private fun loadWilInto(
+        target: ImageView,
+        library: String,
+        imageIndex: Int,
+        generation: Int,
+        onLoaded: ((Bitmap) -> Unit)? = null
+    ) {
         val key = library.lowercase() + ":" + imageIndex
         synchronized(wilBitmapCache) {
             wilBitmapCache[key]?.let { bitmap ->
-                if (generation == flowGeneration && target.isAttachedToWindow) target.setImageBitmap(bitmap)
+                if (generation == flowGeneration && target.isAttachedToWindow) {
+                    target.setImageBitmap(bitmap)
+                    onLoaded?.invoke(bitmap)
+                    Log.d(TAG, "WIL cache hit: $library[$imageIndex] ${bitmap.width}x${bitmap.height}")
+                }
                 return
             }
         }
         wilDecodeExecutor.execute {
             val root = Environment.getExternalStorageDirectory().absolutePath + "/mir2"
-            val packed = nativeDecodeWilImage(root, library, imageIndex)
+            val rootDir = File(root)
+            val packed = try {
+                nativeDecodeWilImage(root, library, imageIndex)
+            } catch (e: Exception) {
+                Log.e(TAG, "WIL decode exception: root=$root library=$library index=$imageIndex", e)
+                null
+            }
             val bitmap = if (packed != null && packed.size >= 3 && packed[0] > 0 && packed[1] > 0 &&
-                packed.size == 2 + packed[0] * packed[1]) {
+                packed.size.toLong() == 2L + packed[0].toLong() * packed[1].toLong()) {
                 Bitmap.createBitmap(packed, 2, packed[0], packed[0], packed[1], Bitmap.Config.ARGB_8888)
             } else null
             if (bitmap != null) synchronized(wilBitmapCache) { wilBitmapCache[key] = bitmap }
             runOnUiThread {
                 if (bitmap != null && generation == flowGeneration && target.isAttachedToWindow) {
                     target.setImageBitmap(bitmap)
+                    onLoaded?.invoke(bitmap)
+                    Log.i(TAG, "WIL frame decoded: rootExists=${rootDir.isDirectory} library=$library index=$imageIndex size=${bitmap.width}x${bitmap.height}")
                 } else if (bitmap == null) {
-                    Log.w(TAG, "Original WIL artwork unavailable: $library[$imageIndex]")
+                    Log.e(TAG, "WIL frame unavailable: rootExists=${rootDir.isDirectory} root=$root library=$library index=$imageIndex generation=$generation currentGeneration=$flowGeneration")
+                } else {
+                    Log.d(TAG, "Discarded stale WIL frame: $library[$imageIndex] generation=$generation current=$flowGeneration attached=${target.isAttachedToWindow}")
                 }
             }
         }
@@ -926,8 +946,8 @@ class MainActivity : Activity() {
         } finally { cursor?.close() }
     }
 
-    // Four-entry selection screen: original server-selection stone panel and
-    // server-row artwork are reused as the four feature entry buttons.
+    // Four-entry launcher menu. All artwork and hitboxes share the original
+    // 800x600 logical viewport; button bounds come from the decoded WIL frames.
     private fun showMainMenu(generation: Int) {
         flowLayer.removeAllViews()
         flowLayer.setBackgroundColor(Color.BLACK)
@@ -939,32 +959,16 @@ class MainActivity : Activity() {
         flowLayer.addView(background, FrameLayout.LayoutParams(-1, -1))
         loadWilInto(background, "Prguse", 83, generation)
 
+        val content = FrameLayout(this)
+        flowLayer.addView(content, FrameLayout.LayoutParams(-1, -1))
         val panel = ImageView(this).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER
             contentDescription = "原版选区石质面板"
         }
-        // Match the supplied original selection screenshot (1536x691).
-        // Keep a single uniform scale and center offset for artwork and hitboxes.
-        val content = FrameLayout(this)
-        flowLayer.addView(content, FrameLayout.LayoutParams(-1, -1))
         content.addView(panel)
-        loadWilInto(panel, "Prguse", 160, generation)
-        data class Entry(val label: String, val imageIndex: Int, val x: Int, val y: Int, val action: () -> Unit)
-        val entries = listOf(
-            Entry("单机游戏", 161, 614, 196) {
-                if (generation == flowGeneration) showFlowScene("gate")
-            },
-            Entry("联机游戏", 162, 614, 286) {
-                android.widget.Toast.makeText(this, "联机游戏功能暂未开放", android.widget.Toast.LENGTH_SHORT).show()
-            },
-            Entry("游戏存/读档", 163, 614, 376) {
-                android.widget.Toast.makeText(this, "游戏存/读档功能暂未开放", android.widget.Toast.LENGTH_SHORT).show()
-            },
-            Entry("素材预览", 164, 614, 466) {
-                if (generation == flowGeneration) showFlowScene("resourcePreview")
-            }
-        )
-        val buttonViews = mutableListOf<Triple<View, Int, Int>>()
+        val decodedSizes = java.util.IdentityHashMap<View, Pair<Int, Int>>()
+        val entryViews = mutableListOf<Triple<FrameLayout, Int, Int>>()
+
         val title = TextView(this).apply {
             text = "选 择 服 务 器"
             gravity = Gravity.CENTER
@@ -977,30 +981,78 @@ class MainActivity : Activity() {
         val exit = TextView(this).apply {
             text = "退出账号"
             gravity = Gravity.CENTER
-            textSize = 17f
+            textSize = 15f
             setTextColor(0xffd0c29a.toInt())
             setShadowLayer(dp(2).toFloat(), dp(1).toFloat(), dp(2).toFloat(), Color.BLACK)
-            setOnClickListener { android.widget.Toast.makeText(this@MainActivity, "退出账号功能暂未开放", android.widget.Toast.LENGTH_SHORT).show() }
+            setOnClickListener {
+                android.widget.Toast.makeText(this@MainActivity, "退出账号功能暂未开放", android.widget.Toast.LENGTH_SHORT).show()
+            }
         }
         content.addView(exit)
         val notice = TextView(this).apply {
-            text = "健康游戏忠告\\n抵制不良游戏，拒绝盗版游戏。注意自我保护，谨防受骗上当。\\n适度游戏益脑，沉迷游戏伤身。合理安排时间，享受健康生活。\\n本公司积极履行《网络游戏行业防沉迷自律公约》"
+            text = "健康游戏忠告\\n抵制不良游戏，拒绝盗版游戏。注意自我保护，谨防受骗上当。\\n适度游戏益脑，沉迷游戏伤身。合理安排时间，享受健康生活。"
             gravity = Gravity.CENTER
             textSize = 10f
             setTextColor(0xffffd77d.toInt())
             setShadowLayer(dp(1).toFloat(), 0f, dp(1).toFloat(), Color.BLACK)
         }
         content.addView(notice)
+
+        data class Entry(val label: String, val imageIndex: Int, val x: Int, val y: Int, val action: () -> Unit)
+        val entries = listOf(
+            Entry("单机游戏", 161, 134, 102) {
+                if (generation == flowGeneration) showFlowScene("gate")
+            },
+            Entry("联机游戏", 162, 236, 101) {
+                android.widget.Toast.makeText(this, "联机游戏功能暂未开放", android.widget.Toast.LENGTH_SHORT).show()
+            },
+            Entry("游戏存/读档", 163, 87, 190) {
+                android.widget.Toast.makeText(this, "游戏存/读档功能暂未开放", android.widget.Toast.LENGTH_SHORT).show()
+            },
+            Entry("素材预览", 164, 280, 190) {
+                if (generation == flowGeneration) showFlowScene("resourcePreview")
+            }
+        )
+
+        fun layoutLogicalViewport() {
+            val width = content.width
+            val height = content.height
+            if (width <= 0 || height <= 0) return
+            val scale = min(width / 800f, height / 600f)
+            val offsetX = (width - 800f * scale) / 2f
+            val offsetY = (height - 600f * scale) / 2f
+            fun place(view: View, x: Float, y: Float, w: Float, h: Float) {
+                val lp = (view.layoutParams as? FrameLayout.LayoutParams) ?: FrameLayout.LayoutParams(1, 1)
+                lp.width = (w * scale).toInt().coerceAtLeast(1)
+                lp.height = (h * scale).toInt().coerceAtLeast(1)
+                lp.leftMargin = (offsetX + x * scale).toInt()
+                lp.topMargin = (offsetY + y * scale).toInt()
+                view.layoutParams = lp
+            }
+            val panelSize = decodedSizes[panel] ?: (376 to 485)
+            place(panel, (800 - panelSize.first) / 2f, (600 - panelSize.second) / 2f,
+                panelSize.first.toFloat(), panelSize.second.toFloat())
+            place(title, 282f, 74f, 236f, 42f)
+            place(exit, 430f, 30f, 90f, 34f)
+            place(notice, 120f, 520f, 560f, 65f)
+            entryViews.forEach { (button, x, y) ->
+                val art = button.getChildAt(0) as? ImageView
+                val size = art?.let { decodedSizes[it] } ?: (100 to 40)
+                place(button, x.toFloat(), y.toFloat(), size.first.toFloat(), size.second.toFloat())
+            }
+        }
+
+        loadWilInto(panel, "Prguse", 160, generation) { bitmap ->
+            decodedSizes[panel] = bitmap.width to bitmap.height
+            content.post { layoutLogicalViewport() }
+        }
+
         entries.forEach { entry ->
             val button = FrameLayout(this).apply {
                 isClickable = true
                 isFocusable = true
                 contentDescription = entry.label
-                // Diagnostic anchor frame: clearly exposes the exact clickable bounds.
-                setBackground(android.graphics.drawable.GradientDrawable().apply {
-                    setColor(Color.TRANSPARENT)
-                    setStroke(dp(2), 0xffff3b30.toInt())
-                })
+                setBackgroundColor(Color.TRANSPARENT)
                 setOnClickListener {
                     animate().cancel()
                     animate().scaleX(0.96f).scaleY(0.96f).alpha(0.82f).setDuration(75L)
@@ -1013,56 +1065,18 @@ class MainActivity : Activity() {
             val artwork = ImageView(this).apply {
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 contentDescription = "原版区服按钮素材 ${entry.imageIndex}"
+                isClickable = false
             }
             button.addView(artwork, FrameLayout.LayoutParams(-1, -1))
-            loadWilInto(artwork, "Prguse", entry.imageIndex, generation)
-
-            val caption = TextView(this).apply {
-                text = entry.label
-                gravity = Gravity.CENTER
-                textSize = 17f
-                typeface = Typeface.DEFAULT_BOLD
-                setTextColor(0xffffedc6.toInt())
-                setShadowLayer(dp(2).toFloat(), 0f, dp(1).toFloat(), Color.BLACK)
-                isClickable = false
-            }
-            button.addView(caption, FrameLayout.LayoutParams(-1, -1))
-            // Crosshair marks the anchor center without intercepting button touches.
-            val anchorMark = View(this).apply {
-                isClickable = false
-                setBackground(android.graphics.drawable.GradientDrawable().apply {
-                    shape = android.graphics.drawable.GradientDrawable.OVAL
-                    setColor(0xffff3b30.toInt())
-                    setStroke(dp(1), Color.WHITE)
-                })
-            }
-            val anchorSize = dp(8)
-            button.addView(anchorMark, FrameLayout.LayoutParams(anchorSize, anchorSize, Gravity.CENTER))
             content.addView(button)
-            buttonViews.add(Triple(button, entry.x, entry.y))
-        }
-        content.addOnLayoutChangeListener { _, left, top, right, bottom, _, _, _, _ ->
-            val width = right - left
-            val height = bottom - top
-            if (width <= 0 || height <= 0) return@addOnLayoutChangeListener
-            val scale = min(width / 1536f, height / 691f)
-            val offsetX = (width - 1536f * scale) / 2f
-            val offsetY = (height - 691f * scale) / 2f
-            fun place(view: View, x: Float, y: Float, w: Float, h: Float) {
-                val lp = view.layoutParams as FrameLayout.LayoutParams
-                lp.width = (w * scale).toInt().coerceAtLeast(1)
-                lp.height = (h * scale).toInt().coerceAtLeast(1)
-                lp.leftMargin = (offsetX + x * scale).toInt()
-                lp.topMargin = (offsetY + y * scale).toInt()
-                view.layoutParams = lp
+            entryViews.add(Triple(button, entry.x, entry.y))
+            loadWilInto(artwork, "Prguse", entry.imageIndex, generation) { bitmap ->
+                decodedSizes[artwork] = bitmap.width to bitmap.height
+                content.post { layoutLogicalViewport() }
             }
-            place(panel, 580f, 90f, 376f, 485f)
-            place(title, 650f, 112f, 235f, 42f)
-            place(exit, 1208f, 326f, 132f, 48f)
-            place(notice, 515f, 599f, 515f, 86f)
-            buttonViews.forEach { (view, x, y) -> place(view, x.toFloat(), y.toFloat(), 284f, 66f) }
         }
-        Log.i(TAG, "Selection menu: original Prguse[83,160,161..164], four entries; 1536x691 fit-center hitboxes")
+        content.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> layoutLogicalViewport() }
+        Log.i(TAG, "Selection menu: 800x600 logical viewport; source button anchors 134,102 / 236,101 / 87,190 / 280,190; frame-sized hitboxes")
     }
 
     private fun showFlowScene(scene: String) {
