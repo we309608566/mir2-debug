@@ -1287,7 +1287,8 @@ class MainActivity : Activity() {
                 )
                 controls.addView(button)
                 buttons.add(Triple(button, spec, artwork))
-                loadWilInto(artwork, "Prguse2", spec.frame, generation) { bitmap ->
+                val artworkLibrary = if (spec.frame == 64) "Prguse" else "Prguse2"
+                loadWilInto(artwork, artworkLibrary, spec.frame, generation) { bitmap ->
                     button.hitBitmap = bitmap
                     decodedSizes[button] = bitmap.width to bitmap.height
                     controls.post { layoutRegionViewport() }
@@ -1296,7 +1297,7 @@ class MainActivity : Activity() {
             controls.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
                 layoutRegionViewport()
             }
-            Log.i(TAG, "Region scene ready: panel=Prguse2[160], buttons=Prguse2[161..166], close=Prguse2[64], logical=800x600")
+            Log.i(TAG, "Region scene ready: panel=Prguse2[160], buttons=Prguse2[161..166], close=Prguse[64], logical=800x600")
         } else if (scene == "login") {
             // FState.pas does not draw Prguse[60] as a login panel.
             // The official login scene is the ChrSel[22] backdrop plus
