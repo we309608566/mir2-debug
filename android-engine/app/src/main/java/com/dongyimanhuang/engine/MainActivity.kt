@@ -1054,24 +1054,48 @@ class MainActivity : Activity() {
         )
         Log.i(TAG, "Login bottom GIF background: path=${siegeGif.absolutePath} exists=${siegeGif.isFile}")
 
-        // Middle layer: original client artwork remains fitted to the logical 800x600 viewport.
+        // One shared 800x600 logical viewport for BOTH middle artwork and top controls.
+        // The viewport itself is uniformly scaled and centered inside the physical display.
+        val logicalViewport = FrameLayout(this)
+        val viewportParams = FrameLayout.LayoutParams(800, 600)
+        flowLayer.addView(logicalViewport, viewportParams)
+        fun layoutLogicalViewport() {
+            val availableWidth = flowLayer.width
+            val availableHeight = flowLayer.height
+            if (availableWidth <= 0 || availableHeight <= 0) return
+            val scale = min(availableWidth / 800f, availableHeight / 600f)
+            logicalViewport.pivotX = 0f
+            logicalViewport.pivotY = 0f
+            logicalViewport.scaleX = scale
+            logicalViewport.scaleY = scale
+            val lp = logicalViewport.layoutParams as FrameLayout.LayoutParams
+            lp.leftMargin = ((availableWidth - 800f * scale) / 2f).toInt()
+            lp.topMargin = ((availableHeight - 600f * scale) / 2f).toInt()
+            logicalViewport.layoutParams = lp
+            Log.d(TAG, "Login logical viewport: device=${availableWidth}x${availableHeight} scale=$scale offset=(${lp.leftMargin},${lp.topMargin}) logical=800x600")
+        }
+        flowLayer.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> layoutLogicalViewport() }
+        flowLayer.post { layoutLogicalViewport() }
+
+        // Middle layer: every WIL image is composed inside the same 800x600 canvas.
         val background = ImageView(this).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER
             contentDescription = "官方登录中层背景 ChrSel[22]"
             setBackgroundColor(Color.TRANSPARENT)
         }
-        flowLayer.addView(background, FrameLayout.LayoutParams(-1, -1))
+        logicalViewport.addView(background, FrameLayout.LayoutParams(800, 600))
         loadWilInto(background, "ChrSel", 22, generation)
 
         val panel = ImageView(this).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER
             contentDescription = "官方登录面板 Prguse[60]"
         }
-        flowLayer.addView(panel, FrameLayout.LayoutParams(-1, -1))
+        logicalViewport.addView(panel, FrameLayout.LayoutParams(800, 600))
         loadWilInto(panel, "Prguse", 60, generation)
 
+        // Top layer uses the exact same logical coordinate system; no second scaling math.
         val controls = FrameLayout(this)
-        flowLayer.addView(controls, FrameLayout.LayoutParams(-1, -1))
+        logicalViewport.addView(controls, FrameLayout.LayoutParams(800, 600))
 
         val account = EditText(this).apply {
             setText("test001")
@@ -1100,17 +1124,12 @@ class MainActivity : Activity() {
         val relayoutActions = mutableListOf<() -> Unit>()
 
         fun place(view: View, x: Float, y: Float, w: Float, h: Float) {
-            val width = controls.width
-            val height = controls.height
-            if (width <= 0 || height <= 0) return
-            val scale = min(width / 800f, height / 600f)
-            val offsetX = (width - 800f * scale) / 2f
-            val offsetY = (height - 600f * scale) / 2f
+            if (controls.width <= 0 || controls.height <= 0) return
             val lp = (view.layoutParams as? FrameLayout.LayoutParams) ?: FrameLayout.LayoutParams(1, 1)
-            lp.width = (w * scale).toInt().coerceAtLeast(1)
-            lp.height = (h * scale).toInt().coerceAtLeast(1)
-            lp.leftMargin = (offsetX + x * scale).toInt()
-            lp.topMargin = (offsetY + y * scale).toInt()
+            lp.width = w.toInt().coerceAtLeast(1)
+            lp.height = h.toInt().coerceAtLeast(1)
+            lp.leftMargin = x.toInt()
+            lp.topMargin = y.toInt()
             view.layoutParams = lp
         }
         fun layoutFields() {
