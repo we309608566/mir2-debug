@@ -250,14 +250,26 @@ class MainActivity : Activity() {
             val rootDir = File(root)
             val packed = try {
                 nativeDecodeWilImage(root, library, imageIndex)
-            } catch (e: Exception) {
-                Log.e(TAG, "WIL decode exception: root=$root library=$library index=$imageIndex", e)
+            } catch (e: Throwable) {
+                Log.e(TAG, "WIL decode failure: root=$root library=$library index=$imageIndex", e)
                 null
             }
-            val bitmap = if (packed != null && packed.size >= 3 && packed[0] > 0 && packed[1] > 0 &&
-                packed.size.toLong() == 2L + packed[0].toLong() * packed[1].toLong()) {
-                Bitmap.createBitmap(packed, 2, packed[0], packed[0], packed[1], Bitmap.Config.ARGB_8888)
-            } else null
+            // Reject corrupt or implausibly large dimensions before allocating a Bitmap.
+            // A malformed WIL header must never terminate the asynchronous loader thread.
+            val bitmap = try {
+                if (packed != null && packed.size >= 3 &&
+                    packed[0] in 1..8192 && packed[1] in 1..8192 &&
+                    packed[0].toLong() * packed[1].toLong() <= 32L * 1024L * 1024L &&
+                    packed.size.toLong() == 2L + packed[0].toLong() * packed[1].toLong()) {
+                    Bitmap.createBitmap(packed, 2, packed[0], packed[0], packed[1], Bitmap.Config.ARGB_8888)
+                } else {
+                    if (packed != null) Log.e(TAG, "Rejected invalid WIL bitmap payload: " + library + "[" + imageIndex + "], payload=" + packed.size + ", dimensions=" + packed.getOrNull(0) + "x" + packed.getOrNull(1))
+                    null
+                }
+            } catch (e: Throwable) {
+                Log.e(TAG, "WIL bitmap allocation failed: " + library + "[" + imageIndex + "]", e)
+                null
+            }
             if (bitmap != null) synchronized(wilBitmapCache) { wilBitmapCache[key] = bitmap }
             runOnUiThread {
                 if (bitmap != null && generation == flowGeneration && target.isAttachedToWindow) {
