@@ -15,7 +15,11 @@ enum class ClientSceneId {
     CREATE_CHARACTER,
     LOADING,
     LOGIN_NOTICE,
-    GAME
+    GAME,
+    MAIN_MENU,
+    RESOURCE_PREVIEW,
+    REGISTER,
+    LOGIN_GATE
 }
 
 data class UiPoint(val x: Float, val y: Float)
@@ -116,6 +120,12 @@ class ClientSceneRuntime(
             "Scene registry keys must match each scene's declared id"
         }
     }
+
+    @Synchronized
+    fun registeredScenes(): Set<ClientSceneId> = scenes.keys.toSet()
+
+    @Synchronized
+    fun currentControls(): ClientUiNode? = current?.controls
 
     @Synchronized
     fun changeScene(next: ClientSceneId) {
