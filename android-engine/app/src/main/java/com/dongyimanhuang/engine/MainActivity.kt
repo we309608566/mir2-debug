@@ -983,7 +983,7 @@ class MainActivity : Activity() {
         content.addView(stoneButton("单机游戏") {
             if (generation == flowGeneration) {
                 requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-                showFlowScene("character")
+                showFlowScene("login")
             }
         }, android.widget.LinearLayout.LayoutParams(dp(240), dp(58)).apply { topMargin = dp(34) })
         content.addView(stoneButton("素材预览") {
