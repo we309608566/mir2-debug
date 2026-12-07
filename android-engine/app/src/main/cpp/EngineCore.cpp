@@ -61,6 +61,10 @@ void Control::onClick() {
 
 bool Control::hitSelf(Vec2) const { return true; }
 
+Scene::Scene() {
+    root_.setBounds({0.0f, 0.0f, 800.0f, 600.0f});
+}
+
 Control* Scene::hitTest(Vec2 logicalPoint) {
     return root_.hitTest(logicalPoint);
 }
