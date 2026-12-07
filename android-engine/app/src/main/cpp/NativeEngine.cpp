@@ -41,8 +41,7 @@ struct MapLibrary { std::string wilPath; uint64_t wilSize=0; uint32_t wilHeader=
 // Worker thread calls the decoder before its implementation below.
 bool decodeMapFrame(const MapLibrary&lib,uint32_t index,Frame&out);
 struct MapTexture { GLuint id=0; int w=0,h=0,px=0,py=0; };
-GLuint solidProgram=0, textureProgram=0;
-GLint solidPos=-1, solidColor=-1, texPos=-1, texUv=-1, texSampler=-1;
+mir2::GraphicsProgramSet graphicsPrograms;
 constexpr int LOGICAL_WIDTH=800, LOGICAL_HEIGHT=600;
 int screenW=LOGICAL_WIDTH, screenH=LOGICAL_HEIGHT;
 int surfaceW=1, surfaceH=1;
@@ -125,8 +124,8 @@ GLuint program(const char*vsSrc,const char*fsSrc){
  GLint ok=0;glGetProgramiv(p,GL_LINK_STATUS,&ok);if(!ok){char log[1024]={};glGetProgramInfoLog(p,sizeof(log),nullptr,log);LOGE("link: %s",log);glDeleteProgram(p);return 0;}return p;
 }
 void drawRect(float l,float t,float r,float b,float cr,float cg,float cb,float a){
- const GLfloat v[]={l,t,r,t,l,b,r,b};glUseProgram(solidProgram);glEnableVertexAttribArray(solidPos);
- glVertexAttribPointer(solidPos,2,GL_FLOAT,GL_FALSE,0,v);glUniform4f(solidColor,cr,cg,cb,a);glDrawArrays(GL_TRIANGLE_STRIP,0,4);glDisableVertexAttribArray(solidPos);
+ const GLfloat v[]={l,t,r,t,l,b,r,b};glUseProgram(graphicsPrograms.solid());glEnableVertexAttribArray(graphicsPrograms.solidPosition());
+ glVertexAttribPointer(graphicsPrograms.solidPosition(),2,GL_FLOAT,GL_FALSE,0,v);glUniform4f(graphicsPrograms.solidColor(),cr,cg,cb,a);glDrawArrays(GL_TRIANGLE_STRIP,0,4);glDisableVertexAttribArray(graphicsPrograms.solidPosition());
 }
 bool validLayout(std::ifstream&wil,std::ifstream&wix,uint64_t ws,uint64_t xs,const unsigned char*header,uint32_t count,bool modern,uint32_t bytesPerPixel){
  const uint32_t wh=modern?60:56,xh=modern?52:48,rs=modern?12:8;
@@ -399,11 +398,11 @@ void drawMapTexture(GLuint tex,float left,float top,float width,float height,boo
  if(!tex||width<=0||height<=0)return;
  const float l=left*2.0f/screenW-1.0f,r=(left+width)*2.0f/screenW-1.0f,t=1.0f-top*2.0f/screenH,b=1.0f-(top+height)*2.0f/screenH;
  const GLfloat v[]={l,t,0,0,r,t,1,0,l,b,0,1,r,b,1,1};
- glUseProgram(textureProgram);glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,tex);glUniform1i(texSampler,0);
- glEnableVertexAttribArray(texPos);glEnableVertexAttribArray(texUv);
- glVertexAttribPointer(texPos,2,GL_FLOAT,GL_FALSE,4*sizeof(GLfloat),v);glVertexAttribPointer(texUv,2,GL_FLOAT,GL_FALSE,4*sizeof(GLfloat),v+2);
+ glUseProgram(graphicsPrograms.textured());glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,tex);glUniform1i(graphicsPrograms.textureSampler(),0);
+ glEnableVertexAttribArray(graphicsPrograms.texturePosition());glEnableVertexAttribArray(graphicsPrograms.textureUv());
+ glVertexAttribPointer(graphicsPrograms.texturePosition(),2,GL_FLOAT,GL_FALSE,4*sizeof(GLfloat),v);glVertexAttribPointer(graphicsPrograms.textureUv(),2,GL_FLOAT,GL_FALSE,4*sizeof(GLfloat),v+2);
  glBlendFunc(GL_SRC_ALPHA,additive?GL_ONE:GL_ONE_MINUS_SRC_ALPHA);glDrawArrays(GL_TRIANGLE_STRIP,0,4);
- glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);glDisableVertexAttribArray(texPos);glDisableVertexAttribArray(texUv);glBindTexture(GL_TEXTURE_2D,0);
+ glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);glDisableVertexAttribArray(graphicsPrograms.texturePosition());glDisableVertexAttribArray(graphicsPrograms.textureUv());glBindTexture(GL_TEXTURE_2D,0);
 }
 void drawMapCellLayer(const std::string&libName,int index,float left,float top,float scale,bool bottomAlign){
  if(index<0)return;MapTexture m;GLuint tex=mapTexture(libName,index,m);if(!tex)return;
@@ -555,10 +554,10 @@ void drawActor(){
  const float l=left*2.0f/screenW-1.0f,r=right*2.0f/screenW-1.0f;
  const float t=1.0f-top*2.0f/screenH,b=1.0f-bottom*2.0f/screenH;
  const GLfloat v[]={l,t,0,0,r,t,1,0,l,b,0,1,r,b,1,1};
- glUseProgram(textureProgram);glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,textures[slot]);glUniform1i(texSampler,0);
- glEnableVertexAttribArray(texPos);glEnableVertexAttribArray(texUv);
- glVertexAttribPointer(texPos,2,GL_FLOAT,GL_FALSE,4*sizeof(GLfloat),v);glVertexAttribPointer(texUv,2,GL_FLOAT,GL_FALSE,4*sizeof(GLfloat),v+2);
- glDrawArrays(GL_TRIANGLE_STRIP,0,4);glDisableVertexAttribArray(texPos);glDisableVertexAttribArray(texUv);glBindTexture(GL_TEXTURE_2D,0);
+ glUseProgram(graphicsPrograms.textured());glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,textures[slot]);glUniform1i(graphicsPrograms.textureSampler(),0);
+ glEnableVertexAttribArray(graphicsPrograms.texturePosition());glEnableVertexAttribArray(graphicsPrograms.textureUv());
+ glVertexAttribPointer(graphicsPrograms.texturePosition(),2,GL_FLOAT,GL_FALSE,4*sizeof(GLfloat),v);glVertexAttribPointer(graphicsPrograms.textureUv(),2,GL_FLOAT,GL_FALSE,4*sizeof(GLfloat),v+2);
+ glDrawArrays(GL_TRIANGLE_STRIP,0,4);glDisableVertexAttribArray(graphicsPrograms.texturePosition());glDisableVertexAttribArray(graphicsPrograms.textureUv());glBindTexture(GL_TEXTURE_2D,0);
 }
 
 void drawMapScene(){
@@ -747,15 +746,19 @@ extern "C" JNIEXPORT void JNICALL
 Java_com_dongyimanhuang_engine_MainActivity_nativeSurfaceCreated(JNIEnv*,jclass){
  startMapDecodeWorker();
  releaseGpuAssets();
- if(solidProgram)glDeleteProgram(solidProgram);
- if(textureProgram)glDeleteProgram(textureProgram);
+ graphicsPrograms.release();
  const char*sv="attribute vec2 aPosition;void main(){gl_Position=vec4(aPosition,0.,1.);}";
  const char*sf="precision mediump float;uniform vec4 uColor;void main(){gl_FragColor=uColor;}";
  const char*tv="attribute vec2 aPosition;attribute vec2 aUv;varying vec2 vUv;void main(){gl_Position=vec4(aPosition,0.,1.);vUv=aUv;}";
  const char*tf="precision mediump float;varying vec2 vUv;uniform sampler2D uTexture;void main(){gl_FragColor=texture2D(uTexture,vUv);}";
- solidProgram=program(sv,sf);textureProgram=program(tv,tf);
- solidPos=glGetAttribLocation(solidProgram,"aPosition");solidColor=glGetUniformLocation(solidProgram,"uColor");
- texPos=glGetAttribLocation(textureProgram,"aPosition");texUv=glGetAttribLocation(textureProgram,"aUv");texSampler=glGetUniformLocation(textureProgram,"uTexture");
+ const GLuint solid=program(sv,sf),textured=program(tv,tf);
+ graphicsPrograms.replace(solid,textured,
+  solid?glGetAttribLocation(solid,"aPosition"):-1,
+  solid?glGetUniformLocation(solid,"uColor"):-1,
+  textured?glGetAttribLocation(textured,"aPosition"):-1,
+  textured?glGetAttribLocation(textured,"aUv"):-1,
+  textured?glGetUniformLocation(textured,"uTexture"):-1);
+ if(!graphicsPrograms.ready())LOGE("GLES program set initialization failed");
  texturesReady=false;humanUploadCursor=0;mapTextureHits=mapTextureMisses=mapTextureEvictions=0;
  glDisable(GL_DEPTH_TEST);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);LOGI("GLES2 renderer ready for fixed 800x600 logical canvas");
 }
