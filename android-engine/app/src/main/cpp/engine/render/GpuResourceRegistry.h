@@ -10,16 +10,20 @@ namespace mir2::engine {
 
 class GpuResourceRegistry {
 public:
-    void bindToCurrentThread();
+    // All registry operations are GL-thread confined. Binding is accepted only
+    // when unbound or when called again by the current owner.
+    bool bindToCurrentThread();
     bool isOwnerThread() const;
 
     bool adoptTexture(std::string key, GLuint texture);
     GLuint findTexture(const std::string& key) const;
     bool eraseTexture(const std::string& key);
-    void releaseAll();
-    void abandonAll();
+    bool releaseAll();
 
-    std::size_t textureCount() const { return textures_.size(); }
+    // Drop names without issuing GL calls, but only from the bound owner thread
+    // after its context has become unusable.
+    bool abandonAll();
+    std::size_t textureCount() const;
 
 private:
     std::thread::id ownerThread_{};
