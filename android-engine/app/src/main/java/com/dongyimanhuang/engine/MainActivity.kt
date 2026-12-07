@@ -645,6 +645,10 @@ class MainActivity : Activity() {
     }
 
     private fun showFlowScene(scene: String) {
+        if (currentFlowScene == "region" && scene != "region") {
+            serverSelectionRuntime?.close()
+            serverSelectionRuntime = null
+        }
         currentFlowScene = scene
         flowGeneration++
         val generation = flowGeneration
@@ -877,9 +881,18 @@ class MainActivity : Activity() {
             flowLayer.addView(controls, FrameLayout.LayoutParams(-1, -1))
 
             val rootNode = ClientUiNode("TFrmDlg.DSelServerDlg", UiRect(0f, 0f, 800f, 600f))
-            val panelNode = rootNode.add(ClientUiNode("DSelServerDlg", UiRect(0f, 0f, 0f, 0f)))
-            val serverNode = panelNode.add(ClientUiNode("DSServer1", UiRect(65f, 204f, 0f, 0f)))
-            val closeNode = panelNode.add(ClientUiNode("DSSrvClose", UiRect(245f, 31f, 0f, 0f)))
+            val panelNode = rootNode.add(ClientUiNode("DSelServerDlg", UiRect(0f, 0f, 0f, 0f), artwork = UiArtworkRef("Prguse", 256)))
+            val serverNode = panelNode.add(ClientUiNode("DSServer1", UiRect(65f, 204f, 0f, 0f), artwork = UiArtworkRef("WMain2", 2)))
+            // FState.Initialize creates all six controls; ShowSelectServerDlg
+            // hides entries beyond g_ServerList.Count. The mock list currently has one.
+            val hiddenServerNodes = listOf(
+                panelNode.add(ClientUiNode("DSServer2", UiRect(65f, 145f, 0f, 0f), visible = false, artwork = UiArtworkRef("Prguse", 79))),
+                panelNode.add(ClientUiNode("DSServer3", UiRect(65f, 190f, 0f, 0f), visible = false, artwork = UiArtworkRef("Prguse", 79))),
+                panelNode.add(ClientUiNode("DSServer4", UiRect(65f, 235f, 0f, 0f), visible = false, artwork = UiArtworkRef("Prguse", 79))),
+                panelNode.add(ClientUiNode("DSServer5", UiRect(65f, 280f, 0f, 0f), visible = false, artwork = UiArtworkRef("Prguse", 79))),
+                panelNode.add(ClientUiNode("DSServer6", UiRect(65f, 325f, 0f, 0f), visible = false, artwork = UiArtworkRef("Prguse", 79)))
+            )
+            val closeNode = panelNode.add(ClientUiNode("DSSrvClose", UiRect(245f, 31f, 0f, 0f), artwork = UiArtworkRef("Prguse", 64)))
 
             val scene = object : ClientScene {
                 override val id = ClientSceneId.SELECT_COUNTRY
