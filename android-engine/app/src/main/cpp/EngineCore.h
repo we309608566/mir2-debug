@@ -90,6 +90,32 @@ private:
     std::unique_ptr<Scene> active_;
 };
 
+// Owns GLES program handles and their linked attribute/uniform locations.
+// The owner is reset on the GL thread whenever Android recreates the surface.
+class GraphicsProgramSet {
+public:
+    void replace(std::uint32_t solid, std::uint32_t textured,
+                 int solidPosition, int solidColor,
+                 int texturePosition, int textureUv, int textureSampler);
+    void release();
+    std::uint32_t solid() const { return solid_; }
+    std::uint32_t textured() const { return textured_; }
+    int solidPosition() const { return solidPosition_; }
+    int solidColor() const { return solidColor_; }
+    int texturePosition() const { return texturePosition_; }
+    int textureUv() const { return textureUv_; }
+    int textureSampler() const { return textureSampler_; }
+    bool ready() const { return solid_ != 0 && textured_ != 0; }
+private:
+    std::uint32_t solid_ = 0;
+    std::uint32_t textured_ = 0;
+    int solidPosition_ = -1;
+    int solidColor_ = -1;
+    int texturePosition_ = -1;
+    int textureUv_ = -1;
+    int textureSampler_ = -1;
+};
+
 class ClientEngine {
 public:
     void resize(int pixelWidth, int pixelHeight);
