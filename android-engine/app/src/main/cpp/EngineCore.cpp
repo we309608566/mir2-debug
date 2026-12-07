@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <utility>
+#include <GLES2/gl2.h>
 
 namespace mir2 {
 
@@ -81,6 +82,34 @@ void SceneManager::update(double deltaSeconds) {
 
 Control* SceneManager::hitTest(Vec2 logicalPoint) {
     return active_ ? active_->hitTest(logicalPoint) : nullptr;
+}
+
+void GraphicsProgramSet::replace(std::uint32_t solid, std::uint32_t textured,
+                                int solidPosition, int solidColor,
+                                int texturePosition, int textureUv, int textureSampler) {
+    release();
+    solid_ = solid;
+    textured_ = textured;
+    solidPosition_ = solidPosition;
+    solidColor_ = solidColor;
+    texturePosition_ = texturePosition;
+    textureUv_ = textureUv;
+    textureSampler_ = textureSampler;
+}
+
+void GraphicsProgramSet::release() {
+    if (solid_ != 0) {
+        const GLuint handle = static_cast<GLuint>(solid_);
+        glDeleteProgram(handle);
+    }
+    if (textured_ != 0) {
+        const GLuint handle = static_cast<GLuint>(textured_);
+        glDeleteProgram(handle);
+    }
+    solid_ = 0;
+    textured_ = 0;
+    solidPosition_ = solidColor_ = -1;
+    texturePosition_ = textureUv_ = textureSampler_ = -1;
 }
 
 void ClientEngine::resize(int pixelWidth, int pixelHeight) {
