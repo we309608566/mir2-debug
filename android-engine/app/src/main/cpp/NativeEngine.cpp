@@ -360,7 +360,7 @@ void beginStep(std::chrono::steady_clock::time_point now){
  static const int dx[8]={0,1,1,1,0,-1,-1,-1};
  static const int dy[8]={-1,-1,0,1,1,1,0,-1};
  stepDx=dx[direction];stepDy=dy[direction];stepTiles=1;
- // Official TPlayScene.CanRun checks both the intermediate and destination tiles.
+ // The joystick resolves one adjacent destination tile per completed action.
  const int nextX=int(worldTileX)+stepDx,nextY=int(worldTileY)+stepDy;
  if(!canMoveTo(nextX,nextY)){walking=false;walkProgress=0.0;return;}
  walkFrame=0;walkProgress=0.0;walking=true;walkClock=now;
