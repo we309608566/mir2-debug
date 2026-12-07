@@ -77,7 +77,7 @@ bool loadWilLibraryFiles(const std::string&wilPath,const std::string&wixPath,Wil
  uint32_t indexCount=U32(ixHeader+44);
  if((anniversary&&indexCount!=count)||(!anniversary&&indexCount<count)||
     indexCount>1000000||uint64_t(xh)+uint64_t(indexCount)*4u>xs)return false;
- lib=MapLibrary{};lib.wilPath=wilPath;lib.wilSize=ws;lib.wilHeader=wh;lib.wixHeader=xh;
+ lib=WilArchive{};lib.wilPath=wilPath;lib.wilSize=ws;lib.wilHeader=wh;lib.wixHeader=xh;
  lib.recordSize=rs;lib.colorCount=colorCount;lib.bytesPerPixel=bytesPerPixel;lib.offsets.resize(indexCount);
  if(!readAt(wil,wh,lib.palette.data(),lib.palette.size()))return false;
  for(uint32_t i=0;i<indexCount;i++){unsigned char b[4]{};if(!readAt(wix,uint64_t(xh)+uint64_t(i)*4u,b,4))return false;lib.offsets[i]=U32(b);}
