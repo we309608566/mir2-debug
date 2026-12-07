@@ -133,21 +133,22 @@ bool validLayout(std::ifstream&wil,std::ifstream&wix,uint64_t ws,uint64_t xs,con
  }
  return true;
 }
-bool validAnniversaryLayout(std::ifstream&wil,std::ifstream&wix,uint64_t ws,uint64_t xs,uint32_t count,uint32_t recordSize,uint32_t bytesPerPixel){
- if(ws<56u+1024u||xs<48u)return false;
- unsigned char ixHeader[48]{};if(!readAt(wix,0,ixHeader,sizeof(ixHeader)))return false;
+bool validAnniversaryLayout(std::ifstream&wil,std::ifstream&wix,uint64_t ws,uint64_t xs,
+                             uint32_t count,uint32_t wilHeaderSize,uint32_t wixHeaderSize,
+                             uint32_t recordSize,uint32_t bytesPerPixel){
+ if(ws<uint64_t(wilHeaderSize)+1024u||xs<wixHeaderSize)return false;
+ unsigned char ixHeader[52]{};if(!readAt(wix,0,ixHeader,wixHeaderSize))return false;
  if(std::memcmp(ixHeader,"#INDX",5)!=0)return false;
  uint32_t indexCount=U32(ixHeader+44);
- if(indexCount!=count||uint64_t(48)+uint64_t(indexCount)*4u>xs)return false;
+ if(indexCount!=count||uint64_t(wixHeaderSize)+uint64_t(indexCount)*4u>xs)return false;
  std::vector<uint32_t> offsets(count);
  for(uint32_t i=0;i<count;i++){
-  unsigned char ob[4]{};if(!readAt(wix,48u+uint64_t(i)*4u,ob,4))return false;
+  unsigned char ob[4]{};if(!readAt(wix,uint64_t(wixHeaderSize)+uint64_t(i)*4u,ob,4))return false;
   offsets[i]=U32(ob);
  }
  for(uint32_t i=0;i<count;i++){
   const uint32_t off=offsets[i];if(off==0)continue;
-  if(off<1080u)continue;
-  if(uint64_t(off)+recordSize>ws)return false;
+  if(off<uint64_t(wilHeaderSize)+1024u||uint64_t(off)+recordSize>ws)return false;
   unsigned char info[12]{};if(!readAt(wil,off,info,recordSize))return false;
   int w=I16(info),h=I16(info+2);if(w<=0||h<=0||w>8192||h>8192)return false;
   uint64_t next=ws;
@@ -158,8 +159,6 @@ bool validAnniversaryLayout(std::ifstream&wil,std::ifstream&wix,uint64_t ws,uint
   const uint64_t alignedStride=(tightStride+3u)&~uint64_t(3u);
   const uint64_t tightBytes=tightStride*uint64_t(h);
   const uint64_t alignedBytes=alignedStride*uint64_t(h);
-  // Most frames use DWORD-aligned rows. A final or compact frame may legally
-  // end at the next WIX offset with only tightly packed pixel bytes.
   if(available<tightBytes&&available<alignedBytes)return false;
  }
  return true;
@@ -203,12 +202,17 @@ bool loadWilLibraryFiles(const std::string&wilPath,const std::string&wixPath,Map
  const uint32_t bytesPerPixel=colorCount>256?2u:1u;
  uint32_t wh=0,xh=0,rs=0;
  if(anniversary){
-  // The existing Android resource reader in sjmir2's android-onebox-bootstrap
-  // branch documents this paired #ILIB/#INDX layout. Its version flag controls
-  // the 12-byte vs 8-byte image record while the headers remain 56/48 bytes.
-  const uint32_t versionFlag=U32(header+40);
-  rs=versionFlag==0?12u:8u;wh=56u;xh=48u;
-  if(!validAnniversaryLayout(wil,wix,ws,xs,count,rs,bytesPerPixel))return false;
+  // Delphi TWMImageHeader is String[40] followed by four 32-bit fields:
+  // ImageCount@44, ColorCount@48, PaletteSize@52, VerFlag@56.
+  // WIL.pas couples the WIL, WIX and frame-record sizes to VerFlag:
+  // VerFlag==0 keeps the full 60/52/12-byte structures; nonzero seeks
+  // back four bytes and uses the compact 56/48/8-byte structures.
+  const uint32_t versionFlag=U32(header+56);
+  const bool compact=versionFlag!=0;
+  wh=compact?56u:60u;
+  xh=compact?48u:52u;
+  rs=compact?8u:12u;
+  if(!validAnniversaryLayout(wil,wix,ws,xs,count,wh,xh,rs,bytesPerPixel))return false;
  }else{
   bool modern=validLayout(wil,wix,ws,xs,header,count,true,bytesPerPixel);
   bool legacy=validLayout(wil,wix,ws,xs,header,count,false,bytesPerPixel);
@@ -311,8 +315,10 @@ bool decodeMapFrame(const MapLibrary&lib,uint32_t index,Frame&out){
  int w=I16(info),h=I16(info+2),px=I16(info+4),py=I16(info+6);
  if(w<=0||h<=0||w>2048||h>2048)return false;
  uint64_t next=lib.wilSize;
- for(size_t i=size_t(index)+1u;i<lib.offsets.size();++i){
-  uint32_t candidate=lib.offsets[i];
+ // WIX offsets are an index table, not a promise that every frame offset is
+ // monotonically ordered by frame number. Bound a frame by the nearest
+ // greater valid offset across the complete table.
+ for(uint32_t candidate:lib.offsets){
   if(candidate>off&&uint64_t(candidate)<next)next=candidate;
  }
  if(next<uint64_t(off)+lib.recordSize)return false;
