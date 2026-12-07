@@ -882,18 +882,18 @@ class MainActivity : Activity() {
             flowLayer.addView(controls, FrameLayout.LayoutParams(-1, -1))
 
             val rootNode = ClientUiNode("TFrmDlg.DSelServerDlg", UiRect(0f, 0f, 800f, 600f))
-            val panelNode = rootNode.add(ClientUiNode("DSelServerDlg", UiRect(0f, 0f, 0f, 0f), artwork = UiArtworkRef("Prguse", 256)))
+            val panelNode = rootNode.add(ClientUiNode("DSelServerDlg", UiRect(0f, 0f, 0f, 0f), artwork = UiArtworkRef("WMain", 256)))
             val serverNode = panelNode.add(ClientUiNode("DSServer1", UiRect(65f, 204f, 0f, 0f), artwork = UiArtworkRef("WMain2", 2)))
             // FState.Initialize creates all six controls; ShowSelectServerDlg
             // hides entries beyond g_ServerList.Count. The mock list currently has one.
             val hiddenServerNodes = listOf(
-                panelNode.add(ClientUiNode("DSServer2", UiRect(65f, 145f, 0f, 0f), visible = false, artwork = UiArtworkRef("Prguse", 79))),
-                panelNode.add(ClientUiNode("DSServer3", UiRect(65f, 190f, 0f, 0f), visible = false, artwork = UiArtworkRef("Prguse", 79))),
-                panelNode.add(ClientUiNode("DSServer4", UiRect(65f, 235f, 0f, 0f), visible = false, artwork = UiArtworkRef("Prguse", 79))),
-                panelNode.add(ClientUiNode("DSServer5", UiRect(65f, 280f, 0f, 0f), visible = false, artwork = UiArtworkRef("Prguse", 79))),
-                panelNode.add(ClientUiNode("DSServer6", UiRect(65f, 325f, 0f, 0f), visible = false, artwork = UiArtworkRef("Prguse", 79)))
+                panelNode.add(ClientUiNode("DSServer2", UiRect(65f, 145f, 0f, 0f), visible = false, artwork = UiArtworkRef("WMain", 79))),
+                panelNode.add(ClientUiNode("DSServer3", UiRect(65f, 190f, 0f, 0f), visible = false, artwork = UiArtworkRef("WMain", 79))),
+                panelNode.add(ClientUiNode("DSServer4", UiRect(65f, 235f, 0f, 0f), visible = false, artwork = UiArtworkRef("WMain", 79))),
+                panelNode.add(ClientUiNode("DSServer5", UiRect(65f, 280f, 0f, 0f), visible = false, artwork = UiArtworkRef("WMain", 79))),
+                panelNode.add(ClientUiNode("DSServer6", UiRect(65f, 325f, 0f, 0f), visible = false, artwork = UiArtworkRef("WMain", 79)))
             )
-            val closeNode = panelNode.add(ClientUiNode("DSSrvClose", UiRect(245f, 31f, 0f, 0f), artwork = UiArtworkRef("Prguse", 64)))
+            val closeNode = panelNode.add(ClientUiNode("DSSrvClose", UiRect(245f, 31f, 0f, 0f), artwork = UiArtworkRef("WMain", 64)))
 
             val scene = object : ClientScene {
                 override val id = ClientSceneId.SELECT_COUNTRY
@@ -1003,7 +1003,7 @@ class MainActivity : Activity() {
             serverButton.setOnClickListener { if (generation == flowGeneration) dispatchOriginalControl(serverNode) }
             closeButton.setOnClickListener { if (generation == flowGeneration) dispatchOriginalControl(closeNode) }
 
-            loadWilInto(panel, "Prguse", 256, generation) { bitmap ->
+            loadWilInto(panel, "WMain", 256, generation) { bitmap ->
                 panelSize = bitmap.width to bitmap.height
                 panelNode.bounds = UiRect(
                     ((800 - bitmap.width) / 2f),
@@ -1012,7 +1012,7 @@ class MainActivity : Activity() {
                     bitmap.height.toFloat()
                 )
                 controls.post { layoutServerDialog() }
-                Log.i(TAG, "Delphi server panel loaded: Prguse[256] size=${bitmap.width}x${bitmap.height}")
+                Log.i(TAG, "Delphi server panel loaded: WMain[256] size=${bitmap.width}x${bitmap.height}")
             }
             loadWilInto(serverArtwork, "WMain2", 2, generation) { bitmap ->
                 serverSize = bitmap.width to bitmap.height
@@ -1021,12 +1021,12 @@ class MainActivity : Activity() {
                 controls.post { layoutServerDialog() }
                 Log.i(TAG, "Delphi server control loaded: WMain2[2] size=${bitmap.width}x${bitmap.height}; visible=true (serverCount=1)")
             }
-            loadWilInto(closeArtwork, "Prguse", 64, generation) { bitmap ->
+            loadWilInto(closeArtwork, "WMain", 64, generation) { bitmap ->
                 closeSize = bitmap.width to bitmap.height
                 closeNode.bounds = UiRect(245f, 31f, bitmap.width.toFloat(), bitmap.height.toFloat())
                 closeButton.hitBitmap = bitmap
                 controls.post { layoutServerDialog() }
-                Log.i(TAG, "Delphi server close control loaded: Prguse[64] size=${bitmap.width}x${bitmap.height}")
+                Log.i(TAG, "Delphi server close control loaded: WMain[64] size=${bitmap.width}x${bitmap.height}")
             }
             Log.i(TAG, "ShowSelectServerDlg: localServerCount=1; DSServer1 visible; DSServer2..6 hidden; logical=800x600")
         } else if (scene == "login") {
