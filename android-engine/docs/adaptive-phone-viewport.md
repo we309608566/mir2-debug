@@ -1,59 +1,44 @@
-# Adaptive phone viewport and camera model
+# Fixed 800x600 logical viewport
 
-## Reference-source findings
+## Decision (supersedes the earlier adaptive/full-bleed proposal)
 
-The checked-in Delphi reference client defines two desktop canvas presets in `Share.pas`:
+The game scene uses one fixed logical canvas of **800 × 600** on every Android device. A phone's aspect ratio must not expose extra map columns, crop the scene, stretch the artwork, or change hit-region coordinates.
 
-- `SWH800`: `SCREENWIDTH=800`, `SCREENHEIGHT=600`
-- `SWH1024`: `SCREENWIDTH=1024`, `SCREENHEIGHT=768`
-- `MAPSURFACEWIDTH=SCREENWIDTH`
-- `MAPSURFACEHEIGHT=SCREENHEIGHT-155`
+## Presentation transform
 
-However, `PlayScn.pas` separately declares `MAPSURFACEWIDTH=800` and `MAPSURFACEHEIGHT=445` for its map/object working surfaces. It computes visible map tile loops from `Map.m_ClientRect`, using 48x32 logical cells, and deliberately adds extra rows/columns around the client rectangle for edge coverage and tall images. The renderer then composites map and object surfaces into the final scene surface.
+For a physical render surface of `surfaceWidth × surfaceHeight`:
 
-This means the original code is not simply "stretch an 800x600 bitmap to the monitor". It separates the output canvas, map working surfaces, map client rectangle, and scene composition. Its 800/1024 choices are compile-time desktop presets, not a suitable hard limit for Android.
+```
+scale = min(surfaceWidth / 800, surfaceHeight / 600)
+viewportWidth  = 800 * scale
+viewportHeight = 600 * scale
+viewportLeft   = (surfaceWidth - viewportWidth) / 2
+viewportTop    = (surfaceHeight - viewportHeight) / 2
+```
 
-## Android design decision
+Use the same uniform transform for all source-coordinate scene layers: map, objects, actors, effects and original UI. Unused surface bands are letterboxed/pillarboxed. Do not apply independent X/Y scale.
 
-The Android renderer now uses the entire landscape GLSurfaceView as its scene viewport. The old centered 4:3 TV bezel is removed.
+## Input inverse mapping
 
-The camera uses a uniform world-to-screen scale:
+```
+logicalX = (screenX - viewportLeft) / scale
+logicalY = (screenY - viewportTop) / scale
+```
 
-`worldToScreenScale = (actualSurfaceHeight / 600) * cameraZoom`
+Reject touches outside the viewport before dispatching source UI hot regions. Keep hot-region rectangles and anchors in original 800x600 logical coordinates.
 
-- At `cameraZoom=1.0`, the vertical world view is 600 reference-world pixels.
-- A wider phone therefore sees more world columns, rather than stretching the same 800-wide image or adding pillarbox bars.
-- Source frame width/height ratio is preserved. There is one uniform scale for X and Y; no independent width/height scaling.
-- `cameraZoom` is clamped to 0.60..2.00. Larger values zoom in; smaller values zoom out.
-- UI controls are overlays outside the world coordinate system.
+A mobile virtual joystick may be placed as an explicit touch overlay, but its movement vector must feed the same game movement model. It must not expand the world viewport or replace source hot regions.
 
-This first pass uses the test actor centered in the camera and scrolls a 48x32 debug grid beneath it. It does not yet load a real MAP or calculate real map-block requests.
+## Camera and map visibility
 
-## Correct future map-loading rule
+The camera may scroll within the map, but it does not zoom the logical canvas or reveal a wider world view on wide phones. Derive visible map cells from the fixed 800x600 scene rectangle and expand by an overscan margin that accounts for tall sprites and multi-row object overhang.
 
-The map loader must not decide how much to load from a fixed 800x600 constant. Each frame, derive the camera's world-space visible rectangle:
+## Superseded behavior
 
-- `visibleWorldWidth = surfaceWidth / worldToScreenScale`
-- `visibleWorldHeight = surfaceHeight / worldToScreenScale`
+The following earlier proposals are no longer valid for the game scene:
+- full-bleed adaptive world viewport;
+- showing extra map columns on wider phones;
+- camera zoom range 0.60–2.00;
+- using actual phone width to change the logical world view.
 
-Convert that rectangle to map-cell bounds using the 48x32 logical grid, then expand it by a configurable overscan margin. The overscan must also account for the maximum object footprint / tall-image overhang, not merely one tile. Load or retain all map blocks, ground tiles, middle-layer objects, foreground objects, actors and effects intersecting that expanded region. Cull only after considering each object's actual image bounds and anchor.
-
-Changing camera zoom changes the visible world rectangle and therefore the set of map cells/resources required. It must not mutate source image dimensions or impose a fixed sprite-height cap.
-
-## UI and scene layers
-
-Keep these coordinate spaces separate:
-
-1. World/map coordinates: logical map cells and pixel offsets.
-2. Camera coordinates: center, zoom, visible world rectangle.
-3. Scene surface coordinates: actual phone framebuffer pixels.
-4. UI coordinates: screen-anchored joystick, status, buttons, inventory and panels.
-
-The scene is rendered full-bleed. UI panels may cover scene regions by design; they must not shrink or distort the world coordinate system. If a future UI layout requires a reserved HUD band, that should be an explicit camera viewport inset, not a hard-coded 155-pixel desktop subtraction.
-
-## Current milestone limits
-
-- Adaptive full-screen viewport, uniform scaling, camera zoom control and source-proportional actor frame rendering are implemented.
-- Debug grid is a visualization only; no real MAP/MAP-block loader or dynamic resource culling has been connected yet.
-- Tall-building overhang, multi-row occlusion, map collision and the official actor/object draw passes remain future engine work.
-- The exact 10th-anniversary resource dimensions and target handset framebuffer must still be verified on the user's phone. No claim of no-black-bar real-map acceptance should be made until that test is performed.
+This viewport decision is a design baseline. It still requires implementation and on-device screenshot/touch verification.
