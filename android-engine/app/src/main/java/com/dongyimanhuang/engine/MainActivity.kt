@@ -1183,8 +1183,9 @@ class MainActivity : Activity() {
         }
 
         if (scene == "region") {
-            // Original FState.pas: WMainImages[160] panel and server frames
-            // 161..166 at the original 800x600 logical coordinates.
+            // The 10th-anniversary WIX tables place the large server panel
+            // and its button-sized frames in Prguse2[160..166], not Prguse.
+            // Keep the original 800x600 logical coordinates from FState.pas.
             val controls = FrameLayout(this)
             flowLayer.addView(controls, FrameLayout.LayoutParams(-1, -1))
             val decodedSizes = java.util.IdentityHashMap<View, Pair<Int, Int>>()
@@ -1259,7 +1260,7 @@ class MainActivity : Activity() {
                 }
             }
 
-            loadWilInto(serverStonePanel, "Prguse", 160, generation) { bitmap ->
+            loadWilInto(serverStonePanel, "Prguse2", 160, generation) { bitmap ->
                 decodedSizes[serverStonePanel] = bitmap.width to bitmap.height
                 controls.post { layoutRegionViewport() }
             }
@@ -1286,7 +1287,7 @@ class MainActivity : Activity() {
                 )
                 controls.addView(button)
                 buttons.add(Triple(button, spec, artwork))
-                loadWilInto(artwork, "Prguse", spec.frame, generation) { bitmap ->
+                loadWilInto(artwork, "Prguse2", spec.frame, generation) { bitmap ->
                     button.hitBitmap = bitmap
                     decodedSizes[button] = bitmap.width to bitmap.height
                     controls.post { layoutRegionViewport() }
@@ -1295,7 +1296,7 @@ class MainActivity : Activity() {
             controls.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
                 layoutRegionViewport()
             }
-            Log.i(TAG, "Region scene ready: panel=Prguse[160], buttons=Prguse[161..166], close=Prguse[64], logical=800x600")
+            Log.i(TAG, "Region scene ready: panel=Prguse2[160], buttons=Prguse2[161..166], close=Prguse2[64], logical=800x600")
         } else if (scene == "login") {
             // FState.pas does not draw Prguse[60] as a login panel.
             // The official login scene is the ChrSel[22] backdrop plus
