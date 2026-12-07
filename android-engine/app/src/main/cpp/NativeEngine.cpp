@@ -159,7 +159,6 @@ bool findFirstMapFile(const std::string&dir,int depth,std::string&out){
  return false;
 }
 
-}
 bool loadMapLibraryFromRoot(const std::string&root,const std::string&base,MapLibrary&lib){
  std::string wilPath,wixPath;
  if(!findNamedFile(root,base+".wil",0,wilPath)||!findNamedFile(root,base+".wix",0,wixPath))return false;
