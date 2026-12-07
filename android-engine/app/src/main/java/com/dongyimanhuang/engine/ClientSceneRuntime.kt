@@ -56,6 +56,8 @@ class ClientUiNode(
 
     fun remove(child: ClientUiNode): Boolean = mutableChildren.remove(child)
 
+    fun clearChildren() { mutableChildren.clear() }
+
     fun absoluteBounds(parentOrigin: UiPoint = UiPoint(0f, 0f)): UiRect =
         UiRect(parentOrigin.x + bounds.x, parentOrigin.y + bounds.y, bounds.width, bounds.height)
 
