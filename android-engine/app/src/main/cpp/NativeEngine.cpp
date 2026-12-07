@@ -32,13 +32,15 @@
 
 namespace {
 mir2::ClientEngine clientEngine;
-struct Frame { int w=0,h=0,px=0,py=0; uint32_t sourceIndex=0; std::vector<unsigned char> rgba; };
+using Frame = mir2::assets::Frame;
 struct MapCell { int back=-1,middle=-1,front=-1,frontArea=0,doorIndex=0,doorOffset=0,animationFrames=0,animationTick=0,light=0; bool blend=false,blocked=false; };
 struct MapScene {
  int width=0,height=0,stride=0; std::string path; std::vector<MapCell> cells;
  const MapCell* at(int x,int y) const { if(x<0||y<0||x>=width||y>=height)return nullptr; return &cells[size_t(x)*size_t(height)+size_t(y)]; }
 };
-struct MapLibrary { std::string wilPath; uint64_t wilSize=0; uint32_t wilHeader=0,wixHeader=0,recordSize=0,colorCount=256,bytesPerPixel=1; std::vector<uint32_t> offsets; std::array<unsigned char,1024> palette{}; };
+using MapLibrary = mir2::assets::WilArchive;
+using mir2::assets::loadWilLibraryFiles;
+using mir2::assets::decodeWilImage;
 // Worker thread calls the decoder before its implementation below.
 
 struct MapTexture { GLuint id=0; int w=0,h=0,px=0,py=0; };
