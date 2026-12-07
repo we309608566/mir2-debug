@@ -106,3 +106,20 @@ The README and architecture documents describe a native rendering smoke engine, 
 ## Acceptance rule
 
 A milestone is accepted only when its behavior is demonstrated on a real Android device or a reproducible test harness. Source-derived behavior must be linked to the relevant Delphi method/configuration and checked against the 10th-anniversary resources where applicable. Unknowns must be labelled unknown, not guessed.
+
+
+## Implementation checkpoint — native core foundation
+
+The first compiled native-core layer is now present:
+
+- `app/src/main/cpp/EngineCore.h/.cpp`: backend-independent logical viewport transforms, scene lifecycle, scene manager, parent-local control bounds, visibility/enabled state, reverse-order child hit testing, and click callbacks.
+- `NativeEngine.cpp`: the existing GLES render loop now owns a `ClientEngine` instance, forwards surface dimensions to its viewport, and advances the engine update clock each frame.
+- `CMakeLists.txt`: compiles the new core as C++17 alongside the legacy native renderer.
+
+This is an initial foundation, not a completed renderer or scene migration. The existing native map/actor renderer is still active, and the Kotlin screen flow still exists. The new control tree is not yet the owner of the login UI. Do not describe this checkpoint as the full engine being complete.
+
+Next implementation work:
+1. Add deterministic unit-level tests for viewport round trips, nested control transforms, clipping, and reverse hit order.
+2. Inventory the exact preview-only functions and JNI calls; protect their current behavior before moving any code.
+3. Trace Delphi `TDControl`, `TDWindow`, `TDButton` and scene creation paths, then implement the source-compatible control/render command contracts.
+4. Move one small non-preview scene into the native scene system as a vertical slice before migrating the remaining flow.
