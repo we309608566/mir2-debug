@@ -642,6 +642,7 @@ class MainActivity : Activity() {
         const val SERVER_STATUS = "正常"
         val characters = listOf("测试战士")
         var authenticatedAccount: String? = null
+        var selectedServer: String? = null
     }
 
     private fun showFlowScene(scene: String) {
