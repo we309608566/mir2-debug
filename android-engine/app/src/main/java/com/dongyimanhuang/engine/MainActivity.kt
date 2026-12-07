@@ -45,7 +45,7 @@ class MainActivity : Activity() {
     private lateinit var flowLayer: FrameLayout
     private val flowHandler = Handler(Looper.getMainLooper())
     private var flowGeneration = 0
-    private var currentFlowScene = "region"
+    private var currentFlowScene = "mainMenu"
     private var resourcePermissionReady = false
     private val wilDecodeExecutor = Executors.newSingleThreadExecutor()
     private val wilBitmapCache = object : LinkedHashMap<String, Bitmap>(48, 0.75f, true) {
@@ -1048,7 +1048,7 @@ class MainActivity : Activity() {
         }
 
         entries.forEach { entry ->
-            val button = FrameLayout(this).apply {
+            val button = AlphaHitFrameLayout(this).apply {
                 isClickable = true
                 isFocusable = true
                 contentDescription = entry.label
@@ -1071,6 +1071,7 @@ class MainActivity : Activity() {
             content.addView(button)
             entryViews.add(Triple(button, entry.x, entry.y))
             loadWilInto(artwork, "Prguse", entry.imageIndex, generation) { bitmap ->
+                button.hitBitmap = bitmap
                 decodedSizes[artwork] = bitmap.width to bitmap.height
                 content.post { layoutLogicalViewport() }
             }
@@ -1112,6 +1113,70 @@ class MainActivity : Activity() {
         }
         flowLayer.addView(gateBackground, FrameLayout.LayoutParams(-1, -1))
         loadWilInto(gateBackground, "Prguse", sceneBackgroundIndex, generation)
+
+        if (scene == "character") {
+            val controls = FrameLayout(this)
+            flowLayer.addView(controls, FrameLayout.LayoutParams(-1, -1))
+            data class CharacterButton(val label: String, val image: Int, val x: Int, val y: Int, val action: () -> Unit)
+            val characterButtons = listOf(
+                CharacterButton("左侧选择", 66, 133, 453) {
+                    android.widget.Toast.makeText(this, "左侧角色选择：等待角色列表数据", android.widget.Toast.LENGTH_SHORT).show()
+                },
+                CharacterButton("右侧选择", 67, 685, 454) {
+                    android.widget.Toast.makeText(this, "右侧角色选择：等待角色列表数据", android.widget.Toast.LENGTH_SHORT).show()
+                },
+                CharacterButton("开始", 68, 385, 456) { showGameScene() },
+                CharacterButton("创建人物", 69, 348, 486) { showFlowScene("createCharacter") },
+                CharacterButton("删除人物", 70, 347, 506) {
+                    android.widget.Toast.makeText(this, "删除角色需要先取得角色列表", android.widget.Toast.LENGTH_SHORT).show()
+                },
+                CharacterButton("退出", 72, 379, 547) { showFlowScene("mainMenu") }
+            )
+            val sizes = java.util.IdentityHashMap<View, Pair<Int, Int>>()
+            val buttons = mutableListOf<Triple<AlphaHitFrameLayout, CharacterButton, ImageView>>()
+            fun layoutCharacterButtons() {
+                val width = controls.width
+                val height = controls.height
+                if (width <= 0 || height <= 0) return
+                val scale = min(width / 800f, height / 600f)
+                val offsetX = (width - 800f * scale) / 2f
+                val offsetY = (height - 600f * scale) / 2f
+                buttons.forEach { (button, spec, _) ->
+                    val size = sizes[button] ?: (48 to 24)
+                    val lp = FrameLayout.LayoutParams(
+                        (size.first * scale).toInt().coerceAtLeast(1),
+                        (size.second * scale).toInt().coerceAtLeast(1)
+                    )
+                    lp.leftMargin = (offsetX + spec.x * scale).toInt()
+                    lp.topMargin = (offsetY + spec.y * scale).toInt()
+                    button.layoutParams = lp
+                }
+            }
+            characterButtons.forEach { spec ->
+                val button = AlphaHitFrameLayout(this).apply {
+                    isClickable = true
+                    isFocusable = true
+                    contentDescription = spec.label
+                    setOnClickListener { if (generation == flowGeneration) spec.action() }
+                }
+                val artwork = ImageView(this).apply {
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    isClickable = false
+                    contentDescription = "官方角色选择按钮 ${spec.image}"
+                }
+                button.addView(artwork, FrameLayout.LayoutParams(-1, -1))
+                controls.addView(button)
+                buttons.add(Triple(button, spec, artwork))
+                loadWilInto(artwork, "Prguse", spec.image, generation) { bitmap ->
+                    button.hitBitmap = bitmap
+                    sizes[button] = bitmap.width to bitmap.height
+                    controls.post { layoutCharacterButtons() }
+                }
+            }
+            controls.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> layoutCharacterButtons() }
+            Log.i(TAG, "Character selection controls: Prguse[66,67,68,69,70,72], official 800x600 coordinates, alpha-mask hit tests")
+        }
+
         if (scene == "region") {
             val serverStonePanel = ImageView(this).apply {
                 scaleType = ImageView.ScaleType.FIT_CENTER
@@ -1237,6 +1302,53 @@ class MainActivity : Activity() {
         @JvmStatic private external fun nativeSurfaceCreated()
         @JvmStatic private external fun nativeSurfaceChanged(width: Int, height: Int)
         @JvmStatic private external fun nativeRenderFrame()
+    }
+}
+
+/** Mirrors Delphi TDControl.InRange: only non-transparent WIL pixels are clickable. */
+private class AlphaHitFrameLayout(context: Context) : FrameLayout(context) {
+    var hitBitmap: Bitmap? = null
+    private var pressedInside = false
+
+    private fun containsOpaquePixel(x: Float, y: Float): Boolean {
+        val bitmap = hitBitmap ?: return x >= 0f && y >= 0f && x < width && y < height
+        if (bitmap.isRecycled || width <= 0 || height <= 0) return false
+        val scale = min(width.toFloat() / bitmap.width, height.toFloat() / bitmap.height)
+        if (scale <= 0f) return false
+        val drawWidth = bitmap.width * scale
+        val drawHeight = bitmap.height * scale
+        val left = (width - drawWidth) / 2f
+        val top = (height - drawHeight) / 2f
+        val px = ((x - left) / scale).toInt()
+        val py = ((y - top) / scale).toInt()
+        return px in 0 until bitmap.width && py in 0 until bitmap.height &&
+            Color.alpha(bitmap.getPixel(px, py)) > 0
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                pressedInside = containsOpaquePixel(event.x, event.y)
+                return pressedInside
+            }
+            MotionEvent.ACTION_MOVE -> return pressedInside
+            MotionEvent.ACTION_UP -> {
+                val click = pressedInside && containsOpaquePixel(event.x, event.y)
+                pressedInside = false
+                if (click) performClick()
+                return true
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                pressedInside = false
+                return true
+            }
+        }
+        return pressedInside
+    }
+
+    override fun performClick(): Boolean {
+        super.performClick()
+        return true
     }
 }
 

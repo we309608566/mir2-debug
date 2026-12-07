@@ -80,3 +80,12 @@ Delphi `FState.pas` 的 `FormCreate` 初始化逻辑明确给出：
 - The Android anniversary parser now follows that coupled decision and validates offsets against the selected header size. Frame payload bounds use the nearest greater WIX offset across the entire index table, not only later frame numbers.
 - The four-entry Android launcher now uses the same 800x600 logical viewport for artwork and touch hitboxes. Button rectangles are sized from decoded WIL frame dimensions instead of a guessed fixed rectangle. A missing image does not remove its clickable parent.
 - Remaining acceptance is device-dependent: scan the actual phone resource directory, verify exact frame identity and anchor behavior against the local 10th-anniversary files, then capture real screenshots and tap each hitbox. A successful APK build is not visual acceptance.
+
+
+## Official button hit-testing and character scene
+
+- `DWinCtl.pas:TDControl.InRange` confirms that the default official hit test is not a plain rectangle: it checks the WIL surface pixel at the pointer and rejects palette index 0 (transparent pixels).
+- Android launcher and character-selection controls now use the decoded bitmap alpha mask for hit testing, while retaining a rectangular fallback only when the image itself cannot be decoded.
+- Character-selection button frame IDs and top-left coordinates are wired from `FState.pas`: 66/67/68/69/70/72 at the official 800x600 logical positions.
+- The permission-return scene is restored to `mainMenu`, matching the actual startup scene instead of switching to an unfinished generic `region` scene.
+- Character-selection actions that require server-provided character data remain placeholders; visual frame loading and hit testing are separate from server protocol completion.
