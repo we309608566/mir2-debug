@@ -48,7 +48,7 @@ class MainActivity : Activity() {
     private val flowHandler = Handler(Looper.getMainLooper())
     private var flowGeneration = 0
     private var currentFlowScene = "mainMenu"
-    private var serverSelectionRuntime: ClientSceneRuntime? = null
+    private lateinit var sceneRuntime: ClientSceneRuntime
     private var resourcePermissionReady = false
     private val wilDecodeExecutor = Executors.newSingleThreadExecutor()
     private val wilBitmapCache = object : LinkedHashMap<String, Bitmap>(48, 0.75f, true) {
@@ -146,6 +146,7 @@ class MainActivity : Activity() {
         setContentView(root)
         // The original client reaches stLogin after the login-server connection is established.
         // Do not bypass account authentication by opening server selection at Activity startup.
+        sceneRuntime = createSceneRuntime()
         showFlowScene("login")
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !Environment.isExternalStorageManager()) {
@@ -658,11 +659,54 @@ class MainActivity : Activity() {
     }
 
     private fun showFlowScene(scene: String) {
-        if (currentFlowScene == "region" && scene != "region") {
-            serverSelectionRuntime?.close()
-            serverSelectionRuntime = null
+        val destination = when (scene) {
+            "mainMenu" -> ClientSceneId.MAIN_MENU
+            "resourcePreview" -> ClientSceneId.RESOURCE_PREVIEW
+            "login" -> ClientSceneId.LOGIN
+            "register" -> ClientSceneId.REGISTER
+            "region" -> ClientSceneId.SELECT_COUNTRY
+            "gate" -> ClientSceneId.LOGIN_GATE
+            "character" -> ClientSceneId.SELECT_CHARACTER
+            "createCharacter" -> ClientSceneId.CREATE_CHARACTER
+            "game" -> ClientSceneId.GAME
+            else -> error("Unregistered client scene: $scene")
         }
-        currentFlowScene = scene
+        sceneRuntime.changeScene(destination)
+    }
+
+    private fun createSceneRuntime(): ClientSceneRuntime {
+        val names = mapOf(
+            ClientSceneId.MAIN_MENU to "mainMenu",
+            ClientSceneId.RESOURCE_PREVIEW to "resourcePreview",
+            ClientSceneId.INTRO to "intro",
+            ClientSceneId.LOGIN to "login",
+            ClientSceneId.REGISTER to "register",
+            ClientSceneId.SELECT_COUNTRY to "region",
+            ClientSceneId.LOGIN_GATE to "gate",
+            ClientSceneId.SELECT_CHARACTER to "character",
+            ClientSceneId.CREATE_CHARACTER to "createCharacter",
+            ClientSceneId.LOADING to "loading",
+            ClientSceneId.LOGIN_NOTICE to "notice",
+            ClientSceneId.GAME to "game"
+        )
+        val scenes = names.mapValues { (id, name) ->
+            object : ClientScene {
+                override val id: ClientSceneId = id
+                override val controls = ClientUiNode("TDrawScreen.$name", UiRect(0f, 0f, 800f, 600f))
+                override fun open() { Log.i(TAG, "TDrawScreen.OpenScene: $name") }
+                override fun close() { Log.i(TAG, "TDrawScreen.CloseScene: $name") }
+            }
+        }
+        return ClientSceneRuntime(scenes) { next ->
+            if (next != null) {
+                val name = names[next] ?: error("Missing scene name: $next")
+                currentFlowScene = name
+                renderFlowScene(name)
+            }
+        }
+    }
+
+    private fun renderFlowScene(scene: String) {
         flowGeneration++
         val generation = flowGeneration
         flowHandler.removeCallbacksAndMessages(null)
@@ -670,6 +714,16 @@ class MainActivity : Activity() {
         flowLayer.visibility = View.VISIBLE
         flowLayer.setBackgroundColor(Color.BLACK)
 
+        if (scene == "game") {
+            flowLayer.visibility = View.GONE
+            gameStage.visibility = View.VISIBLE
+            surface.queueEvent {
+                nativeSetResourceRoot(Environment.getExternalStorageDirectory().absolutePath + "/mir2")
+                nativeSetCameraZoom(cameraZoom)
+            }
+            Log.i(TAG, "Entered offline single-player resource test scene through TDrawScreen")
+            return
+        }
         if (scene == "mainMenu") {
             showMainMenu(generation)
             return
@@ -889,7 +943,6 @@ class MainActivity : Activity() {
             // DSelServerDlg=WMainImages[256], DSSrvClose=WMainImages[64],
             // DSServer1=WMain2Images[2]. ShowSelectServerDlg then exposes only
             // the controls represented by g_ServerList.Count.
-            serverSelectionRuntime?.close()
             val controls = FrameLayout(this)
             flowLayer.addView(controls, FrameLayout.LayoutParams(-1, -1))
 
@@ -900,7 +953,8 @@ class MainActivity : Activity() {
                 2 -> listOf(190f, 235f)
                 else -> baseServerTops.take(returnedServers.size)
             }
-            val rootNode = ClientUiNode("TFrmDlg.DSelServerDlg", UiRect(0f, 0f, 800f, 600f))
+            val rootNode = sceneRuntime.currentControls()
+                ?: error("SELECT_COUNTRY scene has no active control root")
             val panelNode = rootNode.add(ClientUiNode("DSelServerDlg", UiRect(0f, 0f, 0f, 0f), artwork = UiArtworkRef("WMain", 256)))
             // FState.Initialize creates six distinct controls. Their source artwork,
             // initial positions and one/two-server overrides mirror Delphi.
@@ -917,21 +971,7 @@ class MainActivity : Activity() {
             }
             val closeNode = panelNode.add(ClientUiNode("DSSrvClose", UiRect(245f, 31f, 0f, 0f), artwork = UiArtworkRef("WMain", 64)))
 
-            val scene = object : ClientScene {
-                override val id = ClientSceneId.SELECT_COUNTRY
-                override val controls: ClientUiNode = rootNode
-                override fun open() {
-                    Log.i(TAG, "Delphi scene open: SELECT_COUNTRY; controls=${draw().joinToString { it.name }}")
-                }
-                override fun close() {
-                    Log.i(TAG, "Delphi scene close: SELECT_COUNTRY")
-                }
-            }
-            val sceneRuntime = ClientSceneRuntime(mapOf(ClientSceneId.SELECT_COUNTRY to scene)) { next ->
-                Log.i(TAG, "Delphi scene runtime transition: SELECT_COUNTRY -> ${next ?: "closed"}")
-            }
-            serverSelectionRuntime = sceneRuntime
-            sceneRuntime.changeScene(ClientSceneId.SELECT_COUNTRY)
+            Log.i(TAG, "Region controls attached to active SELECT_COUNTRY scene root")
 
             val panel = ImageView(this).apply {
                 scaleType = ImageView.ScaleType.FIT_XY
@@ -1108,13 +1148,7 @@ class MainActivity : Activity() {
     }
 
     private fun showGameScene() {
-        flowLayer.visibility = View.GONE
-        gameStage.visibility = View.VISIBLE
-        surface.queueEvent {
-            nativeSetResourceRoot(Environment.getExternalStorageDirectory().absolutePath + "/mir2")
-            nativeSetCameraZoom(cameraZoom)
-        }
-        Log.i(TAG, "Entered offline single-player resource test scene")
+        showFlowScene("game")
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density + 0.5f).toInt()
@@ -1151,8 +1185,7 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         flowHandler.removeCallbacksAndMessages(null)
-        serverSelectionRuntime?.close()
-        serverSelectionRuntime = null
+        if (::sceneRuntime.isInitialized) sceneRuntime.close()
         super.onDestroy()
     }
 
