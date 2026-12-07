@@ -300,7 +300,7 @@ class MainActivity : Activity() {
                 loadWilInto(gate, "Prguse", 84 + frame, generation)
                 frame++
                 if (frame < 10) flowHandler.postDelayed(this, 300L)
-                else flowHandler.postDelayed({ if (generation == flowGeneration) showFlowScene("character") }, 300L)
+                else flowHandler.postDelayed({ if (generation == flowGeneration) showGameScene() }, 300L)
             }
         }
         flowHandler.postDelayed(tick, 300L)
@@ -949,137 +949,138 @@ class MainActivity : Activity() {
     // Four-entry launcher menu. All artwork and hitboxes share the original
     // 800x600 logical viewport; button bounds come from the decoded WIL frames.
     private fun showMainMenu(generation: Int) {
+        requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         flowLayer.removeAllViews()
-        flowLayer.setBackgroundColor(Color.BLACK)
+        flowLayer.setBackgroundColor(Color.rgb(12, 13, 12))
 
         val background = ImageView(this).apply {
-            // Adaptive bottom layer; UI artwork and hitboxes stay in 800x600 logical space.
             scaleType = ImageView.ScaleType.CENTER_CROP
-            contentDescription = "自适应选区背景"
+            contentDescription = "东夷蛮荒启动首页"
         }
         flowLayer.addView(background, FrameLayout.LayoutParams(-1, -1))
         loadWilInto(background, "Prguse", 83, generation)
 
-        val content = FrameLayout(this)
+        val shade = View(this).apply { setBackgroundColor(0x88000000.toInt()) }
+        flowLayer.addView(shade, FrameLayout.LayoutParams(-1, -1))
+        val content = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(28), dp(28), dp(28), dp(28))
+        }
         flowLayer.addView(content, FrameLayout.LayoutParams(-1, -1))
+        val title = TextView(this).apply {
+            text = "東夷蠻荒"
+            gravity = Gravity.CENTER
+            textSize = 30f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(0xffffe2ad.toInt())
+            setShadowLayer(dp(3).toFloat(), 0f, dp(2).toFloat(), Color.BLACK)
+        }
+        content.addView(title, android.widget.LinearLayout.LayoutParams(-1, dp(72)))
+        content.addView(stoneButton("单机游戏") {
+            if (generation == flowGeneration) {
+                requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                showFlowScene("character")
+            }
+        }, android.widget.LinearLayout.LayoutParams(dp(240), dp(58)).apply { topMargin = dp(34) })
+        content.addView(stoneButton("素材预览") {
+            if (generation == flowGeneration) showFlowScene("resourcePreview")
+        }, android.widget.LinearLayout.LayoutParams(dp(240), dp(58)).apply { topMargin = dp(18) })
+        Log.i(TAG, "Launcher menu ready: portrait, independent Single Player and Resource Preview entries")
+    }
+
+    private fun showMockLoginScene(generation: Int) {
+        val background = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            contentDescription = "原版登录场景背景"
+        }
+        flowLayer.addView(background, FrameLayout.LayoutParams(-1, -1))
+        loadWilInto(background, "Prguse", 83, generation)
+
         val panel = ImageView(this).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER
-            contentDescription = "原版选区石质面板"
+            contentDescription = "原版登录面板"
         }
-        content.addView(panel)
-        val decodedSizes = java.util.IdentityHashMap<View, Pair<Int, Int>>()
-        val entryViews = mutableListOf<Triple<FrameLayout, Int, Int>>()
+        flowLayer.addView(panel, FrameLayout.LayoutParams(-1, -1))
+        loadWilInto(panel, "Prguse", 60, generation)
 
-        val title = TextView(this).apply {
-            text = "选 择 服 务 器"
+        val form = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            textSize = 19f
+            setPadding(dp(18), dp(12), dp(18), dp(12))
+            background = GradientDrawable().apply {
+                setColor(0xdd171512.toInt())
+                cornerRadius = dp(8).toFloat()
+                setStroke(dp(1), 0xffa88b5b.toInt())
+            }
+        }
+        val formParams = FrameLayout.LayoutParams(dp(300), dp(250), Gravity.CENTER)
+        flowLayer.addView(form, formParams)
+        val heading = TextView(this).apply {
+            text = "账号登录（本地模拟服务器）"
+            textSize = 17f
+            gravity = Gravity.CENTER
+            setTextColor(0xffffe4b5.toInt())
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(0xffffc52f.toInt())
-            setShadowLayer(dp(2).toFloat(), dp(1).toFloat(), dp(2).toFloat(), Color.BLACK)
         }
-        content.addView(title)
-        val exit = TextView(this).apply {
-            text = "退出账号"
+        form.addView(heading, android.widget.LinearLayout.LayoutParams(-1, dp(38)))
+        val account = EditText(this).apply {
+            hint = "账号（测试：test001）"
+            setSingleLine(true)
+            textSize = 14f
+            setTextColor(Color.WHITE)
+            setHintTextColor(0xffc4bba9.toInt())
+            setPadding(dp(10), 0, dp(10), 0)
+            inputType = InputType.TYPE_CLASS_TEXT
+        }
+        form.addView(account, android.widget.LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(8) })
+        val password = EditText(this).apply {
+            hint = "密码（测试：123456）"
+            setSingleLine(true)
+            textSize = 14f
+            setTextColor(Color.WHITE)
+            setHintTextColor(0xffc4bba9.toInt())
+            setPadding(dp(10), 0, dp(10), 0)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        form.addView(password, android.widget.LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(8) })
+        val status = TextView(this).apply {
+            text = "本地模拟服务已启动，无需网络连接"
+            textSize = 11f
             gravity = Gravity.CENTER
-            textSize = 15f
-            setTextColor(0xffd0c29a.toInt())
-            setShadowLayer(dp(2).toFloat(), dp(1).toFloat(), dp(2).toFloat(), Color.BLACK)
-            setOnClickListener {
-                android.widget.Toast.makeText(this@MainActivity, "退出账号功能暂未开放", android.widget.Toast.LENGTH_SHORT).show()
-            }
+            setTextColor(0xffd6c49d.toInt())
         }
-        content.addView(exit)
-        val notice = TextView(this).apply {
-            text = "健康游戏忠告\\n抵制不良游戏，拒绝盗版游戏。注意自我保护，谨防受骗上当。\\n适度游戏益脑，沉迷游戏伤身。合理安排时间，享受健康生活。"
-            gravity = Gravity.CENTER
-            textSize = 10f
-            setTextColor(0xffffd77d.toInt())
-            setShadowLayer(dp(1).toFloat(), 0f, dp(1).toFloat(), Color.BLACK)
-        }
-        content.addView(notice)
-
-        data class Entry(val label: String, val imageIndex: Int, val x: Int, val y: Int, val action: () -> Unit)
-        val entries = listOf(
-            Entry("单机游戏", 161, 134, 102) {
-                if (generation == flowGeneration) showFlowScene("region")
-            },
-            Entry("联机游戏", 162, 236, 101) {
-                android.widget.Toast.makeText(this, "联机游戏功能暂未开放", android.widget.Toast.LENGTH_SHORT).show()
-            },
-            Entry("游戏存/读档", 163, 87, 190) {
-                android.widget.Toast.makeText(this, "游戏存/读档功能暂未开放", android.widget.Toast.LENGTH_SHORT).show()
-            },
-            Entry("素材预览", 164, 280, 190) {
-                if (generation == flowGeneration) showFlowScene("resourcePreview")
-            }
-        )
-
-        fun layoutLogicalViewport() {
-            val width = content.width
-            val height = content.height
-            if (width <= 0 || height <= 0) return
-            val scale = min(width / 800f, height / 600f)
-            val offsetX = (width - 800f * scale) / 2f
-            val offsetY = (height - 600f * scale) / 2f
-            fun place(view: View, x: Float, y: Float, w: Float, h: Float) {
-                val lp = (view.layoutParams as? FrameLayout.LayoutParams) ?: FrameLayout.LayoutParams(1, 1)
-                lp.width = (w * scale).toInt().coerceAtLeast(1)
-                lp.height = (h * scale).toInt().coerceAtLeast(1)
-                lp.leftMargin = (offsetX + x * scale).toInt()
-                lp.topMargin = (offsetY + y * scale).toInt()
-                view.layoutParams = lp
-            }
-            val panelSize = decodedSizes[panel] ?: (376 to 485)
-            place(panel, (800 - panelSize.first) / 2f, (600 - panelSize.second) / 2f,
-                panelSize.first.toFloat(), panelSize.second.toFloat())
-            place(title, 282f, 74f, 236f, 42f)
-            place(exit, 430f, 30f, 90f, 34f)
-            place(notice, 120f, 520f, 560f, 65f)
-            entryViews.forEach { (button, x, y) ->
-                val art = button.getChildAt(0) as? ImageView
-                val size = art?.let { decodedSizes[it] } ?: (100 to 40)
-                place(button, x.toFloat(), y.toFloat(), size.first.toFloat(), size.second.toFloat())
-            }
-        }
-
-        loadWilInto(panel, "Prguse", 160, generation) { bitmap ->
-            decodedSizes[panel] = bitmap.width to bitmap.height
-            content.post { layoutLogicalViewport() }
-        }
-
-        entries.forEach { entry ->
-            val button = AlphaHitFrameLayout(this).apply {
-                isClickable = true
-                isFocusable = true
-                contentDescription = entry.label
-                setBackgroundColor(Color.TRANSPARENT)
-                setOnClickListener {
-                    animate().cancel()
-                    animate().scaleX(0.96f).scaleY(0.96f).alpha(0.82f).setDuration(75L)
-                        .withEndAction {
-                            animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(75L).start()
-                            entry.action()
-                        }.start()
+        form.addView(status, android.widget.LinearLayout.LayoutParams(-1, dp(30)))
+        form.addView(stoneButton("登录") {
+            if (generation != flowGeneration) return@stoneButton
+            val user = account.text.toString().trim()
+            val pass = password.text.toString()
+            when {
+                user.isEmpty() -> status.text = "请输入账号"
+                pass.isEmpty() -> status.text = "请输入密码"
+                user != "test001" -> status.text = "账号不存在（本地模拟数据）"
+                pass != "123456" -> status.text = "密码错误，请重新输入"
+                else -> {
+                    MockLocalServer.authenticatedAccount = user
+                    Log.i(TAG, "Mock login success: account=$user")
+                    android.widget.Toast.makeText(this, "本地模拟登录成功", android.widget.Toast.LENGTH_SHORT).show()
+                    showFlowScene("region")
                 }
             }
-            val artwork = ImageView(this).apply {
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                contentDescription = "原版区服按钮素材 ${entry.imageIndex}"
-                isClickable = false
+        }, android.widget.LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(6) })
+        form.addView(stoneButton("返回首页") {
+            if (generation == flowGeneration) {
+                requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                showFlowScene("mainMenu")
             }
-            button.addView(artwork, FrameLayout.LayoutParams(-1, -1))
-            button.addView(HitboxDebugOverlay(this, "热区·${entry.label}"), FrameLayout.LayoutParams(-1, -1))
-            content.addView(button)
-            entryViews.add(Triple(button, entry.x, entry.y))
-            loadWilInto(artwork, "Prguse", entry.imageIndex, generation) { bitmap ->
-                button.hitBitmap = bitmap
-                decodedSizes[artwork] = bitmap.width to bitmap.height
-                content.post { layoutLogicalViewport() }
-            }
-        }
-        content.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> layoutLogicalViewport() }
-        Log.i(TAG, "Selection menu: 800x600 logical viewport; source button anchors 134,102 / 236,101 / 87,190 / 280,190; frame-sized hitboxes")
+        }, android.widget.LinearLayout.LayoutParams(-1, dp(38)).apply { topMargin = dp(6) })
+    }
+
+    private object MockLocalServer {
+        const val SERVER_NAME = "单机六区"
+        const val SERVER_STATUS = "正常"
+        val characters = listOf("测试战士")
+        var authenticatedAccount: String? = null
     }
 
     private fun showFlowScene(scene: String) {
@@ -1127,7 +1128,7 @@ class MainActivity : Activity() {
                 CharacterButton("右侧选择", 67, 685, 454) {
                     android.widget.Toast.makeText(this, "右侧角色选择：等待角色列表数据", android.widget.Toast.LENGTH_SHORT).show()
                 },
-                CharacterButton("开始", 68, 385, 456) { showGameScene() },
+                CharacterButton("开始", 68, 385, 456) { showFlowScene("gate") },
                 CharacterButton("创建人物", 69, 348, 486) { showFlowScene("createCharacter") },
                 CharacterButton("删除人物", 70, 347, 506) {
                     android.widget.Toast.makeText(this, "删除角色需要先取得角色列表", android.widget.Toast.LENGTH_SHORT).show()
@@ -1194,11 +1195,11 @@ class MainActivity : Activity() {
             val buttons = mutableListOf<Triple<AlphaHitFrameLayout, RegionButton, ImageView>>()
             val regionButtons = listOf(
                 RegionButton("单机一区", 161, 134, 102) {
-                    Log.i(TAG, "Region selected: local-single-player / frame=161")
+                    Log.i(TAG, "Mock server selected: ${MockLocalServer.SERVER_NAME} / frame=161 / status=${MockLocalServer.SERVER_STATUS}")
                     showFlowScene("login")
                 },
                 RegionButton("单机二区", 162, 236, 101) {
-                    Log.i(TAG, "Region selected: local-single-player / frame=162")
+                    Log.i(TAG, "Mock server selected: ${MockLocalServer.SERVER_NAME} / frame=162 / status=${MockLocalServer.SERVER_STATUS}")
                     showFlowScene("login")
                 },
                 RegionButton("单机三区", 163, 87, 190) {
@@ -1295,12 +1296,7 @@ class MainActivity : Activity() {
             }
             Log.i(TAG, "Region scene ready: panel=Prguse[160], buttons=Prguse[161..166], close=Prguse[64], logical=800x600")
         } else if (scene == "login") {
-            val loginPanel = ImageView(this).apply {
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                contentDescription = "官方登录面板"
-            }
-            flowLayer.addView(loginPanel, FrameLayout.LayoutParams(-1, -1))
-            loadWilInto(loginPanel, "Prguse", 60, generation)
+            showMockLoginScene(generation)
         } else if (scene == "register") {
             val registerPanel = ImageView(this).apply {
                 scaleType = ImageView.ScaleType.FIT_CENTER
