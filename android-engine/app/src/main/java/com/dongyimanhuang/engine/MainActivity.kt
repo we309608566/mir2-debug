@@ -290,14 +290,14 @@ class MainActivity : Activity() {
         flowLayer.setBackgroundColor(Color.BLACK)
         val base = ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
         flowLayer.addView(base, FrameLayout.LayoutParams(-1, -1))
-        loadWilInto(base, "Prguse", 83, generation)
+        loadWilInto(base, "ChrSel", 22, generation)
         val gate = ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
         flowLayer.addView(gate, FrameLayout.LayoutParams(-1, -1))
         var frame = 0
         val tick = object : Runnable {
             override fun run() {
                 if (generation != flowGeneration || !gate.isAttachedToWindow) return
-                loadWilInto(gate, "Prguse", 84 + frame, generation)
+                loadWilInto(gate, "ChrSel", 23 + frame, generation)
                 frame++
                 if (frame < 10) flowHandler.postDelayed(this, 300L)
                 else flowHandler.postDelayed({ if (generation == flowGeneration) showFlowScene("character") }, 300L)
@@ -1104,17 +1104,19 @@ class MainActivity : Activity() {
             return
         }
 
-        // Official Delphi scene references: login backdrop is MainImages[83];
-        // character selection uses MainImages[65]. MainImages[160] is the
-        // centered server-selection stone panel, not a full-screen backdrop.
-        val sceneBackgroundIndex = if (scene == "character" || scene == "createCharacter") 65 else 83
+        // Match Share.pas (CUSTOMLIBFILE=0) and IntroScn.pas:
+        // login/region backdrop = ChrSel[22]; character backdrop = Prguse[65].
+        // The server-selection stone panel remains Prguse[160] in FState.pas.
+        val usesCharacterBackdrop = scene == "character" || scene == "createCharacter"
+        val sceneBackgroundLibrary = if (usesCharacterBackdrop) "Prguse" else "ChrSel"
+        val sceneBackgroundIndex = if (usesCharacterBackdrop) 65 else 22
         val gateBackground = ImageView(this).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
             setBackgroundColor(Color.BLACK)
             contentDescription = "传奇原版场景自适应背景"
         }
         flowLayer.addView(gateBackground, FrameLayout.LayoutParams(-1, -1))
-        loadWilInto(gateBackground, "Prguse", sceneBackgroundIndex, generation)
+        loadWilInto(gateBackground, sceneBackgroundLibrary, sceneBackgroundIndex, generation)
 
         if (scene == "character") {
             val controls = FrameLayout(this)
