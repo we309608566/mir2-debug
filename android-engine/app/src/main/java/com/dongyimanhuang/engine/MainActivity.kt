@@ -893,6 +893,8 @@ class MainActivity : Activity() {
             val controls = FrameLayout(this)
             flowLayer.addView(controls, FrameLayout.LayoutParams(-1, -1))
 
+            val returnedServers = MockLocalServer.serverEntries.take(6)
+            val selectedServerName = returnedServers.firstOrNull()?.first ?: MockLocalServer.SERVER_NAME
             val rootNode = ClientUiNode("TFrmDlg.DSelServerDlg", UiRect(0f, 0f, 800f, 600f))
             val panelNode = rootNode.add(ClientUiNode("DSelServerDlg", UiRect(0f, 0f, 0f, 0f), artwork = UiArtworkRef("WMain", 256)))
             val serverNode = panelNode.add(ClientUiNode("DSServer1", UiRect(65f, 204f, 0f, 0f), artwork = UiArtworkRef("WMain2", 2)))
@@ -931,7 +933,7 @@ class MainActivity : Activity() {
             val serverButton = AlphaHitFrameLayout(this).apply {
                 isClickable = true
                 isFocusable = true
-                contentDescription = "区服：${MockLocalServer.SERVER_NAME}"
+                contentDescription = "区服：$selectedServerName"
             }
             val serverArtwork = ImageView(this).apply {
                 scaleType = ImageView.ScaleType.FIT_CENTER
@@ -939,7 +941,7 @@ class MainActivity : Activity() {
                 contentDescription = "原版区服控件 WMain2Images[2]"
             }
             val serverCaption = TextView(this).apply {
-                text = MockLocalServer.SERVER_NAME
+                text = selectedServerName
                 gravity = Gravity.CENTER
                 textSize = 12f
                 setTextColor(0xffffe7a0.toInt())
@@ -1013,7 +1015,8 @@ class MainActivity : Activity() {
             serverNode.onActivate = {
                 // Mirrors DSServer1Click -> SendSelectServer; the connection result
                 // is still a local mock until the socket layer is implemented.
-                MockLocalServer.selectedServer = MockLocalServer.SERVER_NAME
+                MockLocalServer.selectedServer = selectedServerName
+                Log.i(TAG, "DSServer1Click: selected=${MockLocalServer.selectedServer}; dispatch=SendSelectServer")
                 Log.i(TAG, "Mock SendSelectServer: server=${MockLocalServer.selectedServer}; next=cnsSelChr")
                 Log.i(TAG, "Mock connection state cnsSelChr: connected=true; dispatch=LoginScene.OpenLoginDoor")
                 requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
@@ -1042,7 +1045,7 @@ class MainActivity : Activity() {
                 serverNode.bounds = UiRect(65f, 204f, bitmap.width.toFloat(), bitmap.height.toFloat())
                 serverButton.hitBitmap = bitmap
                 controls.post { layoutServerDialog() }
-                Log.i(TAG, "Delphi server control loaded: WMain2[2] size=${bitmap.width}x${bitmap.height}; visible=true (serverCount=1)")
+                Log.i(TAG, "Delphi server control loaded: WMain2[2] size=${bitmap.width}x${bitmap.height}; visible=${returnedServers.isNotEmpty()} (serverCount=${returnedServers.size})")
             }
             loadWilInto(closeArtwork, "WMain", 64, generation) { bitmap ->
                 closeSize = bitmap.width to bitmap.height
@@ -1051,7 +1054,7 @@ class MainActivity : Activity() {
                 controls.post { layoutServerDialog() }
                 Log.i(TAG, "Delphi server close control loaded: WMain[64] size=${bitmap.width}x${bitmap.height}")
             }
-            Log.i(TAG, "ShowSelectServerDlg: localServerCount=1; DSServer1 visible; DSServer2..6 hidden; logical=800x600")
+            Log.i(TAG, "ShowSelectServerDlg: localServerCount=${returnedServers.size}; DSServer1 visible=${returnedServers.isNotEmpty()}; DSServer2..6 hidden until multi-server controls are bound; logical=800x600")
         } else if (scene == "login") {
             showMockLoginScene(generation)
         } else if (scene == "register") {
