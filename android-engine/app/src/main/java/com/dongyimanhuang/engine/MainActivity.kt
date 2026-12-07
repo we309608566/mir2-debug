@@ -1297,12 +1297,10 @@ class MainActivity : Activity() {
             }
             Log.i(TAG, "Region scene ready: panel=Prguse[160], buttons=Prguse[161..166], close=Prguse[64], logical=800x600")
         } else if (scene == "login") {
-            val loginPanel = ImageView(this).apply {
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                contentDescription = "官方登录面板"
-            }
-            flowLayer.addView(loginPanel, FrameLayout.LayoutParams(-1, -1))
-            loadWilInto(loginPanel, "Prguse", 60, generation)
+            // FState.pas does not draw Prguse[60] as a login panel.
+            // The official login scene is the ChrSel[22] backdrop plus
+            // separately configured controls; do not stretch an unrelated frame.
+            Log.i(TAG, "Login backdrop loaded from ChrSel[22]; login controls are a separate scene layer")
         } else if (scene == "register") {
             val registerPanel = ImageView(this).apply {
                 scaleType = ImageView.ScaleType.FIT_CENTER
