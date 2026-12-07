@@ -41,6 +41,24 @@ jobs:
           echo "$ORIENTATION"
           test -n "$ORIENTATION"
           echo "$ORIENTATION" | grep -Eq 'screenOrientation.*(unspecified|landscape|0x0)'
+      - name: Install and launch on Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          disable-animations: true
+          script: |
+            adb install -r android-engine/app/build/outputs/apk/debug/app-debug.apk
+            adb logcat -c
+            adb shell am force-stop com.dongyimanhuang.engine
+            adb shell monkey -p com.dongyimanhuang.engine 1
+            sleep 12
+            adb shell pidof com.dongyimanhuang.engine
+            adb logcat -d -t 3000 > /tmp/mir2-launch-logcat.txt
+            if grep -E "FATAL EXCEPTION|Fatal signal|Process: com.dongyimanhuang.engine" /tmp/mir2-launch-logcat.txt; then
+              cat /tmp/mir2-launch-logcat.txt
+              exit 1
+            fi
       - name: Upload debug APK artifact
         uses: actions/upload-artifact@v4
         with:
