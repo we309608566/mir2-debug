@@ -1,4 +1,4 @@
-# Character movement and TV-style scene viewport
+# Character movement and fixed 800x600 scene viewport
 
 ## Official-source facts used
 
@@ -11,6 +11,8 @@ The reference client in `references/mir2-client/GameOfMir/MirClient` establishes
 - `PlayScn.pas:TPlayScene.PlayScene`: actor movement processing is driven on a 100ms movement tick, while scene animation has a separate 50ms tick. It updates the visible map rectangle around the player and composes the map and object surfaces.
 - `ClMain.pas:TfrmMain.ProcessActionMessages`: the desktop reference turns a click destination into a next direction, checks movement/action availability and map collision, then queues a one-cell walk/run action. It does not use a continuous analog joystick.
 
+These are findings from a reference source tree. Verify timings and frame mappings against the actual 10th-anniversary client/resources before treating them as universal.
+
 ## Android input adapter
 
 The Android joystick is an input adapter, not a replacement for the official actor state machine:
@@ -20,21 +22,28 @@ The Android joystick is an input adapter, not a replacement for the official act
 3. A held joystick requests another one-cell walk step after the current one finishes.
 4. Releasing the joystick stops after the active cell step; it does not teleport the actor midway through a tile.
 5. Walk frames are selected from the reference action addressing formula. Stand frames follow the current facing direction.
-6. The temporary test scene keeps the actor camera-centered and scrolls a 48x32 debug grid underneath it. This approximates the camera-follow relationship only; it is not yet a real map or collision implementation.
+6. A virtual joystick is a mobile-specific control overlay. It must not change the game canvas, source hot-region coordinates or original movement/action rules.
 
-## Scene viewport
+## Fixed logical scene viewport
 
-- The Android scene is placed inside a centered 4:3 viewport with a visible bezel, like a television screen.
-- The game renderer draws only into the inner viewport. Android touch controls and status labels are UI overlays, not part of the game world.
-- The 4:3 choice follows the classic 800x600/1024x768-style desktop scene proportions in this reference family. Exact 10th-anniversary client dimensions and UI safe areas still need comparison against the user's target client.
+The game scene uses an **800 × 600 logical canvas** on every device. The physical display is only a presentation surface:
+
+- Calculate one uniform scale: `min(surfaceWidth / 800, surfaceHeight / 600)`.
+- Center the scaled 800 × 600 viewport in the physical surface; do not stretch, crop or reveal extra map columns on wide phones.
+- Render map, objects, actors, effects and source UI through the same transform.
+- Convert touch positions back into 800 × 600 coordinates before hit testing; reject touches in the unused letterbox/pillarbox bands.
+- Camera scrolling may move the view over the map but may not change the logical canvas size or field of view.
+- No camera zoom slider or full-bleed adaptive world viewport in this mode.
+
+See `android-engine/docs/adaptive-phone-viewport.md` for the exact forward and inverse transform.
 
 ## Explicit limitations of this milestone
 
-This milestone provides directional stand/walk frame selection, tile-step movement, held-input continuation, release-to-stop, and a framed 4:3 viewport. It is still a local movement harness:
+This document records the movement and viewport target; it does not claim the implementation has passed acceptance. The current local movement harness still needs verification against a real map and real 10th-anniversary assets:
 
-- no real MAP collision, blocked-cell handling, door transitions, pathfinding, or server acknowledgement;
+- no confirmed real MAP collision, blocked-cell handling, door transitions, pathfinding, or server acknowledgement;
 - no full official mouse-target movement semantics, run action, weight slowdown, movement sound or action locks;
-- no camera scroll over real map surfaces, no object/actor depth pass, and no production UI composition;
-- the current test resource resolver still starts from a discovered `Hum.wil`; full dress/sex library routing and body/hair/weapon layers remain separate work.
+- no verified camera scroll over real map surfaces, object/actor depth pass, or production UI composition;
+- the temporary test resource resolver's `Hum.wil` shortcut is not full dress/sex library routing or body/hair/weapon composition.
 
-Do not report this as complete official movement or complete official rendering. It is the first controlled step toward those systems, with the source-derived timing and direction conventions kept explicit.
+Do not report this as complete official movement or complete official rendering. Device testing must demonstrate sustained joystick movement, correct directional animation, scene scrolling and touch mapping.
