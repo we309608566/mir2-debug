@@ -47,6 +47,7 @@ void DecodeScheduler::stop() {
     requests_.clear();
     results_.clear();
     pendingKeys_.clear();
+    activeCount_ = 0;
     running_ = false;
     stopping_ = false;
 }
@@ -85,7 +86,7 @@ bool DecodeScheduler::tryPop(DecodeResult& result) {
 
 std::size_t DecodeScheduler::pendingCount() const {
     std::lock_guard<std::mutex> lock(mutex_);
-    return requests_.size();
+    return requests_.size() + activeCount_;
 }
 
 std::size_t DecodeScheduler::resultCount() const {
@@ -107,6 +108,7 @@ void DecodeScheduler::workerLoop() {
             if (stopping_) return;
             request = std::move(requests_.front());
             requests_.pop_front();
+            ++activeCount_;
         }
 
         DecodeResult result;
@@ -121,6 +123,7 @@ void DecodeScheduler::workerLoop() {
         }
 
         std::lock_guard<std::mutex> lock(mutex_);
+        if (activeCount_ > 0) --activeCount_;
         if (stopping_) return;
         if (result.generation != generation_) {
             pendingKeys_.erase(pendingKey(result.generation, result.key));
