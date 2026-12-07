@@ -31,7 +31,7 @@ std::string writeFixture(const std::string& suffix, bool truncate = false) {
     }
     bytes[52u + 6u] = 0x80u; // door marker
     bytes[52u + 7u] = 0x00u; // closed
-    put16(bytes, 52u + 2u * 12u + 4u, 0x8001u); // front high bit blocks cell (1,1)
+    put16(bytes, 52u + 3u * 12u + 4u, 0x8001u); // front high bit blocks cell (1,1)
 
     if (truncate) bytes.resize(52u + 47u);
     std::ofstream out(path, std::ios::binary);
