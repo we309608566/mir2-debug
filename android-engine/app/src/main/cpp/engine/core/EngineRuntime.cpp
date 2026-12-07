@@ -11,6 +11,7 @@ EngineRuntime::~EngineRuntime() {
 }
 
 void EngineRuntime::start() {
+    std::lock_guard<std::mutex> lock(stateMutex_);
     decoder_.resetGeneration(resourceGeneration_);
     decoder_.start();
 }
@@ -20,9 +21,20 @@ void EngineRuntime::shutdown() {
 }
 
 std::uint64_t EngineRuntime::setResourceRoot(std::string root) {
+    std::lock_guard<std::mutex> lock(stateMutex_);
     resourceRoot_ = std::move(root);
     ++resourceGeneration_;
     decoder_.resetGeneration(resourceGeneration_);
+    return resourceGeneration_;
+}
+
+std::string EngineRuntime::resourceRoot() const {
+    std::lock_guard<std::mutex> lock(stateMutex_);
+    return resourceRoot_;
+}
+
+std::uint64_t EngineRuntime::resourceGeneration() const {
+    std::lock_guard<std::mutex> lock(stateMutex_);
     return resourceGeneration_;
 }
 
