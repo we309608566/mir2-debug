@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   android-debug:
@@ -41,8 +41,16 @@ jobs:
           echo "$ORIENTATION"
           test -n "$ORIENTATION"
           echo "$ORIENTATION" | grep -Eq 'screenOrientation.*(landscape|0x0)'
-      - name: Upload debug APK
+      - name: Upload debug APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: mir2-android-engine-debug
           path: android-engine/app/build/outputs/apk/debug/app-debug.apk
+      - name: Publish direct APK to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-build-${{ github.run_id }}
+          name: 东夷蛮荒 Android ${{ github.run_number }} · v0.1.7
+          body: Automated Android debug APK build. Direct APK asset; no ZIP wrapper.
+          files: android-engine/app/build/outputs/apk/debug/app-debug.apk
+          fail_on_unmatched_files: true
