@@ -44,7 +44,8 @@ GLint solidPos=-1, solidColor=-1, texPos=-1, texUv=-1, texSampler=-1;
 constexpr int LOGICAL_WIDTH=800, LOGICAL_HEIGHT=600;
 int screenW=LOGICAL_WIDTH, screenH=LOGICAL_HEIGHT;
 int surfaceW=1, surfaceH=1;
-float worldToScreenScale(){return 1.0f;}
+float cameraZoom=1.0f;
+float worldToScreenScale(){return cameraZoom;}
 std::string resourceRoot, statusText="Waiting for /mir2/data/Hum.wil";
 std::vector<Frame> frames;
 std::vector<GLuint> textures;
@@ -707,6 +708,12 @@ Java_com_dongyimanhuang_engine_MainActivity_nativeSetMoveVector(JNIEnv*,jclass,j
  const int dx=(x>0.35f)?1:((x<-.35f)?-1:0),dy=(y>0.35f)?1:((y<-.35f)?-1:0);
  moveRequested=(dx!=0||dy!=0);if(moveRequested)requestedDirection=directionIndex(dx,dy);
 }
+extern "C" JNIEXPORT void JNICALL
+Java_com_dongyimanhuang_engine_MainActivity_nativeSetCameraZoom(JNIEnv*,jclass,jfloat zoom){
+ cameraZoom=std::clamp(float(zoom),0.5f,2.0f);
+ LOGI("Camera zoom: %.3f",cameraZoom);
+}
+
 extern "C" JNIEXPORT void JNICALL
 Java_com_dongyimanhuang_engine_MainActivity_nativeSurfaceCreated(JNIEnv*,jclass){
  startMapDecodeWorker();
