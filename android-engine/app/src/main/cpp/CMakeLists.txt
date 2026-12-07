@@ -5,6 +5,7 @@ add_library(mir2engine SHARED
     NativeEngine.cpp
     EngineCore.cpp
     engine/assets/ResourceArchive.cpp
+    engine/assets/MapAsset.cpp
     engine/assets/DecodeScheduler.cpp
     engine/render/GpuResourceRegistry.cpp
     engine/core/EngineRuntime.cpp
