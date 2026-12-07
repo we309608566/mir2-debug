@@ -4,6 +4,7 @@
 #include "../render/GpuResourceRegistry.h"
 
 #include <cstdint>
+#include <mutex>
 #include <string>
 
 namespace mir2::engine {
@@ -20,8 +21,9 @@ public:
     void shutdown();
 
     std::uint64_t setResourceRoot(std::string root);
-    const std::string& resourceRoot() const { return resourceRoot_; }
-    std::uint64_t resourceGeneration() const { return resourceGeneration_; }
+    // Return snapshots: callers never retain references into mutable runtime state.
+    std::string resourceRoot() const;
+    std::uint64_t resourceGeneration() const;
 
     DecodeScheduler& decoder() { return decoder_; }
     GpuResourceRegistry& gpuResources() { return gpuResources_; }
@@ -30,6 +32,7 @@ public:
     void onGlContextAboutToBeDestroyed();
 
 private:
+    mutable std::mutex stateMutex_;
     std::string resourceRoot_;
     std::uint64_t resourceGeneration_ = 0;
     DecodeScheduler decoder_{2, 256, 64};
