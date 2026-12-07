@@ -55,6 +55,7 @@ private:
     std::deque<DecodeRequest> requests_;
     std::deque<DecodeResult> results_;
     std::unordered_set<std::string> pendingKeys_;
+    std::size_t activeCount_ = 0;
     std::vector<std::thread> workers_;
     std::uint64_t generation_ = 0;
     bool running_ = false;
