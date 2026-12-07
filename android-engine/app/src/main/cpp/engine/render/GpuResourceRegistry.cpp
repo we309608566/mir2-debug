@@ -5,12 +5,16 @@
 
 namespace mir2::engine {
 
-void GpuResourceRegistry::bindToCurrentThread() {
-    ownerThread_ = std::this_thread::get_id();
+bool GpuResourceRegistry::bindToCurrentThread() {
+    const auto current = std::this_thread::get_id();
+    if (ownerThread_ != std::thread::id{} && ownerThread_ != current) return false;
+    ownerThread_ = current;
+    return true;
 }
 
 bool GpuResourceRegistry::isOwnerThread() const {
-    return ownerThread_ == std::this_thread::get_id();
+    return ownerThread_ != std::thread::id{} &&
+           ownerThread_ == std::this_thread::get_id();
 }
 
 bool GpuResourceRegistry::adoptTexture(std::string key, GLuint texture) {
@@ -40,8 +44,8 @@ bool GpuResourceRegistry::eraseTexture(const std::string& key) {
     return true;
 }
 
-void GpuResourceRegistry::releaseAll() {
-    if (!isOwnerThread()) return;
+bool GpuResourceRegistry::releaseAll() {
+    if (!isOwnerThread()) return false;
     std::vector<GLuint> handles;
     handles.reserve(textures_.size());
     for (const auto& item : textures_) {
@@ -49,11 +53,19 @@ void GpuResourceRegistry::releaseAll() {
     }
     if (!handles.empty()) glDeleteTextures(static_cast<GLsizei>(handles.size()), handles.data());
     textures_.clear();
+    return true;
 }
 
-void GpuResourceRegistry::abandonAll() {
+bool GpuResourceRegistry::abandonAll() {
+    if (!isOwnerThread()) return false;
     textures_.clear();
     ownerThread_ = std::thread::id{};
+    return true;
+}
+
+std::size_t GpuResourceRegistry::textureCount() const {
+    if (!isOwnerThread()) return 0;
+    return textures_.size();
 }
 
 } // namespace mir2::engine
