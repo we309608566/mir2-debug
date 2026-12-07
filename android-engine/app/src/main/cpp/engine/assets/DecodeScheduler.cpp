@@ -1,0 +1,139 @@
+#include "DecodeScheduler.h"
+
+#include <algorithm>
+#include <utility>
+
+namespace mir2::engine {
+namespace {
+std::string pendingKey(std::uint64_t generation, const std::string& key) {
+    return std::to_string(generation) + ":" + key;
+}
+}
+
+DecodeScheduler::DecodeScheduler(std::size_t workerCount,
+                                 std::size_t requestLimit,
+                                 std::size_t resultLimit)
+    : workerCount_(std::max<std::size_t>(1, workerCount)),
+      requestLimit_(std::max<std::size_t>(1, requestLimit)),
+      resultLimit_(std::max<std::size_t>(1, resultLimit)) {}
+
+DecodeScheduler::~DecodeScheduler() {
+    stop();
+}
+
+void DecodeScheduler::start() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (running_) return;
+    stopping_ = false;
+    running_ = true;
+    workers_.reserve(workerCount_);
+    for (std::size_t i = 0; i < workerCount_; ++i) {
+        workers_.emplace_back(&DecodeScheduler::workerLoop, this);
+    }
+}
+
+void DecodeScheduler::stop() {
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (!running_ && workers_.empty()) return;
+        stopping_ = true;
+        wake_.notify_all();
+    }
+    for (auto& worker : workers_) {
+        if (worker.joinable()) worker.join();
+    }
+    std::lock_guard<std::mutex> lock(mutex_);
+    workers_.clear();
+    requests_.clear();
+    results_.clear();
+    pendingKeys_.clear();
+    running_ = false;
+    stopping_ = false;
+}
+
+void DecodeScheduler::resetGeneration(std::uint64_t generation) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    generation_ = generation;
+    requests_.clear();
+    results_.clear();
+    pendingKeys_.clear();
+}
+
+bool DecodeScheduler::submit(DecodeRequest request) {
+    if (request.key.empty() || !request.decode) return false;
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (!running_ || stopping_ || request.generation != generation_) return false;
+    const std::string key = pendingKey(request.generation, request.key);
+    if (pendingKeys_.find(key) != pendingKeys_.end()) return true;
+    if (requests_.size() >= requestLimit_) return false;
+    pendingKeys_.insert(key);
+    requests_.push_back(std::move(request));
+    wake_.notify_one();
+    return true;
+}
+
+bool DecodeScheduler::tryPop(DecodeResult& result) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    while (!results_.empty()) {
+        result = std::move(results_.front());
+        results_.pop_front();
+        pendingKeys_.erase(pendingKey(result.generation, result.key));
+        if (result.generation == generation_) return true;
+    }
+    return false;
+}
+
+std::size_t DecodeScheduler::pendingCount() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return requests_.size();
+}
+
+std::size_t DecodeScheduler::resultCount() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return results_.size();
+}
+
+std::uint64_t DecodeScheduler::generation() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return generation_;
+}
+
+void DecodeScheduler::workerLoop() {
+    for (;;) {
+        DecodeRequest request;
+        {
+            std::unique_lock<std::mutex> lock(mutex_);
+            wake_.wait(lock, [this] { return stopping_ || !requests_.empty(); });
+            if (stopping_) return;
+            request = std::move(requests_.front());
+            requests_.pop_front();
+        }
+
+        DecodeResult result;
+        result.generation = request.generation;
+        result.key = request.key;
+        try {
+            result.bytes = request.decode();
+            result.success = !result.bytes.empty();
+        } catch (...) {
+            result.success = false;
+            result.bytes.clear();
+        }
+
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (stopping_) return;
+        if (result.generation != generation_) {
+            pendingKeys_.erase(pendingKey(result.generation, result.key));
+            continue;
+        }
+        if (results_.size() >= resultLimit_) {
+            // Keep memory bounded and favor the newest decode work.
+            const auto dropped = std::move(results_.front());
+            results_.pop_front();
+            pendingKeys_.erase(pendingKey(dropped.generation, dropped.key));
+        }
+        results_.push_back(std::move(result));
+    }
+}
+
+} // namespace mir2::engine
