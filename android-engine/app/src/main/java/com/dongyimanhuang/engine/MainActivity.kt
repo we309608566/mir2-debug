@@ -4,11 +4,18 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.graphics.Canvas
+import android.graphics.Bitmap
+import android.graphics.RectF
+import android.widget.ImageView
+import java.util.concurrent.Executors
+import java.io.File
+import android.database.Cursor
+import android.provider.OpenableColumns
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.GradientDrawable
 import android.opengl.GLSurfaceView
-import android.media.MediaPlayer
 import android.os.Handler
 import android.os.Looper
 import android.graphics.Typeface
@@ -32,19 +39,27 @@ import kotlin.math.sqrt
 
 class MainActivity : Activity() {
     private lateinit var surface: EngineSurface
+    private var cameraZoom = 1.0f
     private var runMode = false
     private lateinit var gameStage: FrameLayout
     private lateinit var flowLayer: FrameLayout
     private val flowHandler = Handler(Looper.getMainLooper())
     private var flowGeneration = 0
-    private var localAccount = ""
-    private var localPassword = ""
-    private var characterName = ""
-    private var characterClass = "战士"
-    private var bgmPlayer: MediaPlayer? = null
+    private var currentFlowScene = "mainMenu"
+    private var resourcePermissionReady = false
+    private val wilDecodeExecutor = Executors.newSingleThreadExecutor()
+    private val wilBitmapCache = object : LinkedHashMap<String, Bitmap>(48, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Bitmap>?): Boolean = size > 8
+    }
+    private var activeWilArtwork: Pair<String, Int>? = null
+    private var activeWilImageView: ImageView? = null
+    private var activeWilArtworkGeneration = 0
+    private var wilPickerRole = ""
+    private val selectedWilLibraries = mutableMapOf<String, String>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Log.i(TAG, "东夷蛮荒 Android client ${BuildConfig.VERSION_NAME} (versionCode ${BuildConfig.VERSION_CODE})")
         window.decorView.systemUiVisibility =
             View.SYSTEM_UI_FLAG_FULLSCREEN or
             View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
@@ -57,14 +72,7 @@ class MainActivity : Activity() {
         }
         val stage = gameStage
 
-        val status = TextView(this).apply {
-            text = "东夷蛮荒 · 800×600 原版画布"
-            setTextColor(Color.WHITE)
-            textSize = 10f
-            setPadding(dp(8), dp(5), dp(8), dp(5))
-            setBackgroundColor(0x99090d0b.toInt())
-        }
-        stage.addView(status, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START))
+// Removed temporary scene-test label from the gameplay surface.
 
         val joystick = VirtualJoystick(this) { x, y ->
             surface.queueEvent { nativeSetMoveVector(x, y) }
@@ -76,6 +84,8 @@ class MainActivity : Activity() {
                 bottomMargin = dp(14)
             }
         )
+
+// Temporary on-screen camera zoom panel removed; camera retains its native default scale.
 
         // Walk/run are explicit modes; the native actor chooses the matching
         // official HA action table rather than merely changing joystick speed.
@@ -129,7 +139,7 @@ class MainActivity : Activity() {
             addView(flowLayer, FrameLayout.LayoutParams(-1, -1))
         }
         setContentView(root)
-        showFlowScene("region")
+        showFlowScene("mainMenu")
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !Environment.isExternalStorageManager()) {
             try {
@@ -170,268 +180,1156 @@ class MainActivity : Activity() {
             }
         }
 
+    private fun showWilArtwork(library: String, imageIndex: Int, generation: Int) {
+        activeWilArtwork = library to imageIndex
+        activeWilArtworkGeneration = generation
+        val image = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setBackgroundColor(Color.BLACK)
+            alpha = 0.96f
+        }
+        activeWilImageView = image
+        flowLayer.addView(image, 1, FrameLayout.LayoutParams(-1, -1))
+        loadActiveWilArtwork()
+    }
+
+    private fun loadActiveWilArtwork() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !Environment.isExternalStorageManager()) return
+        val request = activeWilArtwork ?: return
+        val target = activeWilImageView ?: return
+        val generation = activeWilArtworkGeneration
+        val key = request.first.lowercase() + ":" + request.second
+        synchronized(wilBitmapCache) {
+            wilBitmapCache[key]?.let { bitmap ->
+                if (generation == flowGeneration && target.parent === flowLayer) target.setImageBitmap(bitmap)
+                return
+            }
+        }
+        wilDecodeExecutor.execute {
+            val root = Environment.getExternalStorageDirectory().absolutePath + "/mir2"
+            val packed = nativeDecodeWilImage(root, request.first, request.second)
+            val bitmap = if (packed != null && packed.size >= 3 && packed[0] > 0 && packed[1] > 0 &&
+                packed.size == 2 + packed[0] * packed[1]) {
+                Bitmap.createBitmap(packed, 2, packed[0], packed[0], packed[1], Bitmap.Config.ARGB_8888)
+            } else null
+            if (bitmap != null) synchronized(wilBitmapCache) { wilBitmapCache[key] = bitmap }
+            runOnUiThread {
+                if (bitmap != null && generation == flowGeneration && generation == activeWilArtworkGeneration &&
+                    target === activeWilImageView && target.parent === flowLayer) {
+                    target.setImageBitmap(bitmap)
+                } else if (bitmap == null) {
+                    Log.w(TAG, "Original WIL artwork unavailable: ${request.first}[${request.second}]")
+                }
+            }
+        }
+    }
+
+    private fun loadWilInto(
+        target: ImageView,
+        library: String,
+        imageIndex: Int,
+        generation: Int,
+        onLoaded: ((Bitmap) -> Unit)? = null
+    ) {
+        val key = library.lowercase() + ":" + imageIndex
+        synchronized(wilBitmapCache) {
+            wilBitmapCache[key]?.let { bitmap ->
+                if (generation == flowGeneration && target.isAttachedToWindow) {
+                    target.setImageBitmap(bitmap)
+                    onLoaded?.invoke(bitmap)
+                    Log.d(TAG, "WIL cache hit: $library[$imageIndex] ${bitmap.width}x${bitmap.height}")
+                }
+                return
+            }
+        }
+        wilDecodeExecutor.execute {
+            val root = Environment.getExternalStorageDirectory().absolutePath + "/mir2"
+            val rootDir = File(root)
+            val packed = try {
+                nativeDecodeWilImage(root, library, imageIndex)
+            } catch (e: Exception) {
+                Log.e(TAG, "WIL decode exception: root=$root library=$library index=$imageIndex", e)
+                null
+            }
+            val bitmap = if (packed != null && packed.size >= 3 && packed[0] > 0 && packed[1] > 0 &&
+                packed.size.toLong() == 2L + packed[0].toLong() * packed[1].toLong()) {
+                Bitmap.createBitmap(packed, 2, packed[0], packed[0], packed[1], Bitmap.Config.ARGB_8888)
+            } else null
+            if (bitmap != null) synchronized(wilBitmapCache) { wilBitmapCache[key] = bitmap }
+            runOnUiThread {
+                if (bitmap != null && generation == flowGeneration && target.isAttachedToWindow) {
+                    target.setImageBitmap(bitmap)
+                    onLoaded?.invoke(bitmap)
+                    Log.i(TAG, "WIL frame decoded: rootExists=${rootDir.isDirectory} library=$library index=$imageIndex size=${bitmap.width}x${bitmap.height}")
+                } else if (bitmap == null) {
+                    Log.e(TAG, "WIL frame unavailable: rootExists=${rootDir.isDirectory} root=$root library=$library index=$imageIndex generation=$generation currentGeneration=$flowGeneration")
+                } else {
+                    Log.d(TAG, "Discarded stale WIL frame: $library[$imageIndex] generation=$generation current=$flowGeneration attached=${target.isAttachedToWindow}")
+                }
+            }
+        }
+    }
+
+    private fun addWilButton(parent: FrameLayout, library: String, imageIndex: Int, label: String,
+                             generation: Int, action: () -> Unit) {
+        val button = TextView(this).apply {
+            text = label
+            gravity = Gravity.CENTER
+            textSize = 14f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(0xffffedc6.toInt())
+            setBackgroundColor(Color.TRANSPARENT)
+            setOnClickListener { action() }
+        }
+        parent.addView(button, FrameLayout.LayoutParams(-1, dp(48)))
+        if (library == "Prguse") applyWilButtonArtwork(button, imageIndex, generation)
+    }
+
+    private fun showGateAnimation(generation: Int) {
+        flowLayer.removeAllViews()
+        flowLayer.setBackgroundColor(Color.BLACK)
+        val base = ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
+        flowLayer.addView(base, FrameLayout.LayoutParams(-1, -1))
+        loadWilInto(base, "Prguse", 83, generation)
+        val gate = ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
+        flowLayer.addView(gate, FrameLayout.LayoutParams(-1, -1))
+        var frame = 0
+        val tick = object : Runnable {
+            override fun run() {
+                if (generation != flowGeneration || !gate.isAttachedToWindow) return
+                loadWilInto(gate, "Prguse", 84 + frame, generation)
+                frame++
+                if (frame < 10) flowHandler.postDelayed(this, 300L)
+                else flowHandler.postDelayed({ if (generation == flowGeneration) showFlowScene("character") }, 300L)
+            }
+        }
+        flowHandler.postDelayed(tick, 300L)
+    }
+
+    private fun applyWilButtonArtwork(button: TextView, imageIndex: Int, generation: Int) {
+        val key = "prguse:$imageIndex"
+        fun apply(bitmap: Bitmap) {
+            if (generation == flowGeneration && button.isAttachedToWindow) {
+                // Original WIL button art contains lettering; do not overlay Android text.
+                button.contentDescription = button.text
+                button.text = ""
+                button.background = BitmapDrawable(resources, bitmap).apply { gravity = Gravity.CENTER }
+            }
+        }
+        synchronized(wilBitmapCache) {
+            wilBitmapCache[key]?.let { apply(it); return }
+        }
+        wilDecodeExecutor.execute {
+            val root = Environment.getExternalStorageDirectory().absolutePath + "/mir2"
+            val packed = nativeDecodeWilImage(root, "Prguse", imageIndex)
+            val bitmap = if (packed != null && packed.size >= 3 && packed[0] > 0 && packed[1] > 0 &&
+                packed.size == 2 + packed[0] * packed[1]) {
+                Bitmap.createBitmap(packed, 2, packed[0], packed[0], packed[1], Bitmap.Config.ARGB_8888)
+            } else null
+            if (bitmap != null) synchronized(wilBitmapCache) { wilBitmapCache[key] = bitmap }
+            runOnUiThread { if (bitmap != null) apply(bitmap) }
+        }
+    }
+
+    private fun applyWilLoginPanelArtwork(panel: android.widget.LinearLayout, generation: Int) {
+        val key = "prguse:60"
+        fun apply(bitmap: Bitmap) {
+            if (generation == flowGeneration && panel.isAttachedToWindow) {
+                panel.background = BitmapDrawable(resources, bitmap).apply { gravity = Gravity.CENTER }
+            }
+        }
+        synchronized(wilBitmapCache) {
+            wilBitmapCache[key]?.let { apply(it); return }
+        }
+        wilDecodeExecutor.execute {
+            val root = Environment.getExternalStorageDirectory().absolutePath + "/mir2"
+            val packed = nativeDecodeWilImage(root, "Prguse", 60)
+            val bitmap = if (packed != null && packed.size >= 3 && packed[0] > 0 && packed[1] > 0 &&
+                packed.size == 2 + packed[0] * packed[1]) {
+                Bitmap.createBitmap(packed, 2, packed[0], packed[0], packed[1], Bitmap.Config.ARGB_8888)
+            } else null
+            if (bitmap != null) synchronized(wilBitmapCache) { wilBitmapCache[key] = bitmap }
+            runOnUiThread { if (bitmap != null) apply(bitmap) }
+        }
+    }
+
+
+    // Pre-game resource browser: each panel can switch WIL libraries and
+    // automatically cycle through every indexed artwork item in the selected file.
+    // Three independent WIL galleries. WIX is used internally by the native
+    // decoder for index lookup, but is deliberately not exposed in the UI.
+    private fun showResourceLocator(generation: Int) {
+        val prefs = getSharedPreferences("mir2_resource_bindings", Context.MODE_PRIVATE)
+        val root = File(Environment.getExternalStorageDirectory(), "mir2")
+        val pageScroll = ScrollView(this)
+        val content = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(dp(12), dp(10), dp(12), dp(18))
+            setBackgroundColor(0xff10110f.toInt())
+        }
+        pageScroll.addView(content)
+        flowLayer.addView(pageScroll, FrameLayout.LayoutParams(-1, -1))
+
+        fun label(value: String, size: Float = 12f, color: Int = 0xffc6c0ae.toInt()) =
+            TextView(this).apply { text = value; textSize = size; setTextColor(color) }
+
+        content.addView(stoneButton("返回主菜单", { showFlowScene("mainMenu") }), android.widget.LinearLayout.LayoutParams(-1, dp(44)))
+        content.addView(label("传奇客户端·WIL 素材相册", 19f, 0xffffe3ad.toInt()))
+        content.addView(label("五列缩略图 · 上滑切换下一批 · 点击图片放大 · 限制缓存防止内存持续增长", 12f))
+        content.addView(label("素材目录：" + root.absolutePath, 11f))
+        val scanStatus = label("正在扫描 WIL 素材文件……")
+        content.addView(scanStatus)
+
+        val entries = mutableListOf<Pair<File, File>>()
+        val roleSpinners = mutableMapOf<String, android.widget.Spinner>()
+
+        fun addBrowserPanel(role: String, title: String) {
+            val panel = android.widget.LinearLayout(this).apply {
+                orientation = android.widget.LinearLayout.VERTICAL
+                setPadding(dp(9), dp(8), dp(9), dp(9))
+                background = GradientDrawable().apply {
+                    setColor(0xff20221e.toInt())
+                    cornerRadius = dp(7).toFloat()
+                    setStroke(dp(1), 0xff77705c.toInt())
+                }
+            }
+            content.addView(panel, android.widget.LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+            panel.addView(label(title, 16f, 0xffffe3ad.toInt()))
+            panel.addView(label("选择本区域要浏览的 WIL 文件", 11f))
+
+            val spinner = android.widget.Spinner(this)
+            roleSpinners[role] = spinner
+            val adapter = object : android.widget.ArrayAdapter<String>(
+                this, android.R.layout.simple_spinner_item, mutableListOf<String>()
+            ) {
+                private fun style(view: View): View {
+                    (view as? TextView)?.apply {
+                        setTextColor(Color.WHITE)
+                        textSize = 12f
+                        maxLines = 1
+                        ellipsize = android.text.TextUtils.TruncateAt.END
+                    }
+                    return view
+                }
+                override fun getView(position: Int, convertView: View?, parent: android.view.ViewGroup): View =
+                    style(super.getView(position, convertView, parent))
+                override fun getDropDownView(position: Int, convertView: View?, parent: android.view.ViewGroup): View =
+                    style(super.getDropDownView(position, convertView, parent)).apply {
+                        setBackgroundColor(0xff292b27.toInt())
+                        setPadding(dp(10), dp(10), dp(10), dp(10))
+                    }
+            }
+            adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+            spinner.adapter = adapter
+            spinner.isEnabled = false
+            spinner.setPopupBackgroundDrawable(GradientDrawable().apply {
+                setColor(0xff292b27.toInt())
+                setStroke(dp(1), 0xff77705c.toInt())
+            })
+            panel.addView(spinner, android.widget.LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(3) })
+
+            val selectedLabel = label("WIL：尚未选择文件")
+            panel.addView(selectedLabel)
+            val countLabel = label("素材数量：未读取")
+            panel.addView(countLabel)
+            val status = label("请选择文件；缩略图将在后台分批读取")
+            panel.addView(status)
+
+            var currentGroup = 0
+            var autoAdvancePending = false
+            var renderBatch: ((Int) -> Unit)? = null
+            val controlRow = android.widget.LinearLayout(this).apply {
+                orientation = android.widget.LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            val previousBatchButton = stoneButton("上一批", { renderBatch?.invoke(currentGroup - 1) })
+            val batchLabel = label("等待读取素材数量", 11f, 0xffffe3ad.toInt()).apply { gravity = Gravity.CENTER }
+            val nextBatchButton = stoneButton("下一批", { renderBatch?.invoke(currentGroup + 1) })
+            previousBatchButton.isEnabled = false
+            nextBatchButton.isEnabled = false
+            controlRow.addView(previousBatchButton, android.widget.LinearLayout.LayoutParams(0, dp(40), 1f))
+            controlRow.addView(batchLabel, android.widget.LinearLayout.LayoutParams(0, dp(40), 1f))
+            controlRow.addView(nextBatchButton, android.widget.LinearLayout.LayoutParams(0, dp(40), 1f))
+            panel.addView(controlRow, android.widget.LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(5) })
+
+            val speedRow = android.widget.LinearLayout(this).apply {
+                orientation = android.widget.LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            speedRow.addView(label("素材显示速度", 12f), android.widget.LinearLayout.LayoutParams(0, dp(38), 1f))
+            val displaySpeeds = listOf(0.5f, 1f, 2f, 3f, 5f)
+            val displaySpeedLabels = listOf("0.5×", "1×", "2×", "3×", "5×")
+            val displaySpeedSpinner = android.widget.Spinner(this).apply {
+                setAdapter(android.widget.ArrayAdapter(
+                    this@MainActivity, android.R.layout.simple_spinner_item, displaySpeedLabels
+                ).also { it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) })
+                setSelection(1)
+            }
+            speedRow.addView(displaySpeedSpinner, android.widget.LinearLayout.LayoutParams(dp(112), dp(38)))
+            panel.addView(speedRow, android.widget.LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(2) })
+
+            // Five-column compact thumbnail batch; vertical swipe advances to the next batch.
+            val galleryContent = android.widget.GridLayout(this).apply {
+                columnCount = 5
+                rowCount = 5
+                useDefaultMargins = false
+                alignmentMode = android.widget.GridLayout.ALIGN_BOUNDS
+                setPadding(dp(2), dp(2), dp(2), dp(2))
+                setBackgroundColor(0xff171916.toInt())
+            }
+            val thumbnailViews = ArrayList<ImageView>(25)
+            for (slot in 0 until 25) {
+                val image = ImageView(this).apply {
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    setBackgroundColor(0xff292b27.toInt())
+                    contentDescription = "素材槽位 " + (slot + 1)
+                    setPadding(dp(2), dp(2), dp(2), dp(2))
+                }
+                val lp = android.widget.GridLayout.LayoutParams().apply {
+                    width = 0
+                    height = dp(54)
+                    columnSpec = android.widget.GridLayout.spec(slot % 5, 1f)
+                    rowSpec = android.widget.GridLayout.spec(slot / 5, 1f)
+                    setMargins(dp(2), dp(2), dp(2), dp(2))
+                }
+                galleryContent.addView(image, lp)
+                thumbnailViews.add(image)
+            }
+            val galleryScroll = ScrollView(this).apply {
+                isFillViewport = true
+                overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+                addView(galleryContent, FrameLayout.LayoutParams(-1, -2))
+            }
+            panel.addView(galleryScroll, android.widget.LinearLayout.LayoutParams(-1, dp(210)).apply {
+                topMargin = dp(5)
+            })
+            galleryScroll.setOnScrollChangeListener { view: View, _, scrollY, _, _ ->
+                val child = (view as ScrollView).getChildAt(0) ?: return@setOnScrollChangeListener
+                val atBottom = scrollY > dp(2) && scrollY + view.height >= child.height - dp(4)
+                if (atBottom && nextBatchButton.isEnabled && !autoAdvancePending) {
+                    autoAdvancePending = true
+                    view.post {
+                        renderBatch?.invoke(currentGroup + 1)
+                        autoAdvancePending = false
+                    }
+                }
+            }
+
+            val preview = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                setBackgroundColor(Color.BLACK)
+                contentDescription = "所选 WIL 素材预览"
+            }
+            panel.addView(preview, android.widget.LinearLayout.LayoutParams(-1, dp(190)).apply {
+                topMargin = dp(6)
+            })
+            val indexField = EditText(this).apply {
+                setSingleLine(true)
+                textSize = 13f
+                setTextColor(Color.WHITE)
+                setHintTextColor(0xffa9a9a0.toInt())
+                setPadding(dp(8), 0, dp(8), 0)
+                setBackgroundColor(0xff292b27.toInt())
+                inputType = InputType.TYPE_CLASS_NUMBER
+                hint = "素材编号"
+                setText("0")
+            }
+            panel.addView(indexField, android.widget.LinearLayout.LayoutParams(-1, dp(38)).apply {
+                topMargin = dp(5)
+            })
+
+            var selectedPair: Pair<File, File>? = null
+            var imageCount = 0
+            var currentPreviewBitmap: Bitmap? = null
+            var currentBitmapWidth = 0
+            var currentBitmapHeight = 0
+            var previewToken = 0
+            var galleryToken = 0
+            lateinit var previewIndex: (Int) -> Unit
+
+            preview.setOnClickListener {
+                val source = currentPreviewBitmap ?: return@setOnClickListener
+                val enlargedBitmap = source.copy(Bitmap.Config.ARGB_8888, false)
+                val enlarged = ImageView(this).apply {
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    setImageBitmap(enlargedBitmap)
+                    contentDescription = "放大查看素材，点击关闭"
+                }
+                val overlay = FrameLayout(this).apply {
+                    setBackgroundColor(0xee000000.toInt())
+                    addView(enlarged, FrameLayout.LayoutParams(-1, -1))
+                    setOnClickListener {
+                        enlarged.setImageDrawable(null)
+                        if (!enlargedBitmap.isRecycled) enlargedBitmap.recycle()
+                        flowLayer.removeView(this)
+                    }
+                }
+                flowLayer.addView(overlay, FrameLayout.LayoutParams(-1, -1))
+            }
+
+            fun releaseAllGroups() {
+                galleryToken++
+                thumbnailViews.forEach { image ->
+                    image.setImageDrawable(null)
+                    (image.tag as? Bitmap)?.let { if (!it.isRecycled) it.recycle() }
+                    image.tag = null
+                    image.setBackgroundColor(0xff292b27.toInt())
+                    image.contentDescription = "空素材槽位"
+                    image.setOnClickListener(null)
+                }
+            }
+
+            fun decodeThumbnail(pair: Pair<File, File>, index: Int, token: Int, image: ImageView) {
+                wilDecodeExecutor.execute {
+                    var thumb: Bitmap? = null
+                    try {
+                        val packed = nativeDecodeWilImage(
+                            pair.first.parentFile?.absolutePath ?: root.absolutePath,
+                            pair.first.nameWithoutExtension, index
+                        )
+                        if (packed != null && packed.size >= 3 && packed[0] > 0 && packed[1] > 0 &&
+                            packed.size.toLong() == 2L + packed[0].toLong() * packed[1].toLong()) {
+                            val full = Bitmap.createBitmap(
+                                packed, 2, packed[0], packed[0], packed[1], Bitmap.Config.ARGB_8888
+                            )
+                            val scale = min(1f, 112f / maxOf(full.width, full.height).toFloat())
+                            thumb = if (scale < 1f) {
+                                Bitmap.createScaledBitmap(
+                                    full,
+                                    (full.width * scale).toInt().coerceAtLeast(1),
+                                    (full.height * scale).toInt().coerceAtLeast(1),
+                                    true
+                                ).also { if (it !== full) full.recycle() }
+                            } else full
+                        }
+                    } catch (e: Exception) {
+                        Log.e(TAG, "WIL thumbnail failed: " + pair.first.name + "[" + index + "]", e)
+                    }
+                    val result = thumb
+                    runOnUiThread {
+                        if (generation == flowGeneration && token == galleryToken &&
+                            selectedPair == pair && image.isAttachedToWindow) {
+                            if (result != null) {
+                                image.tag = result
+                                image.setBackgroundColor(0xff292b27.toInt())
+                                image.setImageBitmap(result)
+                            } else {
+                                // Make a real decode failure visible instead of leaving
+                                // an indistinguishable empty thumbnail that looks pending.
+                                image.tag = null
+                                image.setBackgroundColor(0xff5a2929.toInt())
+                                image.setImageResource(android.R.drawable.ic_delete)
+                                image.contentDescription = "素材 " + (index + 1) + " 解码失败"
+                                Log.w(TAG, "WIL thumbnail decode returned no frame: " +
+                                    pair.first.absolutePath + " index=" + index)
+                            }
+                        } else {
+                            result?.let { if (!it.isRecycled) it.recycle() }
+                        }
+                    }
+                }
+            }
+
+            renderBatch = { requestedGroup ->
+                val pair = selectedPair
+                val totalGroups = (imageCount + 24) / 25
+                if (pair == null || totalGroups <= 0) {
+                    status.text = "请先选择 WIL 文件"
+                } else if (requestedGroup in 0 until totalGroups) {
+                    currentGroup = requestedGroup
+                    galleryScroll.scrollTo(0, 0)
+                    galleryToken++
+                    val token = galleryToken
+                    val displaySpeed = displaySpeeds.getOrElse(displaySpeedSpinner.selectedItemPosition) { 1f }
+                    val itemDelayMs = (120f / displaySpeed).toLong().coerceAtLeast(1L)
+                    thumbnailViews.forEachIndexed { slot, image ->
+                        image.setImageDrawable(null)
+                        (image.tag as? Bitmap)?.let { if (!it.isRecycled) it.recycle() }
+                        image.tag = null
+                        val index = currentGroup * 25 + slot
+                        if (index < imageCount) {
+                            image.setBackgroundColor(0xff292b27.toInt())
+                            image.contentDescription = "素材 " + (index + 1) + " 等待显示"
+                            image.setOnClickListener { previewIndex(index) }
+                            // Stagger thumbnail decoding so the selected display multiplier
+                            // visibly controls how quickly this batch appears.
+                            flowHandler.postDelayed({
+                                if (generation == flowGeneration && token == galleryToken &&
+                                    selectedPair == pair && image.isAttachedToWindow) {
+                                    decodeThumbnail(pair, index, token, image)
+                                }
+                            }, slot * itemDelayMs)
+                        } else {
+                            image.setBackgroundColor(0xff171916.toInt())
+                            image.contentDescription = "空素材槽位"
+                            image.setOnClickListener(null)
+                        }
+                    }
+                    val first = currentGroup * 25 + 1
+                    val last = min(imageCount, first + 24)
+                    batchLabel.text = "第 ${currentGroup + 1}/$totalGroups 批"
+                    previousBatchButton.isEnabled = currentGroup > 0
+                    nextBatchButton.isEnabled = currentGroup < totalGroups - 1
+                    status.text = "正在加载素材 $first–$last，共 $imageCount 个；上滑到本批底部可继续加载"
+                }
+            }
+
+            previewIndex = { requested ->
+                val pair = selectedPair
+                if (pair == null || imageCount <= 0) {
+                    status.text = "请先选择本区域的 WIL 文件"
+                } else {
+                    val index = requested.coerceIn(0, imageCount - 1)
+                    indexField.setText(index.toString())
+                    status.text = "正在读取 " + pair.first.name + " · 素材 " + (index + 1) + "/" + imageCount
+                    val token = ++previewToken
+                    wilDecodeExecutor.execute {
+                        val bitmap = try {
+                            val packed = nativeDecodeWilImage(
+                                pair.first.parentFile?.absolutePath ?: root.absolutePath,
+                                pair.first.nameWithoutExtension, index
+                            )
+                            if (packed != null && packed.size >= 3 && packed[0] > 0 && packed[1] > 0 &&
+                                packed.size.toLong() == 2L + packed[0].toLong() * packed[1].toLong()) {
+                                Bitmap.createBitmap(
+                                    packed, 2, packed[0], packed[0], packed[1], Bitmap.Config.ARGB_8888
+                                )
+                            } else null
+                        } catch (e: Exception) {
+                            Log.e(TAG, "WIL preview failed: " + pair.first.name + "[" + index + "]", e)
+                            null
+                        }
+                        runOnUiThread {
+                            if (generation != flowGeneration || token != previewToken ||
+                                selectedPair != pair || !preview.isAttachedToWindow) {
+                                bitmap?.let { if (!it.isRecycled) it.recycle() }
+                                return@runOnUiThread
+                            }
+                            if (bitmap != null) {
+                                preview.setImageBitmap(bitmap)
+                                currentPreviewBitmap?.let { if (!it.isRecycled) it.recycle() }
+                                currentPreviewBitmap = bitmap
+                                currentBitmapWidth = bitmap.width
+                                currentBitmapHeight = bitmap.height
+                                status.text = pair.first.name + " · 素材 " + (index + 1) + "/" + imageCount +
+                                    " · " + bitmap.width + "×" + bitmap.height
+                            } else {
+                                preview.setImageDrawable(null)
+                                currentPreviewBitmap?.let { if (!it.isRecycled) it.recycle() }
+                                currentPreviewBitmap = null
+                                currentBitmapWidth = 0
+                                currentBitmapHeight = 0
+                                status.text = "素材读取失败：" + pair.first.name + "[" + index + "]，请检查资源文件或解析器"
+                            }
+                        }
+                    }
+                }
+            }
+
+            val nav = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.HORIZONTAL }
+            nav.addView(stoneButton("上一项", {
+                previewIndex((indexField.text.toString().toIntOrNull() ?: 0) - 1)
+            }), android.widget.LinearLayout.LayoutParams(0, dp(38), 1f))
+            nav.addView(stoneButton("预览编号", {
+                previewIndex(indexField.text.toString().toIntOrNull() ?: 0)
+            }), android.widget.LinearLayout.LayoutParams(0, dp(38), 1f).apply { marginStart = dp(4) })
+            nav.addView(stoneButton("下一项", {
+                previewIndex((indexField.text.toString().toIntOrNull() ?: 0) + 1)
+            }), android.widget.LinearLayout.LayoutParams(0, dp(38), 1f).apply { marginStart = dp(4) })
+            panel.addView(nav, android.widget.LinearLayout.LayoutParams(-1, dp(38)).apply { topMargin = dp(4) })
+
+            panel.addView(stoneButton("锁定当前素材为本位置素材", {
+                val pair = selectedPair
+                if (pair == null || imageCount <= 0) {
+                    status.text = "请先选择文件并成功读取素材数量"
+                } else {
+                    val index = (indexField.text.toString().toIntOrNull() ?: 0).coerceIn(0, imageCount - 1)
+                    prefs.edit()
+                        .putString("$role.library", pair.first.nameWithoutExtension)
+                        .putString("$role.path", pair.first.absolutePath)
+                        .putString("$role.wixPath", File(pair.first.parentFile, pair.first.nameWithoutExtension + ".wix").absolutePath)
+                        .putInt("$role.imageCount", imageCount)
+                        .putInt("$role.selectedIndex", index)
+                        .putInt("$role.previewWidth", currentBitmapWidth)
+                        .putInt("$role.previewHeight", currentBitmapHeight)
+                        .putLong("$role.wilBytes", pair.first.length())
+                        .putLong("$role.wixBytes", pair.second.length())
+                        .putLong("$role.lockedAt", System.currentTimeMillis())
+                        .putBoolean("$role.locked", true)
+                        .apply()
+                    status.text = "已锁定：" + pair.first.name + " · 素材 " + index + " → " + title
+                    Log.i(TAG, "WIL gallery item locked: role=" + role + " path=" + pair.first.absolutePath +
+                        " index=" + index + " count=" + imageCount)
+                }
+            }), android.widget.LinearLayout.LayoutParams(-1, dp(38)).apply { topMargin = dp(5) })
+
+            spinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+                override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {
+                    selectedPair = null
+                    imageCount = 0
+                    galleryToken++
+                    previewToken++
+                    releaseAllGroups()
+                    preview.setImageDrawable(null)
+                    currentPreviewBitmap?.let { if (!it.isRecycled) it.recycle() }
+                    currentPreviewBitmap = null
+                    selectedLabel.text = "WIL：尚未选择文件"
+                    countLabel.text = "素材数量：未读取"
+                    batchLabel.text = "等待读取素材数量"
+                    status.text = "请选择 WIL 文件"
+                }
+
+                override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
+                    val pair = entries.getOrNull(position) ?: return
+                    selectedPair = pair
+                    imageCount = 0
+                    galleryToken++
+                    previewToken++
+                    currentGroup = 0
+                    releaseAllGroups()
+                    preview.setImageDrawable(null)
+                    currentPreviewBitmap?.let { if (!it.isRecycled) it.recycle() }
+                    currentPreviewBitmap = null
+                    currentBitmapWidth = 0
+                    currentBitmapHeight = 0
+                    selectedLabel.text = "WIL：" + pair.first.relativeTo(root).invariantSeparatorsPath +
+                        " · WIL " + pair.first.length() + " B · WIX " + pair.second.length() + " B"
+                    countLabel.text = "正在校验同名 WIX/WIL 文件……"
+                    batchLabel.text = "正在读取"
+                    status.text = "检查文件头、索引数量和帧偏移"
+                    indexField.setText("0")
+                    val requestedLibrary = pair.first.nameWithoutExtension
+                    if (pair.first.length() <= 0L || pair.second.length() <= 0L) {
+                        countLabel.text = "素材数量：无法读取"
+                        batchLabel.text = "文件为空"
+                        status.text = if (pair.first.length() <= 0L) {
+                            "WIL 文件为空（0 bytes），请先补齐客户端资源"
+                        } else {
+                            "WIX 索引文件为空（0 bytes），无法定位 WIL 帧"
+                        }
+                        return
+                    }
+                    wilDecodeExecutor.execute {
+                        val count = try {
+                            nativeGetWilImageCount(pair.first.parentFile?.absolutePath ?: root.absolutePath, requestedLibrary)
+                        } catch (e: Exception) {
+                            Log.e(TAG, "WIL/WIX pair validation failed: " + requestedLibrary, e)
+                            0
+                        }
+                        val indexInfo = if (count > 0) try {
+                            nativeGetWilIndexInfo(pair.first.parentFile?.absolutePath ?: root.absolutePath, requestedLibrary)
+                        } catch (e: Exception) {
+                            Log.e(TAG, "WIX index diagnostic failed: " + requestedLibrary, e)
+                            null
+                        } else null
+                        val inspected = (indexInfo?.size ?: 0) / 7
+                        var validFrameHeaders = 0
+                        if (indexInfo != null) {
+                            for (row in 0 until inspected) {
+                                val base = row * 7
+                                if (indexInfo[base + 2] > 0 && indexInfo[base + 3] > 0) validFrameHeaders++
+                            }
+                        }
+                        runOnUiThread {
+                            if (generation != flowGeneration || selectedPair != pair) return@runOnUiThread
+                            imageCount = count.coerceAtLeast(0)
+                            countLabel.text = "WIX 索引：" + imageCount + " · 每批25张"
+                            if (imageCount > 0) {
+                                renderBatch?.invoke(0)
+                                status.text = "配对校验通过 · WIL " + pair.first.length() + " B / WIX " +
+                                    pair.second.length() + " B · 抽查前" + inspected + "项，帧头有效 " +
+                                    validFrameHeaders + " 项；逐帧解码失败会标红"
+                            } else {
+                                batchLabel.text = "配对校验失败"
+                                status.text = "WIX/WIL 头标识、索引数量、偏移或帧结构校验未通过；请查看文件大小与日志"
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        addBrowserPanel("gate", "① 石门 / 登录 / 创建角色素材")
+        addBrowserPanel("slab", "② 选区背景与界面面板素材")
+        addBrowserPanel("button", "③ 选区 / 登录 / 创建角色按钮素材")
+
+        wilDecodeExecutor.execute {
+            val found = if (root.isDirectory) {
+                root.walkTopDown()
+                    .filter { it.isFile && it.extension.equals("wil", true) }
+                    .mapNotNull { wil ->
+                        val wix = wil.parentFile?.listFiles()?.firstOrNull {
+                            it.isFile && it.name.equals(wil.nameWithoutExtension + ".wix", true)
+                        } ?: wil.parentFile?.listFiles()?.firstOrNull {
+                            it.isFile && it.name.equals(wil.nameWithoutExtension + ".WIX", true)
+                        }
+                        // WIX is retained only as an internal index companion for the decoder.
+                        if (wix != null) wil to wix else null
+                    }
+                    .sortedBy { it.first.relativeTo(root).invariantSeparatorsPath.lowercase() }
+                    .toList()
+            } else emptyList()
+
+            runOnUiThread {
+                if (generation != flowGeneration) return@runOnUiThread
+                entries.clear()
+                entries.addAll(found)
+                scanStatus.text = if (root.isDirectory) {
+                    "扫描完成：找到 " + found.size + " 个可索引的 WIL 文件。"
+                } else {
+                    "客户端资源目录不存在：" + root.absolutePath
+                }
+                if (found.isEmpty()) {
+                    content.addView(label("没有找到可解析的 WIL 文件，请检查客户端目录和文件权限。", 12f, 0xffffb7a8.toInt()))
+                } else {
+                    val displayNames = found.map { it.first.relativeTo(root).invariantSeparatorsPath }
+                    roleSpinners.forEach { (role, view) ->
+                        val itemAdapter = view.adapter as? android.widget.ArrayAdapter<String> ?: return@forEach
+                        itemAdapter.clear()
+                        itemAdapter.addAll(displayNames)
+                        itemAdapter.notifyDataSetChanged()
+                        view.isEnabled = true
+                        // Preload the already-identified original client libraries.
+                        // The gate gallery starts with ChrSel; both stone-slab and
+                        // button galleries start with Prguse2. If absent, use the
+                        // first available paired WIL/WIX library.
+                        val preferred = when (role) {
+                            "gate" -> "ChrSel"
+                            "slab", "button" -> "Prguse2"
+                            else -> ""
+                        }
+                        val preferredIndex = found.indexOfFirst {
+                            it.first.nameWithoutExtension.equals(preferred, true)
+                        }
+                        view.setSelection(if (preferredIndex >= 0) preferredIndex else 0)
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != 7101 || resultCode != RESULT_OK) return
+        val uri = data?.data ?: return
+        val name = queryDisplayName(uri) ?: return
+        if (!name.endsWith(".wil", true)) {
+            Log.w(TAG, "Resource picker rejected non-WIL file: $name")
+            return
+        }
+        val root = File(Environment.getExternalStorageDirectory(), "mir2")
+        val selectedWil = root.walkTopDown().firstOrNull { it.isFile && it.name.equals(name, true) }
+        val selectedWix = selectedWil?.let { File(it.parentFile, it.nameWithoutExtension + ".wix") }
+        val pairedWix = selectedWix?.takeIf { it.isFile }
+            ?: selectedWil?.let { File(it.parentFile, it.nameWithoutExtension + ".WIX").takeIf(File::isFile) }
+        if (selectedWil == null || pairedWix == null) {
+            Log.e(TAG, "WIL/WIX pair not found under /mir2 for picker selection: $name")
+            return
+        }
+        val library = selectedWil.nameWithoutExtension
+        getSharedPreferences("mir2_resource_bindings", Context.MODE_PRIVATE).edit()
+            .putString("$wilPickerRole.library", library)
+            .putString("$wilPickerRole.path", selectedWil.absolutePath)
+            .putBoolean("$wilPickerRole.locked", false)
+            .apply()
+        Log.i(TAG, "WIL/WIX selected: role=$wilPickerRole wil=${selectedWil.absolutePath} wix=${pairedWix.absolutePath}")
+        showFlowScene("region")
+    }
+
+    private fun queryDisplayName(uri: Uri): String? {
+        var cursor: Cursor? = null
+        return try {
+            cursor = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+            if (cursor != null && cursor.moveToFirst()) cursor.getString(0) else null
+        } catch (e: Exception) {
+            Log.e(TAG, "Unable to read selected resource name", e); null
+        } finally { cursor?.close() }
+    }
+
+    // Four-entry launcher menu. All artwork and hitboxes share the original
+    // 800x600 logical viewport; button bounds come from the decoded WIL frames.
+    private fun showMainMenu(generation: Int) {
+        flowLayer.removeAllViews()
+        flowLayer.setBackgroundColor(Color.BLACK)
+
+        val background = ImageView(this).apply {
+            // Adaptive bottom layer; UI artwork and hitboxes stay in 800x600 logical space.
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            contentDescription = "自适应选区背景"
+        }
+        flowLayer.addView(background, FrameLayout.LayoutParams(-1, -1))
+        loadWilInto(background, "Prguse", 83, generation)
+
+        val content = FrameLayout(this)
+        flowLayer.addView(content, FrameLayout.LayoutParams(-1, -1))
+        val panel = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = "原版选区石质面板"
+        }
+        content.addView(panel)
+        val decodedSizes = java.util.IdentityHashMap<View, Pair<Int, Int>>()
+        val entryViews = mutableListOf<Triple<FrameLayout, Int, Int>>()
+
+        val title = TextView(this).apply {
+            text = "选 择 服 务 器"
+            gravity = Gravity.CENTER
+            textSize = 19f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(0xffffc52f.toInt())
+            setShadowLayer(dp(2).toFloat(), dp(1).toFloat(), dp(2).toFloat(), Color.BLACK)
+        }
+        content.addView(title)
+        val exit = TextView(this).apply {
+            text = "退出账号"
+            gravity = Gravity.CENTER
+            textSize = 15f
+            setTextColor(0xffd0c29a.toInt())
+            setShadowLayer(dp(2).toFloat(), dp(1).toFloat(), dp(2).toFloat(), Color.BLACK)
+            setOnClickListener {
+                android.widget.Toast.makeText(this@MainActivity, "退出账号功能暂未开放", android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
+        content.addView(exit)
+        val notice = TextView(this).apply {
+            text = "健康游戏忠告\\n抵制不良游戏，拒绝盗版游戏。注意自我保护，谨防受骗上当。\\n适度游戏益脑，沉迷游戏伤身。合理安排时间，享受健康生活。"
+            gravity = Gravity.CENTER
+            textSize = 10f
+            setTextColor(0xffffd77d.toInt())
+            setShadowLayer(dp(1).toFloat(), 0f, dp(1).toFloat(), Color.BLACK)
+        }
+        content.addView(notice)
+
+        data class Entry(val label: String, val imageIndex: Int, val x: Int, val y: Int, val action: () -> Unit)
+        val entries = listOf(
+            Entry("单机游戏", 161, 134, 102) {
+                if (generation == flowGeneration) showFlowScene("region")
+            },
+            Entry("联机游戏", 162, 236, 101) {
+                android.widget.Toast.makeText(this, "联机游戏功能暂未开放", android.widget.Toast.LENGTH_SHORT).show()
+            },
+            Entry("游戏存/读档", 163, 87, 190) {
+                android.widget.Toast.makeText(this, "游戏存/读档功能暂未开放", android.widget.Toast.LENGTH_SHORT).show()
+            },
+            Entry("素材预览", 164, 280, 190) {
+                if (generation == flowGeneration) showFlowScene("resourcePreview")
+            }
+        )
+
+        fun layoutLogicalViewport() {
+            val width = content.width
+            val height = content.height
+            if (width <= 0 || height <= 0) return
+            val scale = min(width / 800f, height / 600f)
+            val offsetX = (width - 800f * scale) / 2f
+            val offsetY = (height - 600f * scale) / 2f
+            fun place(view: View, x: Float, y: Float, w: Float, h: Float) {
+                val lp = (view.layoutParams as? FrameLayout.LayoutParams) ?: FrameLayout.LayoutParams(1, 1)
+                lp.width = (w * scale).toInt().coerceAtLeast(1)
+                lp.height = (h * scale).toInt().coerceAtLeast(1)
+                lp.leftMargin = (offsetX + x * scale).toInt()
+                lp.topMargin = (offsetY + y * scale).toInt()
+                view.layoutParams = lp
+            }
+            val panelSize = decodedSizes[panel] ?: (376 to 485)
+            place(panel, (800 - panelSize.first) / 2f, (600 - panelSize.second) / 2f,
+                panelSize.first.toFloat(), panelSize.second.toFloat())
+            place(title, 282f, 74f, 236f, 42f)
+            place(exit, 430f, 30f, 90f, 34f)
+            place(notice, 120f, 520f, 560f, 65f)
+            entryViews.forEach { (button, x, y) ->
+                val art = button.getChildAt(0) as? ImageView
+                val size = art?.let { decodedSizes[it] } ?: (100 to 40)
+                place(button, x.toFloat(), y.toFloat(), size.first.toFloat(), size.second.toFloat())
+            }
+        }
+
+        loadWilInto(panel, "Prguse", 160, generation) { bitmap ->
+            decodedSizes[panel] = bitmap.width to bitmap.height
+            content.post { layoutLogicalViewport() }
+        }
+
+        entries.forEach { entry ->
+            val button = AlphaHitFrameLayout(this).apply {
+                isClickable = true
+                isFocusable = true
+                contentDescription = entry.label
+                setBackgroundColor(Color.TRANSPARENT)
+                setOnClickListener {
+                    animate().cancel()
+                    animate().scaleX(0.96f).scaleY(0.96f).alpha(0.82f).setDuration(75L)
+                        .withEndAction {
+                            animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(75L).start()
+                            entry.action()
+                        }.start()
+                }
+            }
+            val artwork = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                contentDescription = "原版区服按钮素材 ${entry.imageIndex}"
+                isClickable = false
+            }
+            button.addView(artwork, FrameLayout.LayoutParams(-1, -1))
+            button.addView(HitboxDebugOverlay(this, "热区·${entry.label}"), FrameLayout.LayoutParams(-1, -1))
+            content.addView(button)
+            entryViews.add(Triple(button, entry.x, entry.y))
+            loadWilInto(artwork, "Prguse", entry.imageIndex, generation) { bitmap ->
+                button.hitBitmap = bitmap
+                decodedSizes[artwork] = bitmap.width to bitmap.height
+                content.post { layoutLogicalViewport() }
+            }
+        }
+        content.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> layoutLogicalViewport() }
+        Log.i(TAG, "Selection menu: 800x600 logical viewport; source button anchors 134,102 / 236,101 / 87,190 / 280,190; frame-sized hitboxes")
+    }
+
     private fun showFlowScene(scene: String) {
+        currentFlowScene = scene
         flowGeneration++
         val generation = flowGeneration
         flowHandler.removeCallbacksAndMessages(null)
         flowLayer.removeAllViews()
         flowLayer.visibility = View.VISIBLE
-        flowLayer.setBackgroundColor(0xff10130f.toInt())
-        flowLayer.addView(View(this).apply {
-            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                intArrayOf(0xff171b17.toInt(), 0xff353126.toInt(), 0xff111510.toInt()))
-        }, FrameLayout.LayoutParams(-1, -1))
-        val scroll = ScrollView(this)
-        val column = android.widget.LinearLayout(this).apply {
-            orientation = android.widget.LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(22), dp(24), dp(22), dp(24))
-        }
-        val panel = android.widget.LinearLayout(this).apply {
-            orientation = android.widget.LinearLayout.VERTICAL
-            setPadding(dp(18), dp(18), dp(18), dp(18))
-            background = GradientDrawable().apply {
-                setColor(0xe82d2a22.toInt())
-                cornerRadius = dp(8).toFloat()
-                setStroke(dp(2), 0xff88734d.toInt())
-            }
-        }
-        fun addText(value: String, size: Float = 14f, color: Int = 0xffc3b99f.toInt(), bold: Boolean = false) {
-            panel.addView(TextView(this).apply {
-                text = value
-                textSize = size
-                gravity = Gravity.CENTER
-                setTextColor(color)
-                if (bold) typeface = Typeface.DEFAULT_BOLD
-                setPadding(dp(3), dp(5), dp(3), dp(10))
-            })
-        }
-        fun addButton(value: String, action: () -> Unit) {
-            val b = stoneButton(value, action)
-            panel.addView(b, android.widget.LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
-        }
-        fun field(hintText: String, password: Boolean = false, initial: String = ""): EditText {
-            val e = EditText(this).apply {
-                hint = hintText
-                setSingleLine(true)
-                textSize = 14f
-                setTextColor(0xffffedcf.toInt())
-                setHintTextColor(0xff8d846f.toInt())
-                setPadding(dp(10), dp(7), dp(10), dp(7))
-                setBackgroundColor(0xff171812.toInt())
-                if (password) inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-                setText(initial)
-            }
-            panel.addView(e, android.widget.LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(7) })
-            return e
-        }
-        column.addView(TextView(this).apply {
-            text = "東夷蛮荒"
-            textSize = 27f
-            typeface = Typeface.create("serif", Typeface.BOLD)
-            gravity = Gravity.CENTER
-            setTextColor(0xffd9c18e.toInt())
-            setShadowLayer(dp(5).toFloat(), 1f, 2f, 0xff000000.toInt())
-            setPadding(0, dp(10), 0, dp(8))
-        })
-        column.addView(TextView(this).apply {
-            text = "LEGEND OF MIR · #28 本地流程预览"
-            textSize = 10f
-            gravity = Gravity.CENTER
-            setTextColor(0xffa99a78.toInt())
-        })
-        column.addView(View(this), android.widget.LinearLayout.LayoutParams(1, dp(18)))
-        column.addView(panel, android.widget.LinearLayout.LayoutParams(-1, -2))
-        scroll.addView(column)
-        flowLayer.addView(scroll, FrameLayout.LayoutParams(-1, -1))
+        flowLayer.setBackgroundColor(Color.BLACK)
 
-        when (scene) {
-            "region" -> {
-                addText("选择服务器", 19f, 0xffe6d2a6.toInt(), true)
-                addText("请选择要进入的游戏区服。当前为本地模拟流程，尚未连接远端服务器。")
-                addButton("经典一区 · 本地测试") { showFlowScene("account") }
-                addButton("退出") { finish() }
+        if (scene == "mainMenu") {
+            showMainMenu(generation)
+            return
+        }
+        if (scene == "gate") {
+            showGateAnimation(generation)
+            return
+        }
+        if (scene == "resourcePreview") {
+            showResourceLocator(generation)
+            return
+        }
+
+        // Official Delphi scene references: login backdrop is MainImages[83];
+        // character selection uses MainImages[65]. MainImages[160] is the
+        // centered server-selection stone panel, not a full-screen backdrop.
+        val sceneBackgroundIndex = if (scene == "character" || scene == "createCharacter") 65 else 83
+        val gateBackground = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            setBackgroundColor(Color.BLACK)
+            contentDescription = "传奇原版场景自适应背景"
+        }
+        flowLayer.addView(gateBackground, FrameLayout.LayoutParams(-1, -1))
+        loadWilInto(gateBackground, "Prguse", sceneBackgroundIndex, generation)
+
+        if (scene == "character") {
+            val controls = FrameLayout(this)
+            flowLayer.addView(controls, FrameLayout.LayoutParams(-1, -1))
+            data class CharacterButton(val label: String, val image: Int, val x: Int, val y: Int, val action: () -> Unit)
+            val characterButtons = listOf(
+                CharacterButton("左侧选择", 66, 133, 453) {
+                    android.widget.Toast.makeText(this, "左侧角色选择：等待角色列表数据", android.widget.Toast.LENGTH_SHORT).show()
+                },
+                CharacterButton("右侧选择", 67, 685, 454) {
+                    android.widget.Toast.makeText(this, "右侧角色选择：等待角色列表数据", android.widget.Toast.LENGTH_SHORT).show()
+                },
+                CharacterButton("开始", 68, 385, 456) { showGameScene() },
+                CharacterButton("创建人物", 69, 348, 486) { showFlowScene("createCharacter") },
+                CharacterButton("删除人物", 70, 347, 506) {
+                    android.widget.Toast.makeText(this, "删除角色需要先取得角色列表", android.widget.Toast.LENGTH_SHORT).show()
+                },
+                CharacterButton("退出", 72, 379, 547) { showFlowScene("mainMenu") }
+            )
+            val sizes = java.util.IdentityHashMap<View, Pair<Int, Int>>()
+            val buttons = mutableListOf<Triple<AlphaHitFrameLayout, CharacterButton, ImageView>>()
+            fun layoutCharacterButtons() {
+                val width = controls.width
+                val height = controls.height
+                if (width <= 0 || height <= 0) return
+                val scale = min(width / 800f, height / 600f)
+                val offsetX = (width - 800f * scale) / 2f
+                val offsetY = (height - 600f * scale) / 2f
+                buttons.forEach { (button, spec, _) ->
+                    val size = sizes[button] ?: (48 to 24)
+                    val lp = FrameLayout.LayoutParams(
+                        (size.first * scale).toInt().coerceAtLeast(1),
+                        (size.second * scale).toInt().coerceAtLeast(1)
+                    )
+                    lp.leftMargin = (offsetX + spec.x * scale).toInt()
+                    lp.topMargin = (offsetY + spec.y * scale).toInt()
+                    button.layoutParams = lp
+                }
             }
-            "account" -> {
-                addText("账号服务", 19f, 0xffe6d2a6.toInt(), true)
-                addText("先注册本地测试账号，再登录进入石门场景。")
-                addButton("注册账号") { showFlowScene("register") }
-                addButton("账号登录") { showFlowScene("login") }
-                addButton("返回选区") { showFlowScene("region") }
+            characterButtons.forEach { spec ->
+                val button = AlphaHitFrameLayout(this).apply {
+                    isClickable = true
+                    isFocusable = true
+                    contentDescription = spec.label
+                    setOnClickListener { if (generation == flowGeneration) spec.action() }
+                }
+                val artwork = ImageView(this).apply {
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    isClickable = false
+                    contentDescription = "官方角色选择按钮 ${spec.image}"
+                }
+                button.addView(artwork, FrameLayout.LayoutParams(-1, -1))
+                button.addView(HitboxDebugOverlay(this, "热区·${spec.label}"), FrameLayout.LayoutParams(-1, -1))
+                controls.addView(button)
+                buttons.add(Triple(button, spec, artwork))
+                loadWilInto(artwork, "Prguse", spec.image, generation) { bitmap ->
+                    button.hitBitmap = bitmap
+                    sizes[button] = bitmap.width to bitmap.height
+                    controls.post { layoutCharacterButtons() }
+                }
             }
-            "register" -> {
-                addText("新用户注册", 19f, 0xffe6d2a6.toInt(), true)
-                addText("仅保存本次运行期间的本地测试账号，不会向服务器发送注册请求。")
-                val account = field("账号（至少 3 个字符）")
-                val password = field("密码（至少 4 个字符）", true)
-                val confirm = field("再次输入密码", true)
-                addButton("确认注册") {
-                    val a = account.text.toString().trim()
-                    val p = password.text.toString()
-                    if (a.length < 3 || p.length < 4 || p != confirm.text.toString()) {
-                        addText("账号或密码不符合要求，请检查后重试。", 13f, 0xffffb18c.toInt())
-                    } else {
-                        localAccount = a
-                        localPassword = p
-                        showFlowScene("login")
+            controls.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> layoutCharacterButtons() }
+            Log.i(TAG, "Character selection controls: Prguse[66,67,68,69,70,72], official 800x600 coordinates, alpha-mask hit tests")
+        }
+
+        if (scene == "region") {
+            // Original FState.pas: WMainImages[160] panel and server frames
+            // 161..166 at the original 800x600 logical coordinates.
+            val controls = FrameLayout(this)
+            flowLayer.addView(controls, FrameLayout.LayoutParams(-1, -1))
+            val decodedSizes = java.util.IdentityHashMap<View, Pair<Int, Int>>()
+
+            data class RegionButton(
+                val label: String, val frame: Int, val x: Int, val y: Int,
+                val action: () -> Unit
+            )
+            val buttons = mutableListOf<Triple<AlphaHitFrameLayout, RegionButton, ImageView>>()
+            val regionButtons = listOf(
+                RegionButton("单机一区", 161, 134, 102) {
+                    Log.i(TAG, "Region selected: local-single-player / frame=161")
+                    showFlowScene("login")
+                },
+                RegionButton("单机二区", 162, 236, 101) {
+                    Log.i(TAG, "Region selected: local-single-player / frame=162")
+                    showFlowScene("login")
+                },
+                RegionButton("单机三区", 163, 87, 190) {
+                    Log.i(TAG, "Region selected: local-single-player / frame=163")
+                    showFlowScene("login")
+                },
+                RegionButton("单机四区", 164, 280, 190) {
+                    Log.i(TAG, "Region selected: local-single-player / frame=164")
+                    showFlowScene("login")
+                },
+                RegionButton("单机五区", 165, 134, 280) {
+                    Log.i(TAG, "Region selected: local-single-player / frame=165")
+                    showFlowScene("login")
+                },
+                RegionButton("单机六区", 166, 236, 280) {
+                    Log.i(TAG, "Region selected: local-single-player / frame=166")
+                    showFlowScene("login")
+                },
+                RegionButton("返回", 64, 448, 33) {
+                    Log.i(TAG, "Region selection returned to main menu")
+                    showFlowScene("mainMenu")
+                }
+            )
+
+            val serverStonePanel = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                contentDescription = "官方选区石质面板"
+            }
+            controls.addView(serverStonePanel)
+
+            fun layoutRegionViewport() {
+                val width = controls.width
+                val height = controls.height
+                if (width <= 0 || height <= 0) return
+                val scale = min(width / 800f, height / 600f)
+                val offsetX = (width - 800f * scale) / 2f
+                val offsetY = (height - 600f * scale) / 2f
+                fun place(view: View, x: Float, y: Float, w: Float, h: Float) {
+                    val lp = (view.layoutParams as? FrameLayout.LayoutParams)
+                        ?: FrameLayout.LayoutParams(1, 1)
+                    lp.width = (w * scale).toInt().coerceAtLeast(1)
+                    lp.height = (h * scale).toInt().coerceAtLeast(1)
+                    lp.leftMargin = (offsetX + x * scale).toInt()
+                    lp.topMargin = (offsetY + y * scale).toInt()
+                    view.layoutParams = lp
+                }
+                val panelSize = decodedSizes[serverStonePanel] ?: (376 to 485)
+                place(serverStonePanel,
+                    (800 - panelSize.first) / 2f,
+                    (600 - panelSize.second) / 2f,
+                    panelSize.first.toFloat(), panelSize.second.toFloat())
+                buttons.forEach { (button, spec, _) ->
+                    val size = decodedSizes[button] ?: (100 to 40)
+                    place(button, spec.x.toFloat(), spec.y.toFloat(),
+                        size.first.toFloat(), size.second.toFloat())
+                }
+            }
+
+            loadWilInto(serverStonePanel, "Prguse", 160, generation) { bitmap ->
+                decodedSizes[serverStonePanel] = bitmap.width to bitmap.height
+                controls.post { layoutRegionViewport() }
+            }
+
+            regionButtons.forEach { spec ->
+                val button = AlphaHitFrameLayout(this).apply {
+                    isClickable = true
+                    isFocusable = true
+                    contentDescription = spec.label
+                    setBackgroundColor(Color.TRANSPARENT)
+                    setOnClickListener {
+                        if (generation == flowGeneration) spec.action()
                     }
                 }
-                addButton("返回") { showFlowScene("account") }
-            }
-            "login" -> {
-                addText("用户登录", 19f, 0xffe6d2a6.toInt(), true)
-                addText("本地模拟登录 · 正式通信协议尚未接入")
-                val account = field("账号", initial = localAccount)
-                val password = field("密码", true, localPassword)
-                addButton("登录并开启石门") {
-                    val a = account.text.toString().trim()
-                    val p = password.text.toString()
-                    if (a.isBlank() || p.isBlank()) addText("请输入账号和密码。", 13f, 0xffffb18c.toInt())
-                    else if (localAccount.isNotEmpty() && (a != localAccount || p != localPassword)) addText("账号或密码不正确。", 13f, 0xffffb18c.toInt())
-                    else {
-                        if (localAccount.isEmpty()) { localAccount = a; localPassword = p }
-                        playOfficialBgm("wav/log-in-long2.wav")
-                        showDoorScene(generation)
-                    }
+                val artwork = ImageView(this).apply {
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    isClickable = false
+                    contentDescription = "选区按钮素材 ${spec.frame}"
                 }
-                addButton("注册新账号") { showFlowScene("register") }
-                addButton("返回") { showFlowScene("account") }
-            }
-            "character" -> {
-                playOfficialBgm("wav/sellect-loop2.wav")
-                addText("选择人物", 19f, 0xffe6d2a6.toInt(), true)
-                addText(if (characterName.isEmpty()) "当前账号尚无角色，请先创建人物。" else "已创建角色：$characterName（$characterClass）")
-                if (characterName.isNotEmpty()) addButton("选择 $characterName") { showFlowScene("beforeGame") }
-                addButton("创建人物") { showFlowScene("createCharacter") }
-                addButton("返回登录") { showFlowScene("login") }
-            }
-            "createCharacter" -> {
-                addText("创建人物", 19f, 0xffe6d2a6.toInt(), true)
-                addText("选择职业并填写角色名称。角色数据暂存在本地。")
-                val name = field("人物名称", initial = characterName)
-                val classes = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.HORIZONTAL }
-                listOf("战士", "法师", "道士").forEach { role ->
-                    classes.addView(stoneButton(role, { characterClass = role; showFlowScene("createCharacter") }),
-                        android.widget.LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(2), dp(8), dp(2), dp(4)) })
+                button.addView(artwork, FrameLayout.LayoutParams(-1, -1))
+                button.addView(
+                    HitboxDebugOverlay(this, "热区·${spec.label}"),
+                    FrameLayout.LayoutParams(-1, -1)
+                )
+                controls.addView(button)
+                buttons.add(Triple(button, spec, artwork))
+                loadWilInto(artwork, "Prguse", spec.frame, generation) { bitmap ->
+                    button.hitBitmap = bitmap
+                    decodedSizes[button] = bitmap.width to bitmap.height
+                    controls.post { layoutRegionViewport() }
                 }
-                panel.addView(classes)
-                addText("当前职业：$characterClass")
-                addButton("确认创建") {
-                    val n = name.text.toString().trim()
-                    if (n.isBlank() || n.length > 12) addText("人物名称不能为空，且最多 12 个字符。", 13f, 0xffffb18c.toInt())
-                    else { characterName = n; showFlowScene("character") }
-                }
-                addButton("返回选人") { showFlowScene("character") }
             }
-            "beforeGame" -> {
-                addText("进入游戏前", 19f, 0xffe6d2a6.toInt(), true)
-                addText("区服：经典一区（本地模拟）\n人物：$characterName\n职业：$characterClass")
-                addText("确认人物信息后继续。")
-                addButton("确认进入") { showFlowScene("notice") }
-                addButton("返回选人") { showFlowScene("character") }
+            controls.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+                layoutRegionViewport()
             }
-            "notice" -> {
-                addText("游戏公告", 19f, 0xffe6d2a6.toInt(), true)
-                addText("公告牌\n\n欢迎进入东夷蛮荒。当前版本正在进行 Android 客户端资源与渲染引擎适配。\n\n本版为本地流程演示：账号、角色与服务器通信尚未接入，地图素材和移动功能仍在持续验证。")
-                addButton("我已阅读，进入游戏") {
-                    playOfficialBgm("wav/Field2.wav")
-                    flowLayer.visibility = View.GONE
-                    gameStage.visibility = View.VISIBLE
-                }
-                addButton("返回进入确认") { showFlowScene("beforeGame") }
+            Log.i(TAG, "Region scene ready: panel=Prguse[160], buttons=Prguse[161..166], close=Prguse[64], logical=800x600")
+        } else if (scene == "login") {
+            val loginPanel = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                contentDescription = "官方登录面板"
             }
+            flowLayer.addView(loginPanel, FrameLayout.LayoutParams(-1, -1))
+            loadWilInto(loginPanel, "Prguse", 60, generation)
+        } else if (scene == "register") {
+            val registerPanel = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                contentDescription = "官方新建账号面板"
+            }
+            flowLayer.addView(registerPanel, FrameLayout.LayoutParams(-1, -1))
+            loadWilInto(registerPanel, "Prguse", 63, generation)
+        } else if (scene == "createCharacter") {
+            val createPanel = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                contentDescription = "官方创建角色面板"
+            }
+            flowLayer.addView(createPanel, FrameLayout.LayoutParams(-1, -1))
+            loadWilInto(createPanel, "Prguse", 73, generation)
         }
+
+        // Formal pre-game scenes render original WIL artwork only until the
+        // exact 10th-anniversary button and panel indices are confirmed.
+        // Do not overlay Android-drawn labels, forms, buttons or placeholder panels.
     }
 
-    private fun showDoorScene(parentGeneration: Int) {
-        if (parentGeneration != flowGeneration) return
-        flowGeneration++
-        val generation = flowGeneration
-        flowLayer.removeAllViews()
-        val root = android.widget.LinearLayout(this).apply {
-            orientation = android.widget.LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(dp(22), dp(24), dp(22), dp(24))
-            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                intArrayOf(0xff090c0a.toInt(), 0xff383226.toInt(), 0xff090c0a.toInt()))
+    private fun showGameScene() {
+        flowLayer.visibility = View.GONE
+        gameStage.visibility = View.VISIBLE
+        surface.queueEvent {
+            nativeSetResourceRoot(Environment.getExternalStorageDirectory().absolutePath + "/mir2")
+            nativeSetCameraZoom(cameraZoom)
         }
-        root.addView(TextView(this).apply {
-            text = "石门开启"
-            textSize = 24f
-            gravity = Gravity.CENTER
-            setTextColor(0xffe1c995.toInt())
-            typeface = Typeface.DEFAULT_BOLD
-        }, android.widget.LinearLayout.LayoutParams(-1, dp(58)))
-        val gate = GateAnimationView(this)
-        root.addView(gate, android.widget.LinearLayout.LayoutParams(-1, dp(250)))
-        root.addView(TextView(this).apply {
-            text = "正在开启古老的石门……"
-            textSize = 13f
-            gravity = Gravity.CENTER
-            setTextColor(0xffc5b58f.toInt())
-        }, android.widget.LinearLayout.LayoutParams(-1, dp(48)))
-        root.addView(stoneButton("跳过动画", { if (generation == flowGeneration) showFlowScene("character") }),
-            android.widget.LinearLayout.LayoutParams(-1, -2))
-        flowLayer.addView(root, FrameLayout.LayoutParams(-1, -1))
-        fun tick(frame: Int) {
-            if (generation != flowGeneration || flowLayer.visibility != View.VISIBLE) return
-            gate.frame = frame
-            gate.invalidate()
-            if (frame < 9) flowHandler.postDelayed({ tick(frame + 1) }, 300L)
-            else flowHandler.postDelayed({ if (generation == flowGeneration) showFlowScene("character") }, 350L)
-        }
-        tick(0)
-    }
-
-    private fun playOfficialBgm(relativePath: String) {
-        try {
-            val file = java.io.File(Environment.getExternalStorageDirectory(), "mir2/$relativePath")
-            if (!file.isFile) return
-            bgmPlayer?.release()
-            bgmPlayer = MediaPlayer().apply {
-                setDataSource(file.absolutePath)
-                isLooping = true
-                prepare()
-                start()
-            }
-        } catch (e: Exception) {
-            Log.w(TAG, "Official BGM unavailable: $relativePath", e)
-        }
-    }
-
-    private class GateAnimationView(context: Context) : View(context) {
-        var frame: Int = 0
-        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        override fun onDraw(canvas: Canvas) {
-            super.onDraw(canvas)
-            val w = width.toFloat()
-            val h = height.toFloat()
-            paint.color = 0xff151711.toInt()
-            canvas.drawRect(0f, 0f, w, h, paint)
-            val opening = frame / 9f
-            val center = w / 2f
-            val half = w * 0.37f
-            val shift = half * opening
-            paint.color = 0xff74664d.toInt()
-            canvas.drawRect(center - half - shift, h * .12f, center - shift, h * .88f, paint)
-            canvas.drawRect(center + shift, h * .12f, center + half + shift, h * .88f, paint)
-            paint.color = 0xffb09a6b.toInt()
-            paint.style = Paint.Style.STROKE
-            paint.strokeWidth = resources.displayMetrics.density * 3f
-            canvas.drawRect(center - half - shift, h * .12f, center - shift, h * .88f, paint)
-            canvas.drawRect(center + shift, h * .12f, center + half + shift, h * .88f, paint)
-            paint.style = Paint.Style.FILL
-            paint.color = 0xff342f24.toInt()
-            for (i in 0..5) {
-                val y = h * (.2f + i * .12f)
-                canvas.drawLine(center - half - shift, y, center - shift, y, paint)
-                canvas.drawLine(center + shift, y, center + half + shift, y, paint)
-            }
-            paint.color = 0xffe0c58d.toInt()
-            paint.textSize = resources.displayMetrics.density * 12f
-            paint.textAlign = Paint.Align.CENTER
-            canvas.drawText("石门动画 " + (frame + 1) + "/10", center, h * .96f, paint)
-        }
+        Log.i(TAG, "Entered offline single-player resource test scene")
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density + 0.5f).toInt()
@@ -441,8 +1339,18 @@ class MainActivity : Activity() {
         if (::surface.isInitialized) {
             surface.onResume()
             surface.queueEvent {
+                nativeSetCameraZoom(cameraZoom)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && Environment.isExternalStorageManager()) {
                     nativeSetResourceRoot(Environment.getExternalStorageDirectory().absolutePath + "/mir2")
+                }
+            }
+            val permissionReady = Build.VERSION.SDK_INT < Build.VERSION_CODES.R || Environment.isExternalStorageManager()
+            if (permissionReady) {
+                if (!resourcePermissionReady) {
+                    resourcePermissionReady = true
+                    showFlowScene(currentFlowScene)
+                } else {
+                    loadActiveWilArtwork()
                 }
             }
         }
@@ -458,8 +1366,6 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         flowHandler.removeCallbacksAndMessages(null)
-        bgmPlayer?.release()
-        bgmPlayer = null
         super.onDestroy()
     }
 
@@ -497,11 +1403,107 @@ class MainActivity : Activity() {
         private const val TAG = "Mir2Engine"
         init { System.loadLibrary("mir2engine") }
         @JvmStatic private external fun nativeSetResourceRoot(path: String)
+        @JvmStatic private external fun nativeDecodeWilImage(root: String, library: String, index: Int): IntArray?
+        @JvmStatic private external fun nativeGetWilImageCount(root: String, library: String): Int
+        @JvmStatic private external fun nativeGetWilIndexInfo(root: String, library: String): IntArray?
         @JvmStatic private external fun nativeSetMoveVector(x: Float, y: Float)
+        @JvmStatic private external fun nativeSetCameraZoom(zoom: Float)
         @JvmStatic private external fun nativeSetMovementMode(mode: Int)
         @JvmStatic private external fun nativeSurfaceCreated()
         @JvmStatic private external fun nativeSurfaceChanged(width: Int, height: Int)
         @JvmStatic private external fun nativeRenderFrame()
+    }
+}
+
+/** Mirrors Delphi TDControl.InRange: only non-transparent WIL pixels are clickable. */
+/**
+ * Debug guide: red rectangle marks bitmap-sized bounds; green cross marks
+ * the source top-left anchor. Actual touch acceptance follows the WIL alpha mask.
+ */
+private class HitboxDebugOverlay(context: Context, private val caption: String) : View(context) {
+    private val density = resources.displayMetrics.density
+    private val border = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xffff4b45.toInt()
+        style = Paint.Style.STROKE
+        strokeWidth = 2.5f * density
+    }
+    private val anchor = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xff54ff78.toInt()
+        style = Paint.Style.STROKE
+        strokeWidth = 2f * density
+    }
+    private val labelBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xcc260d0d.toInt()
+        style = Paint.Style.FILL
+    }
+    private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        textSize = 10f * density
+        typeface = Typeface.DEFAULT_BOLD
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val half = border.strokeWidth / 2f
+        canvas.drawRect(half, half, width - half, height - half, border)
+        val mark = 6f * density
+        val ax = half + 1f
+        val ay = half + 1f
+        canvas.drawLine(ax - mark, ay, ax + mark, ay, anchor)
+        canvas.drawLine(ax, ay - mark, ax, ay + mark, anchor)
+        canvas.drawCircle(ax, ay, 3f * density, anchor)
+        val textY = min(height - 3f * density, 14f * density)
+        val textWidth = labelPaint.measureText(caption)
+        canvas.drawRoundRect(3f * density, 3f * density,
+            textWidth + 10f * density, textY + 3f * density,
+            2f * density, 2f * density, labelBg)
+        canvas.drawText(caption, 5f * density, textY, labelPaint)
+    }
+}
+
+private class AlphaHitFrameLayout(context: Context) : FrameLayout(context) {
+    var hitBitmap: Bitmap? = null
+    private var pressedInside = false
+
+    private fun containsOpaquePixel(x: Float, y: Float): Boolean {
+        val bitmap = hitBitmap ?: return x >= 0f && y >= 0f && x < width && y < height
+        if (bitmap.isRecycled || width <= 0 || height <= 0) return false
+        val scale = min(width.toFloat() / bitmap.width, height.toFloat() / bitmap.height)
+        if (scale <= 0f) return false
+        val drawWidth = bitmap.width * scale
+        val drawHeight = bitmap.height * scale
+        val left = (width - drawWidth) / 2f
+        val top = (height - drawHeight) / 2f
+        val px = ((x - left) / scale).toInt()
+        val py = ((y - top) / scale).toInt()
+        return px in 0 until bitmap.width && py in 0 until bitmap.height &&
+            Color.alpha(bitmap.getPixel(px, py)) > 0
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                pressedInside = containsOpaquePixel(event.x, event.y)
+                return pressedInside
+            }
+            MotionEvent.ACTION_MOVE -> return pressedInside
+            MotionEvent.ACTION_UP -> {
+                val click = pressedInside && containsOpaquePixel(event.x, event.y)
+                pressedInside = false
+                if (click) performClick()
+                return true
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                pressedInside = false
+                return true
+            }
+        }
+        return pressedInside
+    }
+
+    override fun performClick(): Boolean {
+        super.performClick()
+        return true
     }
 }
 
