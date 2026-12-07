@@ -1031,11 +1031,11 @@ class MainActivity : Activity() {
         // Official Delphi layout: Prguse[83] background and centered Prguse[60] dialog.
         // Input anchors are copied from TLoginScene.OpenScene (800x600 logical canvas).
         val background = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            contentDescription = "原版登录场景背景"
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = "官方登录背景 ChrSel[22]"
         }
         flowLayer.addView(background, FrameLayout.LayoutParams(-1, -1))
-        loadWilInto(background, "Prguse", 83, generation)
+        loadWilInto(background, "ChrSel", 22, generation)
 
         val panel = ImageView(this).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER
@@ -1189,14 +1189,15 @@ class MainActivity : Activity() {
         // Official Delphi scene references: login backdrop is MainImages[83];
         // character selection uses MainImages[65]. MainImages[160] is the
         // centered server-selection stone panel, not a full-screen backdrop.
-        val sceneBackgroundIndex = if (scene == "character" || scene == "createCharacter") 65 else 83
+        val characterScene = scene == "character" || scene == "createCharacter"
         val gateBackground = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.CENTER_CROP
+            scaleType = ImageView.ScaleType.FIT_CENTER
             setBackgroundColor(Color.BLACK)
-            contentDescription = "传奇原版场景自适应背景"
+            contentDescription = if (characterScene) "官方角色选择背景 Prguse[65]" else "官方登录底图 ChrSel[22]"
         }
         flowLayer.addView(gateBackground, FrameLayout.LayoutParams(-1, -1))
-        loadWilInto(gateBackground, "Prguse", sceneBackgroundIndex, generation)
+        if (characterScene) loadWilInto(gateBackground, "Prguse", 65, generation)
+        else loadWilInto(gateBackground, "ChrSel", 22, generation)
 
         if (scene == "character") {
             val controls = FrameLayout(this)
