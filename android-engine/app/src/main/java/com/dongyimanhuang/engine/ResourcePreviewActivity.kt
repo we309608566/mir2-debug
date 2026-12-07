@@ -334,7 +334,7 @@ class ResourcePreviewActivity : Activity() {
                 previewDecodeExecutor.execute {
                     var thumb: Bitmap? = null
                     try {
-                        val packed = nativeDecodeWilImage(
+                        val packed = MainActivity.nativeDecodeWilImage(
                             pair.first.parentFile?.absolutePath ?: root.absolutePath,
                             pair.first.nameWithoutExtension, index
                         )
@@ -436,7 +436,7 @@ class ResourcePreviewActivity : Activity() {
                     val token = ++previewToken
                     previewDecodeExecutor.execute {
                         val bitmap = try {
-                            val packed = nativeDecodeWilImage(
+                            val packed = MainActivity.nativeDecodeWilImage(
                                 pair.first.parentFile?.absolutePath ?: root.absolutePath,
                                 pair.first.nameWithoutExtension, index
                             )
@@ -527,13 +527,13 @@ class ResourcePreviewActivity : Activity() {
                     }
                     previewDecodeExecutor.execute {
                         val count = try {
-                            nativeGetWilImageCount(pair.first.parentFile?.absolutePath ?: root.absolutePath, requestedLibrary)
+                            MainActivity.nativeGetWilImageCount(pair.first.parentFile?.absolutePath ?: root.absolutePath, requestedLibrary)
                         } catch (e: Exception) {
                             Log.e(PREVIEW_TAG, "WIL/WIX pair validation failed: " + requestedLibrary, e)
                             0
                         }
                         val indexInfo = if (count > 0) try {
-                            nativeGetWilIndexInfo(pair.first.parentFile?.absolutePath ?: root.absolutePath, requestedLibrary)
+                            MainActivity.nativeGetWilIndexInfo(pair.first.parentFile?.absolutePath ?: root.absolutePath, requestedLibrary)
                         } catch (e: Exception) {
                             Log.e(PREVIEW_TAG, "WIX index diagnostic failed: " + requestedLibrary, e)
                             null
