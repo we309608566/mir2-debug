@@ -180,6 +180,9 @@ class MainActivity : Activity() {
             }
         }
 
+    private fun stoneButton(label: String, action: () -> Unit): TextView =
+        stoneButton(label, action, true)
+
     private fun showWilArtwork(library: String, imageIndex: Int, generation: Int) {
         activeWilArtwork = library to imageIndex
         activeWilArtworkGeneration = generation
