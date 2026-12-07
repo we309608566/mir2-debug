@@ -1036,6 +1036,7 @@ class MainActivity : Activity() {
         }
         controls.addView(account)
         controls.addView(password)
+        val relayoutActions = mutableListOf<() -> Unit>()
 
         fun place(view: View, x: Float, y: Float, w: Float, h: Float) {
             val width = controls.width
@@ -1056,7 +1057,10 @@ class MainActivity : Activity() {
             place(account, 350f, 258f, 112f, 16f)
             place(password, 350f, 290f, 112f, 16f)
         }
-        controls.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> layoutFields() }
+        controls.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            layoutFields()
+            relayoutActions.toList().forEach { it() }
+        }
         controls.post { layoutFields() }
 
         fun addOfficialButton(frame: Int, x: Int, y: Int, label: String, action: () -> Unit) {
@@ -1075,7 +1079,11 @@ class MainActivity : Activity() {
             controls.addView(hit)
             loadWilInto(art, "Prguse", frame, generation) { bitmap ->
                 hit.hitBitmap = bitmap
-                place(hit, x.toFloat(), y.toFloat(), bitmap.width.toFloat(), bitmap.height.toFloat())
+                val relayout = {
+                    place(hit, x.toFloat(), y.toFloat(), bitmap.width.toFloat(), bitmap.height.toFloat())
+                }
+                relayoutActions.add(relayout)
+                relayout()
             }
         }
 
@@ -1158,15 +1166,28 @@ class MainActivity : Activity() {
         if (scene == "character") {
             val controls = FrameLayout(this)
             flowLayer.addView(controls, FrameLayout.LayoutParams(-1, -1))
+            // The mock account supplies one valid character in the first slot.
+            // The official client requires an explicit character selection before Start.
+            var selectedCharacterIndex = -1
             data class CharacterButton(val label: String, val image: Int, val x: Int, val y: Int, val action: () -> Unit)
             val characterButtons = listOf(
                 CharacterButton("左侧选择", 66, 133, 453) {
-                    android.widget.Toast.makeText(this, "左侧角色选择：等待角色列表数据", android.widget.Toast.LENGTH_SHORT).show()
+                    if (MockLocalServer.characters.isNotEmpty()) {
+                        selectedCharacterIndex = 0
+                        Log.i(TAG, "Character selected: ${MockLocalServer.characters[0]} slot=0")
+                    }
                 },
                 CharacterButton("右侧选择", 67, 685, 454) {
-                    android.widget.Toast.makeText(this, "右侧角色选择：等待角色列表数据", android.widget.Toast.LENGTH_SHORT).show()
+                    if (MockLocalServer.characters.size > 1) selectedCharacterIndex = 1
                 },
-                CharacterButton("开始", 68, 385, 456) { showFlowScene("gate") },
+                CharacterButton("开始", 68, 385, 456) {
+                    if (selectedCharacterIndex >= 0) {
+                        Log.i(TAG, "Start selected character: ${MockLocalServer.characters[selectedCharacterIndex]}; transition=character->gate")
+                        showFlowScene("gate")
+                    } else {
+                        android.widget.Toast.makeText(this, "请先选择角色", android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                },
                 CharacterButton("创建人物", 69, 348, 486) { showFlowScene("createCharacter") },
                 CharacterButton("删除人物", 70, 347, 506) {
                     android.widget.Toast.makeText(this, "删除角色需要先取得角色列表", android.widget.Toast.LENGTH_SHORT).show()
@@ -1238,19 +1259,24 @@ class MainActivity : Activity() {
                 },
                 RegionButton("单机二区", 162, 236, 101) {
                     Log.i(TAG, "Mock server selected: ${MockLocalServer.SERVER_NAME} / frame=162 / status=${MockLocalServer.SERVER_STATUS}")
-                    showFlowScene("character")              },
+                    showFlowScene("character")
+                },
                 RegionButton("单机三区", 163, 87, 190) {
                     Log.i(TAG, "Region selected: local-single-player / frame=163")
-                    showFlowScene("character")              },
+                    showFlowScene("character")
+                },
                 RegionButton("单机四区", 164, 280, 190) {
                     Log.i(TAG, "Region selected: local-single-player / frame=164")
-                    showFlowScene("character")              },
+                    showFlowScene("character")
+                },
                 RegionButton("单机五区", 165, 134, 280) {
                     Log.i(TAG, "Region selected: local-single-player / frame=165")
-                    showFlowScene("character")              },
+                    showFlowScene("character")
+                },
                 RegionButton("单机六区", 166, 236, 280) {
                     Log.i(TAG, "Region selected: local-single-player / frame=166")
-                    showFlowScene("character")              },
+                    showFlowScene("character")
+                },
                 RegionButton("返回", 64, 448, 33) {
                     Log.i(TAG, "Region selection returned to main menu")
                     showFlowScene("mainMenu")
