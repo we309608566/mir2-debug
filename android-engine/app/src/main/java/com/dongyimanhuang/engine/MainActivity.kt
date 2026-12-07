@@ -1205,12 +1205,11 @@ class MainActivity : Activity() {
             return
         }
 
-        // Match the reference Delphi scene composition:
-        // the server-selection scene consists of the centered WMainImages[160]
-        // dialog plus its six WMainImages[161..166] buttons and close control.
-        // It has NO full-screen ChrSel[22] background. ChrSel[22] belongs to
-        // the login/gate sequence; drawing it here caused an unrelated layer
-        // to be inserted underneath the selection dialog.
+        // Match the user's confirmed 10th Anniversary UI mapping and the
+        // Delphi FState.pas English/Chinese server-dialog branch:
+        // WMainImages[256] is the centered stone panel; close is at (245,31).
+        // Do not reuse the Korean branch's 160 / 161..166 mapping here.
+        // The scene has no full-screen ChrSel[22] background.
         val characterScene = scene == "character" || scene == "createCharacter"
         if (characterScene) {
             val characterBackground = ImageView(this).apply {
@@ -1378,8 +1377,9 @@ class MainActivity : Activity() {
         }
 
         if (scene == "region") {
-            // Original FState.pas: WMainImages[160] panel and server frames
-            // 161..166 at the original 800x600 logical coordinates.
+            // Original FState.pas English/Chinese branch: WMainImages[256]
+            // stone panel. Server button artwork is handled separately from
+            // the Korean 161..166 image set.
             val controls = FrameLayout(this)
             flowLayer.addView(controls, FrameLayout.LayoutParams(-1, -1))
             val decodedSizes = java.util.IdentityHashMap<View, Pair<Int, Int>>()
@@ -1414,7 +1414,7 @@ class MainActivity : Activity() {
                     Log.i(TAG, "Region selected: local-single-player / frame=166")
                     showFlowScene("gate")
                 },
-                RegionButton("返回", 64, 448, 33) {
+                RegionButton("返回", 64, 245, 31) {
                     Log.i(TAG, "Region selection returned to main menu")
                     showFlowScene("mainMenu")
                 }
@@ -1454,7 +1454,7 @@ class MainActivity : Activity() {
                 }
             }
 
-            loadWilInto(serverStonePanel, "Prguse", 160, generation) { bitmap ->
+            loadWilInto(serverStonePanel, "Prguse", 256, generation) { bitmap ->
                 decodedSizes[serverStonePanel] = bitmap.width to bitmap.height
                 controls.post { layoutRegionViewport() }
             }
