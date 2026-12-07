@@ -671,7 +671,12 @@ class MainActivity : Activity() {
             "game" -> ClientSceneId.GAME
             else -> error("Unregistered client scene: $scene")
         }
-        sceneRuntime.changeScene(destination)
+        if (sceneRuntime.current?.id == destination) {
+            currentFlowScene = scene
+            renderFlowScene(scene)
+        } else {
+            sceneRuntime.changeScene(destination)
+        }
     }
 
     private fun createSceneRuntime(): ClientSceneRuntime {
@@ -707,6 +712,7 @@ class MainActivity : Activity() {
     }
 
     private fun renderFlowScene(scene: String) {
+        sceneRuntime.currentControls()?.clearChildren()
         flowGeneration++
         val generation = flowGeneration
         flowHandler.removeCallbacksAndMessages(null)
