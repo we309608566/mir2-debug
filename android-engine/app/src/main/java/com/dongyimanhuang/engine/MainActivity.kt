@@ -1209,10 +1209,10 @@ class MainActivity : Activity() {
                 showFlowScene("register")
             }
             addOfficialButton(53, panelLeft + 130, panelTop + 207, "修改密码") {
-                android.widget.Toast.makeText(this, "本地模拟模式暂不提供修改密码", Toast.LENGTH_SHORT).show()
+                android.widget.Toast.makeText(this, "本地模拟模式暂不提供修改密码", android.widget.Toast.LENGTH_SHORT).show()
             }
             addOfficialButton(64, panelLeft + 252, panelTop + 28, "关闭") {
-                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
                 showFlowScene("mainMenu")
             }
             Log.i(TAG, "Original login button anchors: 62=(169,163), 61=(25,207), 53=(130,207), 64=(252,28) relative to panel origin")
