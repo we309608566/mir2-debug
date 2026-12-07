@@ -1042,7 +1042,7 @@ class MainActivity : Activity() {
     }
 
     private fun showMockLoginScene(generation: Int) {
-        // Official Delphi layout: Prguse[83] background and centered Prguse[60] dialog.
+        // Official Delphi layout: WChrSel[22] background and centered WMainImages[60] dialog.
         // Input anchors are copied from TLoginScene.OpenScene (800x600 logical canvas).
         // Bottom layer: user-provided looping siege GIF, full-screen CENTER_CROP.
         // Keep the original 800x600 WIL login artwork and all controls above it.
@@ -1077,21 +1077,37 @@ class MainActivity : Activity() {
         flowLayer.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> layoutLogicalViewport() }
         flowLayer.post { layoutLogicalViewport() }
 
-        // Middle layer: every WIL image is composed inside the same 800x600 canvas.
+        // Original Delphi TLoginScene.PlayScene draws WChrSel.Images[22]
+        // at the top-left of the centered 800x600 logical screen area.
+        // Preserve the decoded bitmap's native dimensions; do not stretch it to 800x600.
         val background = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            contentDescription = "官方登录中层背景 ChrSel[22]"
+            scaleType = ImageView.ScaleType.FIT_XY
+            contentDescription = "原版登录背景 WChrSel[22]"
             setBackgroundColor(Color.TRANSPARENT)
         }
-        logicalViewport.addView(background, FrameLayout.LayoutParams(800, 600))
-        loadWilInto(background, "ChrSel", 22, generation)
-
-        val panel = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            contentDescription = "官方登录面板 Prguse[60]"
+        logicalViewport.addView(background)
+        loadWilInto(background, "ChrSel", 22, generation) { bitmap ->
+            val lp = FrameLayout.LayoutParams(bitmap.width, bitmap.height)
+            lp.leftMargin = 0
+            lp.topMargin = 0
+            background.layoutParams = lp
+            Log.i(TAG, "Original login background WChrSel[22]: size=${bitmap.width}x${bitmap.height}, logicalPos=(0,0)")
         }
-        logicalViewport.addView(panel, FrameLayout.LayoutParams(800, 600))
-        loadWilInto(panel, "Prguse", 60, generation)
+
+        // Original FState.pas centers WMainImages[60] by its ACTUAL decoded width/height.
+        // The panel is not a 800x600 bitmap and must never be scaled to fill that canvas.
+        val panel = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.FIT_XY
+            contentDescription = "原版登录对话框 WMainImages[60]"
+        }
+        logicalViewport.addView(panel)
+        loadWilInto(panel, "Prguse", 60, generation) { bitmap ->
+            val lp = FrameLayout.LayoutParams(bitmap.width, bitmap.height)
+            lp.leftMargin = ((800 - bitmap.width) / 2)
+            lp.topMargin = ((600 - bitmap.height) / 2)
+            panel.layoutParams = lp
+            Log.i(TAG, "Original login panel WMainImages[60]: size=${bitmap.width}x${bitmap.height}, logicalPos=(${lp.leftMargin},${lp.topMargin})")
+        }
 
         // Top layer uses the exact same logical coordinate system; no second scaling math.
         val controls = FrameLayout(this)
@@ -1185,21 +1201,23 @@ class MainActivity : Activity() {
 
         // Delphi button positions are relative to the centered dialog image.
         loadWilInto(panel, "Prguse", 60, generation) { bitmap ->
-            val panelLeft = (800f - bitmap.width) / 2f
-            val panelTop = (600f - bitmap.height) / 2f
-            addOfficialButton(62, (panelLeft + 169f).toInt(), (panelTop + 163f).toInt(), "确定", submit)
-            addOfficialButton(61, (panelLeft + 25f).toInt(), (panelTop + 207f).toInt(), "新用户") {
+            // Exact FState.pas offsets relative to the centered DLogin panel.
+            val panelLeft = (800 - bitmap.width) / 2
+            val panelTop = (600 - bitmap.height) / 2
+            addOfficialButton(62, panelLeft + 169, panelTop + 163, "确定", submit)
+            addOfficialButton(61, panelLeft + 25, panelTop + 207, "新用户") {
                 showFlowScene("register")
             }
-            addOfficialButton(53, (panelLeft + 130f).toInt(), (panelTop + 207f).toInt(), "修改密码") {
-                android.widget.Toast.makeText(this, "本地模拟模式暂不提供修改密码", android.widget.Toast.LENGTH_SHORT).show()
+            addOfficialButton(53, panelLeft + 130, panelTop + 207, "修改密码") {
+                android.widget.Toast.makeText(this, "本地模拟模式暂不提供修改密码", Toast.LENGTH_SHORT).show()
             }
-            addOfficialButton(64, (panelLeft + 252f).toInt(), (panelTop + 28f).toInt(), "关闭") {
-                requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            addOfficialButton(64, panelLeft + 252, panelTop + 28, "关闭") {
+                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
                 showFlowScene("mainMenu")
             }
+            Log.i(TAG, "Original login button anchors: 62=(169,163), 61=(25,207), 53=(130,207), 64=(252,28) relative to panel origin")
         }
-        Log.i(TAG, "Login scene uses official Prguse[60,61,62,53,64] and original 800x600 input anchors")
+        Log.i(TAG, "Login scene uses original WChrSel[22], WMainImages[60,61,62,53,64] and 800x600 logical input anchors")
     }
 
     private object MockLocalServer {
