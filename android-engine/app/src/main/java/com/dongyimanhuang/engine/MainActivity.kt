@@ -1202,9 +1202,9 @@ class MainActivity : Activity() {
         if (scene == "character") {
             val controls = FrameLayout(this)
             flowLayer.addView(controls, FrameLayout.LayoutParams(-1, -1))
-            // The mock account supplies one valid character in the first slot.
-            // The official client requires an explicit character selection before Start.
-            var selectedCharacterIndex = -1
+            // The mock account supplies one valid warrior in the first slot.
+            // The original client initializes slot 0 as the selected character.
+            var selectedCharacterIndex = 0
             data class CharacterButton(val label: String, val image: Int, val x: Int, val y: Int, val action: () -> Unit)
             val characterButtons = listOf(
                 CharacterButton("左侧选择", 66, 133, 453) {
@@ -1218,7 +1218,7 @@ class MainActivity : Activity() {
                 },
                 CharacterButton("开始", 68, 385, 456) {
                     if (selectedCharacterIndex >= 0) {
-                        Log.i(TAG, "Start selected character: ${MockLocalServer.characters[selectedCharacterIndex]}; transition=character->gate")
+                        Log.i(TAG, "Start selected character: ${MockLocalServer.characters[selectedCharacterIndex]}; transition=character->game")
                         showGameScene()
                     } else {
                         android.widget.Toast.makeText(this, "请先选择角色", android.widget.Toast.LENGTH_SHORT).show()
@@ -1250,6 +1250,82 @@ class MainActivity : Activity() {
                     button.layoutParams = lp
                 }
             }
+
+            // Original TSelectChrScene.PlayScene: male warrior idle frames
+            // ChrSel[40..55], rendered at logical (71,52) on the 800x600 canvas.
+            val characterSprite = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                contentDescription = "官方战士角色动画 ChrSel[40..55]"
+            }
+            controls.addView(characterSprite, 0)
+            var characterFrame = 0
+            var characterBitmap: Bitmap? = null
+            fun layoutCharacterSprite() {
+                val bitmap = characterBitmap ?: return
+                val width = controls.width
+                val height = controls.height
+                if (width <= 0 || height <= 0) return
+                val scale = min(width / 800f, height / 600f)
+                val offsetX = (width - 800f * scale) / 2f
+                val offsetY = (height - 600f * scale) / 2f
+                val lp = FrameLayout.LayoutParams(
+                    (bitmap.width * scale).toInt().coerceAtLeast(1),
+                    (bitmap.height * scale).toInt().coerceAtLeast(1)
+                )
+                lp.leftMargin = (offsetX + 71f * scale).toInt()
+                lp.topMargin = (offsetY + 52f * scale).toInt()
+                characterSprite.layoutParams = lp
+            }
+            fun loadCharacterFrame(index: Int) {
+                loadWilInto(characterSprite, "ChrSel", index, generation) { bitmap ->
+                    characterBitmap = bitmap
+                    layoutCharacterSprite()
+                }
+            }
+            loadCharacterFrame(40)
+            val characterAnimation = object : Runnable {
+                override fun run() {
+                    if (generation != flowGeneration || !characterSprite.isAttachedToWindow) return
+                    characterFrame = (characterFrame + 1) % 16
+                    loadCharacterFrame(40 + characterFrame)
+                    flowHandler.postDelayed(this, 300L)
+                }
+            }
+            flowHandler.postDelayed(characterAnimation, 300L)
+
+            // Official character name, level and job text anchors for slot 0.
+            fun addCharacterInfo(text: String, x: Int, y: Int) {
+                val info = TextView(this).apply {
+                    this.text = text
+                    textSize = 12f
+                    setTextColor(Color.WHITE)
+                    typeface = Typeface.DEFAULT_BOLD
+                    setShadowLayer(dp(1).toFloat(), 1f, 1f, Color.BLACK)
+                    isClickable = false
+                }
+                controls.addView(info)
+                fun layoutInfo() {
+                    val width = controls.width
+                    val height = controls.height
+                    if (width <= 0 || height <= 0) return
+                    val scale = min(width / 800f, height / 600f)
+                    val offsetX = (width - 800f * scale) / 2f
+                    val offsetY = (height - 600f * scale) / 2f
+                    val lp = FrameLayout.LayoutParams(
+                        (100f * scale).toInt().coerceAtLeast(1),
+                        (20f * scale).toInt().coerceAtLeast(1)
+                    )
+                    lp.leftMargin = (offsetX + x * scale).toInt()
+                    lp.topMargin = (offsetY + y * scale).toInt()
+                    info.layoutParams = lp
+                    info.textSize = 12f * scale
+                }
+                controls.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> layoutInfo() }
+                controls.post { layoutInfo() }
+            }
+            addCharacterInfo(MockLocalServer.characters.firstOrNull() ?: "", 117, 493)
+            addCharacterInfo("1", 117, 522)
+            addCharacterInfo("战士", 117, 552)
             characterButtons.forEach { spec ->
                 val button = AlphaHitFrameLayout(this).apply {
                     isClickable = true
@@ -1272,7 +1348,10 @@ class MainActivity : Activity() {
                     controls.post { layoutCharacterButtons() }
                 }
             }
-            controls.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> layoutCharacterButtons() }
+            controls.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+                layoutCharacterButtons()
+                layoutCharacterSprite()
+            }
             Log.i(TAG, "Character selection controls: Prguse[66,67,68,69,70,72], official 800x600 coordinates, alpha-mask hit tests")
         }
 
