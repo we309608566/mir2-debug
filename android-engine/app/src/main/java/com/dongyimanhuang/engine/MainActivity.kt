@@ -610,7 +610,18 @@ class MainActivity : Activity() {
                 pass != "123456" -> password.error = "密码错误"
                 else -> {
                     MockLocalServer.authenticatedAccount = user
-                    Log.i(TAG, "Mock login success: account=$user; transition=login->region")
+                    Log.i(TAG, "Mock login accepted: account=$user; dispatch=ClientGetPasswordOK")
+                    // Mirror ClMain.ClientGetPasswordOK: Msg.Series is the server
+                    // count and the body contains alternating name/status fields.
+                    val mockSeries = 1
+                    val mockBody = "单机六区/0/"
+                    val fields = mockBody.split('/')
+                    val count = minOf(6, mockSeries)
+                    MockLocalServer.serverEntries = (0 until count).map { index ->
+                        fields.getOrNull(index * 2).orEmpty() to fields.getOrNull(index * 2 + 1).orEmpty()
+                    }.filter { it.first.isNotBlank() }
+                    Log.i(TAG, "ClientGetPasswordOK: Msg.Series=$mockSeries; decodedServerCount=${MockLocalServer.serverEntries.size}; names=${MockLocalServer.serverEntries.map { it.first }}")
+                    Log.i(TAG, "ClientGetSelectServer: LoginScene.HideLoginBox -> FrmDlg.ShowSelectServerDlg")
                     showFlowScene("region")
                 }
             }
@@ -643,6 +654,7 @@ class MainActivity : Activity() {
         val characters = listOf("测试战士")
         var authenticatedAccount: String? = null
         var selectedServer: String? = null
+        var serverEntries: List<Pair<String, String>> = emptyList()
     }
 
     private fun showFlowScene(scene: String) {
