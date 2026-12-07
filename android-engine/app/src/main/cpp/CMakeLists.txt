@@ -4,6 +4,9 @@ project(mir2engine LANGUAGES CXX)
 add_library(mir2engine SHARED
     NativeEngine.cpp
     EngineCore.cpp
+    engine/assets/DecodeScheduler.cpp
+    engine/render/GpuResourceRegistry.cpp
+    engine/core/EngineRuntime.cpp
 )
 
 target_compile_features(mir2engine PRIVATE cxx_std_17)
