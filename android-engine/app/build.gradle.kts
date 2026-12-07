@@ -12,8 +12,8 @@ android {
         applicationId = "com.dongyimanhuang.engine"
         minSdk = 23
         targetSdk = 35
-        versionCode = 9
-        versionName = "0.1.8"
+        versionCode = 10
+        versionName = "0.1.9"
         externalNativeBuild {
             cmake { cppFlags += listOf("-std=c++17", "-Wall", "-Wextra") }
         }
