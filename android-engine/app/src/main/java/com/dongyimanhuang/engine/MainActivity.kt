@@ -67,6 +67,7 @@ class MainActivity : Activity() {
             View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
             View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
 
+        requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
         surface = EngineSurface(this)
         gameStage = FrameLayout(this).apply {
             setBackgroundColor(Color.rgb(5, 7, 6))
@@ -1361,6 +1362,30 @@ class MainActivity : Activity() {
                     contentDescription = "官方角色选择按钮 ${spec.image}"
                 }
                 button.addView(artwork, FrameLayout.LayoutParams(-1, -1))
+                if (spec.label != "关闭") {
+                    val caption = TextView(this).apply {
+                        text = spec.label
+                        gravity = Gravity.CENTER
+                        textSize = 13f
+                        typeface = Typeface.DEFAULT_BOLD
+                        setTextColor(0xffffe8bd.toInt())
+                        setShadowLayer(dp(2).toFloat(), 1f, 1f, Color.BLACK)
+                        isClickable = false
+                    }
+                    button.addView(caption, FrameLayout.LayoutParams(-1, -1))
+                    button.setOnTouchListener { _, event ->
+                        val frame = when (event.actionMasked) {
+                            MotionEvent.ACTION_DOWN -> 287
+                            MotionEvent.ACTION_UP -> 282
+                            MotionEvent.ACTION_CANCEL -> 281
+                            else -> 286
+                        }
+                        buttonStateBitmaps[frame]?.let { bitmap ->
+                            artwork.setImageBitmap(bitmap)
+                        }
+                        false
+                    }
+                }
                 controls.addView(button)
                 buttons.add(Triple(button, spec, artwork))
                 loadWilInto(artwork, "Prguse", spec.image, generation) { bitmap ->
@@ -1389,6 +1414,15 @@ class MainActivity : Activity() {
                 val action: () -> Unit
             )
             val buttons = mutableListOf<Triple<AlphaHitFrameLayout, RegionButton, ImageView>>()
+            val buttonStateBitmaps = mutableMapOf<Int, Bitmap>()
+            val stateLoader = ImageView(this)
+            controls.addView(stateLoader, FrameLayout.LayoutParams(1, 1))
+            listOf(286, 287, 282, 281).forEach { frame ->
+                loadWilInto(stateLoader, "Prguse", frame, generation) { bitmap ->
+                    buttonStateBitmaps[frame] = bitmap
+                    Log.i(TAG, "Server entry state asset loaded: Prguse[$frame] ${bitmap.width}x${bitmap.height}")
+                }
+            }
             // 首页只保留两个入口，使用十周年 Prguse 素材映射。
             val regionButtons = listOf(
                 RegionButton("开始游戏", 286, 65, 100) {
