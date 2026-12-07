@@ -289,24 +289,59 @@ class MainActivity : Activity() {
     }
 
     private fun showGateAnimation(generation: Int) {
+        // Official TLoginScene.PlayScene (CUSTOMLIBFILE=0):
+        // background ChrSel[22], opening frames ChrSel[23..32], 300ms per frame.
+        // Each frame is centered on the 800x600 canvas with the original +1/-23 offset.
         flowLayer.removeAllViews()
         flowLayer.setBackgroundColor(Color.BLACK)
-        val base = ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
-        flowLayer.addView(base, FrameLayout.LayoutParams(-1, -1))
-        loadWilInto(base, "Prguse", 83, generation)
-        val gate = ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
-        flowLayer.addView(gate, FrameLayout.LayoutParams(-1, -1))
+        val viewport = FrameLayout(this)
+        flowLayer.addView(viewport, FrameLayout.LayoutParams(-1, -1))
+
+        fun placeArtwork(target: ImageView, bitmap: Bitmap, yOffset: Float) {
+            val width = viewport.width
+            val height = viewport.height
+            if (width <= 0 || height <= 0) return
+            val scale = min(width / 800f, height / 600f)
+            val offsetX = (width - 800f * scale) / 2f
+            val offsetY = (height - 600f * scale) / 2f
+            val lp = FrameLayout.LayoutParams(
+                (bitmap.width * scale).toInt().coerceAtLeast(1),
+                (bitmap.height * scale).toInt().coerceAtLeast(1)
+            )
+            lp.leftMargin = (offsetX + (800f - bitmap.width) * scale / 2f + scale).toInt()
+            lp.topMargin = (offsetY + (600f - bitmap.height) * scale / 2f + yOffset * scale).toInt()
+            target.layoutParams = lp
+        }
+
+        val base = ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_XY }
+        viewport.addView(base)
+        loadWilInto(base, "ChrSel", 22, generation) { bitmap ->
+            placeArtwork(base, bitmap, 0f)
+        }
+
+        val gate = ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_XY }
+        viewport.addView(gate)
         var frame = 0
         val tick = object : Runnable {
             override fun run() {
                 if (generation != flowGeneration || !gate.isAttachedToWindow) return
-                loadWilInto(gate, "Prguse", 84 + frame, generation)
+                val imageIndex = 23 + frame
+                loadWilInto(gate, "ChrSel", imageIndex, generation) { bitmap ->
+                    placeArtwork(gate, bitmap, -23f)
+                }
+                Log.d(TAG, "Official login door frame: ChrSel[$imageIndex] (${frame + 1}/10)")
                 frame++
-                if (frame < 10) flowHandler.postDelayed(this, 300L)
-                else flowHandler.postDelayed({ if (generation == flowGeneration) showGameScene() }, 300L)
+                if (frame < 10) {
+                    flowHandler.postDelayed(this, 300L)
+                } else {
+                    flowHandler.postDelayed({
+                        if (generation == flowGeneration) showFlowScene("character")
+                    }, 300L)
+                }
             }
         }
         flowHandler.postDelayed(tick, 300L)
+        Log.i(TAG, "Official login door animation: ChrSel[22] + ChrSel[23..32], 10 frames, 300ms/frame")
     }
 
     private fun applyWilButtonArtwork(button: TextView, imageIndex: Int, generation: Int) {
@@ -1020,7 +1055,7 @@ class MainActivity : Activity() {
             setTextColor(Color.WHITE)
             setHintTextColor(0xffb8b0a0.toInt())
             setPadding(0, 0, 0, 0)
-            background = null
+            setBackground(null)
             inputType = InputType.TYPE_CLASS_TEXT
         }
         val password = EditText(this).apply {
@@ -1031,7 +1066,7 @@ class MainActivity : Activity() {
             setTextColor(Color.WHITE)
             setHintTextColor(0xffb8b0a0.toInt())
             setPadding(0, 0, 0, 0)
-            background = null
+            setBackground(null)
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
         }
         controls.addView(account)
@@ -1183,7 +1218,7 @@ class MainActivity : Activity() {
                 CharacterButton("开始", 68, 385, 456) {
                     if (selectedCharacterIndex >= 0) {
                         Log.i(TAG, "Start selected character: ${MockLocalServer.characters[selectedCharacterIndex]}; transition=character->gate")
-                        showFlowScene("gate")
+                        showGameScene()
                     } else {
                         android.widget.Toast.makeText(this, "请先选择角色", android.widget.Toast.LENGTH_SHORT).show()
                     }
@@ -1255,27 +1290,27 @@ class MainActivity : Activity() {
             val regionButtons = listOf(
                 RegionButton("单机一区", 161, 134, 102) {
                     Log.i(TAG, "Mock server selected: ${MockLocalServer.SERVER_NAME} / frame=161 / transition=region->character")
-                    showFlowScene("character")
+                    showFlowScene("gate")
                 },
                 RegionButton("单机二区", 162, 236, 101) {
                     Log.i(TAG, "Mock server selected: ${MockLocalServer.SERVER_NAME} / frame=162 / status=${MockLocalServer.SERVER_STATUS}")
-                    showFlowScene("character")
+                    showFlowScene("gate")
                 },
                 RegionButton("单机三区", 163, 87, 190) {
                     Log.i(TAG, "Region selected: local-single-player / frame=163")
-                    showFlowScene("character")
+                    showFlowScene("gate")
                 },
                 RegionButton("单机四区", 164, 280, 190) {
                     Log.i(TAG, "Region selected: local-single-player / frame=164")
-                    showFlowScene("character")
+                    showFlowScene("gate")
                 },
                 RegionButton("单机五区", 165, 134, 280) {
                     Log.i(TAG, "Region selected: local-single-player / frame=165")
-                    showFlowScene("character")
+                    showFlowScene("gate")
                 },
                 RegionButton("单机六区", 166, 236, 280) {
                     Log.i(TAG, "Region selected: local-single-player / frame=166")
-                    showFlowScene("character")
+                    showFlowScene("gate")
                 },
                 RegionButton("返回", 64, 448, 33) {
                     Log.i(TAG, "Region selection returned to main menu")
