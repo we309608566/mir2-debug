@@ -7,6 +7,10 @@ on:
       - ".github/workflows/android-engine-smoke.yml"
   workflow_dispatch:
 
+concurrency:
+  group: android-engine-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
