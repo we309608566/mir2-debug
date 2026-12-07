@@ -4,6 +4,8 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.graphics.Canvas
+import android.graphics.Movie
+import android.os.SystemClock
 import android.graphics.Bitmap
 import android.graphics.RectF
 import android.widget.ImageView
@@ -1042,9 +1044,21 @@ class MainActivity : Activity() {
     private fun showMockLoginScene(generation: Int) {
         // Official Delphi layout: Prguse[83] background and centered Prguse[60] dialog.
         // Input anchors are copied from TLoginScene.OpenScene (800x600 logical canvas).
+        // Bottom layer: user-provided looping siege GIF, full-screen CENTER_CROP.
+        // Keep the original 800x600 WIL login artwork and all controls above it.
+        val siegeGif = File(Environment.getExternalStorageDirectory(), "mir2/login_background.gif")
+        flowLayer.addView(
+            LoopingGifBackgroundView(this, siegeGif),
+            0,
+            FrameLayout.LayoutParams(-1, -1)
+        )
+        Log.i(TAG, "Login bottom GIF background: path=${siegeGif.absolutePath} exists=${siegeGif.isFile}")
+
+        // Middle layer: original client artwork remains fitted to the logical 800x600 viewport.
         val background = ImageView(this).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER
-            contentDescription = "官方登录背景 ChrSel[22]"
+            contentDescription = "官方登录中层背景 ChrSel[22]"
+            setBackgroundColor(Color.TRANSPARENT)
         }
         flowLayer.addView(background, FrameLayout.LayoutParams(-1, -1))
         loadWilInto(background, "ChrSel", 22, generation)
@@ -1597,6 +1611,47 @@ class MainActivity : Activity() {
 }
 
 /** Mirrors Delphi TDControl.InRange: only non-transparent WIL pixels are clickable. */
+private class LoopingGifBackgroundView(context: Context, file: File) : View(context) {
+    private val movie: Movie? = try {
+        if (file.isFile()) file.inputStream().use { Movie.decodeStream(it) } else null
+    } catch (e: Exception) {
+        Log.e("Mir2Engine", "Unable to decode login background GIF: ${file.absolutePath}", e)
+        null
+    }
+    private val startedAt = SystemClock.uptimeMillis()
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+
+    init {
+        setLayerType(View.LAYER_TYPE_SOFTWARE, null)
+        if (movie == null) {
+            Log.w("Mir2Engine", "Login background GIF missing or invalid: ${file.absolutePath}")
+            setBackgroundColor(Color.BLACK)
+        } else {
+            Log.i("Mir2Engine", "Login background GIF loaded: ${movie.width()}x${movie.height()} duration=${movie.duration()}ms")
+        }
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val gif = movie ?: return
+        val sourceWidth = gif.width().coerceAtLeast(1).toFloat()
+        val sourceHeight = gif.height().coerceAtLeast(1).toFloat()
+        val scale = maxOf(width / sourceWidth, height / sourceHeight)
+        val drawWidth = sourceWidth * scale
+        val drawHeight = sourceHeight * scale
+        val left = (width - drawWidth) / 2f
+        val top = (height - drawHeight) / 2f
+        val duration = gif.duration().coerceAtLeast(1)
+        gif.setTime(((SystemClock.uptimeMillis() - startedAt) % duration).toInt())
+        val save = canvas.save()
+        canvas.clipRect(0, 0, width, height)
+        canvas.scale(scale, scale, 0f, 0f)
+        gif.draw(canvas, left / scale, top / scale, paint)
+        canvas.restoreToCount(save)
+        postInvalidateOnAnimation()
+    }
+}
+
 private class AlphaHitFrameLayout(context: Context) : FrameLayout(context) {
     var hitBitmap: Bitmap? = null
     private var pressedInside = false
