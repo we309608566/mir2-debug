@@ -70,6 +70,8 @@ std::condition_variable mapDecodeCv;
 std::deque<MapDecodeRequest> mapDecodeRequests;
 std::deque<MapDecodeResult> mapDecodeResults;
 std::unordered_set<std::string> mapDecodePending;
+static constexpr size_t MAP_DECODE_REQUEST_LIMIT=512;
+static constexpr size_t MAP_DECODE_RESULT_LIMIT=96;
 std::once_flag mapDecodeWorkerOnce;
 std::atomic<bool> mapDecodeWorkerStarted{false};
 uint64_t mapDecodeCompleted=0,mapUploadCount=0;
@@ -253,7 +255,8 @@ void mapDecodeWorker(){
   MapDecodeResult result;result.root=request.root;result.key=request.key;
   if(decodeMapFrame(it->second,uint32_t(request.index),result.frame)){
    std::lock_guard<std::mutex> lock(mapDecodeMutex);
-   mapDecodeResults.push_back(std::move(result));++mapDecodeCompleted;
+   if(mapDecodeResults.size()<MAP_DECODE_RESULT_LIMIT){mapDecodeResults.push_back(std::move(result));++mapDecodeCompleted;}
+   else mapDecodePending.erase(request.key);
   }else{
    std::lock_guard<std::mutex> lock(mapDecodeMutex);mapDecodePending.erase(request.key);
   }
@@ -268,6 +271,7 @@ void startMapDecodeWorker(){
 void requestMapDecode(const std::string&libraryName,int index,const std::string&key){
  std::lock_guard<std::mutex> lock(mapDecodeMutex);
  if(mapDecodePending.insert(key).second){
+  if(mapDecodeRequests.size()>=MAP_DECODE_REQUEST_LIMIT){mapDecodePending.erase(key);return;}
   mapDecodeRequests.push_back({resourceRoot,libraryName,key,index});mapDecodeCv.notify_one();
  }
 }
