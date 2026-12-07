@@ -81,8 +81,8 @@ bool loadWilLibraryFiles(const std::string&wilPath,const std::string&wixPath,Wil
  lib.recordSize=rs;lib.colorCount=colorCount;lib.bytesPerPixel=bytesPerPixel;lib.offsets.resize(indexCount);
  if(!readAt(wil,wh,lib.palette.data(),lib.palette.size()))return false;
  for(uint32_t i=0;i<indexCount;i++){unsigned char b[4]{};if(!readAt(wix,uint64_t(xh)+uint64_t(i)*4u,b,4))return false;lib.offsets[i]=U32(b);}
- LOGI("WIL/WIX ready: %s (%u images, %s layout, %u-bit)",wilPath.c_str(),indexCount,anniversary?"#ILIB/#INDX":"standard",bytesPerPixel*8u);
  return true;
+}
 bool decodeWilImage(const WilArchive&lib,uint32_t index,Frame&out){
  if(index>=lib.offsets.size())return false;uint32_t off=lib.offsets[index];
  if(off<lib.wilHeader+1024u||uint64_t(off)+lib.recordSize>lib.wilSize)return false;
