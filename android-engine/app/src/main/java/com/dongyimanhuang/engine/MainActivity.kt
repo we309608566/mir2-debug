@@ -993,6 +993,8 @@ class MainActivity : Activity() {
     }
 
     private fun showMockLoginScene(generation: Int) {
+        // Official Delphi layout: Prguse[83] background and centered Prguse[60] dialog.
+        // Input anchors are copied from TLoginScene.OpenScene (800x600 logical canvas).
         val background = ImageView(this).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
             contentDescription = "原版登录场景背景"
@@ -1002,83 +1004,114 @@ class MainActivity : Activity() {
 
         val panel = ImageView(this).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER
-            contentDescription = "原版登录面板"
+            contentDescription = "官方登录面板 Prguse[60]"
         }
         flowLayer.addView(panel, FrameLayout.LayoutParams(-1, -1))
         loadWilInto(panel, "Prguse", 60, generation)
 
-        val form = android.widget.LinearLayout(this).apply {
-            orientation = android.widget.LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(dp(18), dp(12), dp(18), dp(12))
-            setBackground(GradientDrawable().apply {
-                setColor(0xdd171512.toInt())
-                cornerRadius = dp(8).toFloat()
-                setStroke(dp(1), 0xffa88b5b.toInt())
-            })
-        }
-        val formParams = FrameLayout.LayoutParams(dp(300), dp(250), Gravity.CENTER)
-        flowLayer.addView(form, formParams)
-        val heading = TextView(this).apply {
-            text = "账号登录（本地模拟服务器）"
-            textSize = 17f
-            gravity = Gravity.CENTER
-            setTextColor(0xffffe4b5.toInt())
-            typeface = Typeface.DEFAULT_BOLD
-        }
-        form.addView(heading, android.widget.LinearLayout.LayoutParams(-1, dp(38)))
+        val controls = FrameLayout(this)
+        flowLayer.addView(controls, FrameLayout.LayoutParams(-1, -1))
+
         val account = EditText(this).apply {
             setText("test001")
             hint = "账号"
             setSingleLine(true)
-            textSize = 14f
+            textSize = 12f
             setTextColor(Color.WHITE)
-            setHintTextColor(0xffc4bba9.toInt())
-            setPadding(dp(10), 0, dp(10), 0)
+            setHintTextColor(0xffb8b0a0.toInt())
+            setPadding(0, 0, 0, 0)
+            background = null
             inputType = InputType.TYPE_CLASS_TEXT
         }
-        form.addView(account, android.widget.LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(8) })
         val password = EditText(this).apply {
             setText("123456")
             hint = "密码"
             setSingleLine(true)
-            textSize = 14f
+            textSize = 12f
             setTextColor(Color.WHITE)
-            setHintTextColor(0xffc4bba9.toInt())
-            setPadding(dp(10), 0, dp(10), 0)
+            setHintTextColor(0xffb8b0a0.toInt())
+            setPadding(0, 0, 0, 0)
+            background = null
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
         }
-        form.addView(password, android.widget.LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(8) })
-        val status = TextView(this).apply {
-            text = "本地模拟服务已启动，无需网络连接"
-            textSize = 11f
-            gravity = Gravity.CENTER
-            setTextColor(0xffd6c49d.toInt())
+        controls.addView(account)
+        controls.addView(password)
+
+        fun place(view: View, x: Float, y: Float, w: Float, h: Float) {
+            val width = controls.width
+            val height = controls.height
+            if (width <= 0 || height <= 0) return
+            val scale = min(width / 800f, height / 600f)
+            val offsetX = (width - 800f * scale) / 2f
+            val offsetY = (height - 600f * scale) / 2f
+            val lp = (view.layoutParams as? FrameLayout.LayoutParams) ?: FrameLayout.LayoutParams(1, 1)
+            lp.width = (w * scale).toInt().coerceAtLeast(1)
+            lp.height = (h * scale).toInt().coerceAtLeast(1)
+            lp.leftMargin = (offsetX + x * scale).toInt()
+            lp.topMargin = (offsetY + y * scale).toInt()
+            view.layoutParams = lp
         }
-        form.addView(status, android.widget.LinearLayout.LayoutParams(-1, dp(30)))
-        form.addView(stoneButton("确定") {
-            if (generation != flowGeneration) return@stoneButton
-            val user = account.text.toString().trim()
+        fun layoutFields() {
+            // Original source: cx=400, cy=300; account=(350,258), password=(350,290).
+            place(account, 350f, 258f, 112f, 16f)
+            place(password, 350f, 290f, 112f, 16f)
+        }
+        controls.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> layoutFields() }
+        controls.post { layoutFields() }
+
+        fun addOfficialButton(frame: Int, x: Int, y: Int, label: String, action: () -> Unit) {
+            val hit = AlphaHitFrameLayout(this).apply {
+                isClickable = true
+                isFocusable = true
+                contentDescription = label
+                setOnClickListener { if (generation == flowGeneration) action() }
+            }
+            val art = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                isClickable = false
+                contentDescription = "官方登录按钮素材 Prguse[$frame]"
+            }
+            hit.addView(art, FrameLayout.LayoutParams(-1, -1))
+            controls.addView(hit)
+            loadWilInto(art, "Prguse", frame, generation) { bitmap ->
+                hit.hitBitmap = bitmap
+                place(hit, x.toFloat(), y.toFloat(), bitmap.width.toFloat(), bitmap.height.toFloat())
+            }
+        }
+
+        val submit = {
+            val user = account.text.toString().trim().lowercase()
             val pass = password.text.toString()
             when {
-                user.isEmpty() -> status.text = "请输入账号"
-                pass.isEmpty() -> status.text = "请输入密码"
-                user != "test001" -> status.text = "账号不存在（本地模拟数据）"
-                pass != "123456" -> status.text = "密码错误，请重新输入"
+                user.isEmpty() -> account.error = "请输入账号"
+                pass.isEmpty() -> password.error = "请输入密码"
+                user != "test001" -> account.error = "账号不存在（本地模拟数据）"
+                pass != "123456" -> password.error = "密码错误"
                 else -> {
                     MockLocalServer.authenticatedAccount = user
-                    Log.i(TAG, "Mock login success: account=$user")
-                    android.widget.Toast.makeText(this, "本地模拟登录成功", android.widget.Toast.LENGTH_SHORT).show()
+                    Log.i(TAG, "Mock login success: account=$user; transition=login->region")
                     showFlowScene("region")
                 }
             }
-        }, android.widget.LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(6) })
-        form.addView(stoneButton("返回首页") {
-            if (generation == flowGeneration) {
+        }
+
+        // Delphi button positions are relative to the centered dialog image.
+        loadWilInto(panel, "Prguse", 60, generation) { bitmap ->
+            val panelLeft = (800f - bitmap.width) / 2f
+            val panelTop = (600f - bitmap.height) / 2f
+            addOfficialButton(62, (panelLeft + 169f).toInt(), (panelTop + 163f).toInt(), "确定", submit)
+            addOfficialButton(61, (panelLeft + 25f).toInt(), (panelTop + 207f).toInt(), "新用户") {
+                showFlowScene("register")
+            }
+            addOfficialButton(53, (panelLeft + 130f).toInt(), (panelTop + 207f).toInt(), "修改密码") {
+                android.widget.Toast.makeText(this, "本地模拟模式暂不提供修改密码", android.widget.Toast.LENGTH_SHORT).show()
+            }
+            addOfficialButton(64, (panelLeft + 252f).toInt(), (panelTop + 28f).toInt(), "关闭") {
                 requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
                 showFlowScene("mainMenu")
             }
-        }, android.widget.LinearLayout.LayoutParams(-1, dp(38)).apply { topMargin = dp(6) })
+        }
+        Log.i(TAG, "Login scene uses official Prguse[60,61,62,53,64] and original 800x600 input anchors")
     }
 
     private object MockLocalServer {
@@ -1200,29 +1233,24 @@ class MainActivity : Activity() {
             val buttons = mutableListOf<Triple<AlphaHitFrameLayout, RegionButton, ImageView>>()
             val regionButtons = listOf(
                 RegionButton("单机一区", 161, 134, 102) {
-                    Log.i(TAG, "Mock server selected: ${MockLocalServer.SERVER_NAME} / frame=161 / status=${MockLocalServer.SERVER_STATUS}")
-                    showFlowScene("login")
+                    Log.i(TAG, "Mock server selected: ${MockLocalServer.SERVER_NAME} / frame=161 / transition=region->character")
+                    showFlowScene("character")
                 },
                 RegionButton("单机二区", 162, 236, 101) {
                     Log.i(TAG, "Mock server selected: ${MockLocalServer.SERVER_NAME} / frame=162 / status=${MockLocalServer.SERVER_STATUS}")
-                    showFlowScene("login")
-                },
+                    showFlowScene("character")              },
                 RegionButton("单机三区", 163, 87, 190) {
                     Log.i(TAG, "Region selected: local-single-player / frame=163")
-                    showFlowScene("login")
-                },
+                    showFlowScene("character")              },
                 RegionButton("单机四区", 164, 280, 190) {
                     Log.i(TAG, "Region selected: local-single-player / frame=164")
-                    showFlowScene("login")
-                },
+                    showFlowScene("character")              },
                 RegionButton("单机五区", 165, 134, 280) {
                     Log.i(TAG, "Region selected: local-single-player / frame=165")
-                    showFlowScene("login")
-                },
+                    showFlowScene("character")              },
                 RegionButton("单机六区", 166, 236, 280) {
                     Log.i(TAG, "Region selected: local-single-player / frame=166")
-                    showFlowScene("login")
-                },
+                    showFlowScene("character")              },
                 RegionButton("返回", 64, 448, 33) {
                     Log.i(TAG, "Region selection returned to main menu")
                     showFlowScene("mainMenu")
