@@ -974,8 +974,20 @@ class MainActivity : Activity() {
                 // The Delphi control tree is the single source of truth for layout.
                 // TDControl.Left/Top are parent-relative; panel coordinates are screen-relative.
                 place(panel, panelNode.bounds.x, panelNode.bounds.y, panelSize.first, panelSize.second)
-                place(serverButton, serverNode.bounds.x, serverNode.bounds.y, serverSize.first, serverSize.second)
-                place(closeButton, closeNode.bounds.x, closeNode.bounds.y, closeSize.first, closeSize.second)
+                place(
+                    serverButton,
+                    panelNode.bounds.x + serverNode.bounds.x,
+                    panelNode.bounds.y + serverNode.bounds.y,
+                    serverSize.first,
+                    serverSize.second
+                )
+                place(
+                    closeButton,
+                    panelNode.bounds.x + closeNode.bounds.x,
+                    panelNode.bounds.y + closeNode.bounds.y,
+                    closeSize.first,
+                    closeSize.second
+                )
             }
             controls.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> layoutServerDialog() }
 
