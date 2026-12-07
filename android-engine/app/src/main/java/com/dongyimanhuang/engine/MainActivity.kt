@@ -48,6 +48,7 @@ class MainActivity : Activity() {
     private val flowHandler = Handler(Looper.getMainLooper())
     private var flowGeneration = 0
     private var currentFlowScene = "mainMenu"
+    private var serverSelectionRuntime: ClientSceneRuntime? = null
     private var resourcePermissionReady = false
     private val wilDecodeExecutor = Executors.newSingleThreadExecutor()
     private val wilBitmapCache = object : LinkedHashMap<String, Bitmap>(48, 0.75f, true) {
@@ -867,57 +868,87 @@ class MainActivity : Activity() {
         }
 
         if (scene == "region") {
-            // Original FState.pas English/Chinese branch: WMainImages[256]
-            // stone panel. Server button artwork is handled separately from
-            // the Korean 161..166 image set.
+            // TFrmDlg.Initialize (English/Chinese branch):
+            // DSelServerDlg=WMainImages[256], DSSrvClose=WMainImages[64],
+            // DSServer1=WMain2Images[2]. ShowSelectServerDlg then exposes only
+            // the controls represented by g_ServerList.Count.
+            serverSelectionRuntime?.close()
             val controls = FrameLayout(this)
             flowLayer.addView(controls, FrameLayout.LayoutParams(-1, -1))
-            val decodedSizes = java.util.IdentityHashMap<View, Pair<Int, Int>>()
 
-            data class RegionButton(
-                val label: String, val frame: Int, val x: Int, val y: Int,
-                val action: () -> Unit
-            )
-            val buttons = mutableListOf<Triple<AlphaHitFrameLayout, RegionButton, ImageView>>()
-            val buttonStateBitmaps = mutableMapOf<Int, Bitmap>()
-            val stateLoader = ImageView(this)
-            controls.addView(stateLoader, FrameLayout.LayoutParams(1, 1))
-            listOf(286, 287, 282, 281).forEach { frame ->
-                loadWilInto(stateLoader, "Prguse", frame, generation) { bitmap ->
-                    buttonStateBitmaps[frame] = bitmap
-                    Log.i(TAG, "Server entry state asset loaded: Prguse[$frame] ${bitmap.width}x${bitmap.height}")
+            val rootNode = ClientUiNode("TFrmDlg.DSelServerDlg", UiRect(0f, 0f, 800f, 600f))
+            val panelNode = rootNode.add(ClientUiNode("DSelServerDlg", UiRect(0f, 0f, 0f, 0f)))
+            val serverNode = panelNode.add(ClientUiNode("DSServer1", UiRect(65f, 204f, 0f, 0f)))
+            val closeNode = panelNode.add(ClientUiNode("DSSrvClose", UiRect(245f, 31f, 0f, 0f)))
+
+            val scene = object : ClientScene {
+                override val id = ClientSceneId.SELECT_COUNTRY
+                override val controls: ClientUiNode = rootNode
+                override fun open() {
+                    Log.i(TAG, "Delphi scene open: SELECT_COUNTRY; controls=${draw().joinToString { it.name }}")
+                }
+                override fun close() {
+                    Log.i(TAG, "Delphi scene close: SELECT_COUNTRY")
                 }
             }
-            // The standalone HomeActivity owns the two application entry points.
-            // This remains the first in-client server-selection step for the game path.
-            val regionButtons = listOf(
-                RegionButton("开始游戏", 286, 65, 100) {
-                    // Mock cnsSelChr connection-success callback: the original client opens
-                    // the login door only after the selected game server connection succeeds.
-                    Log.i(TAG, "Mock connection state cnsSelChr: server=${MockLocalServer.SERVER_NAME}; connected=true; dispatch=LoginScene.OpenLoginDoor")
-                    requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-                    showFlowScene("gate")
-                },
-                RegionButton("关闭", 64, 0, 0) {
-                    Log.i(TAG, "Server selection close tapped")
-                    finish()
-                }
-            )
+            val sceneRuntime = ClientSceneRuntime(mapOf(ClientSceneId.SELECT_COUNTRY to scene)) { next ->
+                Log.i(TAG, "Delphi scene runtime transition: SELECT_COUNTRY -> ${next ?: "closed"}")
+            }
+            serverSelectionRuntime = sceneRuntime
+            sceneRuntime.changeScene(ClientSceneId.SELECT_COUNTRY)
 
-            val serverStonePanel = ImageView(this).apply {
+            val panel = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.FIT_XY
+                contentDescription = "原版区服选择面板 WMainImages[256]"
+            }
+            controls.addView(panel)
+            val serverButton = AlphaHitFrameLayout(this).apply {
+                isClickable = true
+                isFocusable = true
+                contentDescription = "区服：${MockLocalServer.SERVER_NAME}"
+            }
+            val serverArtwork = ImageView(this).apply {
                 scaleType = ImageView.ScaleType.FIT_CENTER
-                contentDescription = "官方选区石质面板"
+                isClickable = false
+                contentDescription = "原版区服控件 WMain2Images[2]"
             }
-            controls.addView(serverStonePanel)
+            val serverCaption = TextView(this).apply {
+                text = MockLocalServer.SERVER_NAME
+                gravity = Gravity.CENTER
+                textSize = 12f
+                setTextColor(0xffffe7a0.toInt())
+                setShadowLayer(dp(2).toFloat(), 1f, 1f, Color.BLACK)
+                isClickable = false
+            }
+            serverButton.addView(serverArtwork, FrameLayout.LayoutParams(-1, -1))
+            serverButton.addView(serverCaption, FrameLayout.LayoutParams(-1, -1))
+            controls.addView(serverButton)
 
-            fun layoutRegionViewport() {
+            val closeButton = AlphaHitFrameLayout(this).apply {
+                isClickable = true
+                isFocusable = true
+                contentDescription = "关闭区服选择"
+            }
+            val closeArtwork = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                isClickable = false
+                contentDescription = "原版关闭按钮 WMainImages[64]"
+            }
+            closeButton.addView(closeArtwork, FrameLayout.LayoutParams(-1, -1))
+            controls.addView(closeButton)
+
+            var panelSize = 0 to 0
+            var serverSize = 0 to 0
+            var closeSize = 0 to 0
+            fun layoutServerDialog() {
                 val width = controls.width
                 val height = controls.height
                 if (width <= 0 || height <= 0) return
                 val scale = min(width / 800f, height / 600f)
                 val offsetX = (width - 800f * scale) / 2f
                 val offsetY = (height - 600f * scale) / 2f
-                fun place(view: View, x: Float, y: Float, w: Float, h: Float) {
+                fun place(view: View, x: Float, y: Float, w: Int, h: Int) {
+                    if (w <= 0 || h <= 0) return
                     val lp = (view.layoutParams as? FrameLayout.LayoutParams)
                         ?: FrameLayout.LayoutParams(1, 1)
                     lp.width = (w * scale).toInt().coerceAtLeast(1)
@@ -926,54 +957,64 @@ class MainActivity : Activity() {
                     lp.topMargin = (offsetY + y * scale).toInt()
                     view.layoutParams = lp
                 }
-                val panelSize = decodedSizes[serverStonePanel] ?: (376 to 485)
-                place(serverStonePanel,
-                    (800 - panelSize.first) / 2f,
-                    (600 - panelSize.second) / 2f,
-                    panelSize.first.toFloat(), panelSize.second.toFloat())
                 val panelX = (800 - panelSize.first) / 2f
                 val panelY = (600 - panelSize.second) / 2f
-                buttons.forEach { (button, spec, _) ->
-                    val size = decodedSizes[button] ?: (100 to 40)
-                    val x = panelX + if (spec.label == "关闭") 245f else spec.x.toFloat()
-                    val y = panelY + if (spec.label == "关闭") 31f else spec.y.toFloat()
-                    place(button, x, y, size.first.toFloat(), size.second.toFloat())
-                }
+                place(panel, panelX, panelY, panelSize.first, panelSize.second)
+                // Source ShowSelectServerDlg: for exactly one server, DSServer1.Top=204.
+                place(serverButton, panelX + 65f, panelY + 204f, serverSize.first, serverSize.second)
+                place(closeButton, panelX + 245f, panelY + 31f, closeSize.first, closeSize.second)
             }
+            controls.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> layoutServerDialog() }
 
-            loadWilInto(serverStonePanel, "Prguse", 256, generation) { bitmap ->
-                decodedSizes[serverStonePanel] = bitmap.width to bitmap.height
-                controls.post { layoutRegionViewport() }
+            fun dispatchOriginalControl(node: ClientUiNode) {
+                val bounds = node.absoluteBounds()
+                val point = UiPoint(bounds.x + bounds.width / 2f, bounds.y + bounds.height / 2f)
+                if (!sceneRuntime.pointerDown(point)) {
+                    Log.w(TAG, "Delphi control tree rejected pointer: ${node.name} at $point")
+                }
             }
+            serverNode.onActivate = {
+                // Mirrors DSServer1Click -> SendSelectServer; the connection result
+                // is still a local mock until the socket layer is implemented.
+                MockLocalServer.selectedServer = MockLocalServer.SERVER_NAME
+                Log.i(TAG, "Mock SendSelectServer: server=${MockLocalServer.selectedServer}; next=cnsSelChr")
+                Log.i(TAG, "Mock connection state cnsSelChr: connected=true; dispatch=LoginScene.OpenLoginDoor")
+                requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                showFlowScene("gate")
+            }
+            closeNode.onActivate = {
+                Log.i(TAG, "Original DSSrvCloseClick: close server dialog and exit client")
+                finish()
+            }
+            serverButton.setOnClickListener { if (generation == flowGeneration) dispatchOriginalControl(serverNode) }
+            closeButton.setOnClickListener { if (generation == flowGeneration) dispatchOriginalControl(closeNode) }
 
-            regionButtons.forEach { spec ->
-                val button = AlphaHitFrameLayout(this).apply {
-                    isClickable = true
-                    isFocusable = true
-                    contentDescription = spec.label
-                    setBackgroundColor(Color.TRANSPARENT)
-                    setOnClickListener {
-                        if (generation == flowGeneration) spec.action()
-                    }
-                }
-                val artwork = ImageView(this).apply {
-                    scaleType = ImageView.ScaleType.FIT_CENTER
-                    isClickable = false
-                    contentDescription = "选区按钮素材 ${spec.frame}"
-                }
-                button.addView(artwork, FrameLayout.LayoutParams(-1, -1))
-                controls.addView(button)
-                buttons.add(Triple(button, spec, artwork))
-                loadWilInto(artwork, "Prguse", spec.frame, generation) { bitmap ->
-                    button.hitBitmap = bitmap
-                    decodedSizes[button] = bitmap.width to bitmap.height
-                    controls.post { layoutRegionViewport() }
-                }
+            loadWilInto(panel, "Prguse", 256, generation) { bitmap ->
+                panelSize = bitmap.width to bitmap.height
+                panelNode.bounds = UiRect(
+                    ((800 - bitmap.width) / 2f),
+                    ((600 - bitmap.height) / 2f),
+                    bitmap.width.toFloat(),
+                    bitmap.height.toFloat()
+                )
+                controls.post { layoutServerDialog() }
+                Log.i(TAG, "Delphi server panel loaded: Prguse[256] size=${bitmap.width}x${bitmap.height}")
             }
-            controls.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-                layoutRegionViewport()
+            loadWilInto(serverArtwork, "WMain2", 2, generation) { bitmap ->
+                serverSize = bitmap.width to bitmap.height
+                serverNode.bounds = UiRect(65f, 204f, bitmap.width.toFloat(), bitmap.height.toFloat())
+                serverButton.hitBitmap = bitmap
+                controls.post { layoutServerDialog() }
+                Log.i(TAG, "Delphi server control loaded: WMain2[2] size=${bitmap.width}x${bitmap.height}; visible=true (serverCount=1)")
             }
-            Log.i(TAG, "Home selection ready: panel=Prguse[256] centered; entries=Prguse[286] at panel-relative (65,100)/(65,145); close=Prguse[64] at panel-relative (245,31); logical=800x600")
+            loadWilInto(closeArtwork, "Prguse", 64, generation) { bitmap ->
+                closeSize = bitmap.width to bitmap.height
+                closeNode.bounds = UiRect(245f, 31f, bitmap.width.toFloat(), bitmap.height.toFloat())
+                closeButton.hitBitmap = bitmap
+                controls.post { layoutServerDialog() }
+                Log.i(TAG, "Delphi server close control loaded: Prguse[64] size=${bitmap.width}x${bitmap.height}")
+            }
+            Log.i(TAG, "ShowSelectServerDlg: localServerCount=1; DSServer1 visible; DSServer2..6 hidden; logical=800x600")
         } else if (scene == "login") {
             showMockLoginScene(generation)
         } else if (scene == "register") {
@@ -1041,6 +1082,8 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         flowHandler.removeCallbacksAndMessages(null)
+        serverSelectionRuntime?.close()
+        serverSelectionRuntime = null
         super.onDestroy()
     }
 
