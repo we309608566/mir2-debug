@@ -1471,8 +1471,8 @@ class MainActivity : Activity() {
                 val panelY = (600 - panelSize.second) / 2f
                 buttons.forEach { (button, spec, _) ->
                     val size = decodedSizes[button] ?: (100 to 40)
-                    val x = if (spec.label == "关闭") panelX + 245f else spec.x.toFloat()
-                    val y = if (spec.label == "关闭") panelY + 31f else spec.y.toFloat()
+                    val x = panelX + if (spec.label == "关闭") 245f else spec.x.toFloat()
+                    val y = panelY + if (spec.label == "关闭") 31f else spec.y.toFloat()
                     place(button, x, y, size.first.toFloat(), size.second.toFloat())
                 }
             }
@@ -1509,7 +1509,7 @@ class MainActivity : Activity() {
             controls.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
                 layoutRegionViewport()
             }
-            Log.i(TAG, "Home selection ready: panel=Prguse[256] centered; entries=Prguse[286] at (65,100)/(65,145); close=Prguse[64] at panel-relative (245,31); logical=800x600")
+            Log.i(TAG, "Home selection ready: panel=Prguse[256] centered; entries=Prguse[286] at panel-relative (65,100)/(65,145); close=Prguse[64] at panel-relative (245,31); logical=800x600")
         } else if (scene == "login") {
             showMockLoginScene(generation)
         } else if (scene == "register") {
