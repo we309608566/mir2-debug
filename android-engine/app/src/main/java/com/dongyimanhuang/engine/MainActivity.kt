@@ -1198,18 +1198,22 @@ class MainActivity : Activity() {
             return
         }
 
-        // Official Delphi scene references: login backdrop is MainImages[83];
-        // character selection uses MainImages[65]. MainImages[160] is the
-        // centered server-selection stone panel, not a full-screen backdrop.
+        // Match the reference Delphi scene composition:
+        // the server-selection scene consists of the centered WMainImages[160]
+        // dialog plus its six WMainImages[161..166] buttons and close control.
+        // It has NO full-screen ChrSel[22] background. ChrSel[22] belongs to
+        // the login/gate sequence; drawing it here caused an unrelated layer
+        // to be inserted underneath the selection dialog.
         val characterScene = scene == "character" || scene == "createCharacter"
-        val gateBackground = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            setBackgroundColor(Color.BLACK)
-            contentDescription = if (characterScene) "官方角色选择背景 Prguse[65]" else "官方登录底图 ChrSel[22]"
+        if (characterScene) {
+            val characterBackground = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                setBackgroundColor(Color.BLACK)
+                contentDescription = "官方角色选择背景 Prguse[65]"
+            }
+            flowLayer.addView(characterBackground, FrameLayout.LayoutParams(-1, -1))
+            loadWilInto(characterBackground, "Prguse", 65, generation)
         }
-        flowLayer.addView(gateBackground, FrameLayout.LayoutParams(-1, -1))
-        if (characterScene) loadWilInto(gateBackground, "Prguse", 65, generation)
-        else loadWilInto(gateBackground, "ChrSel", 22, generation)
 
         if (scene == "character") {
             val controls = FrameLayout(this)
