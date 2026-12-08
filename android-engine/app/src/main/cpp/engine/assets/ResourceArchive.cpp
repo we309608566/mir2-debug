@@ -24,6 +24,10 @@ bool validLayout(std::ifstream&wil,std::ifstream&wix,uint64_t ws,uint64_t xs,con
  for(uint32_t i=0;i<count;i++){
   unsigned char ob[4]{};if(!readAt(wix,xh+uint64_t(i)*4,ob,4))return false;
   uint32_t off=U32(ob);if(!off)continue;
+  // A non-zero index must point beyond the WIL header and palette. Treating
+  // small garbage values as empty frames can make a modern WIX look like a
+  // valid legacy index and leave both layout probes successful.
+  if(off<wh+1024u)return false;
   unsigned char info[12]{};if(uint64_t(off)+rs>ws||!readAt(wil,off,info,rs))return false;
   int w=I16(info),h=I16(info+2);if(w==0&&h==0)continue;
   if(w<=0||h<=0||w>8192||h>8192)return false;
@@ -40,7 +44,8 @@ bool validAnniversaryLayout(std::ifstream&wil,std::ifstream&wix,uint64_t ws,uint
  if(indexCount!=count||uint64_t(48)+uint64_t(indexCount)*4u>xs)return false;
  for(uint32_t i=0;i<count;i++){
   unsigned char ob[4]{};if(!readAt(wix,48u+uint64_t(i)*4u,ob,4))return false;
-  uint32_t off=U32(ob);if(off<1080u)continue;
+  uint32_t off=U32(ob);if(!off)continue;
+  if(off<1080u)return false;
   unsigned char info[12]{};if(uint64_t(off)+recordSize>ws||!readAt(wil,off,info,recordSize))return false;
   int w=I16(info),h=I16(info+2);if(w<=0||h<=0||w>8192||h>8192)return false;
   uint64_t stride=(uint64_t(w)*bytesPerPixel*8u+31u)/32u*4u;
