@@ -472,54 +472,58 @@ class MainActivity : Activity() {
         // the finger that originally pressed this view.
         var activePointerId = MotionEvent.INVALID_POINTER_ID
         view.setOnTouchListener { _, event ->
-            if (generation == flowGeneration && node.visible) {
-                val rootBounds = android.graphics.Rect()
-                if (coordinateRoot.getGlobalVisibleRect(rootBounds)) {
-                    val rootWidth = rootBounds.width().coerceAtLeast(1)
-                    val rootHeight = rootBounds.height().coerceAtLeast(1)
-                    val scale = min(rootWidth / 800f, rootHeight / 600f).coerceAtLeast(0.0001f)
-                    val offsetX = (rootWidth - 800f * scale) / 2f
-                    val offsetY = (rootHeight - 600f * scale) / 2f
-                    fun logicalPoint(pointerIndex: Int): UiPoint {
-                        val pixelX = event.getX(pointerIndex) + viewLocationX(view) - rootBounds.left
-                        val pixelY = event.getY(pointerIndex) + viewLocationY(view) - rootBounds.top
-                        return UiPoint((pixelX - offsetX) / scale, (pixelY - offsetY) / scale)
-                    }
-                    when (event.actionMasked) {
-                        MotionEvent.ACTION_DOWN -> {
-                            activePointerId = event.getPointerId(0)
-                            val point = logicalPoint(0)
-                            sceneRuntime.pointerDown(point)
+            if (generation == flowGeneration) {
+                // Cancellation must not depend on the view still being visible
+                // or its coordinate root still having a global visible rect.
+                if (event.actionMasked == MotionEvent.ACTION_CANCEL || !node.visible) {
+                    sceneRuntime.pointerCancel()
+                    activePointerId = MotionEvent.INVALID_POINTER_ID
+                } else {
+                    val rootBounds = android.graphics.Rect()
+                    if (coordinateRoot.getGlobalVisibleRect(rootBounds)) {
+                        val rootWidth = rootBounds.width().coerceAtLeast(1)
+                        val rootHeight = rootBounds.height().coerceAtLeast(1)
+                        val scale = min(rootWidth / 800f, rootHeight / 600f).coerceAtLeast(0.0001f)
+                        val offsetX = (rootWidth - 800f * scale) / 2f
+                        val offsetY = (rootHeight - 600f * scale) / 2f
+                        fun logicalPoint(pointerIndex: Int): UiPoint {
+                            val pixelX = event.getX(pointerIndex) + viewLocationX(view) - rootBounds.left
+                            val pixelY = event.getY(pointerIndex) + viewLocationY(view) - rootBounds.top
+                            return UiPoint((pixelX - offsetX) / scale, (pixelY - offsetY) / scale)
                         }
-                        MotionEvent.ACTION_MOVE -> {
-                            val index = event.findPointerIndex(activePointerId)
-                            if (index >= 0) {
-                                val point = logicalPoint(index)
-                                sceneRuntime.pointerMove(point)
-                            } else {
-                                sceneRuntime.pointerCancel()
+                        when (event.actionMasked) {
+                            MotionEvent.ACTION_DOWN -> {
+                                activePointerId = event.getPointerId(0)
+                                sceneRuntime.pointerDown(logicalPoint(0))
+                            }
+                            MotionEvent.ACTION_MOVE -> {
+                                val index = event.findPointerIndex(activePointerId)
+                                if (index >= 0) {
+                                    sceneRuntime.pointerMove(logicalPoint(index))
+                                } else {
+                                    sceneRuntime.pointerCancel()
+                                    activePointerId = MotionEvent.INVALID_POINTER_ID
+                                }
+                            }
+                            MotionEvent.ACTION_POINTER_UP -> {
+                                if (event.getPointerId(event.actionIndex) == activePointerId) {
+                                    sceneRuntime.pointerCancel()
+                                    activePointerId = MotionEvent.INVALID_POINTER_ID
+                                }
+                            }
+                            MotionEvent.ACTION_UP -> {
+                                val index = event.findPointerIndex(activePointerId)
+                                if (index >= 0) {
+                                    sceneRuntime.pointerUp(logicalPoint(index))
+                                    onObservedTouch?.invoke(event)
+                                }
                                 activePointerId = MotionEvent.INVALID_POINTER_ID
                             }
                         }
-                        MotionEvent.ACTION_POINTER_UP -> {
-                            if (event.getPointerId(event.actionIndex) == activePointerId) {
-                                sceneRuntime.pointerCancel()
-                                activePointerId = MotionEvent.INVALID_POINTER_ID
-                            }
-                        }
-                        MotionEvent.ACTION_UP -> {
-                            val index = event.findPointerIndex(activePointerId)
-                            if (index >= 0) {
-                                val point = logicalPoint(index)
-                                sceneRuntime.pointerUp(point)
-                                onObservedTouch?.invoke(event)
-                            }
-                            activePointerId = MotionEvent.INVALID_POINTER_ID
-                        }
-                        MotionEvent.ACTION_CANCEL -> {
-                            sceneRuntime.pointerCancel()
-                            activePointerId = MotionEvent.INVALID_POINTER_ID
-                        }
+                    } else if (activePointerId != MotionEvent.INVALID_POINTER_ID) {
+                        // Losing the coordinate root mid-gesture invalidates capture.
+                        sceneRuntime.pointerCancel()
+                        activePointerId = MotionEvent.INVALID_POINTER_ID
                     }
                 }
             }
