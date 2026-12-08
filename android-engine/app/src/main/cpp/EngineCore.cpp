@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <utility>
 
 namespace mir2 {
@@ -34,7 +35,10 @@ bool Viewport::containsScreenPoint(Vec2 pixel) const {
 Control::Control(std::string id) : id_(std::move(id)) {}
 
 void Control::addChild(std::unique_ptr<Control> child) {
-    if (!child || child.get() == this || child->parent_) return;
+    if (!child || child->parent_) return;
+    for (Control* ancestor = this; ancestor; ancestor = ancestor->parent_) {
+        if (ancestor == child.get()) return;
+    }
     child->parent_ = this;
     children_.push_back(std::move(child));
 }
@@ -133,6 +137,7 @@ std::vector<Control*> Scene::drawOrder() {
 }
 
 void SceneManager::change(std::unique_ptr<Scene> next) {
+    ++sceneGeneration_;
     captured_ = nullptr;
     if (active_) active_->onExit();
     active_ = std::move(next);
@@ -161,8 +166,10 @@ Window* SceneManager::findTopModalWindow(Control* root) {
     return window && window->visible() && window->modal() ? window : nullptr;
 }
 
-bool SceneManager::dispatchBubbling(Control* target, Vec2 scenePoint, int phase) {
-    for (Control* node = target; node; node = node->parent_) {
+bool SceneManager::dispatchBubbling(Control* target, Vec2 scenePoint, int phase, std::uint64_t generation) {
+    Control* node = target;
+    while (node && generation == sceneGeneration_) {
+        Control* parent = node->parent_;
         const Vec2 origin = node->originInScene();
         const Vec2 local{scenePoint.x - origin.x, scenePoint.y - origin.y};
         Control::PointerHandler* handler = nullptr;
@@ -173,7 +180,9 @@ bool SceneManager::dispatchBubbling(Control* target, Vec2 scenePoint, int phase)
             case 3: handler = &node->onPointerCancel_; break;
             default: break;
         }
-        if (handler && *handler && (*handler)(local)) return true;
+        const bool consumed = handler && *handler && (*handler)(local);
+        if (generation != sceneGeneration_ || consumed) return consumed;
+        node = parent;
     }
     return false;
 }
@@ -189,28 +198,46 @@ bool SceneManager::pointerDown(Vec2 logicalPoint) {
         captured_ = hitTest(logicalPoint);
     }
     if (!captured_) return false;
-    dispatchBubbling(captured_, logicalPoint, 0);
+    const std::uint64_t generation = sceneGeneration_;
+    dispatchBubbling(captured_, logicalPoint, 0, generation);
+    if (generation != sceneGeneration_) captured_ = nullptr;
     return true;
 }
 
 bool SceneManager::pointerMove(Vec2 logicalPoint) {
     if (!captured_) return false;
-    dispatchBubbling(captured_, logicalPoint, 1);
+    Control* target = captured_;
+    const std::uint64_t generation = sceneGeneration_;
+    dispatchBubbling(target, logicalPoint, 1, generation);
     return true;
 }
 
 bool SceneManager::pointerUp(Vec2 logicalPoint) {
     if (!captured_) return false;
     Control* target = captured_;
-    dispatchBubbling(target, logicalPoint, 2);
-    if (hitTest(logicalPoint) == target) target->onClick();
+    Window* modal = active_ ? findTopModalWindow(&active_->rootWindow()) : nullptr;
+    Control* releaseTarget = nullptr;
+    if (modal) {
+        const Vec2 parentOrigin = modal->parent() ? modal->parent()->originInScene() : Vec2{};
+        releaseTarget = modal->hitTest({logicalPoint.x - parentOrigin.x, logicalPoint.y - parentOrigin.y});
+    } else {
+        releaseTarget = hitTest(logicalPoint);
+    }
+    const bool shouldClick = releaseTarget == target;
     captured_ = nullptr;
+    const std::uint64_t generation = sceneGeneration_;
+    dispatchBubbling(target, logicalPoint, 2, generation);
+    if (generation == sceneGeneration_ && shouldClick) target->onClick();
     return true;
 }
 
 void SceneManager::pointerCancel() {
-    if (captured_) dispatchBubbling(captured_, captured_->originInScene(), 3);
+    if (!captured_) return;
+    Control* target = captured_;
     captured_ = nullptr;
+    const std::uint64_t generation = sceneGeneration_;
+    const Vec2 origin = target->originInScene();
+    dispatchBubbling(target, origin, 3, generation);
 }
 
 void ClientEngine::resize(int pixelWidth, int pixelHeight) {

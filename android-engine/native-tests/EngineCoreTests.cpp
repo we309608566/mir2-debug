@@ -105,8 +105,6 @@ int main() {
     floatingB->setBounds({0, 0, 20, 20});
     floatingA->setFloating(true);
     Window* floatingAPtr = floatingA.get();
-    auto& root = manager.drawOrder();
-    (void)root;
     Control orderRoot("order-root");
     orderRoot.setBounds({0, 0, 100, 100});
     orderRoot.addChild(std::move(floatingA));

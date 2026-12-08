@@ -126,10 +126,11 @@ public:
     bool pointerUp(Vec2 logicalPoint);
     void pointerCancel();
 private:
-    static bool dispatchBubbling(Control* target, Vec2 scenePoint, int phase);
+    bool dispatchBubbling(Control* target, Vec2 scenePoint, int phase, std::uint64_t generation);
     static Window* findTopModalWindow(Control* root);
     std::unique_ptr<Scene> active_;
     Control* captured_ = nullptr;
+    std::uint64_t sceneGeneration_ = 0;
 };
 
 class GraphicsProgramSet {

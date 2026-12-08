@@ -229,7 +229,14 @@ class ClientSceneRuntime(
     fun pointerUp(point: UiPoint): Boolean {
         val target = capturedNode ?: return false
         val scene = current
-        val shouldActivate = scene?.controls?.hitTest(point) === target
+        val modal = scene?.controls?.topModalWindow()
+        val releaseTarget = if (scene == null) null else if (modal != null) {
+            val parentOrigin = modal.parent?.absoluteOrigin() ?: UiPoint(0f, 0f)
+            modal.hitTest(point, parentOrigin)
+        } else {
+            scene.controls.hitTest(point)
+        }
+        val shouldActivate = releaseTarget === target
         capturedNode = null
         val generation = sceneGeneration
         dispatchBubbling(target, point, 2, generation)
