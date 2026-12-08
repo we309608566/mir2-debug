@@ -192,6 +192,23 @@ class MainActivity : Activity() {
     private fun stoneButton(label: String, action: () -> Unit): TextView =
         stoneButton(label, action, true)
 
+    // All WIL decode entry points share one overflow-safe payload validator.
+    // A malformed native payload must be rejected before Bitmap allocation.
+    private fun decodePackedWilBitmap(packed: IntArray?): Bitmap? {
+        if (packed == null || packed.size < 3) return null
+        val width = packed[0]
+        val height = packed[1]
+        if (width !in 1..8192 || height !in 1..8192) return null
+        val pixelCount = width.toLong() * height.toLong()
+        if (pixelCount > 32L * 1024L * 1024L || packed.size.toLong() != pixelCount + 2L) return null
+        return try {
+            Bitmap.createBitmap(packed, 2, width, width, height, Bitmap.Config.ARGB_8888)
+        } catch (error: Throwable) {
+            Log.e(TAG, "Rejected WIL bitmap payload: ${width}x${height}", error)
+            null
+        }
+    }
+
     private fun showWilArtwork(library: String, imageIndex: Int, generation: Int) {
         activeWilArtwork = library to imageIndex
         activeWilArtworkGeneration = generation
@@ -220,10 +237,7 @@ class MainActivity : Activity() {
         wilDecodeExecutor.execute {
             val root = Environment.getExternalStorageDirectory().absolutePath + "/mir2"
             val packed = nativeDecodeWilImage(root, request.first, request.second)
-            val bitmap = if (packed != null && packed.size >= 3 && packed[0] > 0 && packed[1] > 0 &&
-                packed.size == 2 + packed[0] * packed[1]) {
-                Bitmap.createBitmap(packed, 2, packed[0], packed[0], packed[1], Bitmap.Config.ARGB_8888)
-            } else null
+            val bitmap = decodePackedWilBitmap(packed)
             if (bitmap != null) synchronized(wilBitmapCache) { wilBitmapCache[key] = bitmap }
             runOnUiThread {
                 if (bitmap != null && generation == flowGeneration && generation == activeWilArtworkGeneration &&
@@ -381,10 +395,7 @@ class MainActivity : Activity() {
         wilDecodeExecutor.execute {
             val root = Environment.getExternalStorageDirectory().absolutePath + "/mir2"
             val packed = nativeDecodeWilImage(root, "Prguse", imageIndex)
-            val bitmap = if (packed != null && packed.size >= 3 && packed[0] > 0 && packed[1] > 0 &&
-                packed.size == 2 + packed[0] * packed[1]) {
-                Bitmap.createBitmap(packed, 2, packed[0], packed[0], packed[1], Bitmap.Config.ARGB_8888)
-            } else null
+            val bitmap = decodePackedWilBitmap(packed)
             if (bitmap != null) synchronized(wilBitmapCache) { wilBitmapCache[key] = bitmap }
             runOnUiThread { if (bitmap != null) apply(bitmap) }
         }
@@ -403,10 +414,7 @@ class MainActivity : Activity() {
         wilDecodeExecutor.execute {
             val root = Environment.getExternalStorageDirectory().absolutePath + "/mir2"
             val packed = nativeDecodeWilImage(root, "Prguse", 60)
-            val bitmap = if (packed != null && packed.size >= 3 && packed[0] > 0 && packed[1] > 0 &&
-                packed.size == 2 + packed[0] * packed[1]) {
-                Bitmap.createBitmap(packed, 2, packed[0], packed[0], packed[1], Bitmap.Config.ARGB_8888)
-            } else null
+            val bitmap = decodePackedWilBitmap(packed)
             if (bitmap != null) synchronized(wilBitmapCache) { wilBitmapCache[key] = bitmap }
             runOnUiThread { if (bitmap != null) apply(bitmap) }
         }
