@@ -119,6 +119,7 @@ public:
     virtual void update(double) {}
     virtual Control* hitTest(Vec2 logicalPoint);
     std::vector<Control*> drawOrder();
+    std::vector<UiRenderCommand> renderCommands();
     Control& root() { return root_; }
     Window& rootWindow() { return root_; }
 private:
