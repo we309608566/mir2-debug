@@ -134,7 +134,7 @@ GLuint program(const char*vsSrc,const char*fsSrc){
  GLint ok=0;glGetProgramiv(p,GL_LINK_STATUS,&ok);if(!ok){char log[1024]={};glGetProgramInfoLog(p,sizeof(log),nullptr,log);LOGE("link: %s",log);glDeleteProgram(p);return 0;}return p;
 }
 GLuint mapTexture(const std::string& libraryName,int index,MapTexture& meta);
-void drawMapTexture(GLuint tex,float left,float top,float width,float height,bool additive=false);
+void drawMapTexture(GLuint tex,float left,float top,float width,float height,bool additive);
 void drawRect(float l,float t,float r,float b,float cr,float cg,float cb,float a){
  const GLfloat v[]={l,t,r,t,l,b,r,b};glUseProgram(graphicsPrograms.solid());glEnableVertexAttribArray(graphicsPrograms.solidPosition());
  glVertexAttribPointer(graphicsPrograms.solidPosition(),2,GL_FLOAT,GL_FALSE,0,v);glUniform4f(graphicsPrograms.solidColor(),cr,cg,cb,a);glDrawArrays(GL_TRIANGLE_STRIP,0,4);glDisableVertexAttribArray(graphicsPrograms.solidPosition());
