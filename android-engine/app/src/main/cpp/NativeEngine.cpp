@@ -480,6 +480,21 @@ void drawMapScene(){
   if(!actorDrawn&&y==actorRow){drawActor();actorDrawn=true;}
  }
  if(!actorDrawn)drawActor();
+
+ // Prefetch a two-tile ring outside the current viewport after visible work has
+ // been queued. This preserves FIFO priority for on-screen tiles while keeping
+ // nearby ground, middle and object frames warm for continuous movement.
+ const int prefetchMinX=std::max(0,minX-2),prefetchMaxX=std::min(mapScene.width-1,maxX+2);
+ const int prefetchMinY=std::max(0,minY-2),prefetchMaxY=std::min(mapScene.height-1,maxY+2);
+ for(int y=prefetchMinY;y<=prefetchMaxY;y++)for(int x=prefetchMinX;x<=prefetchMaxX;x++){
+  if(x>=minX&&x<=maxX&&y>=minY&&y<=maxY)continue;
+  const MapCell* cell=mapScene.at(x,y);
+  if(!cell)continue;
+  MapTexture ignored;
+  if(cell->back>=0&&(x&1)==0&&(y&1)==0)mapTexture("Tiles",cell->back,ignored);
+  if(cell->middle>=0)mapTexture("SmTiles",cell->middle,ignored);
+  if(cell->front>=0)mapTexture(objectLibraryName(cell->frontArea),cell->front,ignored);
+ }
 }
 }
 
