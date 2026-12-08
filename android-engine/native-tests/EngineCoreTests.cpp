@@ -252,5 +252,30 @@ int main() {
     hiddenParentPtr->setVisible(false);
     assert(!manager.keyDown(13));
 
+    // A modal descendant under a disabled ancestor is inactive and must
+    // not block the enabled controls behind that ancestor.
+    auto disabledAncestorScene = std::make_unique<TestScene>(nextSceneEnters, nextSceneExits);
+    int backgroundClicks = 0;
+    auto backgroundButton = std::make_unique<Control>("background-button");
+    backgroundButton->setBounds({10, 10, 80, 40});
+    backgroundButton->setOnClick([&]() { ++backgroundClicks; });
+    disabledAncestorScene->root().addChild(std::move(backgroundButton));
+    auto disabledParent = std::make_unique<Window>("disabled-parent");
+    disabledParent->setBounds({0, 0, 200, 200});
+    disabledParent->setEnabled(false);
+    auto nestedModal = std::make_unique<Window>("nested-modal");
+    nestedModal->setBounds({0, 0, 100, 100});
+    nestedModal->setModal(true);
+    auto nestedModalButton = std::make_unique<Control>("nested-modal-button");
+    nestedModalButton->setBounds({0, 0, 100, 100});
+    nestedModalButton->setOnClick([]() { assert(false && "disabled ancestor modal received click"); });
+    nestedModal->addChild(std::move(nestedModalButton));
+    disabledParent->addChild(std::move(nestedModal));
+    disabledAncestorScene->root().addChild(std::move(disabledParent));
+    manager.change(std::move(disabledAncestorScene));
+    assert(manager.pointerDown({20, 20}));
+    assert(manager.pointerUp({20, 20}));
+    assert(backgroundClicks == 1);
+
     return 0;
 }
