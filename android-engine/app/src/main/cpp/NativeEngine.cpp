@@ -18,7 +18,6 @@
 #include <limits>
 #include <atomic>
 #include <mutex>
-#include <thread>
 #include <string>
 #include <sys/stat.h>
 #include <unordered_map>
@@ -161,7 +160,7 @@ bool loadMapLibraryFromRoot(const std::string&root,const std::string&base,MapLib
 }
 bool loadMapLibrary(const std::string&base,MapLibrary&lib){return loadMapLibraryFromRoot(resourceRoot,base,lib);}
 
-void requestMapDecode(const std::string&libraryName,int index,const std::string&key){
+void requestMapDecode(const std::string&libraryName,int index){
  if(index<0)return;
  mir2::engine::DecodeRequest request;
  request.generation=resourceGeneration.load(std::memory_order_acquire);
@@ -249,7 +248,7 @@ GLuint mapTexture(const std::string&libraryName,int index,MapTexture&meta){
  if(index<0)return 0;const std::string key=libraryName+":"+std::to_string(index);
  auto cached=mapTextureCache.find(key);if(cached!=mapTextureCache.end()){++mapTextureHits;mapTextureLru.remove(key);mapTextureLru.push_front(key);meta=cached->second;return meta.id;}
  ++mapTextureMisses;
- requestMapDecode(libraryName,index,key);
+ requestMapDecode(libraryName,index);
  return 0;
 }
 void drawMapTexture(GLuint tex,float left,float top,float width,float height,bool additive=false){
