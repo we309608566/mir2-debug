@@ -201,9 +201,7 @@ bool SceneManager::pointerDown(Vec2 logicalPoint) {
         captured_ = hitTest(logicalPoint);
     }
     if (!captured_) return false;
-    for (Control* node = captured_; node; node = node->parent_) {
-        if (node->focusable_) { setFocus(node); break; }
-    }
+    if (captured_->focusable_) setFocus(captured_);
     const std::uint64_t generation = sceneGeneration_;
     dispatchBubbling(captured_, logicalPoint, 0, generation);
     if (generation != sceneGeneration_) captured_ = nullptr;
@@ -259,6 +257,8 @@ bool SceneManager::setFocus(Control* control) {
     if (!control) { focused_ = nullptr; return true; }
     if (!active_ || !control->focusable_ || !control->visible_ || !control->enabled_ ||
         !containsNode(&active_->rootWindow(), control)) return false;
+    Window* modal = findTopModalWindow(&active_->rootWindow());
+    if (modal && !containsNode(modal, control)) return false;
     focused_ = control;
     return true;
 }
@@ -268,11 +268,12 @@ void SceneManager::clearFocus() {
 }
 
 bool SceneManager::dispatchKey(Control* target, int keyCode, bool isKeyDown) {
-    for (Control* node = target; node; node = node->parent_) {
-        Control::KeyHandler& handler = isKeyDown ? node->onKeyDown_ : node->onKeyUp_;
-        if (handler && handler(keyCode)) return true;
-    }
-    return false;
+    if (!active_ || !target || !target->visible_ || !target->enabled_ ||
+        !containsNode(&active_->rootWindow(), target)) return false;
+    // Delphi routes keyboard messages to the single focused control, not by
+    // bubbling the key event through its parent windows.
+    Control::KeyHandler handler = isKeyDown ? target->onKeyDown_ : target->onKeyUp_;
+    return handler ? handler(keyCode) : false;
 }
 
 bool SceneManager::keyDown(int keyCode) {

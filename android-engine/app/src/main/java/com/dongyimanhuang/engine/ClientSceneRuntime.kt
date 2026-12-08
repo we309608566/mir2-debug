@@ -223,9 +223,7 @@ class ClientSceneRuntime(
             scene.controls.hitTest(point) ?: return false
         }
         capturedNode = target
-        var focusCandidate: ClientUiNode? = target
-        while (focusCandidate != null && !focusCandidate.focusable) focusCandidate = focusCandidate.parent
-        if (focusCandidate != null) focusedNode = focusCandidate
+        if (target.focusable) setFocus(target)
         val generation = sceneGeneration
         dispatchBubbling(target, point, 0, generation)
         if (generation != sceneGeneration) capturedNode = null
@@ -273,21 +271,20 @@ class ClientSceneRuntime(
         }
         val scene = current ?: return false
         if (!node.focusable || !node.visible || !node.enabled) return false
-        fun contains(root: ClientUiNode): Boolean =
-            root === node || root.children.any(::contains)
-        if (!contains(scene.controls)) return false
+        fun contains(root: ClientUiNode, candidate: ClientUiNode): Boolean =
+            root === candidate || root.children.any { contains(it, candidate) }
+        if (!contains(scene.controls, node)) return false
+        val modal = scene.controls.topModalWindow()
+        if (modal != null && !contains(modal, node)) return false
         focusedNode = node
         return true
     }
 
     private fun dispatchKey(target: ClientUiNode, keyCode: Int, down: Boolean, generation: Long): Boolean {
-        var node: ClientUiNode? = target
-        while (node != null && generation == sceneGeneration) {
-            val handled = if (down) node.onKeyDown?.invoke(keyCode) else node.onKeyUp?.invoke(keyCode)
-            if (handled == true) return true
-            node = node.parent
-        }
-        return false
+        if (generation != sceneGeneration || !target.visible || !target.enabled || !target.focusable) return false
+        // Match TDWinManager: key messages are delivered to the focused control itself.
+        val handler = if (down) target.onKeyDown else target.onKeyUp
+        return handler?.invoke(keyCode) ?: false
     }
 
     @Synchronized
