@@ -467,46 +467,83 @@ class MainActivity : Activity() {
         generation: Int,
         onObservedTouch: ((MotionEvent) -> Unit)? = null
     ) {
-        view.setOnTouchListener { touchedView, event ->
+        // Keep capture tied to the finger that began this control gesture.
+        // ACTION_UP belongs to the final finger on screen, not necessarily
+        // the finger that originally pressed this view.
+        var activePointerId = MotionEvent.INVALID_POINTER_ID
+        view.setOnTouchListener { _, event ->
             if (generation == flowGeneration && node.visible) {
                 val rootBounds = android.graphics.Rect()
                 if (coordinateRoot.getGlobalVisibleRect(rootBounds)) {
-                    // Use screen-space MotionEvent coordinates and the transformed
-                    // root bounds; this also works when the 800x600 login viewport
-                    // is scaled by its parent View.
                     val rootWidth = rootBounds.width().coerceAtLeast(1)
                     val rootHeight = rootBounds.height().coerceAtLeast(1)
                     val scale = min(rootWidth / 800f, rootHeight / 600f).coerceAtLeast(0.0001f)
                     val offsetX = (rootWidth - 800f * scale) / 2f
                     val offsetY = (rootHeight - 600f * scale) / 2f
-                    val pixelX = event.rawX - rootBounds.left
-                    val pixelY = event.rawY - rootBounds.top
-                    val point = UiPoint((pixelX - offsetX) / scale, (pixelY - offsetY) / scale)
+                    fun logicalPoint(pointerIndex: Int): UiPoint {
+                        val pixelX = event.getX(pointerIndex) + viewLocationX(view) - rootBounds.left
+                        val pixelY = event.getY(pointerIndex) + viewLocationY(view) - rootBounds.top
+                        return UiPoint((pixelX - offsetX) / scale, (pixelY - offsetY) / scale)
+                    }
                     when (event.actionMasked) {
                         MotionEvent.ACTION_DOWN -> {
+                            activePointerId = event.getPointerId(0)
+                            val point = logicalPoint(0)
                             sceneRuntime.pointerDown(point)
                             surface.queueEvent { nativePointerDownLogical(point.x, point.y) }
                         }
                         MotionEvent.ACTION_MOVE -> {
-                            sceneRuntime.pointerMove(point)
-                            surface.queueEvent { nativePointerMoveLogical(point.x, point.y) }
+                            val index = event.findPointerIndex(activePointerId)
+                            if (index >= 0) {
+                                val point = logicalPoint(index)
+                                sceneRuntime.pointerMove(point)
+                                surface.queueEvent { nativePointerMoveLogical(point.x, point.y) }
+                            } else {
+                                sceneRuntime.pointerCancel()
+                                surface.queueEvent { nativePointerCancelLogical() }
+                                activePointerId = MotionEvent.INVALID_POINTER_ID
+                            }
+                        }
+                        MotionEvent.ACTION_POINTER_UP -> {
+                            if (event.getPointerId(event.actionIndex) == activePointerId) {
+                                sceneRuntime.pointerCancel()
+                                surface.queueEvent { nativePointerCancelLogical() }
+                                activePointerId = MotionEvent.INVALID_POINTER_ID
+                            }
                         }
                         MotionEvent.ACTION_UP -> {
-                            sceneRuntime.pointerUp(point)
-                            surface.queueEvent { nativePointerUpLogical(point.x, point.y) }
+                            val index = event.findPointerIndex(activePointerId)
+                            if (index >= 0) {
+                                val point = logicalPoint(index)
+                                sceneRuntime.pointerUp(point)
+                                surface.queueEvent { nativePointerUpLogical(point.x, point.y) }
+                                onObservedTouch?.invoke(event)
+                            }
+                            activePointerId = MotionEvent.INVALID_POINTER_ID
                         }
                         MotionEvent.ACTION_CANCEL -> {
                             sceneRuntime.pointerCancel()
                             surface.queueEvent { nativePointerCancelLogical() }
+                            activePointerId = MotionEvent.INVALID_POINTER_ID
                         }
                     }
-                    onObservedTouch?.invoke(event)
                 }
             }
             false
         }
     }
 
+    private fun viewLocationX(view: View): Int {
+        val location = IntArray(2)
+        view.getLocationOnScreen(location)
+        return location[0]
+    }
+
+    private fun viewLocationY(view: View): Int {
+        val location = IntArray(2)
+        view.getLocationOnScreen(location)
+        return location[1]
+    }
     private fun showMockLoginScene(generation: Int) {
         // Official Delphi layout: WChrSel[22] background and centered WMainImages[60] dialog.
         // Input anchors are copied from TLoginScene.OpenScene (800x600 logical canvas).
