@@ -10,6 +10,7 @@ add_library(mir2engine SHARED
     engine/assets/DecodeScheduler.cpp
     engine/render/GpuResourceRegistry.cpp
     engine/core/EngineRuntime.cpp
+    engine/scene/AndroidFlowScene.cpp
 )
 
 target_compile_features(mir2engine PRIVATE cxx_std_17)
