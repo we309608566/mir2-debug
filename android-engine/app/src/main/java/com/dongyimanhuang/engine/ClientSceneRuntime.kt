@@ -234,6 +234,7 @@ class ClientSceneRuntime(
         // A pointer handler may detach its own control without transitioning scenes.
         if (generation != sceneGeneration || current?.controls?.let { isWithin(it, target) } != true) {
             capturedNode = null
+            capturedPointerPoint = null
         }
         return true
     }
@@ -244,6 +245,7 @@ class ClientSceneRuntime(
         val root = current?.controls
         if (root == null || !isWithin(root, target)) {
             capturedNode = null
+            capturedPointerPoint = null
             return false
         }
         capturedPointerPoint = point
@@ -257,6 +259,7 @@ class ClientSceneRuntime(
         val scene = current
         if (scene == null || !isWithin(scene.controls, target)) {
             capturedNode = null
+            capturedPointerPoint = null
             return false
         }
         val modal = scene?.controls?.topModalWindow()
