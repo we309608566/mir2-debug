@@ -242,7 +242,11 @@ bool SceneManager::pointerDown(Vec2 logicalPoint) {
     } else {
         captured_ = hitTest(logicalPoint);
     }
-    if (!captured_) return false;
+    if (!captured_) {
+        capturedPointerPoint_ = {};
+        return false;
+    }
+    capturedPointerPoint_ = logicalPoint;
     captured_->state_ = ControlState::Pressed;
     if (captured_->focusable_) setFocus(captured_);
     const std::uint64_t generation = sceneGeneration_;
