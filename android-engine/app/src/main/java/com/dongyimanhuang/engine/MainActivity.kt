@@ -706,6 +706,9 @@ class MainActivity : Activity() {
             if (next != null) {
                 val name = names[next] ?: error("Missing scene name: $next")
                 currentFlowScene = name
+                // Keep the native ClientEngine SceneManager lifecycle synchronized
+                // with the Android UI scene runtime on the GL owner thread.
+                surface.queueEvent { nativeSetScene(next.ordinal) }
                 renderFlowScene(name)
             }
         }
@@ -1065,13 +1068,31 @@ class MainActivity : Activity() {
             }
             controls.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> layoutServerDialog() }
 
-            fun dispatchOriginalControl(node: ClientUiNode) {
-                val bounds = node.absoluteBounds(UiPoint(panelNode.bounds.x, panelNode.bounds.y))
-                val point = UiPoint(bounds.x + bounds.width / 2f, bounds.y + bounds.height / 2f)
-                if (!sceneRuntime.pointerDown(point)) {
-                    Log.w(TAG, "Delphi control tree rejected pointer: ${node.name} at $point")
-                } else {
-                    sceneRuntime.pointerUp(point)
+            fun logicalTouchPoint(view: View, event: MotionEvent): UiPoint {
+                val rootLocation = IntArray(2)
+                val viewLocation = IntArray(2)
+                controls.getLocationOnScreen(rootLocation)
+                view.getLocationOnScreen(viewLocation)
+                val pixelX = viewLocation[0] - rootLocation[0] + event.x
+                val pixelY = viewLocation[1] - rootLocation[1] + event.y
+                val scale = min(controls.width / 800f, controls.height / 600f).coerceAtLeast(0.0001f)
+                val offsetX = (controls.width - 800f * scale) / 2f
+                val offsetY = (controls.height - 600f * scale) / 2f
+                return UiPoint((pixelX - offsetX) / scale, (pixelY - offsetY) / scale)
+            }
+            fun bindSceneTouch(view: View, node: ClientUiNode) {
+                view.setOnTouchListener { touchedView, event ->
+                    if (generation == flowGeneration && node.visible) {
+                        val point = logicalTouchPoint(touchedView, event)
+                        when (event.actionMasked) {
+                            MotionEvent.ACTION_DOWN -> sceneRuntime.pointerDown(point)
+                            MotionEvent.ACTION_MOVE -> sceneRuntime.pointerMove(point)
+                            MotionEvent.ACTION_UP -> sceneRuntime.pointerUp(point)
+                            MotionEvent.ACTION_CANCEL -> sceneRuntime.pointerCancel()
+                        }
+                    }
+                    // Let AlphaHitFrameLayout perform the same pixel-alpha gate as TDControl.InRange.
+                    false
                 }
             }
             serverNodes.forEachIndexed { index, node ->
@@ -1086,15 +1107,16 @@ class MainActivity : Activity() {
                         showFlowScene("gate")
                     }
                 }
-                serverButtons[index].first.setOnClickListener {
-                    if (generation == flowGeneration && node.visible) dispatchOriginalControl(node)
-                }
+                val button = serverButtons[index].first
+                node.hitTestFilter = { point -> button.containsOpaqueImagePoint(point.x, point.y) }
+                bindSceneTouch(button, node)
             }
             closeNode.onActivate = {
                 Log.i(TAG, "Original DSSrvCloseClick: close server dialog and exit client")
                 finish()
             }
-            closeButton.setOnClickListener { if (generation == flowGeneration) dispatchOriginalControl(closeNode) }
+            closeNode.hitTestFilter = { point -> closeButton.containsOpaqueImagePoint(point.x, point.y) }
+            bindSceneTouch(closeButton, closeNode)
 
             loadWilInto(panel, "WMain", 256, generation) { bitmap ->
                 panelSize = bitmap.width to bitmap.height
@@ -1237,6 +1259,7 @@ class MainActivity : Activity() {
         @JvmStatic private external fun nativePause()
         @JvmStatic private external fun nativeResume()
         @JvmStatic private external fun nativeShutdown()
+        @JvmStatic private external fun nativeSetScene(sceneId: Int)
         @JvmStatic private external fun nativeSetResourceRoot(path: String)
         @JvmStatic internal external fun nativeDecodeWilImage(root: String, library: String, index: Int): IntArray?
         @JvmStatic internal external fun nativeGetWilImageCount(root: String, library: String): Int
@@ -1295,6 +1318,15 @@ private class LoopingGifBackgroundView(context: Context, file: File) : View(cont
 private class AlphaHitFrameLayout(context: Context) : FrameLayout(context) {
     var hitBitmap: Bitmap? = null
     private var pressedInside = false
+
+    fun containsOpaqueImagePoint(x: Float, y: Float): Boolean {
+        val bitmap = hitBitmap ?: return false
+        if (bitmap.isRecycled) return false
+        val px = x.toInt()
+        val py = y.toInt()
+        return px in 0 until bitmap.width && py in 0 until bitmap.height &&
+            Color.alpha(bitmap.getPixel(px, py)) > 0
+    }
 
     private fun containsOpaquePixel(x: Float, y: Float): Boolean {
         val bitmap = hitBitmap ?: return x >= 0f && y >= 0f && x < width && y < height

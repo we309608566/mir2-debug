@@ -145,7 +145,9 @@ void SceneManager::change(std::unique_ptr<Scene> next) {
 }
 
 void SceneManager::update(double deltaSeconds) {
-    if (active_) active_->update(deltaSeconds);
+    if (!active_) return;
+    active_->update(deltaSeconds);
+    active_->root().update(deltaSeconds);
 }
 
 Control* SceneManager::hitTest(Vec2 logicalPoint) {

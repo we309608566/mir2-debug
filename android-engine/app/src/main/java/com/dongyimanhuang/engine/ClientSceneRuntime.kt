@@ -35,6 +35,7 @@ open class ClientUiNode(
     var onPointerMove: ((UiPoint) -> Boolean)? = null
     var onPointerUp: ((UiPoint) -> Boolean)? = null
     var onPointerCancel: ((UiPoint) -> Boolean)? = null
+    var hitTestFilter: ((UiPoint) -> Boolean)? = null
 
     private val mutableChildren = mutableListOf<ClientUiNode>()
     val children: List<ClientUiNode> get() = mutableChildren
@@ -92,7 +93,12 @@ open class ClientUiNode(
         for (child in mutableChildren.asReversed()) {
             child.hitTest(pointInScene, origin)?.let { return it }
         }
-        return this.takeIf { inside && (onActivate != null || onPointerDown != null || onPointerUp != null) }
+        val localPoint = UiPoint(pointInScene.x - origin.x, pointInScene.y - origin.y)
+        return this.takeIf {
+            inside &&
+                (onActivate != null || onPointerDown != null || onPointerUp != null) &&
+                (hitTestFilter?.invoke(localPoint) ?: true)
+        }
     }
 
     /** Flatten in Delphi manager order: parent first, children in insertion order. */

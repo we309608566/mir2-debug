@@ -45,6 +45,17 @@ struct MapSceneDecodeData {
  MapScene scene;
  int spawnX=-1,spawnY=-1;
 };
+class AndroidFlowScene final : public mir2::Scene {
+public:
+ AndroidFlowScene(int sceneId,const char* sceneName):sceneId_(sceneId),sceneName_(sceneName){}
+ void onEnter() override { LOGI("ClientEngine scene enter: id=%d name=%s",sceneId_,sceneName_); }
+ void onExit() override { LOGI("ClientEngine scene exit: id=%d name=%s",sceneId_,sceneName_); }
+ void update(double deltaSeconds) override { elapsedSeconds_+=deltaSeconds; }
+private:
+ int sceneId_;
+ const char* sceneName_;
+ double elapsedSeconds_=0.0;
+};
 // Worker thread calls the decoder before its implementation below.
 
 struct MapTexture { GLuint id=0; int w=0,h=0,px=0,py=0; };
@@ -497,6 +508,18 @@ void drawMapScene(){
 }
 }
 
+extern "C" JNIEXPORT void JNICALL
+Java_com_dongyimanhuang_engine_MainActivity_nativeSetScene(JNIEnv*,jclass,jint sceneId){
+ static constexpr const char* names[]={
+  "INTRO","LOGIN","SELECT_COUNTRY","SELECT_CHARACTER","CREATE_CHARACTER",
+  "LOADING","LOGIN_NOTICE","GAME","MAIN_MENU","RESOURCE_PREVIEW","REGISTER","LOGIN_GATE"
+ };
+ if(sceneId<0||sceneId>=static_cast<jint>(sizeof(names)/sizeof(names[0]))){
+  LOGE("Rejected unknown client scene id: %d",sceneId);
+  return;
+ }
+ engineRuntime.clientEngine().setScene(std::make_unique<AndroidFlowScene>(sceneId,names[sceneId]));
+}
 extern "C" JNIEXPORT void JNICALL
 Java_com_dongyimanhuang_engine_MainActivity_nativeSetResourceRoot(JNIEnv*env,jclass,jstring path){
  const char*p=env->GetStringUTFChars(path,nullptr);if(p){
