@@ -89,7 +89,8 @@ bool loadWilLibraryFiles(const std::string&wilPath,const std::string&wixPath,Wil
  return true;
 }
 bool decodeWilImage(const WilArchive&lib,uint32_t index,Frame&out){
- if(index>=lib.offsets.size())return false;uint32_t off=lib.offsets[index];
+ if (index >= lib.offsets.size()) return false;
+ uint32_t off = lib.offsets[index];
  if(off<lib.wilHeader+1024u||uint64_t(off)+lib.recordSize>lib.wilSize)return false;
  std::ifstream wil(lib.wilPath,std::ios::binary);if(!wil.good())return false;
  unsigned char info[12]{};if(!readAt(wil,off,info,lib.recordSize))return false;
