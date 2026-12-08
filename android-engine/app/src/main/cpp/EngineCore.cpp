@@ -116,7 +116,7 @@ void Control::collectRenderCommands(std::vector<UiRenderCommand>& out, Vec2 pare
  const Vec2 origin{parentOrigin.x+bounds_.x,parentOrigin.y+bounds_.y};
  const Rect absolute{origin.x,origin.y,bounds_.width,bounds_.height};
  const Rect visibleBounds=intersectRect(absolute,inheritedClip);
- if(includeSelf&&visual_!=UiVisualType::None&&visibleBounds.width>0&&visibleBounds.height>0) out.push_back({id_,absolute,visibleBounds,color_,visual_,assetLibrary_,assetIndex_,order++});
+ if(includeSelf&&visual_!=UiVisualType::None&&visibleBounds.width>0&&visibleBounds.height>0) out.push_back({id_,absolute,visibleBounds,color_,visual_,state_,assetLibrary_,assetIndex_,order++});
  const Rect childClip=clipChildren_?visibleBounds:inheritedClip;
  if(childClip.width<=0||childClip.height<=0) return;
  for(const auto& child:children_) child->collectRenderCommands(out,origin,childClip,order,true);
@@ -159,6 +159,7 @@ std::vector<UiRenderCommand> Scene::renderCommands() {
 
 void SceneManager::change(std::unique_ptr<Scene> next) {
     ++sceneGeneration_;
+    if (captured_) captured_->state_ = captured_->enabled_ ? ControlState::Normal : ControlState::Disabled;
     captured_ = nullptr;
     focused_ = nullptr;
     if (active_) active_->onExit();
@@ -228,6 +229,7 @@ bool SceneManager::pointerDown(Vec2 logicalPoint) {
         captured_ = hitTest(logicalPoint);
     }
     if (!captured_) return false;
+    captured_->state_ = ControlState::Pressed;
     if (captured_->focusable_) setFocus(captured_);
     const std::uint64_t generation = sceneGeneration_;
     dispatchBubbling(captured_, logicalPoint, 0, generation);
@@ -264,6 +266,7 @@ bool SceneManager::pointerUp(Vec2 logicalPoint) {
     }
     const bool shouldClick = releaseTarget == target;
     captured_ = nullptr;
+    target->state_ = target->enabled_ ? ControlState::Normal : ControlState::Disabled;
     const std::uint64_t generation = sceneGeneration_;
     dispatchBubbling(target, logicalPoint, 2, generation);
     if (generation == sceneGeneration_ && shouldClick) target->onClick();
@@ -275,6 +278,7 @@ void SceneManager::pointerCancel() {
     Control* target = captured_;
     captured_ = nullptr;
     if (!active_ || !containsNode(&active_->rootWindow(), target)) return;
+    target->state_ = target->enabled_ ? ControlState::Normal : ControlState::Disabled;
     const std::uint64_t generation = sceneGeneration_;
     const Vec2 origin = target->originInScene();
     dispatchBubbling(target, origin, 3, generation);

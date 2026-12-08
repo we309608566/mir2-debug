@@ -33,7 +33,7 @@ private:
 enum class ControlState : std::uint8_t { Normal, Pressed, Disabled };
 enum class UiVisualType : std::uint8_t { None, SolidRect, SpriteFrame };
 struct UiColor { float r=1.0f, g=1.0f, b=1.0f, a=1.0f; };
-struct UiRenderCommand { std::string controlId; Rect bounds; Rect clip; UiColor color; UiVisualType visual=UiVisualType::None; std::string assetLibrary; std::int32_t assetIndex=-1; std::uint32_t painterOrder=0; };
+struct UiRenderCommand { std::string controlId; Rect bounds; Rect clip; UiColor color; UiVisualType visual=UiVisualType::None; ControlState state=ControlState::Normal; std::string assetLibrary; std::int32_t assetIndex=-1; std::uint32_t painterOrder=0; };
 
 class Control {
 public:
@@ -51,7 +51,8 @@ public:
     Rect bounds() const { return bounds_; }
     void setVisible(bool value) { visible_ = value; }
     bool visible() const { return visible_; }
-    void setEnabled(bool value) { enabled_ = value; }
+    void setEnabled(bool value) { enabled_ = value; state_ = value ? ControlState::Normal : ControlState::Disabled; }
+    ControlState state() const { return state_; }
     bool enabled() const { return enabled_; }
     void setFocusable(bool value) { focusable_ = value; }
     bool focusable() const { return focusable_; }
@@ -93,6 +94,7 @@ private:
     bool clipChildren_ = true;
     UiColor color_{};
     UiVisualType visual_ = UiVisualType::None;
+    ControlState state_ = ControlState::Normal;
     std::string assetLibrary_;
     std::int32_t assetIndex_ = -1;
     Control* parent_ = nullptr;

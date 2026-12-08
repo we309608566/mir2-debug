@@ -172,6 +172,8 @@ int main() {
     assert(spritePackets.size() == 1);
     assert(spritePackets[0].visual == UiVisualType::SpriteFrame);
     assert(spritePackets[0].assetLibrary == "Prguse" && spritePackets[0].assetIndex == 62);
+    assert(spritePackets[0].state == ControlState::Normal);
+    assert(sprite->state() == ControlState::Normal);
 
     // Removing a captured/focused control must invalidate routing without dereferencing it.
     auto detachScene = std::make_unique<TestScene>(nextSceneEnters, nextSceneExits);

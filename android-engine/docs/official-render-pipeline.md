@@ -132,3 +132,6 @@ The first GLES consumer is wired for SolidRect visual payloads. Controls opt in 
 
 
 Sprite-frame commands now carry an archive/library key and frame index independently of GLES handles. The GLES consumer resolves frames through the existing asynchronous archive decode and bounded GPU texture cache, applies the command clip, and draws the decoded frame with its archive offsets. This provides the UI-to-resource path; scene layouts still need verified original Delphi control geometry and asset mapping before being populated.
+
+
+Control interaction state is now part of each render packet. SceneManager marks the captured control pressed on pointer-down and restores normal/disabled state on release, cancellation, or scene replacement. Solid-color controls receive a pressed/disabled tint in GLES; sprite state-frame mapping remains pending verified Delphi state indices.

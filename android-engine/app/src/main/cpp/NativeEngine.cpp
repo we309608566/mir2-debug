@@ -161,7 +161,8 @@ void drawUiRenderCommands(){
   const float top=1.0f-b.y*2.0f/float(LOGICAL_HEIGHT);
   const float bottom=1.0f-(b.y+b.height)*2.0f/float(LOGICAL_HEIGHT);
   if(command.visual==mir2::UiVisualType::SolidRect){
-   drawRect(left,top,right,bottom,command.color.r,command.color.g,command.color.b,command.color.a);
+   const float stateTint = command.state==mir2::ControlState::Pressed?0.72f:(command.state==mir2::ControlState::Disabled?0.42f:1.0f);
+   drawRect(left,top,right,bottom,command.color.r*stateTint,command.color.g*stateTint,command.color.b*stateTint,command.color.a);
   }else if(command.visual==mir2::UiVisualType::SpriteFrame&&command.assetIndex>=0&&!command.assetLibrary.empty()){
    MapTexture sprite;
    const GLuint texture=mapTexture(command.assetLibrary,command.assetIndex,sprite);
