@@ -99,7 +99,8 @@ open class ClientUiNode(
         val localPoint = UiPoint(pointInScene.x - origin.x, pointInScene.y - origin.y)
         return this.takeIf {
             inside &&
-                (onActivate != null || onPointerDown != null || onPointerUp != null) &&
+                (focusable || onActivate != null || onPointerDown != null ||
+                    onPointerMove != null || onPointerUp != null || onPointerCancel != null) &&
                 (hitTestFilter?.invoke(localPoint) ?: true)
         }
     }
@@ -156,6 +157,7 @@ class ClientSceneRuntime(
         private set
     private var lastUpdateMillis: Long? = null
     private var capturedNode: ClientUiNode? = null
+    private var capturedPointerPoint: UiPoint? = null
     private var focusedNode: ClientUiNode? = null
     private var sceneGeneration: Long = 0
 
@@ -176,6 +178,7 @@ class ClientSceneRuntime(
         val destination = scenes[next] ?: error("No scene registered for $next")
         if (current === destination) return
         capturedNode = null
+        capturedPointerPoint = null
         focusedNode = null
         sceneGeneration++
         current?.close()
@@ -224,6 +227,7 @@ class ClientSceneRuntime(
             scene.controls.hitTest(point) ?: return false
         }
         capturedNode = target
+        capturedPointerPoint = point
         if (target.focusable) setFocus(target)
         val generation = sceneGeneration
         dispatchBubbling(target, point, 0, generation)
@@ -242,6 +246,7 @@ class ClientSceneRuntime(
             capturedNode = null
             return false
         }
+        capturedPointerPoint = point
         dispatchBubbling(target, point, 1, sceneGeneration)
         return true
     }
@@ -263,6 +268,7 @@ class ClientSceneRuntime(
         }
         val shouldActivate = releaseTarget === target
         capturedNode = null
+        capturedPointerPoint = null
         val generation = sceneGeneration
         dispatchBubbling(target, point, 2, generation)
         // Match the native manager: only activate a control that still belongs
@@ -276,10 +282,12 @@ class ClientSceneRuntime(
     @Synchronized
     fun pointerCancel() {
         val target = capturedNode ?: return
+        val point = capturedPointerPoint ?: target.absoluteOrigin()
         capturedNode = null
+        capturedPointerPoint = null
         val root = current?.controls ?: return
         if (isWithin(root, target)) {
-            dispatchBubbling(target, target.absoluteOrigin(), 3, sceneGeneration)
+            dispatchBubbling(target, point, 3, sceneGeneration)
         }
     }
 
@@ -340,6 +348,7 @@ class ClientSceneRuntime(
     @Synchronized
     fun close() {
         capturedNode = null
+        capturedPointerPoint = null
         focusedNode = null
         sceneGeneration++
         current?.close()
