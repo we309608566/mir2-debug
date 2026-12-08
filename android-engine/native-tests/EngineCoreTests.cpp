@@ -152,6 +152,16 @@ int main() {
     assert(packets[0].bounds.x==190 && packets[0].bounds.y==100);
     assert(packets[0].clip.x==190 && packets[0].clip.width==30 && packets[0].painterOrder==0);
     assert(packets[1].controlId=="button-b" && packets[1].clip.x==110 && packets[1].clip.y==130 && packets[1].painterOrder==1);
+    auto colored = std::make_unique<Control>("solid-panel");
+    colored->setBounds({300, 200, 100, 60});
+    colored->setSolidColor({0.2f, 0.4f, 0.6f, 0.8f});
+    auto visualScene = std::make_unique<TestScene>(nextSceneEnters, nextSceneExits);
+    visualScene->root().addChild(std::move(colored));
+    manager.change(std::move(visualScene));
+    const auto visualPackets = manager.renderCommands();
+    assert(visualPackets.size() == 1);
+    assert(visualPackets[0].visual == UiVisualType::SolidRect);
+    assert(visualPackets[0].color.r == 0.2f && visualPackets[0].color.a == 0.8f);
 
     // Removing a captured/focused control must invalidate routing without dereferencing it.
     auto detachScene = std::make_unique<TestScene>(nextSceneEnters, nextSceneExits);

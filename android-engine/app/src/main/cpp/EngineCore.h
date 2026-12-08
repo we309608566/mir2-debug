@@ -31,7 +31,9 @@ private:
 };
 
 enum class ControlState : std::uint8_t { Normal, Pressed, Disabled };
-struct UiRenderCommand { std::string controlId; Rect bounds; Rect clip; std::uint32_t painterOrder = 0; };
+enum class UiVisualType : std::uint8_t { None, SolidRect };
+struct UiColor { float r=1.0f, g=1.0f, b=1.0f, a=1.0f; };
+struct UiRenderCommand { std::string controlId; Rect bounds; Rect clip; UiColor color; UiVisualType visual=UiVisualType::None; std::uint32_t painterOrder=0; };
 
 class Control {
 public:
@@ -54,6 +56,8 @@ public:
     void setFocusable(bool value) { focusable_ = value; }
     bool focusable() const { return focusable_; }
     void setClipChildren(bool value) { clipChildren_ = value; }
+    void setSolidColor(UiColor color) { color_ = color; visual_ = UiVisualType::SolidRect; }
+    void clearVisual() { visual_ = UiVisualType::None; }
     void setOnClick(std::function<void()> callback) { onClick_ = std::move(callback); }
     void setOnPointerDown(PointerHandler callback) { onPointerDown_ = std::move(callback); }
     void setOnPointerMove(PointerHandler callback) { onPointerMove_ = std::move(callback); }
@@ -86,6 +90,8 @@ private:
     bool enabled_ = true;
     bool focusable_ = false;
     bool clipChildren_ = true;
+    UiColor color_{};
+    UiVisualType visual_ = UiVisualType::None;
     Control* parent_ = nullptr;
     std::function<void()> onClick_;
     PointerHandler onPointerDown_;

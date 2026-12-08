@@ -137,6 +137,31 @@ void drawRect(float l,float t,float r,float b,float cr,float cg,float cb,float a
  const GLfloat v[]={l,t,r,t,l,b,r,b};glUseProgram(graphicsPrograms.solid());glEnableVertexAttribArray(graphicsPrograms.solidPosition());
  glVertexAttribPointer(graphicsPrograms.solidPosition(),2,GL_FLOAT,GL_FALSE,0,v);glUniform4f(graphicsPrograms.solidColor(),cr,cg,cb,a);glDrawArrays(GL_TRIANGLE_STRIP,0,4);glDisableVertexAttribArray(graphicsPrograms.solidPosition());
 }
+void drawUiRenderCommands(){
+ const auto commands=engineRuntime.clientEngine().renderCommands();
+ const float scale=std::min(float(surfaceW)/float(LOGICAL_WIDTH),float(surfaceH)/float(LOGICAL_HEIGHT));
+ const int viewportW=int(std::lround(float(LOGICAL_WIDTH)*scale));
+ const int viewportH=int(std::lround(float(LOGICAL_HEIGHT)*scale));
+ const int viewportX=(surfaceW-viewportW)/2, viewportY=(surfaceH-viewportH)/2;
+ glEnable(GL_SCISSOR_TEST);
+ for(const auto& command:commands){
+  if(command.visual!=mir2::UiVisualType::SolidRect)continue;
+  const auto& clip=command.clip;
+  const int sx=viewportX+int(std::floor(clip.x*scale));
+  const int sy=viewportY+int(std::floor((float(LOGICAL_HEIGHT)-clip.y-clip.height)*scale));
+  const int sw=std::max(0,int(std::ceil(clip.width*scale)));
+  const int sh=std::max(0,int(std::ceil(clip.height*scale)));
+  if(sw==0||sh==0)continue;
+  glScissor(sx,sy,sw,sh);
+  const auto& b=command.bounds;
+  const float left=b.x*2.0f/float(LOGICAL_WIDTH)-1.0f;
+  const float right=(b.x+b.width)*2.0f/float(LOGICAL_WIDTH)-1.0f;
+  const float top=1.0f-b.y*2.0f/float(LOGICAL_HEIGHT);
+  const float bottom=1.0f-(b.y+b.height)*2.0f/float(LOGICAL_HEIGHT);
+  drawRect(left,top,right,bottom,command.color.r,command.color.g,command.color.b,command.color.a);
+ }
+ glDisable(GL_SCISSOR_TEST);
+}
 
 
 bool findNamedFile(const std::string&dir,const std::string&name,int depth,std::string&out){
@@ -766,4 +791,5 @@ Java_com_dongyimanhuang_engine_MainActivity_nativeRenderFrame(JNIEnv*,jclass){
  uploadHumanTextureBatch();
  updateActor(std::chrono::steady_clock::now());
  if(mapLoaded)drawMapScene();else{drawSceneGrid();drawActor();}
+ drawUiRenderCommands();
 }

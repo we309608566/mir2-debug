@@ -126,3 +126,6 @@ Android 当前实现按上述已确认结构修正为固定 12 字节；不再�
 ## UI render-command contract (2026-12-08)
 
 EngineCore exposes a backend-neutral UiRenderCommand stream from the active scene. Each packet contains control identity, absolute logical bounds, effective clip rectangle and monotonically increasing painter order. Traversal follows parent-first / child insertion order; hidden nodes are omitted and nested clipChildren regions intersect inherited clipping. The scene root is a layout container and is not emitted. Native tests cover absolute coordinates, partial clipping and painter order. This is not yet the final GLES UI renderer: controls do not carry typed sprite/text/solid payloads and nativeRenderFrame does not yet consume these packets. Next work is typed visual payloads, a GLES consumer and migration of real login controls.
+
+
+The first GLES consumer is wired for SolidRect visual payloads. Controls opt in with setSolidColor; the native render loop consumes active-scene commands after the world pass, applies effective clip with GL scissor, and draws in painter order. Sprite and text payloads remain future renderer milestones. Solid payload and RGBA propagation are covered by native tests.
