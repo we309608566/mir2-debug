@@ -161,6 +161,7 @@ private:
     static Window* findTopModalWindow(Control* root);
     std::unique_ptr<Scene> active_;
     Control* captured_ = nullptr;
+    Vec2 capturedPointerPoint_{};
     Control* focused_ = nullptr;
     std::uint64_t sceneGeneration_ = 0;
 };
