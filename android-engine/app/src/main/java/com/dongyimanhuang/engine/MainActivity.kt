@@ -1161,6 +1161,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        nativeResume()
         if (::surface.isInitialized) {
             surface.onResume()
             surface.queueEvent {
@@ -1184,13 +1185,16 @@ class MainActivity : Activity() {
     override fun onPause() {
         if (::surface.isInitialized) {
             surface.queueEvent { nativeSetMoveVector(0f, 0f) }
-            surface.onPause()
         }
+        // Decoder workers are CPU-only; join them before pausing the GL surface.
+        nativePause()
+        if (::surface.isInitialized) surface.onPause()
         super.onPause()
     }
 
     override fun onDestroy() {
         flowHandler.removeCallbacksAndMessages(null)
+        nativeShutdown()
         if (::sceneRuntime.isInitialized) sceneRuntime.close()
         super.onDestroy()
     }
@@ -1228,7 +1232,7 @@ class MainActivity : Activity() {
     companion object {
         private const val TAG = "Mir2Engine"
         init { System.loadLibrary("mir2engine") }
-        @JvmStatic private external fun nativeSetResourceRoot(path: String)
+        @JvmStatic private external fun nativePause()\n        @JvmStatic private external fun nativeResume()\n        @JvmStatic private external fun nativeShutdown()\n        @JvmStatic private external fun nativeSetResourceRoot(path: String)
         @JvmStatic internal external fun nativeDecodeWilImage(root: String, library: String, index: Int): IntArray?
         @JvmStatic internal external fun nativeGetWilImageCount(root: String, library: String): Int
         @JvmStatic internal external fun nativeGetWilIndexInfo(root: String, library: String): IntArray?

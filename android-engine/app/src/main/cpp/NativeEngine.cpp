@@ -38,6 +38,11 @@ using MapScene = mir2::assets::MapScene;
 using MapLibrary = mir2::assets::WilArchive;
 using mir2::assets::loadWilLibraryFiles;
 using mir2::assets::decodeWilImage;
+struct HumanDecodeData {
+ std::vector<Frame> frames;
+ std::unordered_map<uint32_t,size_t> frameSlot;
+ std::string summary;
+};
 // Worker thread calls the decoder before its implementation below.
 
 struct MapTexture { GLuint id=0; int w=0,h=0,px=0,py=0; };
@@ -70,6 +75,7 @@ static constexpr size_t MAP_TEXTURE_CACHE_LIMIT=384;
 uint64_t mapTextureHits=0,mapTextureMisses=0,mapTextureEvictions=0;
 std::chrono::steady_clock::time_point sceneClock{};
 std::atomic<bool> humanDecodeStarted{false},humanDecodeReady{false};
+std::string humanAssetPath;
 std::atomic<uint64_t> resourceGeneration{0};
 std::mutex humanAssetMutex;
 size_t humanUploadCursor=0;
@@ -184,6 +190,19 @@ void requestMapDecode(const std::string&libraryName,int index,const std::string&
 void uploadOneDecodedMapTexture(){
  mir2::engine::DecodeResult decoded;
  while(engineRuntime.decoder().tryPop(decoded)){
+  if(decoded.key.rfind("human:",0)==0){
+   if(decoded.success&&decoded.payload){
+    auto human=std::static_pointer_cast<HumanDecodeData>(decoded.payload);
+    if(human){
+     std::lock_guard<std::mutex> lock(humanAssetMutex);
+     frames=std::move(human->frames);frameSlot=std::move(human->frameSlot);
+     textures.clear();humanUploadCursor=0;texturesReady=false;
+     statusText=human->summary;
+     humanDecodeReady.store(!frames.empty(),std::memory_order_release);
+    }
+   }else{LOGE("Human decode failed for scheduled request");}
+   continue;
+  }
   if(decoded.key.rfind("map:",0)!=0)continue;
   if(!decoded.success||!decoded.payload)continue;
   auto frame=std::static_pointer_cast<Frame>(decoded.payload);
@@ -249,12 +268,12 @@ void drawMapCellLayer(const std::string&libName,int index,float left,float top,f
  drawMapTexture(tex,left,y,float(m.w)*scale,float(m.h)*scale,false);
 }
 
-bool decodeHuman(const std::string&path,uint64_t generation){
+std::shared_ptr<void> decodeHuman(const std::string&path){
  size_t dot=path.find_last_of('.');std::string stem=dot==std::string::npos?path:path.substr(0,dot);
  std::string wixPath=stem+".WIX";struct stat st{};
  if(stat(wixPath.c_str(),&st)!=0){wixPath=stem+".wix";}
  MapLibrary library;
- if(!loadWilLibraryFiles(path,wixPath,library)){LOGE("Hum WIL/WIX format or paired index validation failed");return false;}
+ if(!loadWilLibraryFiles(path,wixPath,library)){LOGE("Hum WIL/WIX format or paired index validation failed");return {}; }
  const uint32_t count=uint32_t(library.offsets.size());
  // Action/direction addressing follows Actor.pas: stand 0.., walk 64.., run 128..
  std::vector<uint32_t> wanted;
@@ -278,19 +297,17 @@ bool decodeHuman(const std::string&path,uint64_t generation){
    if(decodedFrameSlot.count(128+dir*8+f))runCount++;
   }
  }
- if(standCount<32){LOGE("Only %d/32 directional stand frames decoded",standCount);return false;}
+ if(standCount<32){LOGE("Only %d/32 directional stand frames decoded",standCount);return {}; }
  std::string decodeSummary;
  if(walkCount<48||runCount<48){
   decodeSummary="Actor actions incomplete: stand "+std::to_string(standCount)+"/32 walk "+std::to_string(walkCount)+"/48 run "+std::to_string(runCount)+"/48";
  }else decodeSummary="Decoded official 8-way stand, walk and run action groups";
  LOGI("%s: %s",decodeSummary.c_str(),path.c_str());
- {
-  std::lock_guard<std::mutex> lock(humanAssetMutex);
-  if(generation!=resourceGeneration.load(std::memory_order_acquire))return false;
-  frames=std::move(decodedFrames);
-  frameSlot=std::move(decodedFrameSlot);
- }
- return true;
+ auto decoded=std::make_shared<HumanDecodeData>();
+ decoded->frames=std::move(decodedFrames);
+ decoded->frameSlot=std::move(decodedFrameSlot);
+ decoded->summary=std::move(decodeSummary);
+ return decoded;
 }
 void uploadHumanTextureBatch(){
  std::lock_guard<std::mutex> assetLock(humanAssetMutex);
@@ -458,7 +475,7 @@ Java_com_dongyimanhuang_engine_MainActivity_nativeSetResourceRoot(JNIEnv*env,jcl
  const char*p=env->GetStringUTFChars(path,nullptr);if(p){
   
   {std::lock_guard<std::mutex> assetLock(humanAssetMutex);releaseGpuAssets();frames.clear();frameSlot.clear();texturesReady=false;humanUploadCursor=0;}
-  humanDecodeStarted.store(false,std::memory_order_release);humanDecodeReady.store(false,std::memory_order_release);
+  humanDecodeStarted.store(false,std::memory_order_release);humanDecodeReady.store(false,std::memory_order_release);humanAssetPath.clear();
   resourceRoot=p;
   const uint64_t generation=engineRuntime.setResourceRoot(resourceRoot);
   resourceGeneration.store(generation,std::memory_order_release);
@@ -586,6 +603,21 @@ Java_com_dongyimanhuang_engine_MainActivity_nativeSetCameraZoom(JNIEnv*,jclass,j
 }
 
 extern "C" JNIEXPORT void JNICALL
+Java_com_dongyimanhuang_engine_MainActivity_nativePause(JNIEnv*,jclass){
+ engineRuntime.shutdown();
+ LOGI("EngineRuntime paused; decode workers joined");
+}
+extern "C" JNIEXPORT void JNICALL
+Java_com_dongyimanhuang_engine_MainActivity_nativeResume(JNIEnv*,jclass){
+ engineRuntime.start();
+ LOGI("EngineRuntime resumed");
+}
+extern "C" JNIEXPORT void JNICALL
+Java_com_dongyimanhuang_engine_MainActivity_nativeShutdown(JNIEnv*,jclass){
+ engineRuntime.shutdown();
+ LOGI("EngineRuntime shutdown complete");
+}
+extern "C" JNIEXPORT void JNICALL
 Java_com_dongyimanhuang_engine_MainActivity_nativeSurfaceCreated(JNIEnv*,jclass){
  if(!engineRuntime.onGlContextCreated())LOGE("EngineRuntime failed to bind the current EGL context thread");
  engineRuntime.start();
@@ -628,16 +660,21 @@ Java_com_dongyimanhuang_engine_MainActivity_nativeRenderFrame(JNIEnv*,jclass){
  glClearColor(.02f,.025f,.022f,1);glClear(GL_COLOR_BUFFER_BIT);
  uploadOneDecodedMapTexture();
  if(!scanAttempted&&!resourceRoot.empty()){
-  scanAttempted=true;std::string p;
-  if(findHum(resourceRoot+"/data",0,p)||findHum(resourceRoot,0,p)){
-   if(!humanDecodeStarted.exchange(true)){
-    LOGI("Actor decode worker started: %s",p.c_str());
-    const uint64_t generation=resourceGeneration.load(std::memory_order_acquire);
-    std::thread([p,generation](){bool ok=decodeHuman(p,generation);
-     if(ok&&generation==resourceGeneration.load(std::memory_order_acquire))humanDecodeReady.store(true,std::memory_order_release);
-     LOGI("Actor decode worker finished: success=%d generation=%llu",ok?1:0,static_cast<unsigned long long>(generation));}).detach();
-   }
-  }else{statusText="Hum.wil not found below "+resourceRoot;LOGE("%s",statusText.c_str());}
+  scanAttempted=true;
+  if(!findHum(resourceRoot+"/data",0,humanAssetPath)&&!findHum(resourceRoot,0,humanAssetPath)){
+   statusText="Hum.wil not found below "+resourceRoot;LOGE("%s",statusText.c_str());
+  }
+ }
+ if(!humanAssetPath.empty()&&!humanDecodeStarted.load(std::memory_order_acquire)){
+  mir2::engine::DecodeRequest request;
+  const uint64_t generation=resourceGeneration.load(std::memory_order_acquire);
+  request.generation=generation;request.key="human:"+humanAssetPath;
+  const std::string path=humanAssetPath;
+  request.decodePayload=[path](){return decodeHuman(path);};
+  if(engineRuntime.decoder().submit(std::move(request))){
+   humanDecodeStarted.store(true,std::memory_order_release);
+   LOGI("Actor decode submitted to EngineRuntime scheduler: %s",path.c_str());
+  }
  }
  if(!mapLoadAttempted&&!resourceRoot.empty()){mapLoadAttempted=true;if(!loadMapScene())LOGE("No compatible classic MAP file found below %s",resourceRoot.c_str());}
  uploadHumanTextureBatch();
