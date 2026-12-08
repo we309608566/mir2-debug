@@ -196,6 +196,29 @@ int main() {
     assert(!manager.pointerUp({25, 25}));
     assert(!manager.keyDown(13));
 
+    // A release handler is allowed to remove itself. The click phase must not
+    // dereference the destroyed target or invoke its click callback afterward.
+    auto selfRemovingScene = std::make_unique<TestScene>(nextSceneEnters, nextSceneExits);
+    auto selfRemovingParent = std::make_unique<Control>("self-removing-parent");
+    selfRemovingParent->setBounds({0, 0, 100, 100});
+    auto selfRemoving = std::make_unique<Control>("self-removing-button");
+    selfRemoving->setBounds({10, 10, 40, 40});
+    int selfRemovingClicks = 0;
+    Control* selfRemovingParentPtr = selfRemovingParent.get();
+    Control* selfRemovingPtr = selfRemoving.get();
+    selfRemoving->setOnPointerUp([&](Vec2) {
+        assert(selfRemovingParentPtr->removeChild(selfRemovingPtr));
+        return true;
+    });
+    selfRemoving->setOnClick([&]() { ++selfRemovingClicks; });
+    selfRemovingParent->addChild(std::move(selfRemoving));
+    selfRemovingScene->root().addChild(std::move(selfRemovingParent));
+    manager.change(std::move(selfRemovingScene));
+    assert(manager.pointerDown({20, 20}));
+    assert(manager.pointerUp({20, 20}));
+    assert(selfRemovingClicks == 0);
+    assert(!manager.pointerMove({20, 20}));
+
     auto hiddenParentScene = std::make_unique<TestScene>(nextSceneEnters, nextSceneExits);
     auto hiddenParent = std::make_unique<Control>("hidden-parent");
     hiddenParent->setBounds({0, 0, 100, 100});

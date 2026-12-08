@@ -233,7 +233,9 @@ bool SceneManager::pointerDown(Vec2 logicalPoint) {
     if (captured_->focusable_) setFocus(captured_);
     const std::uint64_t generation = sceneGeneration_;
     dispatchBubbling(captured_, logicalPoint, 0, generation);
-    if (generation != sceneGeneration_) captured_ = nullptr;
+    // Pointer handlers may detach/destroy the captured control without changing scenes.
+    if (generation != sceneGeneration_ ||
+        !active_ || !containsNode(&active_->rootWindow(), captured_)) captured_ = nullptr;
     return true;
 }
 
@@ -269,7 +271,10 @@ bool SceneManager::pointerUp(Vec2 logicalPoint) {
     target->state_ = target->enabled_ ? ControlState::Normal : ControlState::Disabled;
     const std::uint64_t generation = sceneGeneration_;
     dispatchBubbling(target, logicalPoint, 2, generation);
-    if (generation == sceneGeneration_ && shouldClick) target->onClick();
+    // An onPointerUp handler may remove its own control. Never dereference it
+    // for the click phase unless it is still owned by the active scene.
+    if (generation == sceneGeneration_ && shouldClick && active_ &&
+        containsNode(&active_->rootWindow(), target)) target->onClick();
     return true;
 }
 
