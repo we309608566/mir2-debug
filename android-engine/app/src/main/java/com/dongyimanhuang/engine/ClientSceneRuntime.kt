@@ -309,7 +309,14 @@ class ClientSceneRuntime(
             return true
         }
         val scene = current ?: return false
-        if (!node.focusable || !node.visible || !node.enabled) return false
+        if (!node.focusable) return false
+        // Focus eligibility follows the full Delphi control ancestry, not just
+        // the leaf control's own flags.
+        var ancestor: ClientUiNode? = node
+        while (ancestor != null) {
+            if (!ancestor.visible || !ancestor.enabled) return false
+            ancestor = ancestor.parent
+        }
         fun contains(root: ClientUiNode, candidate: ClientUiNode): Boolean =
             root === candidate || root.children.any { contains(it, candidate) }
         if (!contains(scene.controls, node)) return false
@@ -351,6 +358,10 @@ class ClientSceneRuntime(
     fun keyUp(keyCode: Int): Boolean {
         val target = focusedNode ?: return false
         val scene = current ?: return false
+        if (!isWithin(scene.controls, target)) {
+            focusedNode = null
+            return false
+        }
         val modal = scene.controls.topModalWindow()
         if (modal != null && !isWithin(modal, target)) return false
         return dispatchKey(target, keyCode, false, sceneGeneration)
