@@ -32,6 +32,14 @@ jobs:
           gradle-version: "8.9"
       - name: Install required Android SDK packages
         run: sdkmanager --install "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+      - name: Run native WIL-WIX archive fixture tests
+        run: |
+          c++ -std=c++17 -Wall -Wextra -Werror \
+            -I android-engine/app/src/main/cpp \
+            android-engine/app/src/main/cpp/engine/assets/ResourceArchive.cpp \
+            android-engine/native-tests/ResourceArchiveTests.cpp \
+            -o /tmp/mir2-wil-wix-tests
+          /tmp/mir2-wil-wix-tests
       - name: Run native MAP parser fixture tests
         run: |
           c++ -std=c++17 -Wall -Wextra -Werror \
