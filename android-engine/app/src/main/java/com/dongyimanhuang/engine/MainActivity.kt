@@ -460,6 +460,40 @@ class MainActivity : Activity() {
         Log.i(TAG, "Launcher menu ready: portrait, independent Single Player and Resource Preview entries")
     }
 
+    private fun bindSceneControlTouch(
+        view: View,
+        node: ClientUiNode,
+        coordinateRoot: View,
+        generation: Int,
+        onObservedTouch: ((MotionEvent) -> Unit)? = null
+    ) {
+        view.setOnTouchListener { touchedView, event ->
+            if (generation == flowGeneration && node.visible) {
+                val rootLocation = IntArray(2)
+                val viewLocation = IntArray(2)
+                coordinateRoot.getLocationOnScreen(rootLocation)
+                touchedView.getLocationOnScreen(viewLocation)
+                val pixelX = viewLocation[0] - rootLocation[0] + event.x
+                val pixelY = viewLocation[1] - rootLocation[1] + event.y
+                val scale = min(
+                    coordinateRoot.width / 800f,
+                    coordinateRoot.height / 600f
+                ).coerceAtLeast(0.0001f)
+                val offsetX = (coordinateRoot.width - 800f * scale) / 2f
+                val offsetY = (coordinateRoot.height - 600f * scale) / 2f
+                val point = UiPoint((pixelX - offsetX) / scale, (pixelY - offsetY) / scale)
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> sceneRuntime.pointerDown(point)
+                    MotionEvent.ACTION_MOVE -> sceneRuntime.pointerMove(point)
+                    MotionEvent.ACTION_UP -> sceneRuntime.pointerUp(point)
+                    MotionEvent.ACTION_CANCEL -> sceneRuntime.pointerCancel()
+                }
+                onObservedTouch?.invoke(event)
+            }
+            false
+        }
+    }
+
     private fun showMockLoginScene(generation: Int) {
         // Official Delphi layout: WChrSel[22] background and centered WMainImages[60] dialog.
         // Input anchors are copied from TLoginScene.OpenScene (800x600 logical canvas).
@@ -531,6 +565,15 @@ class MainActivity : Activity() {
         // Top layer uses the exact same logical coordinate system; no second scaling math.
         val controls = FrameLayout(this)
         logicalViewport.addView(controls, FrameLayout.LayoutParams(800, 600))
+        val sceneRoot = sceneRuntime.currentControls()
+            ?: error("LOGIN scene has no active control root")
+        val loginPanelNode = sceneRoot.add(ClientUiWindow("DLogin", UiRect(0f, 0f, 0f, 0f)))
+        val accountNode = loginPanelNode.add(ClientUiNode("TAccountEdit", UiRect(0f, 0f, 0f, 0f)))
+        val passwordNode = loginPanelNode.add(ClientUiNode("TPasswordEdit", UiRect(0f, 0f, 0f, 0f)))
+        accountNode.focusable = true
+        passwordNode.focusable = true
+        accountNode.onPointerDown = { false }
+        passwordNode.onPointerDown = { false }
 
         val account = EditText(this).apply {
             setText("test001")
@@ -556,6 +599,8 @@ class MainActivity : Activity() {
         }
         controls.addView(account)
         controls.addView(password)
+        bindSceneControlTouch(account, accountNode, controls, generation)
+        bindSceneControlTouch(password, passwordNode, controls, generation)
         val relayoutActions = mutableListOf<() -> Unit>()
 
         fun place(view: View, x: Float, y: Float, w: Float, h: Float) {
@@ -579,11 +624,13 @@ class MainActivity : Activity() {
         controls.post { layoutFields() }
 
         fun addOfficialButton(frame: Int, x: Int, y: Int, label: String, action: () -> Unit) {
+            val node = loginPanelNode.add(
+                ClientUiNode("TLoginButton[$frame]", UiRect(0f, 0f, 0f, 0f), onActivate = action)
+            )
             val hit = AlphaHitFrameLayout(this).apply {
                 isClickable = true
                 isFocusable = true
                 contentDescription = label
-                setOnClickListener { if (generation == flowGeneration) action() }
             }
             val art = ImageView(this).apply {
                 scaleType = ImageView.ScaleType.FIT_CENTER
@@ -594,6 +641,14 @@ class MainActivity : Activity() {
             controls.addView(hit)
             loadWilInto(art, "Prguse", frame, generation) { bitmap ->
                 hit.hitBitmap = bitmap
+                node.bounds = UiRect(
+                    x - loginPanelNode.bounds.x,
+                    y - loginPanelNode.bounds.y,
+                    bitmap.width.toFloat(),
+                    bitmap.height.toFloat()
+                )
+                node.hitTestFilter = { point -> hit.containsOpaqueImagePoint(point.x, point.y) }
+                bindSceneControlTouch(hit, node, controls, generation)
                 val relayout = {
                     place(hit, x.toFloat(), y.toFloat(), bitmap.width.toFloat(), bitmap.height.toFloat())
                 }
@@ -634,6 +689,11 @@ class MainActivity : Activity() {
             // Exact FState.pas offsets relative to the centered DLogin panel.
             val panelLeft = (800 - bitmap.width) / 2
             val panelTop = (600 - bitmap.height) / 2
+            loginPanelNode.bounds = UiRect(
+                panelLeft.toFloat(), panelTop.toFloat(), bitmap.width.toFloat(), bitmap.height.toFloat()
+            )
+            accountNode.bounds = UiRect(350f - panelLeft, 258f - panelTop, 112f, 16f)
+            passwordNode.bounds = UiRect(350f - panelLeft, 290f - panelTop, 112f, 16f)
             addOfficialButton(62, panelLeft + 169, panelTop + 163, "确定", submit)
             addOfficialButton(61, panelLeft + 25, panelTop + 207, "新用户") {
                 showFlowScene("register")
@@ -761,6 +821,8 @@ class MainActivity : Activity() {
         if (scene == "character") {
             val controls = FrameLayout(this)
             flowLayer.addView(controls, FrameLayout.LayoutParams(-1, -1))
+            val sceneRoot = sceneRuntime.currentControls()
+                ?: error("SELECT_CHARACTER scene has no active control root")
             // The mock account supplies one valid warrior in the first slot.
             // The original client initializes slot 0 as the selected character.
             var selectedCharacterIndex = 0
@@ -789,6 +851,15 @@ class MainActivity : Activity() {
                 },
                 CharacterButton("退出", 72, 379, 547) { showFlowScene("mainMenu") }
             )
+            val characterNodes = characterButtons.map { spec ->
+                sceneRoot.add(
+                    ClientUiNode(
+                        "TSelectChrButton:${spec.label}",
+                        UiRect(spec.x.toFloat(), spec.y.toFloat(), 0f, 0f),
+                        onActivate = spec.action
+                    )
+                )
+            }
             val sizes = java.util.IdentityHashMap<View, Pair<Int, Int>>()
             val buttons = mutableListOf<Triple<AlphaHitFrameLayout, CharacterButton, ImageView>>()
             fun layoutCharacterButtons() {
@@ -896,12 +967,12 @@ class MainActivity : Activity() {
                     Log.i(TAG, "Character button state asset loaded: Prguse[$frame] ${bitmap.width}x${bitmap.height}")
                 }
             }
-            characterButtons.forEach { spec ->
+            characterButtons.forEachIndexed { buttonIndex, spec ->
+                val node = characterNodes[buttonIndex]
                 val button = AlphaHitFrameLayout(this).apply {
                     isClickable = true
                     isFocusable = true
                     contentDescription = spec.label
-                    setOnClickListener { if (generation == flowGeneration) spec.action() }
                 }
                 val artwork = ImageView(this).apply {
                     scaleType = ImageView.ScaleType.FIT_CENTER
@@ -920,24 +991,27 @@ class MainActivity : Activity() {
                         isClickable = false
                     }
                     button.addView(caption, FrameLayout.LayoutParams(-1, -1))
-                    button.setOnTouchListener { _, event ->
-                        val frame = when (event.actionMasked) {
-                            MotionEvent.ACTION_DOWN -> 287
-                            MotionEvent.ACTION_UP -> 282
-                            MotionEvent.ACTION_CANCEL -> 281
-                            else -> 286
-                        }
-                        characterButtonStateBitmaps[frame]?.let { bitmap ->
-                            artwork.setImageBitmap(bitmap)
-                        }
-                        false
-                    }
                 }
                 controls.addView(button)
                 buttons.add(Triple(button, spec, artwork))
                 loadWilInto(artwork, "Prguse", spec.image, generation) { bitmap ->
                     button.hitBitmap = bitmap
                     sizes[button] = bitmap.width to bitmap.height
+                    node.bounds = UiRect(spec.x.toFloat(), spec.y.toFloat(), bitmap.width.toFloat(), bitmap.height.toFloat())
+                    node.hitTestFilter = { point -> button.containsOpaqueImagePoint(point.x, point.y) }
+                    bindSceneControlTouch(button, node, controls, generation) { event ->
+                        if (spec.label != "关闭") {
+                            val frame = when (event.actionMasked) {
+                                MotionEvent.ACTION_DOWN -> 287
+                                MotionEvent.ACTION_UP -> 282
+                                MotionEvent.ACTION_CANCEL -> 281
+                                else -> 286
+                            }
+                            characterButtonStateBitmaps[frame]?.let { stateBitmap ->
+                                artwork.setImageBitmap(stateBitmap)
+                            }
+                        }
+                    }
                     controls.post { layoutCharacterButtons() }
                 }
             }

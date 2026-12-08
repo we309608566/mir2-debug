@@ -85,7 +85,7 @@ EngineRuntime
 - MAP、DecodeScheduler、EngineCore scene/input 三组原生 fixture tests 已通过最近一次 workflow；Android APK build 仍需以最新 SHA 对应的 workflow 为准。
 
 ### 尚未完成，不得标记为通过
-- Kotlin UI 控件树目前只覆盖区服选择页的一部分，登录、角色选择、创建角色、石门和公告页尚未全部迁入统一树。
+- Kotlin UI 控件树目前已覆盖登录输入框/按钮、区服选择按钮、角色选择按钮的主要命中路径；创建角色、主菜单、公告页及部分窗口仍未全部迁入统一树。
 - C++ SceneManager 当前负责 native scene 生命周期与控件基础设施；它尚未成为 Android 所有 UI 控件的唯一数据源，Kotlin UI 与 native scene graph 尚有桥接边界。
 - 原版 TDWinManager 的完整焦点、全局鼠标捕获、键盘派发、背景点击、浮动窗口和模态栈语义尚未全部复刻。
 - 现有 draw-order API 尚未完整驱动最终 GLES UI 绘制队列。
