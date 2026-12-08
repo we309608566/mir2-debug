@@ -1,25 +1,13 @@
 package com.dongyimanhuang.engine
 
 /**
- * Android-side scene lifecycle model matching the original Delphi TDrawScreen contract.
- *
- * Scene definitions must be populated from the original client's initialization routines.
- * This runtime deliberately contains no guessed WIL indices, layout coordinates, or screen
- * ordering. A scene owns its controls; controls keep parent-relative coordinates.
+ * Android scene/control model mirrors the original Delphi TDrawScreen/TControl
+ * ownership contract. Layout is parent-local; drawing is parent-first and hit
+ * testing is reverse draw order. Android Views are render/input adapters only.
  */
 enum class ClientSceneId {
-    INTRO,
-    LOGIN,
-    SELECT_COUNTRY,
-    SELECT_CHARACTER,
-    CREATE_CHARACTER,
-    LOADING,
-    LOGIN_NOTICE,
-    GAME,
-    MAIN_MENU,
-    RESOURCE_PREVIEW,
-    REGISTER,
-    LOGIN_GATE
+    INTRO, LOGIN, SELECT_COUNTRY, SELECT_CHARACTER, CREATE_CHARACTER,
+    LOADING, LOGIN_NOTICE, GAME, MAIN_MENU, RESOURCE_PREVIEW, REGISTER, LOGIN_GATE
 }
 
 data class UiPoint(val x: Float, val y: Float)
@@ -29,64 +17,86 @@ data class UiRect(val x: Float, val y: Float, val width: Float, val height: Floa
         point.x >= x && point.y >= y && point.x < x + width && point.y < y + height
 }
 
-/** A reference to an image discovered from original initialization code, never a guessed ID. */
 data class UiArtworkRef(val library: String, val imageIndex: Int)
 
-/**
- * Parent/child UI node. Bounds are parent-local just like TDControl.Left/Top.
- * Child draw order is insertion order; reverse order is used for hit testing.
- */
 class ClientUiNode(
     val name: String,
     var bounds: UiRect = UiRect(0f, 0f, 0f, 0f),
     var visible: Boolean = true,
     var enabled: Boolean = true,
+    var clipChildren: Boolean = true,
     var artwork: UiArtworkRef? = null,
     var onActivate: (() -> Unit)? = null
 ) {
+    var parent: ClientUiNode? = null
+        private set
+
+    var onPointerDown: ((UiPoint) -> Boolean)? = null
+    var onPointerMove: ((UiPoint) -> Boolean)? = null
+    var onPointerUp: ((UiPoint) -> Boolean)? = null
+    var onPointerCancel: ((UiPoint) -> Boolean)? = null
+
     private val mutableChildren = mutableListOf<ClientUiNode>()
     val children: List<ClientUiNode> get() = mutableChildren
 
     fun add(child: ClientUiNode): ClientUiNode {
         require(child !== this) { "A UI node cannot parent itself" }
-        require(!child.hasAncestor(this)) { "Adding this node would create a UI cycle" }
+        require(child.parent == null) { "A UI node cannot have multiple parents" }
+        var ancestor: ClientUiNode? = this
+        while (ancestor != null) {
+            require(ancestor !== child) { "Adding this node would create a UI cycle" }
+            ancestor = ancestor.parent
+        }
+        child.parent = this
         mutableChildren += child
         return child
     }
 
-    fun remove(child: ClientUiNode): Boolean = mutableChildren.remove(child)
+    fun remove(child: ClientUiNode): Boolean {
+        val removed = mutableChildren.remove(child)
+        if (removed) child.parent = null
+        return removed
+    }
 
-    fun clearChildren() { mutableChildren.clear() }
+    fun clearChildren() {
+        mutableChildren.forEach { it.parent = null }
+        mutableChildren.clear()
+    }
+
+    fun absoluteOrigin(): UiPoint {
+        var x = 0f
+        var y = 0f
+        var node: ClientUiNode? = this
+        while (node != null) {
+            x += node.bounds.x
+            y += node.bounds.y
+            node = node.parent
+        }
+        return UiPoint(x, y)
+    }
 
     fun absoluteBounds(parentOrigin: UiPoint = UiPoint(0f, 0f)): UiRect =
         UiRect(parentOrigin.x + bounds.x, parentOrigin.y + bounds.y, bounds.width, bounds.height)
 
-    fun hitTest(pointInParent: UiPoint, parentOrigin: UiPoint = UiPoint(0f, 0f)): ClientUiNode? {
+    fun hitTest(pointInScene: UiPoint, parentOrigin: UiPoint = UiPoint(0f, 0f)): ClientUiNode? {
         if (!visible || !enabled) return null
         val origin = UiPoint(parentOrigin.x + bounds.x, parentOrigin.y + bounds.y)
-        val localRect = UiRect(origin.x, origin.y, bounds.width, bounds.height)
-        if (!localRect.contains(pointInParent)) return null
+        val inside = UiRect(origin.x, origin.y, bounds.width, bounds.height).contains(pointInScene)
+        if (clipChildren && !inside) return null
         for (child in mutableChildren.asReversed()) {
-            child.hitTest(pointInParent, origin)?.let { return it }
+            child.hitTest(pointInScene, origin)?.let { return it }
         }
-        return this.takeIf { onActivate != null }
+        return this.takeIf { inside && (onActivate != null || onPointerDown != null || onPointerUp != null) }
     }
 
-    /** Flatten in original manager order: parent first, then children in insertion order. */
+    /** Flatten in Delphi manager order: parent first, children in insertion order. */
     fun drawOrder(output: MutableList<ClientUiNode>) {
         if (!visible) return
         output += this
         mutableChildren.forEach { it.drawOrder(output) }
     }
-
-    private fun hasAncestor(candidate: ClientUiNode): Boolean {
-        fun contains(node: ClientUiNode): Boolean =
-            node === candidate || node.mutableChildren.any(::contains)
-        return contains(this)
-    }
 }
 
-/** Scene lifecycle corresponding to TScene.OpenScene/CloseScene/PlayScene. */
 interface ClientScene {
     val id: ClientSceneId
     val controls: ClientUiNode
@@ -98,17 +108,8 @@ interface ClientScene {
         controls.drawOrder(ordered)
         return ordered
     }
-    fun pointerDown(point: UiPoint): Boolean {
-        val target = controls.hitTest(point) ?: return false
-        target.onActivate?.invoke()
-        return true
-    }
 }
 
-/**
- * Scene transition coordinator matching TDrawScreen.ChangeScene:
- * close old scene -> assign new scene -> open new scene.
- */
 class ClientSceneRuntime(
     private val scenes: Map<ClientSceneId, ClientScene>,
     private val onTransition: (ClientSceneId?) -> Unit = {}
@@ -116,6 +117,8 @@ class ClientSceneRuntime(
     var current: ClientScene? = null
         private set
     private var lastUpdateMillis: Long? = null
+    private var capturedNode: ClientUiNode? = null
+    private var sceneGeneration: Long = 0
 
     init {
         require(scenes.keys == scenes.values.map { it.id }.toSet()) {
@@ -131,9 +134,10 @@ class ClientSceneRuntime(
 
     @Synchronized
     fun changeScene(next: ClientSceneId) {
-        val destination = scenes[next]
-            ?: error("No scene registered for $next")
+        val destination = scenes[next] ?: error("No scene registered for $next")
         if (current === destination) return
+        capturedNode = null
+        sceneGeneration++
         current?.close()
         current = destination
         lastUpdateMillis = null
@@ -152,11 +156,63 @@ class ClientSceneRuntime(
     @Synchronized
     fun drawOrder(): List<ClientUiNode> = current?.draw().orEmpty()
 
+    private fun dispatchBubbling(target: ClientUiNode, point: UiPoint, phase: Int, generation: Long) {
+        var node: ClientUiNode? = target
+        while (node != null && generation == sceneGeneration) {
+            val origin = node.absoluteOrigin()
+            val local = UiPoint(point.x - origin.x, point.y - origin.y)
+            val consumed = when (phase) {
+                0 -> node.onPointerDown?.invoke(local)
+                1 -> node.onPointerMove?.invoke(local)
+                2 -> node.onPointerUp?.invoke(local)
+                else -> node.onPointerCancel?.invoke(local)
+            } ?: false
+            if (consumed) return
+            node = node.parent
+        }
+    }
+
     @Synchronized
-    fun pointerDown(point: UiPoint): Boolean = current?.pointerDown(point) ?: false
+    fun pointerDown(point: UiPoint): Boolean {
+        val scene = current ?: return false
+        val target = scene.controls.hitTest(point) ?: return false
+        capturedNode = target
+        val generation = sceneGeneration
+        dispatchBubbling(target, point, 0, generation)
+        if (generation != sceneGeneration) capturedNode = null
+        return true
+    }
+
+    @Synchronized
+    fun pointerMove(point: UiPoint): Boolean {
+        val target = capturedNode ?: return false
+        dispatchBubbling(target, point, 1, sceneGeneration)
+        return true
+    }
+
+    @Synchronized
+    fun pointerUp(point: UiPoint): Boolean {
+        val target = capturedNode ?: return false
+        val scene = current
+        val shouldActivate = scene?.controls?.hitTest(point) === target
+        capturedNode = null
+        val generation = sceneGeneration
+        dispatchBubbling(target, point, 2, generation)
+        if (generation == sceneGeneration && shouldActivate) target.onActivate?.invoke()
+        return true
+    }
+
+    @Synchronized
+    fun pointerCancel() {
+        val target = capturedNode ?: return
+        capturedNode = null
+        dispatchBubbling(target, target.absoluteOrigin(), 3, sceneGeneration)
+    }
 
     @Synchronized
     fun close() {
+        capturedNode = null
+        sceneGeneration++
         current?.close()
         current = null
         lastUpdateMillis = null
@@ -164,7 +220,6 @@ class ClientSceneRuntime(
     }
 }
 
-/** Resource bridge implemented by the WIL/WIX loader; the runtime owns no hard-coded IDs. */
 fun interface ClientUiArtworkResolver {
     fun resolve(reference: UiArtworkRef): Any?
 }

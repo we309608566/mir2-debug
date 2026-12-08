@@ -1070,6 +1070,8 @@ class MainActivity : Activity() {
                 val point = UiPoint(bounds.x + bounds.width / 2f, bounds.y + bounds.height / 2f)
                 if (!sceneRuntime.pointerDown(point)) {
                     Log.w(TAG, "Delphi control tree rejected pointer: ${node.name} at $point")
+                } else {
+                    sceneRuntime.pointerUp(point)
                 }
             }
             serverNodes.forEachIndexed { index, node ->
