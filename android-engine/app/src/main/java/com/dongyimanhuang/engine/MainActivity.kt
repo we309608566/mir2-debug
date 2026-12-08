@@ -469,26 +469,27 @@ class MainActivity : Activity() {
     ) {
         view.setOnTouchListener { touchedView, event ->
             if (generation == flowGeneration && node.visible) {
-                val rootLocation = IntArray(2)
-                val viewLocation = IntArray(2)
-                coordinateRoot.getLocationOnScreen(rootLocation)
-                touchedView.getLocationOnScreen(viewLocation)
-                val pixelX = viewLocation[0] - rootLocation[0] + event.x
-                val pixelY = viewLocation[1] - rootLocation[1] + event.y
-                val scale = min(
-                    coordinateRoot.width / 800f,
-                    coordinateRoot.height / 600f
-                ).coerceAtLeast(0.0001f)
-                val offsetX = (coordinateRoot.width - 800f * scale) / 2f
-                val offsetY = (coordinateRoot.height - 600f * scale) / 2f
-                val point = UiPoint((pixelX - offsetX) / scale, (pixelY - offsetY) / scale)
-                when (event.actionMasked) {
-                    MotionEvent.ACTION_DOWN -> sceneRuntime.pointerDown(point)
-                    MotionEvent.ACTION_MOVE -> sceneRuntime.pointerMove(point)
-                    MotionEvent.ACTION_UP -> sceneRuntime.pointerUp(point)
-                    MotionEvent.ACTION_CANCEL -> sceneRuntime.pointerCancel()
+                val rootBounds = android.graphics.Rect()
+                if (coordinateRoot.getGlobalVisibleRect(rootBounds)) {
+                    // Use screen-space MotionEvent coordinates and the transformed
+                    // root bounds; this also works when the 800x600 login viewport
+                    // is scaled by its parent View.
+                    val rootWidth = rootBounds.width().coerceAtLeast(1)
+                    val rootHeight = rootBounds.height().coerceAtLeast(1)
+                    val scale = min(rootWidth / 800f, rootHeight / 600f).coerceAtLeast(0.0001f)
+                    val offsetX = (rootWidth - 800f * scale) / 2f
+                    val offsetY = (rootHeight - 600f * scale) / 2f
+                    val pixelX = event.rawX - rootBounds.left
+                    val pixelY = event.rawY - rootBounds.top
+                    val point = UiPoint((pixelX - offsetX) / scale, (pixelY - offsetY) / scale)
+                    when (event.actionMasked) {
+                        MotionEvent.ACTION_DOWN -> sceneRuntime.pointerDown(point)
+                        MotionEvent.ACTION_MOVE -> sceneRuntime.pointerMove(point)
+                        MotionEvent.ACTION_UP -> sceneRuntime.pointerUp(point)
+                        MotionEvent.ACTION_CANCEL -> sceneRuntime.pointerCancel()
+                    }
+                    onObservedTouch?.invoke(event)
                 }
-                onObservedTouch?.invoke(event)
             }
             false
         }
@@ -567,7 +568,9 @@ class MainActivity : Activity() {
         logicalViewport.addView(controls, FrameLayout.LayoutParams(800, 600))
         val sceneRoot = sceneRuntime.currentControls()
             ?: error("LOGIN scene has no active control root")
-        val loginPanelNode = sceneRoot.add(ClientUiWindow("DLogin", UiRect(0f, 0f, 0f, 0f)))
+        val loginPanelNode = sceneRoot.add(
+            ClientUiWindow("DLogin", UiRect(0f, 0f, 0f, 0f), artwork = UiArtworkRef("Prguse", 60))
+        )
         val accountNode = loginPanelNode.add(ClientUiNode("TAccountEdit", UiRect(0f, 0f, 0f, 0f)))
         val passwordNode = loginPanelNode.add(ClientUiNode("TPasswordEdit", UiRect(0f, 0f, 0f, 0f)))
         accountNode.focusable = true
@@ -625,7 +628,12 @@ class MainActivity : Activity() {
 
         fun addOfficialButton(frame: Int, x: Int, y: Int, label: String, action: () -> Unit) {
             val node = loginPanelNode.add(
-                ClientUiNode("TLoginButton[$frame]", UiRect(0f, 0f, 0f, 0f), onActivate = action)
+                ClientUiNode(
+                    "TLoginButton[$frame]",
+                    UiRect(0f, 0f, 0f, 0f),
+                    artwork = UiArtworkRef("Prguse", frame),
+                    onActivate = action
+                )
             )
             val hit = AlphaHitFrameLayout(this).apply {
                 isClickable = true
@@ -856,6 +864,7 @@ class MainActivity : Activity() {
                     ClientUiNode(
                         "TSelectChrButton:${spec.label}",
                         UiRect(spec.x.toFloat(), spec.y.toFloat(), 0f, 0f),
+                        artwork = UiArtworkRef("Prguse", spec.image),
                         onActivate = spec.action
                     )
                 )
@@ -1143,33 +1152,6 @@ class MainActivity : Activity() {
             }
             controls.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> layoutServerDialog() }
 
-            fun logicalTouchPoint(view: View, event: MotionEvent): UiPoint {
-                val rootLocation = IntArray(2)
-                val viewLocation = IntArray(2)
-                controls.getLocationOnScreen(rootLocation)
-                view.getLocationOnScreen(viewLocation)
-                val pixelX = viewLocation[0] - rootLocation[0] + event.x
-                val pixelY = viewLocation[1] - rootLocation[1] + event.y
-                val scale = min(controls.width / 800f, controls.height / 600f).coerceAtLeast(0.0001f)
-                val offsetX = (controls.width - 800f * scale) / 2f
-                val offsetY = (controls.height - 600f * scale) / 2f
-                return UiPoint((pixelX - offsetX) / scale, (pixelY - offsetY) / scale)
-            }
-            fun bindSceneTouch(view: View, node: ClientUiNode) {
-                view.setOnTouchListener { touchedView, event ->
-                    if (generation == flowGeneration && node.visible) {
-                        val point = logicalTouchPoint(touchedView, event)
-                        when (event.actionMasked) {
-                            MotionEvent.ACTION_DOWN -> sceneRuntime.pointerDown(point)
-                            MotionEvent.ACTION_MOVE -> sceneRuntime.pointerMove(point)
-                            MotionEvent.ACTION_UP -> sceneRuntime.pointerUp(point)
-                            MotionEvent.ACTION_CANCEL -> sceneRuntime.pointerCancel()
-                        }
-                    }
-                    // Let AlphaHitFrameLayout perform the same pixel-alpha gate as TDControl.InRange.
-                    false
-                }
-            }
             serverNodes.forEachIndexed { index, node ->
                 node.onActivate = {
                     val selectedServerName = returnedServers.getOrNull(index)?.first
@@ -1184,14 +1166,14 @@ class MainActivity : Activity() {
                 }
                 val button = serverButtons[index].first
                 node.hitTestFilter = { point -> button.containsOpaqueImagePoint(point.x, point.y) }
-                bindSceneTouch(button, node)
+                bindSceneControlTouch(button, node, controls, generation)
             }
             closeNode.onActivate = {
                 Log.i(TAG, "Original DSSrvCloseClick: close server dialog and exit client")
                 finish()
             }
             closeNode.hitTestFilter = { point -> closeButton.containsOpaqueImagePoint(point.x, point.y) }
-            bindSceneTouch(closeButton, closeNode)
+            bindSceneControlTouch(closeButton, closeNode, controls, generation)
 
             loadWilInto(panel, "WMain", 256, generation) { bitmap ->
                 panelSize = bitmap.width to bitmap.height
