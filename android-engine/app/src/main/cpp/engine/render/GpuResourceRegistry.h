@@ -13,6 +13,9 @@ public:
     // All registry operations are GL-thread confined. Binding is accepted only
     // when unbound or when called again by the current owner.
     bool bindToCurrentThread();
+    // Called by GLSurfaceView.onSurfaceCreated after EGL has supplied a new context.
+    // Old texture names belong to the lost context and must be discarded, not deleted.
+    bool resetForCurrentContext();
     bool isOwnerThread() const;
 
     bool adoptTexture(std::string key, GLuint texture);

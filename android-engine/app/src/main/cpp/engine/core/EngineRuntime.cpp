@@ -39,7 +39,7 @@ std::uint64_t EngineRuntime::resourceGeneration() const {
 }
 
 bool EngineRuntime::onGlContextCreated() {
-    return gpuResources_.bindToCurrentThread();
+    return gpuResources_.resetForCurrentContext();
 }
 
 bool EngineRuntime::onGlContextAboutToBeDestroyed() {

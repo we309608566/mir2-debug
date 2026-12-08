@@ -2,6 +2,7 @@
 #include "EngineCore.h"
 #include "engine/assets/ResourceArchive.h"
 #include "engine/assets/MapAsset.h"
+#include "engine/core/EngineRuntime.h"
 #include <GLES2/gl2.h>
 #include <android/log.h>
 #include <algorithm>
@@ -33,6 +34,7 @@
 
 namespace {
 mir2::ClientEngine clientEngine;
+mir2::engine::EngineRuntime engineRuntime;
 using Frame = mir2::assets::Frame;
 using MapCell = mir2::assets::MapCell;
 using MapScene = mir2::assets::MapScene;
@@ -58,9 +60,12 @@ std::unordered_map<std::string,MapLibrary> mapLibraries;
 std::unordered_map<std::string,MapTexture> mapTextureCache;
 std::list<std::string> mapTextureLru;
 void releaseGpuAssets(){
- for(GLuint& texture:textures){if(texture)glDeleteTextures(1,&texture);texture=0;}
+ if(!engineRuntime.gpuResources().releaseAll()){
+  LOGE("GPU resource release rejected: caller is not the GL owner thread");
+  return;
+ }
+ for(GLuint& texture:textures)texture=0;
  textures.clear();
- for(auto& entry:mapTextureCache){if(entry.second.id)glDeleteTextures(1,&entry.second.id);}
  mapTextureCache.clear();mapTextureLru.clear();
 }
 struct MapDecodeRequest { std::string root,library,key; int index=0; };
@@ -225,6 +230,10 @@ void uploadOneDecodedMapTexture(){
  glPixelStorei(GL_UNPACK_ALIGNMENT,1);
  glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,result.frame.w,result.frame.h,0,GL_RGBA,GL_UNSIGNED_BYTE,result.frame.rgba.data());
  glBindTexture(GL_TEXTURE_2D,0);
+ if(!engineRuntime.gpuResources().adoptTexture("map:"+result.key,tex)){
+  glDeleteTextures(1,&tex);
+  return;
+ }
  MapTexture meta{tex,result.frame.w,result.frame.h,result.frame.px,result.frame.py};
  mapTextureCache[result.key]=meta;mapTextureLru.push_front(result.key);++mapUploadCount;
  {
@@ -234,7 +243,7 @@ void uploadOneDecodedMapTexture(){
  while(mapTextureCache.size()>MAP_TEXTURE_CACHE_LIMIT&&!mapTextureLru.empty()){
   const std::string victim=mapTextureLru.back();mapTextureLru.pop_back();
   auto old=mapTextureCache.find(victim);if(old==mapTextureCache.end())continue;
-  if(old->second.id)glDeleteTextures(1,&old->second.id);
+  engineRuntime.gpuResources().eraseTexture("map:"+victim);
   mapTextureCache.erase(old);++mapTextureEvictions;
  }
 }
@@ -333,6 +342,7 @@ void uploadHumanTextureBatch(){
   glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
   glPixelStorei(GL_UNPACK_ALIGNMENT,1);
   glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,frames[i].w,frames[i].h,0,GL_RGBA,GL_UNSIGNED_BYTE,frames[i].rgba.data());
+  if(!engineRuntime.gpuResources().adoptTexture("human:"+std::to_string(i),tex)){glDeleteTextures(1,&tex);continue;}
   textures[i]=tex;++uploaded;
  }
  glBindTexture(GL_TEXTURE_2D,0);
@@ -481,10 +491,13 @@ void drawMapScene(){
 extern "C" JNIEXPORT void JNICALL
 Java_com_dongyimanhuang_engine_MainActivity_nativeSetResourceRoot(JNIEnv*env,jclass,jstring path){
  const char*p=env->GetStringUTFChars(path,nullptr);if(p){
-  resourceGeneration.fetch_add(1,std::memory_order_acq_rel);
+  
   {std::lock_guard<std::mutex> assetLock(humanAssetMutex);releaseGpuAssets();frames.clear();frameSlot.clear();texturesReady=false;humanUploadCursor=0;}
   humanDecodeStarted.store(false,std::memory_order_release);humanDecodeReady.store(false,std::memory_order_release);
-  resourceRoot=p;env->ReleaseStringUTFChars(path,p);scanAttempted=false;mapLoadAttempted=false;mapLoaded=false;mapScene=MapScene{};
+  resourceRoot=p;
+  const uint64_t generation=engineRuntime.setResourceRoot(resourceRoot);
+  resourceGeneration.store(generation,std::memory_order_release);
+  env->ReleaseStringUTFChars(path,p);scanAttempted=false;mapLoadAttempted=false;mapLoaded=false;mapScene=MapScene{};
   mapLibraries.clear();mapTextureHits=mapTextureMisses=mapTextureEvictions=0;
   {std::lock_guard<std::mutex> lock(mapDecodeMutex);mapDecodeRequests.clear();mapDecodeResults.clear();mapDecodePending.clear();}
   statusText="Scanning "+resourceRoot+"/data and Map";LOGI("%s",statusText.c_str());
@@ -609,7 +622,8 @@ Java_com_dongyimanhuang_engine_MainActivity_nativeSetCameraZoom(JNIEnv*,jclass,j
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_dongyimanhuang_engine_MainActivity_nativeSurfaceCreated(JNIEnv*,jclass){
- startMapDecodeWorker();
+ if(!engineRuntime.onGlContextCreated())LOGE("EngineRuntime failed to bind the current EGL context thread");
+ engineRuntime.start();
  releaseGpuAssets();
  graphicsPrograms.release();
  const char*sv="attribute vec2 aPosition;void main(){gl_Position=vec4(aPosition,0.,1.);}";

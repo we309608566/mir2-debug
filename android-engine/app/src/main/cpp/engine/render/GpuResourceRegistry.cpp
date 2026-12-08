@@ -12,6 +12,12 @@ bool GpuResourceRegistry::bindToCurrentThread() {
     return true;
 }
 
+bool GpuResourceRegistry::resetForCurrentContext() {
+    textures_.clear();
+    ownerThread_ = std::this_thread::get_id();
+    return true;
+}
+
 bool GpuResourceRegistry::isOwnerThread() const {
     return ownerThread_ != std::thread::id{} &&
            ownerThread_ == std::this_thread::get_id();
