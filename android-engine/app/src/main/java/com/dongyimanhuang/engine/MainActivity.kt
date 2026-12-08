@@ -10,6 +10,8 @@ import android.graphics.Bitmap
 import android.graphics.RectF
 import android.widget.ImageView
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicLong
+import java.util.WeakHashMap
 import java.io.File
 import android.database.Cursor
 import android.provider.OpenableColumns
@@ -52,6 +54,20 @@ class MainActivity : Activity() {
     private lateinit var sceneRuntime: ClientSceneRuntime
     private var resourcePermissionReady = false
     private val wilDecodeExecutor = Executors.newSingleThreadExecutor()
+    // An ImageView may be reused for a rapidly changing animation frame. Keep
+    // only its newest request eligible to update the view when decoding finishes.
+    private val wilTargetRequestSequence = AtomicLong(0L)
+    private val wilTargetRequestLock = Any()
+    private val wilTargetRequests = WeakHashMap<ImageView, Long>()
+
+    private fun nextWilTargetRequest(target: ImageView): Long {
+        val request = wilTargetRequestSequence.incrementAndGet()
+        synchronized(wilTargetRequestLock) { wilTargetRequests[target] = request }
+        return request
+    }
+
+    private fun isLatestWilTargetRequest(target: ImageView, request: Long): Boolean =
+        synchronized(wilTargetRequestLock) { wilTargetRequests[target] == request }
     // Keep frequently reused WIL frames resident without allowing large archives
     // to turn the UI cache into an unbounded bitmap heap. The character idle loop
     // has 16 frames, so an entry-count-only limit of eight caused perpetual re-decode.
@@ -285,9 +301,11 @@ class MainActivity : Activity() {
         onLoaded: ((Bitmap) -> Unit)? = null
     ) {
         val key = library.lowercase() + ":" + imageIndex
+        val requestId = nextWilTargetRequest(target)
         synchronized(wilBitmapCache) {
             wilBitmapCache[key]?.let { bitmap ->
-                if (generation == flowGeneration && target.isAttachedToWindow) {
+                if (generation == flowGeneration && target.isAttachedToWindow &&
+                    isLatestWilTargetRequest(target, requestId)) {
                     target.setImageBitmap(bitmap)
                     onLoaded?.invoke(bitmap)
                     Log.d(TAG, "WIL cache hit: $library[$imageIndex] ${bitmap.width}x${bitmap.height}")
@@ -322,14 +340,15 @@ class MainActivity : Activity() {
             }
             if (bitmap != null) cacheWilBitmap(key, bitmap)
             runOnUiThread {
-                if (bitmap != null && generation == flowGeneration && target.isAttachedToWindow) {
+                if (bitmap != null && generation == flowGeneration && target.isAttachedToWindow &&
+                    isLatestWilTargetRequest(target, requestId)) {
                     target.setImageBitmap(bitmap)
                     onLoaded?.invoke(bitmap)
                     Log.i(TAG, "WIL frame decoded: rootExists=${rootDir.isDirectory} library=$library index=$imageIndex size=${bitmap.width}x${bitmap.height}")
                 } else if (bitmap == null) {
                     Log.e(TAG, "WIL frame unavailable: rootExists=${rootDir.isDirectory} root=$root library=$library index=$imageIndex generation=$generation currentGeneration=$flowGeneration")
                 } else {
-                    Log.d(TAG, "Discarded stale WIL frame: $library[$imageIndex] generation=$generation current=$flowGeneration attached=${target.isAttachedToWindow}")
+                    Log.d(TAG, "Discarded stale WIL frame: $library[$imageIndex] request=$requestId latest=${isLatestWilTargetRequest(target, requestId)} generation=$generation current=$flowGeneration attached=${target.isAttachedToWindow}")
                 }
             }
         }
