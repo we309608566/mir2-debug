@@ -17,6 +17,7 @@ void EngineRuntime::start() {
 }
 
 void EngineRuntime::shutdown() {
+    std::lock_guard<std::mutex> lock(stateMutex_);
     decoder_.stop();
 }
 

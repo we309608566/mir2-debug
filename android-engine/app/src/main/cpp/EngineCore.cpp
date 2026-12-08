@@ -97,6 +97,13 @@ void GraphicsProgramSet::replace(std::uint32_t solid, std::uint32_t textured,
     textureSampler_ = textureSampler;
 }
 
+void GraphicsProgramSet::abandon() {
+    solid_ = 0;
+    textured_ = 0;
+    solidPosition_ = solidColor_ = -1;
+    texturePosition_ = textureUv_ = textureSampler_ = -1;
+}
+
 void GraphicsProgramSet::release() {
     if (solid_ != 0) {
         const GLuint handle = static_cast<GLuint>(solid_);

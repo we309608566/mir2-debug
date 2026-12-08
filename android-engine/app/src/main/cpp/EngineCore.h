@@ -98,6 +98,8 @@ public:
                  int solidPosition, int solidColor,
                  int texturePosition, int textureUv, int textureSampler);
     void release();
+    // Discard handles after EGL has replaced the context; never delete stale names.
+    void abandon();
     std::uint32_t solid() const { return solid_; }
     std::uint32_t textured() const { return textured_; }
     int solidPosition() const { return solidPosition_; }
