@@ -162,6 +162,16 @@ int main() {
     assert(visualPackets.size() == 1);
     assert(visualPackets[0].visual == UiVisualType::SolidRect);
     assert(visualPackets[0].color.r == 0.2f && visualPackets[0].color.a == 0.8f);
+    auto sprite = std::make_unique<Control>("login-submit-sprite");
+    sprite->setBounds({420, 480, 72, 30});
+    sprite->setSpriteFrame("Prguse", 62);
+    auto spriteScene = std::make_unique<TestScene>(nextSceneEnters, nextSceneExits);
+    spriteScene->root().addChild(std::move(sprite));
+    manager.change(std::move(spriteScene));
+    const auto spritePackets = manager.renderCommands();
+    assert(spritePackets.size() == 1);
+    assert(spritePackets[0].visual == UiVisualType::SpriteFrame);
+    assert(spritePackets[0].assetLibrary == "Prguse" && spritePackets[0].assetIndex == 62);
 
     // Removing a captured/focused control must invalidate routing without dereferencing it.
     auto detachScene = std::make_unique<TestScene>(nextSceneEnters, nextSceneExits);

@@ -129,3 +129,6 @@ EngineCore exposes a backend-neutral UiRenderCommand stream from the active scen
 
 
 The first GLES consumer is wired for SolidRect visual payloads. Controls opt in with setSolidColor; the native render loop consumes active-scene commands after the world pass, applies effective clip with GL scissor, and draws in painter order. Sprite and text payloads remain future renderer milestones. Solid payload and RGBA propagation are covered by native tests.
+
+
+Sprite-frame commands now carry an archive/library key and frame index independently of GLES handles. The GLES consumer resolves frames through the existing asynchronous archive decode and bounded GPU texture cache, applies the command clip, and draws the decoded frame with its archive offsets. This provides the UI-to-resource path; scene layouts still need verified original Delphi control geometry and asset mapping before being populated.

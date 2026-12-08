@@ -133,6 +133,8 @@ GLuint program(const char*vsSrc,const char*fsSrc){
  GLuint p=glCreateProgram();glAttachShader(p,vs);glAttachShader(p,fs);glBindAttribLocation(p,0,"aPosition");glBindAttribLocation(p,1,"aUv");glLinkProgram(p);glDeleteShader(vs);glDeleteShader(fs);
  GLint ok=0;glGetProgramiv(p,GL_LINK_STATUS,&ok);if(!ok){char log[1024]={};glGetProgramInfoLog(p,sizeof(log),nullptr,log);LOGE("link: %s",log);glDeleteProgram(p);return 0;}return p;
 }
+GLuint mapTexture(const std::string& libraryName,int index,MapTexture& meta);
+void drawMapTexture(GLuint tex,float left,float top,float width,float height,bool additive=false);
 void drawRect(float l,float t,float r,float b,float cr,float cg,float cb,float a){
  const GLfloat v[]={l,t,r,t,l,b,r,b};glUseProgram(graphicsPrograms.solid());glEnableVertexAttribArray(graphicsPrograms.solidPosition());
  glVertexAttribPointer(graphicsPrograms.solidPosition(),2,GL_FLOAT,GL_FALSE,0,v);glUniform4f(graphicsPrograms.solidColor(),cr,cg,cb,a);glDrawArrays(GL_TRIANGLE_STRIP,0,4);glDisableVertexAttribArray(graphicsPrograms.solidPosition());
@@ -145,7 +147,7 @@ void drawUiRenderCommands(){
  const int viewportX=(surfaceW-viewportW)/2, viewportY=(surfaceH-viewportH)/2;
  glEnable(GL_SCISSOR_TEST);
  for(const auto& command:commands){
-  if(command.visual!=mir2::UiVisualType::SolidRect)continue;
+  if(command.visual==mir2::UiVisualType::None)continue;
   const auto& clip=command.clip;
   const int sx=viewportX+int(std::floor(clip.x*scale));
   const int sy=viewportY+int(std::floor((float(LOGICAL_HEIGHT)-clip.y-clip.height)*scale));
@@ -158,7 +160,17 @@ void drawUiRenderCommands(){
   const float right=(b.x+b.width)*2.0f/float(LOGICAL_WIDTH)-1.0f;
   const float top=1.0f-b.y*2.0f/float(LOGICAL_HEIGHT);
   const float bottom=1.0f-(b.y+b.height)*2.0f/float(LOGICAL_HEIGHT);
-  drawRect(left,top,right,bottom,command.color.r,command.color.g,command.color.b,command.color.a);
+  if(command.visual==mir2::UiVisualType::SolidRect){
+   drawRect(left,top,right,bottom,command.color.r,command.color.g,command.color.b,command.color.a);
+  }else if(command.visual==mir2::UiVisualType::SpriteFrame&&command.assetIndex>=0&&!command.assetLibrary.empty()){
+   MapTexture sprite;
+   const GLuint texture=mapTexture(command.assetLibrary,command.assetIndex,sprite);
+   if(texture){
+    const float x=b.x+float(sprite.px), y=b.y+float(sprite.py);
+    const float w=b.width>0?b.width:float(sprite.w), h=b.height>0?b.height:float(sprite.h);
+    drawMapTexture(texture,x,y,w,h,false);
+   }
+  }
  }
  glDisable(GL_SCISSOR_TEST);
 }

@@ -116,7 +116,7 @@ void Control::collectRenderCommands(std::vector<UiRenderCommand>& out, Vec2 pare
  const Vec2 origin{parentOrigin.x+bounds_.x,parentOrigin.y+bounds_.y};
  const Rect absolute{origin.x,origin.y,bounds_.width,bounds_.height};
  const Rect visibleBounds=intersectRect(absolute,inheritedClip);
- if(includeSelf&&visual_!=UiVisualType::None&&visibleBounds.width>0&&visibleBounds.height>0) out.push_back({id_,absolute,visibleBounds,color_,visual_,order++});
+ if(includeSelf&&visual_!=UiVisualType::None&&visibleBounds.width>0&&visibleBounds.height>0) out.push_back({id_,absolute,visibleBounds,color_,visual_,assetLibrary_,assetIndex_,order++});
  const Rect childClip=clipChildren_?visibleBounds:inheritedClip;
  if(childClip.width<=0||childClip.height<=0) return;
  for(const auto& child:children_) child->collectRenderCommands(out,origin,childClip,order,true);
