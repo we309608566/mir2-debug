@@ -28,6 +28,40 @@ class ClientSceneRuntimeTest {
     }
 
     @Test
+    fun focusCannotBeAssignedBelowHiddenOrDisabledAncestor() {
+        val scene = TestScene()
+        val hiddenParent = ClientUiNode("hidden-parent", UiRect(0f, 0f, 100f, 100f), visible = false)
+        val hiddenChild = ClientUiNode("hidden-child", UiRect(0f, 0f, 50f, 50f)).apply { focusable = true }
+        hiddenParent.add(hiddenChild)
+        val disabledParent = ClientUiNode("disabled-parent", UiRect(100f, 0f, 100f, 100f), enabled = false)
+        val disabledChild = ClientUiNode("disabled-child", UiRect(0f, 0f, 50f, 50f)).apply { focusable = true }
+        disabledParent.add(disabledChild)
+        scene.controls.add(hiddenParent)
+        scene.controls.add(disabledParent)
+        val runtime = ClientSceneRuntime(mapOf(ClientSceneId.LOGIN to scene))
+        runtime.changeScene(ClientSceneId.LOGIN)
+        assertEquals(false, runtime.setFocus(hiddenChild))
+        assertEquals(false, runtime.setFocus(disabledChild))
+    }
+
+    @Test
+    fun keyUpDoesNotDispatchToDetachedFocusedControl() {
+        val scene = TestScene()
+        var keyUps = 0
+        val child = ClientUiNode("detachable", UiRect(0f, 0f, 50f, 50f)).apply {
+            focusable = true
+            onKeyUp = { keyUps++; true }
+        }
+        scene.controls.add(child)
+        val runtime = ClientSceneRuntime(mapOf(ClientSceneId.LOGIN to scene))
+        runtime.changeScene(ClientSceneId.LOGIN)
+        assertTrue(runtime.setFocus(child))
+        scene.controls.remove(child)
+        assertEquals(false, runtime.keyUp(13))
+        assertEquals(0, keyUps)
+    }
+
+    @Test
     fun moveOnlyControlCanBeCaptured() {
         val scene = TestScene()
         var moved: UiPoint? = null
