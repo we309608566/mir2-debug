@@ -330,7 +330,11 @@ bool SceneManager::containsNode(Control* root, Control* candidate) {
 bool SceneManager::setFocus(Control* control) {
     if (!control) { focused_ = nullptr; return true; }
     if (!active_ || !containsNode(&active_->rootWindow(), control) ||
-        !control->focusable_ || !control->visible_ || !control->enabled_) return false;
+        !control->focusable_) return false;
+    // A child cannot receive focus while any parent window is hidden/disabled.
+    for (Control* ancestor = control; ancestor; ancestor = ancestor->parent_) {
+        if (!ancestor->visible_ || !ancestor->enabled_) return false;
+    }
     Window* modal = findTopModalWindow(&active_->rootWindow());
     if (modal && !containsNode(modal, control)) return false;
     focused_ = control;
