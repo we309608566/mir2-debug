@@ -35,6 +35,7 @@ import android.net.Uri
 import android.util.Log
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.inputmethod.EditorInfo
 import android.view.MotionEvent
 import android.view.View
 import android.widget.FrameLayout
@@ -826,6 +827,32 @@ class MainActivity : Activity() {
                 }
             }
         }
+
+        // Match the original Delphi edit flow: Enter in account advances to
+        // password; Enter/Done in password submits the same login action as button 62.
+        account.imeOptions = EditorInfo.IME_ACTION_NEXT
+        password.imeOptions = EditorInfo.IME_ACTION_DONE
+        account.setOnEditorActionListener { _, actionId, event ->
+            val enterReleased = event?.keyCode == KeyEvent.KEYCODE_ENTER &&
+                event.action == KeyEvent.ACTION_UP
+            if (actionId == EditorInfo.IME_ACTION_NEXT || enterReleased) {
+                password.requestFocus()
+                true
+            } else {
+                false
+            }
+        }
+        password.setOnEditorActionListener { _, actionId, event ->
+            val enterReleased = event?.keyCode == KeyEvent.KEYCODE_ENTER &&
+                event.action == KeyEvent.ACTION_UP
+            if (actionId == EditorInfo.IME_ACTION_DONE || enterReleased) {
+                submit()
+                true
+            } else {
+                false
+            }
+        }
+        Log.i(TAG, "Login IME flow wired: account NEXT -> password; password DONE/ENTER -> submit")
 
         // Delphi button positions are relative to the centered dialog image.
         loadWilInto(panel, "Prguse", 60, generation) { bitmap ->
