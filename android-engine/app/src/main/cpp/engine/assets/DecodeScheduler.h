@@ -18,6 +18,7 @@ struct DecodeRequest {
     std::string key;
     std::function<std::vector<std::uint8_t>()> decode;
     std::function<std::shared_ptr<void>()> decodePayload;
+    std::function<std::size_t(const std::shared_ptr<void>&)> payloadSize;
 };
 
 struct DecodeResult {
@@ -25,12 +26,14 @@ struct DecodeResult {
     std::string key;
     std::vector<std::uint8_t> bytes;
     std::shared_ptr<void> payload;
+    std::size_t payloadBytes = 0;
     bool success = false;
 };
 
 class DecodeScheduler {
 public:
-    DecodeScheduler(std::size_t workerCount, std::size_t requestLimit, std::size_t resultLimit);
+    DecodeScheduler(std::size_t workerCount, std::size_t requestLimit, std::size_t resultLimit,
+                    std::size_t resultByteLimit = 64u * 1024u * 1024u);
     ~DecodeScheduler();
 
     DecodeScheduler(const DecodeScheduler&) = delete;
@@ -52,6 +55,7 @@ private:
     const std::size_t workerCount_;
     const std::size_t requestLimit_;
     const std::size_t resultLimit_;
+    const std::size_t resultByteLimit_;
 
     mutable std::mutex mutex_;
     std::condition_variable wake_;
@@ -59,6 +63,7 @@ private:
     std::deque<DecodeResult> results_;
     std::unordered_set<std::string> pendingKeys_;
     std::size_t activeCount_ = 0;
+    std::size_t queuedResultBytes_ = 0;
     std::vector<std::thread> workers_;
     std::uint64_t generation_ = 0;
     bool running_ = false;

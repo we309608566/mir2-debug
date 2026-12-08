@@ -36,7 +36,7 @@ private:
     mutable std::mutex stateMutex_;
     std::string resourceRoot_;
     std::uint64_t resourceGeneration_ = 0;
-    DecodeScheduler decoder_{2, 256, 64};
+    DecodeScheduler decoder_{2, 256, 64, 64u * 1024u * 1024u};
     GpuResourceRegistry gpuResources_;
 };
 

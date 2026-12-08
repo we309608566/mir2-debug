@@ -12,10 +12,12 @@ std::string pendingKey(std::uint64_t generation, const std::string& key) {
 
 DecodeScheduler::DecodeScheduler(std::size_t workerCount,
                                  std::size_t requestLimit,
-                                 std::size_t resultLimit)
+                                 std::size_t resultLimit,
+                                 std::size_t resultByteLimit)
     : workerCount_(std::max<std::size_t>(1, workerCount)),
       requestLimit_(std::max<std::size_t>(1, requestLimit)),
-      resultLimit_(std::max<std::size_t>(1, resultLimit)) {}
+      resultLimit_(std::max<std::size_t>(1, resultLimit)),
+      resultByteLimit_(std::max<std::size_t>(1, resultByteLimit)) {}
 
 DecodeScheduler::~DecodeScheduler() {
     stop();
@@ -46,6 +48,7 @@ void DecodeScheduler::stop() {
     workers_.clear();
     requests_.clear();
     results_.clear();
+    queuedResultBytes_ = 0;
     pendingKeys_.clear();
     activeCount_ = 0;
     running_ = false;
@@ -57,6 +60,7 @@ void DecodeScheduler::resetGeneration(std::uint64_t generation) {
     generation_ = generation;
     requests_.clear();
     results_.clear();
+    queuedResultBytes_ = 0;
     pendingKeys_.clear();
 }
 
@@ -78,6 +82,7 @@ bool DecodeScheduler::tryPop(DecodeResult& result) {
     while (!results_.empty()) {
         result = std::move(results_.front());
         results_.pop_front();
+        queuedResultBytes_ -= std::min(queuedResultBytes_, result.payloadBytes);
         pendingKeys_.erase(pendingKey(result.generation, result.key));
         if (result.generation == generation_) return true;
     }
@@ -118,14 +123,18 @@ void DecodeScheduler::workerLoop() {
             if (request.decodePayload) {
                 result.payload = request.decodePayload();
                 result.success = static_cast<bool>(result.payload);
+                if (result.success && request.payloadSize)
+                    result.payloadBytes = request.payloadSize(result.payload);
             } else {
                 result.bytes = request.decode();
                 result.success = !result.bytes.empty();
+                result.payloadBytes = result.bytes.size();
             }
         } catch (...) {
             result.success = false;
             result.bytes.clear();
             result.payload.reset();
+            result.payloadBytes = 0;
         }
 
         std::lock_guard<std::mutex> lock(mutex_);
@@ -135,12 +144,26 @@ void DecodeScheduler::workerLoop() {
             pendingKeys_.erase(pendingKey(result.generation, result.key));
             continue;
         }
-        if (results_.size() >= resultLimit_) {
-            // Keep memory bounded and favor the newest decode work.
+        if (result.payloadBytes > resultByteLimit_) {
+            result.success = false;
+            result.bytes.clear();
+            result.payload.reset();
+            result.payloadBytes = 0;
+        }
+        while (!results_.empty() &&
+               (results_.size() >= resultLimit_ ||
+                result.payloadBytes > resultByteLimit_ - queuedResultBytes_)) {
+            // Keep both result count and decoded CPU memory bounded.
             const auto dropped = std::move(results_.front());
             results_.pop_front();
+            queuedResultBytes_ -= std::min(queuedResultBytes_, dropped.payloadBytes);
             pendingKeys_.erase(pendingKey(dropped.generation, dropped.key));
         }
+        if (result.payloadBytes > resultByteLimit_ - queuedResultBytes_) {
+            pendingKeys_.erase(pendingKey(result.generation, result.key));
+            continue;
+        }
+        queuedResultBytes_ += result.payloadBytes;
         results_.push_back(std::move(result));
     }
 }

@@ -1184,11 +1184,13 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         if (::surface.isInitialized) {
-            surface.queueEvent { nativeSetMoveVector(0f, 0f) }
-        }
+                }
         // Decoder workers are CPU-only; join them before pausing the GL surface.
         nativePause()
-        if (::surface.isInitialized) surface.onPause()
+        if (::surface.isInitialized) {
+            surface.onPause()
+            nativeSetMoveVector(0f, 0f)
+        }
         super.onPause()
     }
 

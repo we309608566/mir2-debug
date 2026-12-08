@@ -66,10 +66,12 @@ void releaseGpuAssets(){
  }
  for(GLuint& texture:textures)texture=0;
  textures.clear();
- mapTextureCache.clear();mapTextureLru.clear();
+ mapTextureCache.clear();mapTextureLru.clear();mapTextureBytes=0;
 }
 uint64_t mapDecodeCompleted=0,mapUploadCount=0;
 static constexpr size_t MAP_TEXTURE_CACHE_LIMIT=384;
+static constexpr uint64_t MAP_TEXTURE_CACHE_BYTES_LIMIT=64ull*1024ull*1024ull;
+uint64_t mapTextureBytes=0;
 uint64_t mapTextureHits=0,mapTextureMisses=0,mapTextureEvictions=0;
 std::chrono::steady_clock::time_point sceneClock{};
 std::atomic<bool> humanDecodeStarted{false},humanDecodeReady{false};
@@ -178,6 +180,10 @@ void requestMapDecode(const std::string&libraryName,int index){
   if(!decodeWilImage(*cachedLibrary,static_cast<uint32_t>(index),*frame))return {};
   return frame;
  };
+ request.payloadSize=[](const std::shared_ptr<void>& payload)->size_t{
+  auto frame=std::static_pointer_cast<Frame>(payload);
+  return frame?frame->rgba.size():0;
+ };
  if(!engineRuntime.decoder().submit(std::move(request))){
   // Queue saturation is expected under rapid camera movement; later frames retry.
  }
@@ -216,12 +222,15 @@ void uploadOneDecodedMapTexture(){
   MapTexture meta{tex,frame->w,frame->h,frame->px,frame->py};
   const std::string cacheKey=decoded.key.substr(4);
   mapTextureCache[cacheKey]=meta;mapTextureLru.push_front(cacheKey);
+  mapTextureBytes+=uint64_t(frame->w)*uint64_t(frame->h)*4ull;
   ++mapUploadCount;++mapDecodeCompleted;
   // One GPU upload per frame keeps the render thread bounded.
-  while(mapTextureCache.size()>MAP_TEXTURE_CACHE_LIMIT&&!mapTextureLru.empty()){
+  while((mapTextureCache.size()>MAP_TEXTURE_CACHE_LIMIT||mapTextureBytes>MAP_TEXTURE_CACHE_BYTES_LIMIT)&&!mapTextureLru.empty()){
    const std::string victim=mapTextureLru.back();mapTextureLru.pop_back();
    auto old=mapTextureCache.find(victim);if(old==mapTextureCache.end())continue;
    engineRuntime.gpuResources().eraseTexture("map:map:"+victim);
+   const uint64_t victimBytes=uint64_t(old->second.w)*uint64_t(old->second.h)*4ull;
+   mapTextureBytes=mapTextureBytes>victimBytes?mapTextureBytes-victimBytes:0;
    mapTextureCache.erase(old);++mapTextureEvictions;
   }
   break;
@@ -672,6 +681,13 @@ Java_com_dongyimanhuang_engine_MainActivity_nativeRenderFrame(JNIEnv*,jclass){
   request.generation=generation;request.key="human:"+humanAssetPath;
   const std::string path=humanAssetPath;
   request.decodePayload=[path](){return decodeHuman(path);};
+  request.payloadSize=[](const std::shared_ptr<void>& payload)->size_t{
+   auto human=std::static_pointer_cast<HumanDecodeData>(payload);
+   if(!human)return 0;
+   size_t total=0;
+   for(const auto& frame:human->frames)total+=frame.rgba.size();
+   return total;
+  };
   if(engineRuntime.decoder().submit(std::move(request))){
    humanDecodeStarted.store(true,std::memory_order_release);
    LOGI("Actor decode submitted to EngineRuntime scheduler: %s",path.c_str());
