@@ -1,0 +1,30 @@
+name: Mir2 Engine Core Tests
+
+on:
+  push:
+    branches:
+      - engine-clean-rebuild
+    paths:
+      - "android-engine/app/src/main/cpp/EngineCore.h"
+      - "android-engine/app/src/main/cpp/EngineCore.cpp"
+      - "engine-tests/**"
+      - ".github/workflows/mir2-engine-core.yml"
+  pull_request:
+    paths:
+      - "android-engine/app/src/main/cpp/EngineCore.h"
+      - "android-engine/app/src/main/cpp/EngineCore.cpp"
+      - "engine-tests/**"
+      - ".github/workflows/mir2-engine-core.yml"
+  workflow_dispatch:
+
+jobs:
+  native-core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure native core tests
+        run: cmake -S engine-tests -B build/engine-tests -DCMAKE_BUILD_TYPE=Debug
+      - name: Build native core tests
+        run: cmake --build build/engine-tests --parallel 2
+      - name: Run native core tests
+        run: ctest --test-dir build/engine-tests --output-on-failure
