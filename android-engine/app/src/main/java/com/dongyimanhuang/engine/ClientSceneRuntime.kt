@@ -227,7 +227,10 @@ class ClientSceneRuntime(
         if (target.focusable) setFocus(target)
         val generation = sceneGeneration
         dispatchBubbling(target, point, 0, generation)
-        if (generation != sceneGeneration) capturedNode = null
+        // A pointer handler may detach its own control without transitioning scenes.
+        if (generation != sceneGeneration || current?.controls?.let { isWithin(it, target) } != true) {
+            capturedNode = null
+        }
         return true
     }
 
@@ -262,7 +265,11 @@ class ClientSceneRuntime(
         capturedNode = null
         val generation = sceneGeneration
         dispatchBubbling(target, point, 2, generation)
-        if (generation == sceneGeneration && shouldActivate) target.onActivate?.invoke()
+        // Match the native manager: only activate a control that still belongs
+        // to the active scene after its pointer-up handlers have run.
+        val activeRoot = current?.controls
+        if (generation == sceneGeneration && shouldActivate &&
+            activeRoot != null && isWithin(activeRoot, target)) target.onActivate?.invoke()
         return true
     }
 
