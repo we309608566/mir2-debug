@@ -674,6 +674,22 @@ Java_com_dongyimanhuang_engine_MainActivity_nativeDecodeWilImage(
 }
 
 
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_dongyimanhuang_engine_MainActivity_nativePointerDown(JNIEnv*,jclass,jfloat x,jfloat y){
+ return engineRuntime.clientEngine().pointerDown({float(x),float(y)})?JNI_TRUE:JNI_FALSE;
+}
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_dongyimanhuang_engine_MainActivity_nativePointerMove(JNIEnv*,jclass,jfloat x,jfloat y){
+ return engineRuntime.clientEngine().pointerMove({float(x),float(y)})?JNI_TRUE:JNI_FALSE;
+}
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_dongyimanhuang_engine_MainActivity_nativePointerUp(JNIEnv*,jclass,jfloat x,jfloat y){
+ return engineRuntime.clientEngine().pointerUp({float(x),float(y)})?JNI_TRUE:JNI_FALSE;
+}
+extern "C" JNIEXPORT void JNICALL
+Java_com_dongyimanhuang_engine_MainActivity_nativePointerCancel(JNIEnv*,jclass){
+ engineRuntime.clientEngine().pointerCancel();
+}
 extern "C" JNIEXPORT void JNICALL
 Java_com_dongyimanhuang_engine_MainActivity_nativeSetMovementMode(JNIEnv*,jclass,jint mode){
  runMode=(mode==1);LOGI("Movement mode: %s",runMode?"RUN":"WALK");

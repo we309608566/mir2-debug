@@ -1299,6 +1299,20 @@ class MainActivity : Activity() {
             setRenderer(NativeSceneRenderer())
             renderMode = RENDERMODE_CONTINUOUSLY
         }
+
+        override fun onTouchEvent(event: MotionEvent): Boolean {
+            val handled = when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> nativePointerDown(event.x, event.y)
+                MotionEvent.ACTION_MOVE -> nativePointerMove(event.x, event.y)
+                MotionEvent.ACTION_UP -> nativePointerUp(event.x, event.y)
+                MotionEvent.ACTION_CANCEL -> {
+                    nativePointerCancel()
+                    true
+                }
+                else -> false
+            }
+            return handled || super.onTouchEvent(event)
+        }
     }
 
     private class NativeSceneRenderer : GLSurfaceView.Renderer {
@@ -1328,6 +1342,10 @@ class MainActivity : Activity() {
         @JvmStatic private external fun nativePause()
         @JvmStatic private external fun nativeResume()
         @JvmStatic private external fun nativeShutdown()
+        @JvmStatic private external fun nativePointerDown(x: Float, y: Float): Boolean
+        @JvmStatic private external fun nativePointerMove(x: Float, y: Float): Boolean
+        @JvmStatic private external fun nativePointerUp(x: Float, y: Float): Boolean
+        @JvmStatic private external fun nativePointerCancel()
         @JvmStatic private external fun nativeSetScene(sceneId: Int)
         @JvmStatic private external fun nativeSetResourceRoot(path: String)
         @JvmStatic internal external fun nativeDecodeWilImage(root: String, library: String, index: Int): IntArray?
