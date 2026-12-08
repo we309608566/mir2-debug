@@ -66,6 +66,35 @@ class ClientSceneRuntimeTest {
     }
 
     @Test
+    fun hiddenAncestorDoesNotExposeItsModalChildToInput() {
+        val scene = TestScene()
+        var backgroundActivated = false
+        scene.controls.add(
+            ClientUiNode("background-button", UiRect(10f, 10f, 80f, 40f)).apply {
+                onActivate = { backgroundActivated = true }
+            }
+        )
+        val hiddenParent = ClientUiWindow(
+            "hidden-parent",
+            UiRect(0f, 0f, 200f, 200f),
+            visible = false
+        )
+        hiddenParent.add(
+            ClientUiWindow("modal-child", UiRect(0f, 0f, 100f, 100f), modal = true).apply {
+                onActivate = { throw AssertionError("Hidden modal must not receive input") }
+            }
+        )
+        scene.controls.add(hiddenParent)
+
+        val runtime = ClientSceneRuntime(mapOf(ClientSceneId.LOGIN to scene))
+        runtime.changeScene(ClientSceneId.LOGIN)
+
+        assertTrue(runtime.pointerDown(UiPoint(20f, 20f)))
+        assertTrue(runtime.pointerUp(UiPoint(20f, 20f)))
+        assertTrue(backgroundActivated)
+    }
+
+    @Test
     fun pointerCancelUsesLastCapturedPointerPosition() {
         val scene = TestScene()
         var cancelled: UiPoint? = null
