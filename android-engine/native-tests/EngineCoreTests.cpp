@@ -181,6 +181,7 @@ int main() {
     auto sprite = std::make_unique<Control>("login-submit-sprite");
     sprite->setBounds({420, 480, 72, 30});
     sprite->setSpriteFrame("Prguse", 62);
+    sprite->setOnClick([]() {}); // mark this sprite as an interactive button
     Control* spritePtr = sprite.get();
     auto spriteScene = std::make_unique<TestScene>(nextSceneEnters, nextSceneExits);
     spriteScene->root().addChild(std::move(sprite));
