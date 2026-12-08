@@ -143,8 +143,8 @@ int main() {
     // Render packets carry absolute bounds, nested clip and stable painter order.
     auto renderScene=std::make_unique<TestScene>(nextSceneEnters,nextSceneExits);
     auto panel=std::make_unique<Control>("panel"); panel->setBounds({100,80,120,90});
-    auto a=std::make_unique<Control>("button-a"); a->setBounds({90,20,80,40});
-    auto b=std::make_unique<Control>("button-b"); b->setBounds({10,50,40,20});
+    auto a=std::make_unique<Control>("button-a"); a->setBounds({90,20,80,40}); a->setSolidColor({1,0,0,1});
+    auto b=std::make_unique<Control>("button-b"); b->setBounds({10,50,40,20}); b->setSolidColor({0,1,0,1});
     panel->addChild(std::move(a)); panel->addChild(std::move(b)); renderScene->root().addChild(std::move(panel));
     manager.change(std::move(renderScene));
     const auto packets=manager.renderCommands();
