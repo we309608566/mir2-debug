@@ -77,6 +77,26 @@ int main() {
     assert(manager.focused() == nullptr);
     assert(!manager.keyDown(13));
 
+    // A second pointer-down cancels the prior capture before taking ownership.
+    auto recaptureScene = std::make_unique<TestScene>(nextSceneEnters, nextSceneExits);
+    int firstCancelCount = 0, secondCancelCount = 0;
+    auto firstCapture = std::make_unique<Control>("first-capture");
+    firstCapture->setBounds({0, 0, 40, 40});
+    firstCapture->setOnPointerDown([](Vec2) { return true; });
+    firstCapture->setOnPointerCancel([&](Vec2) { ++firstCancelCount; return true; });
+    auto secondCapture = std::make_unique<Control>("second-capture");
+    secondCapture->setBounds({60, 0, 40, 40});
+    secondCapture->setOnPointerDown([](Vec2) { return true; });
+    secondCapture->setOnPointerCancel([&](Vec2) { ++secondCancelCount; return true; });
+    recaptureScene->root().addChild(std::move(firstCapture));
+    recaptureScene->root().addChild(std::move(secondCapture));
+    manager.change(std::move(recaptureScene));
+    assert(manager.pointerDown({10, 10}));
+    assert(manager.pointerDown({70, 10}));
+    assert(firstCancelCount == 1);
+    manager.pointerCancel();
+    assert(secondCancelCount == 1);
+
     Control stack("stack");
     stack.setBounds({0, 0, 100, 100});
     auto lower = std::make_unique<Control>("lower");
