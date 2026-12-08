@@ -1232,7 +1232,10 @@ class MainActivity : Activity() {
     companion object {
         private const val TAG = "Mir2Engine"
         init { System.loadLibrary("mir2engine") }
-        @JvmStatic private external fun nativePause()\n        @JvmStatic private external fun nativeResume()\n        @JvmStatic private external fun nativeShutdown()\n        @JvmStatic private external fun nativeSetResourceRoot(path: String)
+        @JvmStatic private external fun nativePause()
+        @JvmStatic private external fun nativeResume()
+        @JvmStatic private external fun nativeShutdown()
+        @JvmStatic private external fun nativeSetResourceRoot(path: String)
         @JvmStatic internal external fun nativeDecodeWilImage(root: String, library: String, index: Int): IntArray?
         @JvmStatic internal external fun nativeGetWilImageCount(root: String, library: String): Int
         @JvmStatic internal external fun nativeGetWilIndexInfo(root: String, library: String): IntArray?

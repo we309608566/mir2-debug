@@ -57,7 +57,6 @@ std::vector<GLuint> textures;
 std::unordered_map<uint32_t,size_t> frameSlot;
 bool scanAttempted=false, texturesReady=false, mapLoadAttempted=false, mapLoaded=false;
 MapScene mapScene;
-std::unordered_map<std::string,MapLibrary> mapLibraries;
 std::unordered_map<std::string,MapTexture> mapTextureCache;
 std::list<std::string> mapTextureLru;
 void releaseGpuAssets(){
@@ -91,7 +90,6 @@ uint32_t movementActionStart(){return activeRun?128u:64u;}
 
 uint16_t U16(const unsigned char*p){return static_cast<uint16_t>(p[0]|(uint16_t(p[1])<<8));}
 int16_t I16(const unsigned char*p){return static_cast<int16_t>(U16(p));}
-uint32_t U32(const unsigned char*p){return uint32_t(p[0])|(uint32_t(p[1])<<8)|(uint32_t(p[2])<<16)|(uint32_t(p[3])<<24);}
 bool readAt(std::ifstream&f,uint64_t off,unsigned char*out,size_t n){
  f.clear();f.seekg(static_cast<std::streamoff>(off),std::ios::beg);if(!f.good())return false;
  f.read(reinterpret_cast<char*>(out),static_cast<std::streamsize>(n));return f.gcount()==static_cast<std::streamsize>(n);
@@ -158,8 +156,6 @@ bool loadMapLibraryFromRoot(const std::string&root,const std::string&base,MapLib
  if(!findNamedFile(root,base+".wil",0,wilPath)||!findNamedFile(root,base+".wix",0,wixPath))return false;
  return loadWilLibraryFiles(wilPath,wixPath,lib);
 }
-bool loadMapLibrary(const std::string&base,MapLibrary&lib){return loadMapLibraryFromRoot(resourceRoot,base,lib);}
-
 void requestMapDecode(const std::string&libraryName,int index){
  if(index<0)return;
  mir2::engine::DecodeRequest request;
@@ -479,7 +475,7 @@ Java_com_dongyimanhuang_engine_MainActivity_nativeSetResourceRoot(JNIEnv*env,jcl
   const uint64_t generation=engineRuntime.setResourceRoot(resourceRoot);
   resourceGeneration.store(generation,std::memory_order_release);
   env->ReleaseStringUTFChars(path,p);scanAttempted=false;mapLoadAttempted=false;mapLoaded=false;mapScene=MapScene{};
-  mapLibraries.clear();mapTextureHits=mapTextureMisses=mapTextureEvictions=0;
+  mapTextureHits=mapTextureMisses=mapTextureEvictions=0;
   
   statusText="Scanning "+resourceRoot+"/data and Map";LOGI("%s",statusText.c_str());
  }
@@ -604,6 +600,8 @@ Java_com_dongyimanhuang_engine_MainActivity_nativeSetCameraZoom(JNIEnv*,jclass,j
 extern "C" JNIEXPORT void JNICALL
 Java_com_dongyimanhuang_engine_MainActivity_nativePause(JNIEnv*,jclass){
  engineRuntime.shutdown();
+ if(!humanDecodeReady.load(std::memory_order_acquire))
+  humanDecodeStarted.store(false,std::memory_order_release);
  LOGI("EngineRuntime paused; decode workers joined");
 }
 extern "C" JNIEXPORT void JNICALL
@@ -619,6 +617,8 @@ Java_com_dongyimanhuang_engine_MainActivity_nativeShutdown(JNIEnv*,jclass){
 extern "C" JNIEXPORT void JNICALL
 Java_com_dongyimanhuang_engine_MainActivity_nativeSurfaceCreated(JNIEnv*,jclass){
  if(!engineRuntime.onGlContextCreated())LOGE("EngineRuntime failed to bind the current EGL context thread");
+ if(!humanDecodeReady.load(std::memory_order_acquire))
+  humanDecodeStarted.store(false,std::memory_order_release);
  engineRuntime.start();
  releaseGpuAssets();
  // onSurfaceCreated is called for a newly-created EGL context. Previous GL

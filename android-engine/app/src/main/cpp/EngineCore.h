@@ -73,7 +73,7 @@ public:
     virtual ~Scene() = default;
     virtual void onEnter() {}
     virtual void onExit() {}
-    virtual void update(double deltaSeconds) {}
+    virtual void update(double) {}
     virtual Control* hitTest(Vec2 logicalPoint);
     Control& root() { return root_; }
 private:
