@@ -195,7 +195,10 @@ std::vector<UiRenderCommand> SceneManager::renderCommands() {
 }
 
 Window* SceneManager::findTopModalWindow(Control* root) {
-    if (!root || !root->visible()) return nullptr;
+    // Modal lookup bypasses ordinary hitTest traversal; enforce the same
+    // ancestor visibility/enabled rules so an inactive parent cannot leave
+    // a descendant modal window blocking the rest of the scene.
+    if (!root || !root->visible() || !root->enabled()) return nullptr;
     const auto& children = root->children();
     for (auto it = children.rbegin(); it != children.rend(); ++it) {
         if (Window* nested = findTopModalWindow(it->get())) return nested;
