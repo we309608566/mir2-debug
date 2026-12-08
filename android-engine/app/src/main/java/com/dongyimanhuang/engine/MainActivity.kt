@@ -1021,6 +1021,7 @@ class MainActivity : Activity() {
                     button.hitBitmap = bitmap
                     sizes[button] = bitmap.width to bitmap.height
                     node.bounds = UiRect(spec.x.toFloat(), spec.y.toFloat(), bitmap.width.toFloat(), bitmap.height.toFloat())
+                    surface.queueEvent { nativeConfigureCharacterButton(buttonIndex, spec.x.toFloat(), spec.y.toFloat(), bitmap.width.toFloat(), bitmap.height.toFloat()) }
                     node.hitTestFilter = { point -> button.containsOpaqueImagePoint(point.x, point.y) }
                     bindSceneControlTouch(button, node, controls, generation) { event ->
                         if (spec.label != "关闭") {
@@ -1374,6 +1375,7 @@ class MainActivity : Activity() {
         @JvmStatic private external fun nativeShutdown()
         @JvmStatic private external fun nativeKeyDown(keyCode: Int): Boolean
         @JvmStatic private external fun nativeKeyUp(keyCode: Int): Boolean
+        @JvmStatic private external fun nativeConfigureCharacterButton(index: Int, x: Float, y: Float, width: Float, height: Float)
         @JvmStatic private external fun nativeConfigureServerPanel(left: Float, top: Float, width: Float, height: Float)
         @JvmStatic private external fun nativeConfigureServerButton(index: Int, x: Float, y: Float, width: Float, height: Float, visible: Boolean)
         @JvmStatic private external fun nativeConfigureServerClose(x: Float, y: Float, width: Float, height: Float)

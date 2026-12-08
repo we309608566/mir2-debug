@@ -50,6 +50,7 @@ public:
  AndroidFlowScene(int sceneId,const char* sceneName):sceneId_(sceneId),sceneName_(sceneName){
   if(sceneId_==1) buildLoginControlTree();
   if(sceneId_==2) buildServerSelectControlTree();
+  if(sceneId_==3) buildCharacterSelectControlTree();
  }
  void onEnter() override { LOGI("ClientEngine scene enter: id=%d name=%s",sceneId_,sceneName_); }
  void onExit() override { LOGI("ClientEngine scene exit: id=%d name=%s",sceneId_,sceneName_); }
@@ -85,7 +86,22 @@ public:
   if(!serverClose_||!serverPanel_)return;
   serverClose_->setBounds({x-serverPanel_->bounds().x,y-serverPanel_->bounds().y,width,height});
  }
+ void configureCharacterButton(int index,float x,float y,float width,float height){
+  if(index<0||index>=static_cast<int>(characterButtons_.size()))return;
+  characterButtons_[static_cast<size_t>(index)]->setBounds({x,y,width,height});
+ }
 private:
+ void buildCharacterSelectControlTree(){
+  static const char* ids[]={"TSelectChrButton:left","TSelectChrButton:right","TSelectChrButton:start","TSelectChrButton:create","TSelectChrButton:delete","TSelectChrButton:exit"};
+  for(const char* id:ids){
+   auto button=std::make_unique<mir2::Control>(id);
+   button->setFocusable(true);
+   button->setOnPointerDown([](mir2::Vec2){return true;});
+   button->setOnClick([](){});
+   characterButtons_.push_back(button.get());
+   root().addChild(std::move(button));
+  }
+ }
  void buildServerSelectControlTree(){
   auto panel=std::make_unique<mir2::Window>("DSelServerDlg");
   panel->setModal(true);
@@ -136,6 +152,7 @@ private:
  mir2::Window* serverPanel_=nullptr;
  std::vector<mir2::Control*> serverButtons_;
  mir2::Control* serverClose_=nullptr;
+ std::vector<mir2::Control*> characterButtons_;
 };
 // Worker thread calls the decoder before its implementation below.
 
@@ -763,6 +780,11 @@ Java_com_dongyimanhuang_engine_MainActivity_nativeKeyDown(JNIEnv*,jclass,jint ke
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_dongyimanhuang_engine_MainActivity_nativeKeyUp(JNIEnv*,jclass,jint keyCode){
  return engineRuntime.clientEngine().keyUp(int(keyCode))?JNI_TRUE:JNI_FALSE;
+}
+extern "C" JNIEXPORT void JNICALL
+Java_com_dongyimanhuang_engine_MainActivity_nativeConfigureCharacterButton(JNIEnv*,jclass,jint index,jfloat x,jfloat y,jfloat width,jfloat height){
+ auto* scene=dynamic_cast<AndroidFlowScene*>(engineRuntime.clientEngine().scenes().active());
+ if(scene)scene->configureCharacterButton(int(index),x,y,width,height);
 }
 extern "C" JNIEXPORT void JNICALL
 Java_com_dongyimanhuang_engine_MainActivity_nativeConfigureServerPanel(JNIEnv*,jclass,jfloat left,jfloat top,jfloat width,jfloat height){
