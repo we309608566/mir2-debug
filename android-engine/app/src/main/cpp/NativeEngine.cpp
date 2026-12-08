@@ -280,7 +280,7 @@ bool decodeHuman(const std::string&path,uint64_t generation){
  std::string wixPath=stem+".WIX";struct stat st{};
  if(stat(wixPath.c_str(),&st)!=0){wixPath=stem+".wix";}
  MapLibrary library;
- if(!loadWilLibraryFiles(path,wixPath,library)){statusText="Hum WIL/WIX format or paired index validation failed";return false;}
+ if(!loadWilLibraryFiles(path,wixPath,library)){LOGE("Hum WIL/WIX format or paired index validation failed");return false;}
  const uint32_t count=uint32_t(library.offsets.size());
  // Action/direction addressing follows Actor.pas: stand 0.., walk 64.., run 128..
  std::vector<uint32_t> wanted;
@@ -304,12 +304,12 @@ bool decodeHuman(const std::string&path,uint64_t generation){
    if(decodedFrameSlot.count(128+dir*8+f))runCount++;
   }
  }
- if(standCount<32){statusText="Only "+std::to_string(standCount)+"/32 directional stand frames decoded";return false;}
+ if(standCount<32){LOGE("Only %d/32 directional stand frames decoded",standCount);return false;}
+ std::string decodeSummary;
  if(walkCount<48||runCount<48){
-  statusText="Actor actions incomplete: stand "+std::to_string(standCount)+"/32 walk "+std::to_string(walkCount)+"/48 run "+std::to_string(runCount)+"/48";
-  LOGI("%s",statusText.c_str());
- }else statusText="Decoded official 8-way stand, walk and run action groups";
- LOGI("%s: %s",statusText.c_str(),path.c_str());
+  decodeSummary="Actor actions incomplete: stand "+std::to_string(standCount)+"/32 walk "+std::to_string(walkCount)+"/48 run "+std::to_string(runCount)+"/48";
+ }else decodeSummary="Decoded official 8-way stand, walk and run action groups";
+ LOGI("%s: %s",decodeSummary.c_str(),path.c_str());
  {
   std::lock_guard<std::mutex> lock(humanAssetMutex);
   if(generation!=resourceGeneration.load(std::memory_order_acquire))return false;
