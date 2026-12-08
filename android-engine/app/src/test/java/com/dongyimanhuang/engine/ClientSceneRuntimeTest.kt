@@ -95,6 +95,29 @@ class ClientSceneRuntimeTest {
     }
 
     @Test
+    fun secondPointerDownCancelsPreviousCaptureBeforeCapturingNewControl() {
+        val scene = TestScene()
+        var firstCancelled = 0
+        var secondCancelled = 0
+        scene.controls.add(ClientUiNode("first", UiRect(0f, 0f, 40f, 40f)).apply {
+            onPointerDown = { true }
+            onPointerCancel = { firstCancelled++; true }
+        })
+        scene.controls.add(ClientUiNode("second", UiRect(60f, 0f, 40f, 40f)).apply {
+            onPointerDown = { true }
+            onPointerCancel = { secondCancelled++; true }
+        })
+        val runtime = ClientSceneRuntime(mapOf(ClientSceneId.LOGIN to scene))
+        runtime.changeScene(ClientSceneId.LOGIN)
+
+        assertTrue(runtime.pointerDown(UiPoint(10f, 10f)))
+        assertTrue(runtime.pointerDown(UiPoint(70f, 10f)))
+        assertEquals(1, firstCancelled)
+        runtime.pointerCancel()
+        assertEquals(1, secondCancelled)
+    }
+
+    @Test
     fun pointerCancelUsesLastCapturedPointerPosition() {
         val scene = TestScene()
         var cancelled: UiPoint? = null
