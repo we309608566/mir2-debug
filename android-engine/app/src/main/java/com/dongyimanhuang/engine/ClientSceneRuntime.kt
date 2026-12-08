@@ -113,6 +113,10 @@ open class ClientUiNode(
     }
 
     internal fun topModalWindow(): ClientUiWindow? {
+        // A descendant modal is not active when any ancestor is hidden or disabled.
+        // Modal lookup bypasses ordinary hitTest traversal, so enforce the same
+        // ancestor eligibility here before considering child windows.
+        if (!visible || !enabled) return null
         for (child in mutableChildren.asReversed()) {
             child.topModalWindow()?.let { return it }
         }
