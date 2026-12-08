@@ -1520,7 +1520,7 @@ private class VirtualJoystick(
     }
     private var knobX = 0f
     private var knobY = 0f
-    private var active = false
+    private var activePointerId = MotionEvent.INVALID_POINTER_ID
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
@@ -1534,43 +1534,76 @@ private class VirtualJoystick(
         canvas.drawCircle(cx + knobX * maxTravel, cy + knobY * maxTravel, knobRadius, knobPaint)
     }
 
-    override fun onTouchEvent(event: MotionEvent): Boolean {
+    private fun updateFromTouch(x: Float, y: Float) {
         val cx = width / 2f
         val cy = height / 2f
-        val maxTravel = min(width, height) * 0.43f * 0.55f
-        when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
-                var nx = ((event.x - cx) / maxTravel).coerceIn(-1f, 1f)
-                var ny = ((event.y - cy) / maxTravel).coerceIn(-1f, 1f)
-                if (sqrt(nx * nx + ny * ny) < 0.20f) {
-                    nx = 0f
-                    ny = 0f
-                } else {
-                    nx = if (abs(nx) < 0.35f) 0f else if (nx > 0f) 1f else -1f
-                    ny = if (abs(ny) < 0.35f) 0f else if (ny > 0f) 1f else -1f
-                    if (nx == 0f && ny == 0f) {
-                        if (abs(event.x - cx) >= abs(event.y - cy)) nx = if (event.x >= cx) 1f else -1f
-                        else ny = if (event.y >= cy) 1f else -1f
-                    }
-                }
-                knobX = ((event.x - cx) / maxTravel).coerceIn(-1f, 1f)
-                knobY = ((event.y - cy) / maxTravel).coerceIn(-1f, 1f)
-                active = true
-                onDirection(nx, ny)
-                invalidate()
-                return true
-            }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                knobX = 0f
-                knobY = 0f
-                active = false
-                onDirection(0f, 0f)
-                invalidate()
-                performClick()
-                return true
+        val maxTravel = (min(width, height) * 0.43f * 0.55f).coerceAtLeast(1f)
+        var nx = ((x - cx) / maxTravel).coerceIn(-1f, 1f)
+        var ny = ((y - cy) / maxTravel).coerceIn(-1f, 1f)
+        if (sqrt(nx * nx + ny * ny) < 0.20f) {
+            nx = 0f
+            ny = 0f
+        } else {
+            nx = if (abs(nx) < 0.35f) 0f else if (nx > 0f) 1f else -1f
+            ny = if (abs(ny) < 0.35f) 0f else if (ny > 0f) 1f else -1f
+            if (nx == 0f && ny == 0f) {
+                if (abs(x - cx) >= abs(y - cy)) nx = if (x >= cx) 1f else -1f
+                else ny = if (y >= cy) 1f else -1f
             }
         }
-        return active
+        knobX = ((x - cx) / maxTravel).coerceIn(-1f, 1f)
+        knobY = ((y - cy) / maxTravel).coerceIn(-1f, 1f)
+        onDirection(nx, ny)
+        invalidate()
+    }
+
+    private fun releasePointer(notifyClick: Boolean) {
+        activePointerId = MotionEvent.INVALID_POINTER_ID
+        knobX = 0f
+        knobY = 0f
+        onDirection(0f, 0f)
+        invalidate()
+        if (notifyClick) performClick()
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                activePointerId = event.getPointerId(0)
+                updateFromTouch(event.getX(0), event.getY(0))
+                return true
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val pointerIndex = event.findPointerIndex(activePointerId)
+                if (pointerIndex < 0) {
+                    releasePointer(notifyClick = false)
+                    return true
+                }
+                updateFromTouch(event.getX(pointerIndex), event.getY(pointerIndex))
+                return true
+            }
+            MotionEvent.ACTION_POINTER_UP -> {
+                val liftedPointerId = event.getPointerId(event.actionIndex)
+                if (liftedPointerId == activePointerId) {
+                    // Stop immediately when the joystick finger is lifted, even
+                    // if another finger is still touching the screen elsewhere.
+                    releasePointer(notifyClick = false)
+                }
+                return true
+            }
+            MotionEvent.ACTION_UP -> {
+                if (event.getPointerId(event.actionIndex) == activePointerId) {
+                    releasePointer(notifyClick = true)
+                }
+                return true
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                releasePointer(notifyClick = false)
+                return true
+            }
+            MotionEvent.ACTION_POINTER_DOWN -> return activePointerId != MotionEvent.INVALID_POINTER_ID
+        }
+        return activePointerId != MotionEvent.INVALID_POINTER_ID
     }
 
     override fun performClick(): Boolean {
