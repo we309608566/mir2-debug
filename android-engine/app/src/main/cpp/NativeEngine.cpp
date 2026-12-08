@@ -42,6 +42,10 @@ struct HumanDecodeData {
  std::unordered_map<uint32_t,size_t> frameSlot;
  std::string summary;
 };
+struct MapSceneDecodeData {
+ MapScene scene;
+ int spawnX=-1,spawnY=-1;
+};
 // Worker thread calls the decoder before its implementation below.
 
 struct MapTexture { GLuint id=0; int w=0,h=0,px=0,py=0; };
@@ -55,7 +59,7 @@ std::string resourceRoot, statusText="Waiting for /mir2/data/Hum.wil";
 std::vector<Frame> frames;
 std::vector<GLuint> textures;
 std::unordered_map<uint32_t,size_t> frameSlot;
-bool scanAttempted=false, texturesReady=false, mapLoadAttempted=false, mapLoaded=false;
+bool texturesReady=false, mapLoadAttempted=false, mapLoaded=false;
 MapScene mapScene;
 std::unordered_map<std::string,MapTexture> mapTextureCache;
 std::list<std::string> mapTextureLru;
@@ -75,7 +79,6 @@ static constexpr uint64_t MAP_TEXTURE_CACHE_BYTES_LIMIT=64ull*1024ull*1024ull;
 uint64_t mapTextureHits=0,mapTextureMisses=0,mapTextureEvictions=0;
 std::chrono::steady_clock::time_point sceneClock{};
 std::atomic<bool> humanDecodeStarted{false},humanDecodeReady{false};
-std::string humanAssetPath;
 std::atomic<uint64_t> resourceGeneration{0};
 std::mutex humanAssetMutex;
 size_t humanUploadCursor=0;
@@ -191,6 +194,22 @@ void requestMapDecode(const std::string&libraryName,int index){
 void uploadOneDecodedMapTexture(){
  mir2::engine::DecodeResult decoded;
  while(engineRuntime.decoder().tryPop(decoded)){
+  if(decoded.key.rfind("map-scene:",0)==0){
+   if(decoded.success&&decoded.payload){
+    auto loaded=std::static_pointer_cast<MapSceneDecodeData>(decoded.payload);
+    if(loaded){
+     mapScene=std::move(loaded->scene);
+     worldTileX=loaded->spawnX;worldTileY=loaded->spawnY;
+     walking=false;walkProgress=0.0;mapLoaded=true;
+     sceneClock=std::chrono::steady_clock::now();
+     LOGI("Map scene loaded asynchronously: %s %dx%d (%d-byte cells)",
+          mapScene.path.c_str(),mapScene.width,mapScene.height,mapScene.stride);
+    }
+   }else{
+    LOGE("No compatible classic MAP file found below %s",resourceRoot.c_str());
+   }
+   continue;
+  }
   if(decoded.key.rfind("human:",0)==0){
    if(decoded.success&&decoded.payload){
     auto human=std::static_pointer_cast<HumanDecodeData>(decoded.payload);
@@ -237,17 +256,7 @@ void uploadOneDecodedMapTexture(){
  }
 }
 
-bool loadMapScene(){
- std::string path,preferred;
- if(findNamedFile(resourceRoot,"0.map",0,preferred))path=preferred;
- else if(!findFirstMapFile(resourceRoot,0,path))return false;
- int spawnX=-1,spawnY=-1;
- if(!mir2::assets::loadMapAsset(path,mapScene,spawnX,spawnY))return false;
- worldTileX=spawnX;worldTileY=spawnY;walking=false;walkProgress=0.0;mapLoaded=true;
- sceneClock=std::chrono::steady_clock::now();
- LOGI("Map scene loaded: %s %dx%d (%d-byte cells)",path.c_str(),mapScene.width,mapScene.height,mapScene.stride);
- return true;
-}
+
 std::string objectLibraryName(int area){if(area<0||area>14)area=0;if(area==0)return "Objects";return "Objects"+std::to_string(area+1);}
 GLuint mapTexture(const std::string&libraryName,int index,MapTexture&meta){
  if(index<0)return 0;const std::string key=libraryName+":"+std::to_string(index);
@@ -479,11 +488,11 @@ Java_com_dongyimanhuang_engine_MainActivity_nativeSetResourceRoot(JNIEnv*env,jcl
  const char*p=env->GetStringUTFChars(path,nullptr);if(p){
   
   {std::lock_guard<std::mutex> assetLock(humanAssetMutex);releaseGpuAssets();frames.clear();frameSlot.clear();texturesReady=false;humanUploadCursor=0;}
-  humanDecodeStarted.store(false,std::memory_order_release);humanDecodeReady.store(false,std::memory_order_release);humanAssetPath.clear();
+  humanDecodeStarted.store(false,std::memory_order_release);humanDecodeReady.store(false,std::memory_order_release);
   resourceRoot=p;
   const uint64_t generation=engineRuntime.setResourceRoot(resourceRoot);
   resourceGeneration.store(generation,std::memory_order_release);
-  env->ReleaseStringUTFChars(path,p);scanAttempted=false;mapLoadAttempted=false;mapLoaded=false;mapScene=MapScene{};
+  env->ReleaseStringUTFChars(path,p);mapLoadAttempted=false;mapLoaded=false;mapScene=MapScene{};
   mapTextureHits=mapTextureMisses=mapTextureEvictions=0;
   
   statusText="Scanning "+resourceRoot+"/data and Map";LOGI("%s",statusText.c_str());
@@ -669,18 +678,20 @@ Java_com_dongyimanhuang_engine_MainActivity_nativeRenderFrame(JNIEnv*,jclass){
  clientEngine.update(std::clamp(deltaSeconds,0.0,0.1));
  glClearColor(.02f,.025f,.022f,1);glClear(GL_COLOR_BUFFER_BIT);
  uploadOneDecodedMapTexture();
- if(!scanAttempted&&!resourceRoot.empty()){
-  scanAttempted=true;
-  if(!findHum(resourceRoot+"/data",0,humanAssetPath)&&!findHum(resourceRoot,0,humanAssetPath)){
-   statusText="Hum.wil not found below "+resourceRoot;LOGE("%s",statusText.c_str());
-  }
- }
- if(!humanAssetPath.empty()&&!humanDecodeStarted.load(std::memory_order_acquire)){
+ if(!humanDecodeStarted.load(std::memory_order_acquire)&&!resourceRoot.empty()){
   mir2::engine::DecodeRequest request;
   const uint64_t generation=resourceGeneration.load(std::memory_order_acquire);
-  request.generation=generation;request.key="human:"+humanAssetPath;
-  const std::string path=humanAssetPath;
-  request.decodePayload=[path](){return decodeHuman(path);};
+  const std::string root=resourceRoot;
+  request.generation=generation;request.key="human:"+root;
+  request.decodePayload=[root]()->std::shared_ptr<void>{
+   std::string path;
+   if(!findHum(root+"/data",0,path)&&!findHum(root,0,path)){
+    LOGE("Hum.wil not found below %s",root.c_str());
+    return {};
+   }
+   LOGI("Actor archive discovered on decode worker: %s",path.c_str());
+   return decodeHuman(path);
+  };
   request.payloadSize=[](const std::shared_ptr<void>& payload)->size_t{
    auto human=std::static_pointer_cast<HumanDecodeData>(payload);
    if(!human)return 0;
@@ -690,10 +701,31 @@ Java_com_dongyimanhuang_engine_MainActivity_nativeRenderFrame(JNIEnv*,jclass){
   };
   if(engineRuntime.decoder().submit(std::move(request))){
    humanDecodeStarted.store(true,std::memory_order_release);
-   LOGI("Actor decode submitted to EngineRuntime scheduler: %s",path.c_str());
+   LOGI("Actor archive discovery/decode submitted to EngineRuntime scheduler");
   }
  }
- if(!mapLoadAttempted&&!resourceRoot.empty()){mapLoadAttempted=true;if(!loadMapScene())LOGE("No compatible classic MAP file found below %s",resourceRoot.c_str());}
+ if(!mapLoadAttempted&&!resourceRoot.empty()){
+  mir2::engine::DecodeRequest request;
+  const uint64_t generation=resourceGeneration.load(std::memory_order_acquire);
+  const std::string root=resourceRoot;
+  request.generation=generation;request.key="map-scene:"+root;
+  request.decodePayload=[root]()->std::shared_ptr<void>{
+   std::string path,preferred;
+   if(findNamedFile(root,"0.map",0,preferred))path=preferred;
+   else if(!findFirstMapFile(root,0,path))return {};
+   auto loaded=std::make_shared<MapSceneDecodeData>();
+   if(!mir2::assets::loadMapAsset(path,loaded->scene,loaded->spawnX,loaded->spawnY))return {};
+   return loaded;
+  };
+  request.payloadSize=[](const std::shared_ptr<void>& payload)->size_t{
+   auto loaded=std::static_pointer_cast<MapSceneDecodeData>(payload);
+   return loaded?loaded->scene.cells.size()*sizeof(MapCell):0;
+  };
+  if(engineRuntime.decoder().submit(std::move(request))){
+   mapLoadAttempted=true;
+   LOGI("MAP parse submitted to EngineRuntime scheduler");
+  }
+ }
  uploadHumanTextureBatch();
  updateActor(std::chrono::steady_clock::now());
  if(mapLoaded)drawMapScene();else{drawSceneGrid();drawActor();}
