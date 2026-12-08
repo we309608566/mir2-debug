@@ -16,12 +16,9 @@
 #include <fstream>
 #include <list>
 #include <limits>
-#include <condition_variable>
 #include <atomic>
-#include <deque>
 #include <mutex>
 #include <thread>
-#include <unordered_set>
 #include <string>
 #include <sys/stat.h>
 #include <unordered_map>
@@ -68,17 +65,6 @@ void releaseGpuAssets(){
  textures.clear();
  mapTextureCache.clear();mapTextureLru.clear();
 }
-struct MapDecodeRequest { std::string root,library,key; int index=0; };
-struct MapDecodeResult { std::string root,key; Frame frame; };
-std::mutex mapDecodeMutex;
-std::condition_variable mapDecodeCv;
-std::deque<MapDecodeRequest> mapDecodeRequests;
-std::deque<MapDecodeResult> mapDecodeResults;
-std::unordered_set<std::string> mapDecodePending;
-static constexpr size_t MAP_DECODE_REQUEST_LIMIT=512;
-static constexpr size_t MAP_DECODE_RESULT_LIMIT=96;
-std::once_flag mapDecodeWorkerOnce;
-std::atomic<bool> mapDecodeWorkerStarted{false};
 uint64_t mapDecodeCompleted=0,mapUploadCount=0;
 static constexpr size_t MAP_TEXTURE_CACHE_LIMIT=384;
 uint64_t mapTextureHits=0,mapTextureMisses=0,mapTextureEvictions=0;
@@ -169,85 +155,64 @@ bool loadMapLibraryFromRoot(const std::string&root,const std::string&base,MapLib
 }
 bool loadMapLibrary(const std::string&base,MapLibrary&lib){return loadMapLibraryFromRoot(resourceRoot,base,lib);}
 
-void mapDecodeWorker(){
- std::unordered_map<std::string,MapLibrary> workerLibraries;
- std::string workerRoot;
- for(;;){
-  MapDecodeRequest request;
-  {
-   std::unique_lock<std::mutex> lock(mapDecodeMutex);
-   mapDecodeCv.wait(lock,[]{return !mapDecodeRequests.empty();});
-   request=std::move(mapDecodeRequests.front());mapDecodeRequests.pop_front();
-  }
-  if(workerRoot!=request.root){workerLibraries.clear();workerRoot=request.root;}
-  const std::string libraryKey=request.root+"|"+request.library;
-  auto it=workerLibraries.find(libraryKey);
-  if(it==workerLibraries.end()){
-   MapLibrary library;
-   if(!loadMapLibraryFromRoot(request.root,request.library,library)) {
-    std::lock_guard<std::mutex> lock(mapDecodeMutex);mapDecodePending.erase(request.key);continue;
-   }
-   it=workerLibraries.emplace(libraryKey,std::move(library)).first;
-  }
-  MapDecodeResult result;result.root=request.root;result.key=request.key;
-  if(decodeWilImage(it->second,uint32_t(request.index),result.frame)){
-   std::lock_guard<std::mutex> lock(mapDecodeMutex);
-   if(mapDecodeResults.size()<MAP_DECODE_RESULT_LIMIT){mapDecodeResults.push_back(std::move(result));++mapDecodeCompleted;}
-   else mapDecodePending.erase(request.key);
-  }else{
-   std::lock_guard<std::mutex> lock(mapDecodeMutex);mapDecodePending.erase(request.key);
-  }
- }
-}
-void startMapDecodeWorker(){
- std::call_once(mapDecodeWorkerOnce,[]{
-  std::thread(mapDecodeWorker).detach();mapDecodeWorkerStarted.store(true);
-  LOGI("Map decode worker started; file IO and WIL/WIX pixel decode are off render thread");
- });
-}
 void requestMapDecode(const std::string&libraryName,int index,const std::string&key){
- std::lock_guard<std::mutex> lock(mapDecodeMutex);
- if(mapDecodePending.insert(key).second){
-  if(mapDecodeRequests.size()>=MAP_DECODE_REQUEST_LIMIT){mapDecodePending.erase(key);return;}
-  mapDecodeRequests.push_back({resourceRoot,libraryName,key,index});mapDecodeCv.notify_one();
+ if(index<0)return;
+ mir2::engine::DecodeRequest request;
+ request.generation=resourceGeneration.load(std::memory_order_acquire);
+ request.key="map:"+libraryName+":"+std::to_string(index);
+ const std::string root=resourceRoot;
+ request.decodePayload=[root,libraryName,index]()->std::shared_ptr<void>{
+  // Each scheduler worker retains one parsed library, never sharing mutable
+  // archive state between workers or resource-root generations.
+  thread_local std::string cachedKey;
+  thread_local std::shared_ptr<MapLibrary> cachedLibrary;
+  const std::string wanted=root+"|"+libraryName;
+  if(!cachedLibrary||cachedKey!=wanted){
+   auto library=std::make_shared<MapLibrary>();
+   if(!loadMapLibraryFromRoot(root,libraryName,*library))return {};
+   cachedLibrary=std::move(library);
+   cachedKey=wanted;
+  }
+  auto frame=std::make_shared<Frame>();
+  if(!decodeWilImage(*cachedLibrary,static_cast<uint32_t>(index),*frame))return {};
+  return frame;
+ };
+ if(!engineRuntime.decoder().submit(std::move(request))){
+  // Queue saturation is expected under rapid camera movement; later frames retry.
  }
 }
 void uploadOneDecodedMapTexture(){
- MapDecodeResult result;
- {
-  std::lock_guard<std::mutex> lock(mapDecodeMutex);
-  while(!mapDecodeResults.empty()){
-   result=std::move(mapDecodeResults.front());mapDecodeResults.pop_front();
-   if(result.root==resourceRoot)break;
-   mapDecodePending.erase(result.key);result.frame=Frame{};
+ mir2::engine::DecodeResult decoded;
+ while(engineRuntime.decoder().tryPop(decoded)){
+  if(decoded.key.rfind("map:",0)!=0)continue;
+  if(!decoded.success||!decoded.payload)continue;
+  auto frame=std::static_pointer_cast<Frame>(decoded.payload);
+  if(!frame||frame->rgba.empty())continue;
+  GLuint tex=0;glGenTextures(1,&tex);if(!tex)return;
+  glBindTexture(GL_TEXTURE_2D,tex);
+  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
+  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+  glPixelStorei(GL_UNPACK_ALIGNMENT,1);
+  glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,frame->w,frame->h,0,GL_RGBA,GL_UNSIGNED_BYTE,frame->rgba.data());
+  glBindTexture(GL_TEXTURE_2D,0);
+  if(!engineRuntime.gpuResources().adoptTexture("map:"+decoded.key,tex)){
+   glDeleteTextures(1,&tex);
+   return;
   }
-  if(result.frame.rgba.empty())return;
- }
- GLuint tex=0;glGenTextures(1,&tex);if(!tex)return;
- glBindTexture(GL_TEXTURE_2D,tex);
- glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
- glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
- glPixelStorei(GL_UNPACK_ALIGNMENT,1);
- glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,result.frame.w,result.frame.h,0,GL_RGBA,GL_UNSIGNED_BYTE,result.frame.rgba.data());
- glBindTexture(GL_TEXTURE_2D,0);
- if(!engineRuntime.gpuResources().adoptTexture("map:"+result.key,tex)){
-  glDeleteTextures(1,&tex);
-  return;
- }
- MapTexture meta{tex,result.frame.w,result.frame.h,result.frame.px,result.frame.py};
- mapTextureCache[result.key]=meta;mapTextureLru.push_front(result.key);++mapUploadCount;
- {
-  std::lock_guard<std::mutex> lock(mapDecodeMutex);mapDecodePending.erase(result.key);
- }
- // Bound GPU work to one map texture per frame to avoid upload bursts.
- while(mapTextureCache.size()>MAP_TEXTURE_CACHE_LIMIT&&!mapTextureLru.empty()){
-  const std::string victim=mapTextureLru.back();mapTextureLru.pop_back();
-  auto old=mapTextureCache.find(victim);if(old==mapTextureCache.end())continue;
-  engineRuntime.gpuResources().eraseTexture("map:"+victim);
-  mapTextureCache.erase(old);++mapTextureEvictions;
+  MapTexture meta{tex,frame->w,frame->h,frame->px,frame->py};
+  const std::string cacheKey=decoded.key.substr(4);
+  mapTextureCache[cacheKey]=meta;mapTextureLru.push_front(cacheKey);
+  ++mapUploadCount;++mapDecodeCompleted;
+  // One GPU upload per frame keeps the render thread bounded.
+  while(mapTextureCache.size()>MAP_TEXTURE_CACHE_LIMIT&&!mapTextureLru.empty()){
+   const std::string victim=mapTextureLru.back();mapTextureLru.pop_back();
+   auto old=mapTextureCache.find(victim);if(old==mapTextureCache.end())continue;
+   engineRuntime.gpuResources().eraseTexture("map:map:"+victim);
+   mapTextureCache.erase(old);++mapTextureEvictions;
+  }
+  break;
  }
 }
-
 
 bool loadMapScene(){
  std::string path,preferred;
@@ -499,7 +464,7 @@ Java_com_dongyimanhuang_engine_MainActivity_nativeSetResourceRoot(JNIEnv*env,jcl
   resourceGeneration.store(generation,std::memory_order_release);
   env->ReleaseStringUTFChars(path,p);scanAttempted=false;mapLoadAttempted=false;mapLoaded=false;mapScene=MapScene{};
   mapLibraries.clear();mapTextureHits=mapTextureMisses=mapTextureEvictions=0;
-  {std::lock_guard<std::mutex> lock(mapDecodeMutex);mapDecodeRequests.clear();mapDecodeResults.clear();mapDecodePending.clear();}
+  
   statusText="Scanning "+resourceRoot+"/data and Map";LOGI("%s",statusText.c_str());
  }
 }

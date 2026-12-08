@@ -61,7 +61,7 @@ void DecodeScheduler::resetGeneration(std::uint64_t generation) {
 }
 
 bool DecodeScheduler::submit(DecodeRequest request) {
-    if (request.key.empty() || !request.decode) return false;
+    if (request.key.empty() || (!request.decode && !request.decodePayload)) return false;
     std::lock_guard<std::mutex> lock(mutex_);
     if (!running_ || stopping_ || request.generation != generation_) return false;
     const std::string key = pendingKey(request.generation, request.key);
@@ -115,11 +115,17 @@ void DecodeScheduler::workerLoop() {
         result.generation = request.generation;
         result.key = request.key;
         try {
-            result.bytes = request.decode();
-            result.success = !result.bytes.empty();
+            if (request.decodePayload) {
+                result.payload = request.decodePayload();
+                result.success = static_cast<bool>(result.payload);
+            } else {
+                result.bytes = request.decode();
+                result.success = !result.bytes.empty();
+            }
         } catch (...) {
             result.success = false;
             result.bytes.clear();
+            result.payload.reset();
         }
 
         std::lock_guard<std::mutex> lock(mutex_);

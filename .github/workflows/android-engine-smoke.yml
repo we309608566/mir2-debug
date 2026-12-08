@@ -40,6 +40,14 @@ jobs:
             android-engine/native-tests/MapAssetTests.cpp \
             -o /tmp/mir2-map-asset-tests
           /tmp/mir2-map-asset-tests
+      - name: Run native decode scheduler fixture tests
+        run: |
+          c++ -std=c++17 -Wall -Wextra -Werror -pthread \\
+            -I android-engine/app/src/main/cpp \\
+            android-engine/app/src/main/cpp/engine/assets/DecodeScheduler.cpp \\
+            android-engine/native-tests/DecodeSchedulerTests.cpp \\
+            -o /tmp/mir2-decode-scheduler-tests
+          /tmp/mir2-decode-scheduler-tests
       - name: Build debug APK
         working-directory: android-engine
         run: gradle --no-daemon :app:assembleDebug

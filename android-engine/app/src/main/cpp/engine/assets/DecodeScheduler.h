@@ -5,6 +5,7 @@
 #include <deque>
 #include <functional>
 #include <mutex>
+#include <memory>
 #include <string>
 #include <thread>
 #include <unordered_set>
@@ -16,12 +17,14 @@ struct DecodeRequest {
     std::uint64_t generation = 0;
     std::string key;
     std::function<std::vector<std::uint8_t>()> decode;
+    std::function<std::shared_ptr<void>()> decodePayload;
 };
 
 struct DecodeResult {
     std::uint64_t generation = 0;
     std::string key;
     std::vector<std::uint8_t> bytes;
+    std::shared_ptr<void> payload;
     bool success = false;
 };
 
