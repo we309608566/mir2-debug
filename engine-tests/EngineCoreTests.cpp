@@ -69,7 +69,7 @@ void testControlTreeHitOrderAndClipping() {
 }
 
 void testSceneRenderCoordinatesAndOrder() {
-    mir2::Scene scene();
+    mir2::Scene scene;
     auto panel = std::make_unique<mir2::Window>("panel");
     panel->setBounds({10, 20, 100, 100});
     panel->setSolidColor({0.1f, 0.2f, 0.3f, 1.0f});
