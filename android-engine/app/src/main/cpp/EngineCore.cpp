@@ -277,11 +277,17 @@ bool SceneManager::dispatchKey(Control* target, int keyCode, bool isKeyDown) {
 }
 
 bool SceneManager::keyDown(int keyCode) {
-    return focused_ ? dispatchKey(focused_, keyCode, true) : false;
+    if (!focused_ || !active_) return false;
+    Window* modal = findTopModalWindow(&active_->rootWindow());
+    if (modal && !containsNode(modal, focused_)) return false;
+    return dispatchKey(focused_, keyCode, true);
 }
 
 bool SceneManager::keyUp(int keyCode) {
-    return focused_ ? dispatchKey(focused_, keyCode, false) : false;
+    if (!focused_ || !active_) return false;
+    Window* modal = findTopModalWindow(&active_->rootWindow());
+    if (modal && !containsNode(modal, focused_)) return false;
+    return dispatchKey(focused_, keyCode, false);
 }
 
 void ClientEngine::resize(int pixelWidth, int pixelHeight) {

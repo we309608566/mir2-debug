@@ -89,22 +89,38 @@ int main() {
     assert(stack.hitTest({10, 10}) == upperPtr); // reverse draw order
 
     auto windowScene = std::make_unique<TestScene>(nextSceneEnters, nextSceneExits);
+    int backgroundKeys = 0, modalKeys = 0;
+    auto backgroundControl = std::make_unique<Control>("background-control");
+    backgroundControl->setBounds({0, 0, 800, 600});
+    backgroundControl->setFocusable(true);
+    backgroundControl->setOnKeyDown([&](int) { ++backgroundKeys; return true; });
+    Control* backgroundControlPtr = backgroundControl.get();
+    windowScene->root().addChild(std::move(backgroundControl));
     Window* modalWindow = nullptr;
     auto modal = std::make_unique<Window>("modal-window");
     modalWindow = modal.get();
     modal->setBounds({100, 100, 200, 200});
     modal->setModal(true);
     modal->setFloating(true);
+    modal->setVisible(false);
     int modalClicks = 0;
     auto modalButton = std::make_unique<Control>("modal-button");
     modalButton->setBounds({20, 20, 60, 60});
+    modalButton->setFocusable(true);
     modalButton->setOnClick([&]() { ++modalClicks; });
+    modalButton->setOnKeyDown([&](int) { ++modalKeys; return true; });
     modal->addChild(std::move(modalButton));
     windowScene->rootWindow().addChild(std::move(modal));
     manager.change(std::move(windowScene));
+    assert(manager.setFocus(backgroundControlPtr));
+    assert(manager.keyDown(13) && backgroundKeys == 1);
+    modalWindow->show();
+    assert(!manager.keyDown(13) && backgroundKeys == 1); // modal blocks background keyboard focus
     assert(manager.pointerDown({20, 20})); // modal blocks the scene behind it
     assert(!manager.pointerMove({20, 20})); // outside modal: no target captured
     assert(manager.pointerDown({130, 130}));
+    assert(manager.focused() != nullptr && manager.focused()->id() == "modal-button");
+    assert(manager.keyDown(13) && modalKeys == 1);
     assert(manager.pointerUp({130, 130}));
     assert(modalClicks == 1);
     modalWindow->setVisible(false);

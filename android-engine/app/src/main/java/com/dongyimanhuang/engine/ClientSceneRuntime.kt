@@ -287,15 +287,24 @@ class ClientSceneRuntime(
         return handler?.invoke(keyCode) ?: false
     }
 
+    private fun isWithin(root: ClientUiNode, candidate: ClientUiNode): Boolean =
+        root === candidate || root.children.any { isWithin(it, candidate) }
+
     @Synchronized
     fun keyDown(keyCode: Int): Boolean {
         val target = focusedNode ?: return false
+        val scene = current ?: return false
+        val modal = scene.controls.topModalWindow()
+        if (modal != null && !isWithin(modal, target)) return false
         return dispatchKey(target, keyCode, true, sceneGeneration)
     }
 
     @Synchronized
     fun keyUp(keyCode: Int): Boolean {
         val target = focusedNode ?: return false
+        val scene = current ?: return false
+        val modal = scene.controls.topModalWindow()
+        if (modal != null && !isWithin(modal, target)) return false
         return dispatchKey(target, keyCode, false, sceneGeneration)
     }
 
