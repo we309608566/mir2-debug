@@ -233,6 +233,9 @@ bool SceneManager::dispatchBubbling(Control* target, Vec2 scenePoint, int phase,
 }
 
 bool SceneManager::pointerDown(Vec2 logicalPoint) {
+    // Never overwrite an active capture: send cancel so the previous control
+    // can release pressed/continuous-input state before the new gesture begins.
+    if (captured_) pointerCancel();
     Window* modal = active_ ? findTopModalWindow(&active_->rootWindow()) : nullptr;
     if (modal) {
         const Vec2 parentOrigin = modal->parent() ? modal->parent()->originInScene() : Vec2{};
