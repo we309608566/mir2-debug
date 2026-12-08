@@ -65,6 +65,7 @@ public:
   if(sceneId_!=1||!loginPanel_)return;
   const std::string id="TLoginButton["+std::to_string(frame)+"]";
   auto button=std::make_unique<mir2::Control>(id);
+  button->setSpriteFrame("Prguse",frame);
   button->setBounds({x-loginPanel_->bounds().x,y-loginPanel_->bounds().y,width,height});
   button->setFocusable(true);
   button->setOnPointerDown([](mir2::Vec2){return true;});
@@ -93,8 +94,10 @@ public:
 private:
  void buildCharacterSelectControlTree(){
   static const char* ids[]={"TSelectChrButton:left","TSelectChrButton:right","TSelectChrButton:start","TSelectChrButton:create","TSelectChrButton:delete","TSelectChrButton:exit"};
-  for(const char* id:ids){
-   auto button=std::make_unique<mir2::Control>(id);
+  static const int frames[]={66,67,68,69,70,72};
+  for(int i=0;i<6;++i){
+   auto button=std::make_unique<mir2::Control>(ids[i]);
+   button->setSpriteFrame("Prguse",frames[i]);
    button->setFocusable(true);
    button->setOnPointerDown([](mir2::Vec2){return true;});
    button->setOnClick([](){});
@@ -107,8 +110,10 @@ private:
   panel->setModal(true);
   panel->setBounds({0,0,0,0});
   serverPanel_=panel.get();
+  serverPanel_->setSpriteFrame("WMain",256);
   for(int i=0;i<6;++i){
    auto button=std::make_unique<mir2::Control>("DSServer"+std::to_string(i+1));
+   button->setSpriteFrame(i==0?"WMain2":"WMain",i==0?2:79);
    button->setVisible(false);
    button->setFocusable(true);
    button->setOnPointerDown([](mir2::Vec2){return true;});
@@ -117,6 +122,7 @@ private:
    serverPanel_->addChild(std::move(button));
   }
   auto close=std::make_unique<mir2::Control>("DSSrvClose");
+  close->setSpriteFrame("WMain",64);
   close->setFocusable(true);
   close->setOnPointerDown([](mir2::Vec2){return true;});
   close->setOnClick([](){});
@@ -129,6 +135,7 @@ private:
   panel->setModal(true);
   panel->setBounds({0,0,0,0});
   loginPanel_=panel.get();
+  loginPanel_->setSpriteFrame("Prguse",60);
   auto account=std::make_unique<mir2::Control>("TAccountEdit");
   account->setFocusable(true);
   account->setBounds({0,0,0,0});
