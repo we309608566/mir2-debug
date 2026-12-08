@@ -277,5 +277,27 @@ int main() {
     assert(manager.pointerUp({20, 20}));
     assert(backgroundClicks == 1);
 
+    // Native pointer cancellation reports the last captured pointer
+    // coordinate (converted to the target's local space), not the control origin.
+    auto cancelPointScene = std::make_unique<TestScene>(nextSceneEnters, nextSceneExits);
+    auto cancelParent = std::make_unique<Control>("cancel-parent");
+    cancelParent->setBounds({100, 50, 200, 200});
+    auto cancelTarget = std::make_unique<Control>("cancel-target");
+    cancelTarget->setBounds({10, 20, 100, 100});
+    Vec2 receivedCancelPoint{-1, -1};
+    cancelTarget->setOnPointerDown([](Vec2) { return true; });
+    cancelTarget->setOnPointerMove([](Vec2) { return true; });
+    cancelTarget->setOnPointerCancel([&](Vec2 point) {
+        receivedCancelPoint = point;
+        return true;
+    });
+    cancelParent->addChild(std::move(cancelTarget));
+    cancelPointScene->root().addChild(std::move(cancelParent));
+    manager.change(std::move(cancelPointScene));
+    assert(manager.pointerDown({115, 75}));
+    assert(manager.pointerMove({140, 100}));
+    manager.pointerCancel();
+    assert(receivedCancelPoint.x == 30 && receivedCancelPoint.y == 30);
+
     return 0;
 }
