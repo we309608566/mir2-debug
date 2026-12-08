@@ -165,15 +165,20 @@ int main() {
     auto sprite = std::make_unique<Control>("login-submit-sprite");
     sprite->setBounds({420, 480, 72, 30});
     sprite->setSpriteFrame("Prguse", 62);
+    Control* spritePtr = sprite.get();
     auto spriteScene = std::make_unique<TestScene>(nextSceneEnters, nextSceneExits);
     spriteScene->root().addChild(std::move(sprite));
     manager.change(std::move(spriteScene));
-    const auto spritePackets = manager.renderCommands();
+    assert(manager.renderCommands()[0].state == ControlState::Normal);
+    assert(manager.pointerDown({430, 490}));
+    auto spritePackets = manager.renderCommands();
     assert(spritePackets.size() == 1);
     assert(spritePackets[0].visual == UiVisualType::SpriteFrame);
     assert(spritePackets[0].assetLibrary == "Prguse" && spritePackets[0].assetIndex == 62);
-    assert(spritePackets[0].state == ControlState::Normal);
-    assert(sprite->state() == ControlState::Normal);
+    assert(spritePackets[0].state == ControlState::Pressed);
+    assert(spritePtr->state() == ControlState::Pressed);
+    assert(manager.pointerUp({430, 490}));
+    assert(spritePtr->state() == ControlState::Normal);
 
     // Removing a captured/focused control must invalidate routing without dereferencing it.
     auto detachScene = std::make_unique<TestScene>(nextSceneEnters, nextSceneExits);
