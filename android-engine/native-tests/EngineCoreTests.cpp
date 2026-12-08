@@ -252,6 +252,7 @@ int main() {
     assert(!manager.pointerMove({25, 25}));
     assert(!manager.pointerUp({25, 25}));
     assert(!manager.keyDown(13));
+    assert(manager.focused() == nullptr); // Detached focus is invalidated, not retained as a stale raw pointer.
 
     // A release handler is allowed to remove itself. The click phase must not
     // dereference the destroyed target or invoke its click callback afterward.
