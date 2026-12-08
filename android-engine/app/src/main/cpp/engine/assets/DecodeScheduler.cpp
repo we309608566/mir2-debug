@@ -66,7 +66,7 @@ bool DecodeScheduler::submit(DecodeRequest request) {
     if (!running_ || stopping_ || request.generation != generation_) return false;
     const std::string key = pendingKey(request.generation, request.key);
     if (pendingKeys_.find(key) != pendingKeys_.end()) return true;
-    if (requests_.size() >= requestLimit_) return false;
+    if (requests_.size() + activeCount_ >= requestLimit_) return false;
     pendingKeys_.insert(key);
     requests_.push_back(std::move(request));
     wake_.notify_one();
