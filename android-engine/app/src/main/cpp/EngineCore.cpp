@@ -358,6 +358,10 @@ bool SceneManager::dispatchKey(Control* target, int keyCode, bool isKeyDown) {
 
 bool SceneManager::keyDown(int keyCode) {
     if (!focused_ || !active_) return false;
+    if (!containsNode(&active_->rootWindow(), focused_)) {
+        focused_ = nullptr;
+        return false;
+    }
     Window* modal = findTopModalWindow(&active_->rootWindow());
     if (modal && !containsNode(modal, focused_)) return false;
     return dispatchKey(focused_, keyCode, true);
@@ -365,6 +369,10 @@ bool SceneManager::keyDown(int keyCode) {
 
 bool SceneManager::keyUp(int keyCode) {
     if (!focused_ || !active_) return false;
+    if (!containsNode(&active_->rootWindow(), focused_)) {
+        focused_ = nullptr;
+        return false;
+    }
     Window* modal = findTopModalWindow(&active_->rootWindow());
     if (modal && !containsNode(modal, focused_)) return false;
     return dispatchKey(focused_, keyCode, false);
