@@ -161,6 +161,26 @@ int main() {
     assert(modalClicks == 1);
     modalWindow->setVisible(false);
 
+    // Focus cannot be assigned to descendants of inactive ancestors.
+    auto ancestorFocusScene = std::make_unique<TestScene>(nextSceneEnters, nextSceneExits);
+    auto hiddenFocusParent = std::make_unique<Window>("hidden-focus-parent");
+    hiddenFocusParent->setVisible(false);
+    auto hiddenFocusChild = std::make_unique<Control>("hidden-focus-child");
+    hiddenFocusChild->setFocusable(true);
+    Control* hiddenFocusChildPtr = hiddenFocusChild.get();
+    hiddenFocusParent->addChild(std::move(hiddenFocusChild));
+    ancestorFocusScene->rootWindow().addChild(std::move(hiddenFocusParent));
+    auto disabledFocusParent = std::make_unique<Window>("disabled-focus-parent");
+    disabledFocusParent->setEnabled(false);
+    auto disabledFocusChild = std::make_unique<Control>("disabled-focus-child");
+    disabledFocusChild->setFocusable(true);
+    Control* disabledFocusChildPtr = disabledFocusChild.get();
+    disabledFocusParent->addChild(std::move(disabledFocusChild));
+    ancestorFocusScene->rootWindow().addChild(std::move(disabledFocusParent));
+    manager.change(std::move(ancestorFocusScene));
+    assert(!manager.setFocus(hiddenFocusChildPtr));
+    assert(!manager.setFocus(disabledFocusChildPtr));
+
     auto floatingA = std::make_unique<Window>("floating-a");
     auto floatingB = std::make_unique<Window>("floating-b");
     floatingA->setBounds({0, 0, 20, 20});
