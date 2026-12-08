@@ -140,6 +140,19 @@ int main() {
     orderRoot.collectDrawOrder(ordered);
     assert(ordered.back() == floatingAPtr); // floating window moves to top
 
+    // Render packets carry absolute bounds, nested clip and stable painter order.
+    auto renderScene=std::make_unique<TestScene>(nextSceneEnters,nextSceneExits);
+    auto panel=std::make_unique<Control>("panel"); panel->setBounds({100,80,120,90});
+    auto a=std::make_unique<Control>("button-a"); a->setBounds({90,20,80,40});
+    auto b=std::make_unique<Control>("button-b"); b->setBounds({10,50,40,20});
+    panel->addChild(std::move(a)); panel->addChild(std::move(b)); renderScene->root().addChild(std::move(panel));
+    manager.change(std::move(renderScene));
+    const auto packets=manager.renderCommands();
+    assert(packets.size()==2 && packets[0].controlId=="button-a");
+    assert(packets[0].bounds.x==190 && packets[0].bounds.y==100);
+    assert(packets[0].clip.x==190 && packets[0].clip.width==30 && packets[0].painterOrder==0);
+    assert(packets[1].controlId=="button-b" && packets[1].clip.x==110 && packets[1].clip.y==130 && packets[1].painterOrder==1);
+
     // Removing a captured/focused control must invalidate routing without dereferencing it.
     auto detachScene = std::make_unique<TestScene>(nextSceneEnters, nextSceneExits);
     auto transient = std::make_unique<Control>("transient");

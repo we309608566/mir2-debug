@@ -31,6 +31,7 @@ private:
 };
 
 enum class ControlState : std::uint8_t { Normal, Pressed, Disabled };
+struct UiRenderCommand { std::string controlId; Rect bounds; Rect clip; std::uint32_t painterOrder = 0; };
 
 class Control {
 public:
@@ -66,6 +67,7 @@ public:
     bool bringChildToFront(Control* child);
     bool sendChildToBack(Control* child);
     void collectDrawOrder(std::vector<Control*>& output);
+    void collectRenderCommands(std::vector<UiRenderCommand>& output, Vec2 parentOrigin, Rect inheritedClip, std::uint32_t& painterOrder, bool includeSelf = true);
     const std::vector<std::unique_ptr<Control>>& children() const { return children_; }
 
     // Bounds are parent-local. Children draw in insertion order and hit-test in reverse order.
@@ -130,6 +132,7 @@ public:
     Scene* active() const { return active_.get(); }
     Control* hitTest(Vec2 logicalPoint);
     std::vector<Control*> drawOrder();
+    std::vector<UiRenderCommand> renderCommands();
     bool pointerDown(Vec2 logicalPoint);
     bool pointerMove(Vec2 logicalPoint);
     bool pointerUp(Vec2 logicalPoint);
@@ -182,6 +185,7 @@ public:
     void setScene(std::unique_ptr<Scene> scene);
     bool pointerDown(Vec2 screenPoint);
     std::vector<Control*> drawOrder();
+    std::vector<UiRenderCommand> renderCommands();
     bool pointerMove(Vec2 screenPoint);
     bool pointerUp(Vec2 screenPoint);
     void pointerCancel();

@@ -104,6 +104,23 @@ Control* Control::hitTest(Vec2 parentLocalPoint) {
     return inside && hitSelf(local) ? this : nullptr;
 }
 
+namespace {
+Rect intersectRect(Rect a, Rect b) {
+ const float l=std::max(a.x,b.x), t=std::max(a.y,b.y);
+ const float r=std::min(a.x+a.width,b.x+b.width), btm=std::min(a.y+a.height,b.y+b.height);
+ return {l,t,std::max(0.0f,r-l),std::max(0.0f,btm-t)};
+}
+}
+void Control::collectRenderCommands(std::vector<UiRenderCommand>& out, Vec2 parentOrigin, Rect inheritedClip, std::uint32_t& order, bool includeSelf) {
+ if(!visible_) return;
+ const Vec2 origin{parentOrigin.x+bounds_.x,parentOrigin.y+bounds_.y};
+ const Rect absolute{origin.x,origin.y,bounds_.width,bounds_.height};
+ const Rect visibleBounds=intersectRect(absolute,inheritedClip);
+ if(includeSelf&&visibleBounds.width>0&&visibleBounds.height>0) out.push_back({id_,absolute,visibleBounds,order++});
+ const Rect childClip=clipChildren_?visibleBounds:inheritedClip;
+ if(childClip.width<=0||childClip.height<=0) return;
+ for(const auto& child:children_) child->collectRenderCommands(out,origin,childClip,order,true);
+}
 void Control::update(double deltaSeconds) {
     if (!visible_) return;
     for (const auto& child : children_) child->update(deltaSeconds);
@@ -135,6 +152,10 @@ std::vector<Control*> Scene::drawOrder() {
     root_.collectDrawOrder(output);
     return output;
 }
+std::vector<UiRenderCommand> Scene::renderCommands() {
+    std::vector<UiRenderCommand> out; std::uint32_t order=0;
+    root_.collectRenderCommands(out,{}, {0,0,800,600},order,false); return out;
+}
 
 void SceneManager::change(std::unique_ptr<Scene> next) {
     ++sceneGeneration_;
@@ -157,6 +178,9 @@ Control* SceneManager::hitTest(Vec2 logicalPoint) {
 
 std::vector<Control*> SceneManager::drawOrder() {
     return active_ ? active_->drawOrder() : std::vector<Control*>{};
+}
+std::vector<UiRenderCommand> SceneManager::renderCommands() {
+    return active_ ? active_->renderCommands() : std::vector<UiRenderCommand>{};
 }
 
 Window* SceneManager::findTopModalWindow(Control* root) {
@@ -324,6 +348,7 @@ bool ClientEngine::pointerDown(Vec2 screenPoint) {
 std::vector<Control*> ClientEngine::drawOrder() {
     return scenes_.drawOrder();
 }
+std::vector<UiRenderCommand> ClientEngine::renderCommands() { return scenes_.renderCommands(); }
 
 bool ClientEngine::pointerMove(Vec2 screenPoint) {
     return scenes_.pointerMove(viewport_.screenToLogical(screenPoint));
