@@ -1183,8 +1183,6 @@ class MainActivity : Activity() {
     }
 
     override fun onPause() {
-        if (::surface.isInitialized) {
-                }
         // Decoder workers are CPU-only; join them before pausing the GL surface.
         nativePause()
         if (::surface.isInitialized) {
