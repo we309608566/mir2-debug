@@ -86,7 +86,23 @@ int main() {
     Control* upperPtr = upper.get();
     stack.addChild(std::move(lower));
     stack.addChild(std::move(upper));
-    assert(stack.hitTest({10, 10}) == upperPtr); // reverse draw order
+    assert(stack.hitTest({10, 10}) == nullptr); // passive containers are not input targets
+    upperPtr->setOnClick([]() {});
+    assert(stack.hitTest({10, 10}) == upperPtr); // reverse draw order among interactive controls
+
+
+    // Passive layout containers must not swallow taps outside their children.
+    auto passiveScene = std::make_unique<TestScene>(nextSceneEnters, nextSceneExits);
+    auto passivePanel = std::make_unique<Control>("passive-panel");
+    passivePanel->setBounds({100, 100, 200, 200});
+    auto passiveButton = std::make_unique<Control>("passive-button");
+    passiveButton->setBounds({20, 20, 40, 40});
+    passiveButton->setOnClick([]() {});
+    passivePanel->addChild(std::move(passiveButton));
+    passiveScene->root().addChild(std::move(passivePanel));
+    manager.change(std::move(passiveScene));
+    assert(manager.hitTest({110, 110}) == nullptr); // inside panel, outside button
+    assert(manager.hitTest({125, 125}) != nullptr); // child remains targetable
 
     auto windowScene = std::make_unique<TestScene>(nextSceneEnters, nextSceneExits);
     int backgroundKeys = 0, modalKeys = 0;

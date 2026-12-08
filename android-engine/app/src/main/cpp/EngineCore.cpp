@@ -130,7 +130,17 @@ void Control::onClick() {
     if (enabled_ && onClick_) onClick_();
 }
 
-bool Control::hitSelf(Vec2) const { return true; }
+bool Control::hitSelf(Vec2) const {
+    // A container participates in layout, clipping and event bubbling, but it
+    // must not become an input target merely because the pointer is inside its
+    // rectangle. Delphi controls only consume input when they expose an input
+    // handler or explicitly request keyboard focus.
+    return focusable_ || static_cast<bool>(onClick_) ||
+           static_cast<bool>(onPointerDown_) ||
+           static_cast<bool>(onPointerMove_) ||
+           static_cast<bool>(onPointerUp_) ||
+           static_cast<bool>(onPointerCancel_);
+}
 
 Window::Window(std::string id) : Control(std::move(id)) {}
 
