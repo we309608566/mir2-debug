@@ -34,6 +34,7 @@ enum class ControlState : std::uint8_t { Normal, Pressed, Disabled };
 class Control {
 public:
     using PointerHandler = std::function<bool(Vec2 localPoint)>;
+    using KeyHandler = std::function<bool(int keyCode)>;
 
     explicit Control(std::string id = {});
     virtual ~Control() = default;
@@ -48,12 +49,16 @@ public:
     bool visible() const { return visible_; }
     void setEnabled(bool value) { enabled_ = value; }
     bool enabled() const { return enabled_; }
+    void setFocusable(bool value) { focusable_ = value; }
+    bool focusable() const { return focusable_; }
     void setClipChildren(bool value) { clipChildren_ = value; }
     void setOnClick(std::function<void()> callback) { onClick_ = std::move(callback); }
     void setOnPointerDown(PointerHandler callback) { onPointerDown_ = std::move(callback); }
     void setOnPointerMove(PointerHandler callback) { onPointerMove_ = std::move(callback); }
     void setOnPointerUp(PointerHandler callback) { onPointerUp_ = std::move(callback); }
     void setOnPointerCancel(PointerHandler callback) { onPointerCancel_ = std::move(callback); }
+    void setOnKeyDown(KeyHandler callback) { onKeyDown_ = std::move(callback); }
+    void setOnKeyUp(KeyHandler callback) { onKeyUp_ = std::move(callback); }
     void addChild(std::unique_ptr<Control> child);
     bool removeChild(Control* child);
     void clearChildren();
@@ -76,6 +81,7 @@ private:
     Rect bounds_{};
     bool visible_ = true;
     bool enabled_ = true;
+    bool focusable_ = false;
     bool clipChildren_ = true;
     Control* parent_ = nullptr;
     std::function<void()> onClick_;
@@ -83,6 +89,8 @@ private:
     PointerHandler onPointerMove_;
     PointerHandler onPointerUp_;
     PointerHandler onPointerCancel_;
+    KeyHandler onKeyDown_;
+    KeyHandler onKeyUp_;
     std::vector<std::unique_ptr<Control>> children_;
 };
 
@@ -125,11 +133,19 @@ public:
     bool pointerMove(Vec2 logicalPoint);
     bool pointerUp(Vec2 logicalPoint);
     void pointerCancel();
+    bool setFocus(Control* control);
+    void clearFocus();
+    Control* focused() const { return focused_; }
+    bool keyDown(int keyCode);
+    bool keyUp(int keyCode);
 private:
+    static bool containsNode(Control* root, Control* candidate);
+    bool dispatchKey(Control* target, int keyCode, bool keyDown);
     bool dispatchBubbling(Control* target, Vec2 scenePoint, int phase, std::uint64_t generation);
     static Window* findTopModalWindow(Control* root);
     std::unique_ptr<Scene> active_;
     Control* captured_ = nullptr;
+    Control* focused_ = nullptr;
     std::uint64_t sceneGeneration_ = 0;
 };
 
@@ -168,6 +184,8 @@ public:
     bool pointerMove(Vec2 screenPoint);
     bool pointerUp(Vec2 screenPoint);
     void pointerCancel();
+    bool keyDown(int keyCode);
+    bool keyUp(int keyCode);
     Viewport& viewport() { return viewport_; }
     SceneManager& scenes() { return scenes_; }
 private:

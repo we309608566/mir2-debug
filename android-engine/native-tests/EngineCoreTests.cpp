@@ -32,6 +32,9 @@ int main() {
     auto scene = std::make_unique<TestScene>(sceneEnters, sceneExits);
     auto parent = std::make_unique<Control>("window");
     parent->setBounds({100.0f, 100.0f, 300.0f, 200.0f});
+    parent->setFocusable(true);
+    int keyDownCount = 0;
+    parent->setOnKeyDown([&](int keyCode) { if (keyCode == 13) ++keyDownCount; return keyCode == 13; });
     int parentDown = 0, childDown = 0, childUp = 0, childClicks = 0;
     parent->setOnPointerDown([&](Vec2 p) {
         assert(p.x == 25.0f && p.y == 30.0f);
@@ -55,6 +58,8 @@ int main() {
     assert(manager.pointerDown({125.0f, 130.0f}));
     assert(parentDown == 0); // child consumed pointer-down
     assert(childDown == 1);
+    assert(manager.focused() != nullptr && manager.focused()->id() == "window");
+    assert(manager.keyDown(13) && keyDownCount == 1);
     assert(manager.pointerMove({600.0f, 500.0f})); // captured outside bounds
     assert(manager.pointerUp({125.0f, 130.0f}));
     assert(childUp == 1 && childClicks == 1);
@@ -66,6 +71,8 @@ int main() {
     assert(sceneExits == 1);
     assert(nextSceneEnters == 1);
     assert(!manager.pointerMove({125.0f, 130.0f}));
+    assert(manager.focused() == nullptr);
+    assert(!manager.keyDown(13));
 
     Control stack("stack");
     stack.setBounds({0, 0, 100, 100});

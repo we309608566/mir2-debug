@@ -31,6 +31,7 @@ import android.provider.Settings
 import android.net.Uri
 import android.util.Log
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.widget.FrameLayout
@@ -1204,6 +1205,18 @@ class MainActivity : Activity() {
                 }
             }
         }
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (::sceneRuntime.isInitialized) {
+            val handled = when (event.action) {
+                KeyEvent.ACTION_DOWN -> sceneRuntime.keyDown(event.keyCode)
+                KeyEvent.ACTION_UP -> sceneRuntime.keyUp(event.keyCode)
+                else -> false
+            }
+            if (handled) return true
+        }
+        return super.dispatchKeyEvent(event)
     }
 
     override fun onPause() {

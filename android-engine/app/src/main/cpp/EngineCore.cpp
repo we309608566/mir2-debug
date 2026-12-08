@@ -139,6 +139,7 @@ std::vector<Control*> Scene::drawOrder() {
 void SceneManager::change(std::unique_ptr<Scene> next) {
     ++sceneGeneration_;
     captured_ = nullptr;
+    focused_ = nullptr;
     if (active_) active_->onExit();
     active_ = std::move(next);
     if (active_) active_->onEnter();
@@ -200,6 +201,9 @@ bool SceneManager::pointerDown(Vec2 logicalPoint) {
         captured_ = hitTest(logicalPoint);
     }
     if (!captured_) return false;
+    for (Control* node = captured_; node; node = node->parent_) {
+        if (node->focusable_) { setFocus(node); break; }
+    }
     const std::uint64_t generation = sceneGeneration_;
     dispatchBubbling(captured_, logicalPoint, 0, generation);
     if (generation != sceneGeneration_) captured_ = nullptr;
@@ -242,6 +246,43 @@ void SceneManager::pointerCancel() {
     dispatchBubbling(target, origin, 3, generation);
 }
 
+bool SceneManager::containsNode(Control* root, Control* candidate) {
+    if (!root || !candidate) return false;
+    if (root == candidate) return true;
+    for (const auto& child : root->children_) {
+        if (containsNode(child.get(), candidate)) return true;
+    }
+    return false;
+}
+
+bool SceneManager::setFocus(Control* control) {
+    if (!control) { focused_ = nullptr; return true; }
+    if (!active_ || !control->focusable_ || !control->visible_ || !control->enabled_ ||
+        !containsNode(&active_->rootWindow(), control)) return false;
+    focused_ = control;
+    return true;
+}
+
+void SceneManager::clearFocus() {
+    focused_ = nullptr;
+}
+
+bool SceneManager::dispatchKey(Control* target, int keyCode, bool isKeyDown) {
+    for (Control* node = target; node; node = node->parent_) {
+        Control::KeyHandler& handler = isKeyDown ? node->onKeyDown_ : node->onKeyUp_;
+        if (handler && handler(keyCode)) return true;
+    }
+    return false;
+}
+
+bool SceneManager::keyDown(int keyCode) {
+    return focused_ ? dispatchKey(focused_, keyCode, true) : false;
+}
+
+bool SceneManager::keyUp(int keyCode) {
+    return focused_ ? dispatchKey(focused_, keyCode, false) : false;
+}
+
 void ClientEngine::resize(int pixelWidth, int pixelHeight) {
     viewport_.resize(pixelWidth, pixelHeight);
 }
@@ -273,6 +314,14 @@ bool ClientEngine::pointerUp(Vec2 screenPoint) {
 
 void ClientEngine::pointerCancel() {
     scenes_.pointerCancel();
+}
+
+bool ClientEngine::keyDown(int keyCode) {
+    return scenes_.keyDown(keyCode);
+}
+
+bool ClientEngine::keyUp(int keyCode) {
+    return scenes_.keyUp(keyCode);
 }
 
 } // namespace mir2

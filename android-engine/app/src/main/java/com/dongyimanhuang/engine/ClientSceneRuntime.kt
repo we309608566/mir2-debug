@@ -36,6 +36,9 @@ open class ClientUiNode(
     var onPointerUp: ((UiPoint) -> Boolean)? = null
     var onPointerCancel: ((UiPoint) -> Boolean)? = null
     var hitTestFilter: ((UiPoint) -> Boolean)? = null
+    var focusable: Boolean = false
+    var onKeyDown: ((Int) -> Boolean)? = null
+    var onKeyUp: ((Int) -> Boolean)? = null
 
     private val mutableChildren = mutableListOf<ClientUiNode>()
     val children: List<ClientUiNode> get() = mutableChildren
@@ -153,6 +156,7 @@ class ClientSceneRuntime(
         private set
     private var lastUpdateMillis: Long? = null
     private var capturedNode: ClientUiNode? = null
+    private var focusedNode: ClientUiNode? = null
     private var sceneGeneration: Long = 0
 
     init {
@@ -172,6 +176,7 @@ class ClientSceneRuntime(
         val destination = scenes[next] ?: error("No scene registered for $next")
         if (current === destination) return
         capturedNode = null
+        focusedNode = null
         sceneGeneration++
         current?.close()
         current = destination
@@ -218,6 +223,9 @@ class ClientSceneRuntime(
             scene.controls.hitTest(point) ?: return false
         }
         capturedNode = target
+        var focusCandidate: ClientUiNode? = target
+        while (focusCandidate != null && !focusCandidate.focusable) focusCandidate = focusCandidate.parent
+        if (focusCandidate != null) focusedNode = focusCandidate
         val generation = sceneGeneration
         dispatchBubbling(target, point, 0, generation)
         if (generation != sceneGeneration) capturedNode = null
@@ -258,8 +266,46 @@ class ClientSceneRuntime(
     }
 
     @Synchronized
+    fun setFocus(node: ClientUiNode?): Boolean {
+        if (node == null) {
+            focusedNode = null
+            return true
+        }
+        val scene = current ?: return false
+        if (!node.focusable || !node.visible || !node.enabled) return false
+        fun contains(root: ClientUiNode): Boolean =
+            root === node || root.children.any(::contains)
+        if (!contains(scene.controls)) return false
+        focusedNode = node
+        return true
+    }
+
+    private fun dispatchKey(target: ClientUiNode, keyCode: Int, down: Boolean, generation: Long): Boolean {
+        var node: ClientUiNode? = target
+        while (node != null && generation == sceneGeneration) {
+            val handled = if (down) node.onKeyDown?.invoke(keyCode) else node.onKeyUp?.invoke(keyCode)
+            if (handled == true) return true
+            node = node.parent
+        }
+        return false
+    }
+
+    @Synchronized
+    fun keyDown(keyCode: Int): Boolean {
+        val target = focusedNode ?: return false
+        return dispatchKey(target, keyCode, true, sceneGeneration)
+    }
+
+    @Synchronized
+    fun keyUp(keyCode: Int): Boolean {
+        val target = focusedNode ?: return false
+        return dispatchKey(target, keyCode, false, sceneGeneration)
+    }
+
+    @Synchronized
     fun close() {
         capturedNode = null
+        focusedNode = null
         sceneGeneration++
         current?.close()
         current = null
