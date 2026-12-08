@@ -171,6 +171,7 @@ void SceneManager::change(std::unique_ptr<Scene> next) {
     ++sceneGeneration_;
     if (captured_) captured_->state_ = captured_->enabled_ ? ControlState::Normal : ControlState::Disabled;
     captured_ = nullptr;
+    capturedPointerPoint_ = {};
     focused_ = nullptr;
     if (active_) active_->onExit();
     active_ = std::move(next);
@@ -248,7 +249,10 @@ bool SceneManager::pointerDown(Vec2 logicalPoint) {
     dispatchBubbling(captured_, logicalPoint, 0, generation);
     // Pointer handlers may detach/destroy the captured control without changing scenes.
     if (generation != sceneGeneration_ ||
-        !active_ || !containsNode(&active_->rootWindow(), captured_)) captured_ = nullptr;
+        !active_ || !containsNode(&active_->rootWindow(), captured_)) {
+        captured_ = nullptr;
+        capturedPointerPoint_ = {};
+    }
     return true;
 }
 
@@ -257,8 +261,10 @@ bool SceneManager::pointerMove(Vec2 logicalPoint) {
     Control* target = captured_;
     if (!active_ || !containsNode(&active_->rootWindow(), target)) {
         captured_ = nullptr;
+        capturedPointerPoint_ = {};
         return false;
     }
+    capturedPointerPoint_ = logicalPoint;
     const std::uint64_t generation = sceneGeneration_;
     dispatchBubbling(target, logicalPoint, 1, generation);
     return true;
@@ -269,6 +275,7 @@ bool SceneManager::pointerUp(Vec2 logicalPoint) {
     Control* target = captured_;
     if (!active_ || !containsNode(&active_->rootWindow(), target)) {
         captured_ = nullptr;
+        capturedPointerPoint_ = {};
         return false;
     }
     Window* modal = active_ ? findTopModalWindow(&active_->rootWindow()) : nullptr;
@@ -281,6 +288,7 @@ bool SceneManager::pointerUp(Vec2 logicalPoint) {
     }
     const bool shouldClick = releaseTarget == target;
     captured_ = nullptr;
+    capturedPointerPoint_ = {};
     target->state_ = target->enabled_ ? ControlState::Normal : ControlState::Disabled;
     const std::uint64_t generation = sceneGeneration_;
     dispatchBubbling(target, logicalPoint, 2, generation);
@@ -294,12 +302,13 @@ bool SceneManager::pointerUp(Vec2 logicalPoint) {
 void SceneManager::pointerCancel() {
     if (!captured_) return;
     Control* target = captured_;
+    const Vec2 cancelPoint = capturedPointerPoint_;
     captured_ = nullptr;
+    capturedPointerPoint_ = {};
     if (!active_ || !containsNode(&active_->rootWindow(), target)) return;
     target->state_ = target->enabled_ ? ControlState::Normal : ControlState::Disabled;
     const std::uint64_t generation = sceneGeneration_;
-    const Vec2 origin = target->originInScene();
-    dispatchBubbling(target, origin, 3, generation);
+    dispatchBubbling(target, cancelPoint, 3, generation);
 }
 
 bool SceneManager::containsNode(Control* root, Control* candidate) {
