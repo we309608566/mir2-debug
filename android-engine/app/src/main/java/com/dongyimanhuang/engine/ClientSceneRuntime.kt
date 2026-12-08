@@ -197,8 +197,9 @@ class ClientSceneRuntime(
     fun drawOrder(): List<ClientUiNode> = current?.draw().orEmpty()
 
     private fun dispatchBubbling(target: ClientUiNode, point: UiPoint, phase: Int, generation: Long) {
+        val root = current?.controls ?: return
         var node: ClientUiNode? = target
-        while (node != null && generation == sceneGeneration) {
+        while (node != null && generation == sceneGeneration && isWithin(root, node)) {
             val origin = node.absoluteOrigin()
             val local = UiPoint(point.x - origin.x, point.y - origin.y)
             val consumed = when (phase) {
@@ -233,6 +234,11 @@ class ClientSceneRuntime(
     @Synchronized
     fun pointerMove(point: UiPoint): Boolean {
         val target = capturedNode ?: return false
+        val root = current?.controls
+        if (root == null || !isWithin(root, target)) {
+            capturedNode = null
+            return false
+        }
         dispatchBubbling(target, point, 1, sceneGeneration)
         return true
     }
@@ -241,6 +247,10 @@ class ClientSceneRuntime(
     fun pointerUp(point: UiPoint): Boolean {
         val target = capturedNode ?: return false
         val scene = current
+        if (scene == null || !isWithin(scene.controls, target)) {
+            capturedNode = null
+            return false
+        }
         val modal = scene?.controls?.topModalWindow()
         val releaseTarget = if (scene == null) null else if (modal != null) {
             val parentOrigin = modal.parent?.absoluteOrigin() ?: UiPoint(0f, 0f)
@@ -260,7 +270,10 @@ class ClientSceneRuntime(
     fun pointerCancel() {
         val target = capturedNode ?: return
         capturedNode = null
-        dispatchBubbling(target, target.absoluteOrigin(), 3, sceneGeneration)
+        val root = current?.controls ?: return
+        if (isWithin(root, target)) {
+            dispatchBubbling(target, target.absoluteOrigin(), 3, sceneGeneration)
+        }
     }
 
     @Synchronized
@@ -281,7 +294,12 @@ class ClientSceneRuntime(
     }
 
     private fun dispatchKey(target: ClientUiNode, keyCode: Int, down: Boolean, generation: Long): Boolean {
-        if (generation != sceneGeneration || !target.visible || !target.enabled || !target.focusable) return false
+        if (generation != sceneGeneration || !target.focusable) return false
+        var ancestor: ClientUiNode? = target
+        while (ancestor != null) {
+            if (!ancestor.visible || !ancestor.enabled) return false
+            ancestor = ancestor.parent
+        }
         // Match TDWinManager: key messages are delivered to the focused control itself.
         val handler = if (down) target.onKeyDown else target.onKeyUp
         return handler?.invoke(keyCode) ?: false
@@ -294,6 +312,10 @@ class ClientSceneRuntime(
     fun keyDown(keyCode: Int): Boolean {
         val target = focusedNode ?: return false
         val scene = current ?: return false
+        if (!isWithin(scene.controls, target)) {
+            focusedNode = null
+            return false
+        }
         val modal = scene.controls.topModalWindow()
         if (modal != null && !isWithin(modal, target)) return false
         return dispatchKey(target, keyCode, true, sceneGeneration)

@@ -140,5 +140,37 @@ int main() {
     orderRoot.collectDrawOrder(ordered);
     assert(ordered.back() == floatingAPtr); // floating window moves to top
 
+    // Removing a captured/focused control must invalidate routing without dereferencing it.
+    auto detachScene = std::make_unique<TestScene>(nextSceneEnters, nextSceneExits);
+    auto transient = std::make_unique<Control>("transient");
+    transient->setBounds({0, 0, 100, 100});
+    transient->setFocusable(true);
+    transient->setOnKeyDown([](int) { return true; });
+    Control* transientPtr = transient.get();
+    detachScene->root().addChild(std::move(transient));
+    manager.change(std::move(detachScene));
+    assert(manager.pointerDown({20, 20}));
+    assert(manager.focused() == transientPtr);
+    assert(manager.active()->root().removeChild(transientPtr));
+    assert(!manager.pointerMove({25, 25}));
+    assert(!manager.pointerUp({25, 25}));
+    assert(!manager.keyDown(13));
+
+    auto hiddenParentScene = std::make_unique<TestScene>(nextSceneEnters, nextSceneExits);
+    auto hiddenParent = std::make_unique<Control>("hidden-parent");
+    hiddenParent->setBounds({0, 0, 100, 100});
+    auto hiddenChild = std::make_unique<Control>("hidden-child");
+    hiddenChild->setBounds({0, 0, 50, 50});
+    hiddenChild->setFocusable(true);
+    hiddenChild->setOnKeyDown([](int) { return true; });
+    Control* hiddenChildPtr = hiddenChild.get();
+    hiddenParent->addChild(std::move(hiddenChild));
+    Control* hiddenParentPtr = hiddenParent.get();
+    hiddenParentScene->root().addChild(std::move(hiddenParent));
+    manager.change(std::move(hiddenParentScene));
+    assert(manager.setFocus(hiddenChildPtr));
+    hiddenParentPtr->setVisible(false);
+    assert(!manager.keyDown(13));
+
     return 0;
 }

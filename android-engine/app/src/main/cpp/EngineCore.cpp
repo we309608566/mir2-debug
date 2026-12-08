@@ -172,6 +172,9 @@ Window* SceneManager::findTopModalWindow(Control* root) {
 bool SceneManager::dispatchBubbling(Control* target, Vec2 scenePoint, int phase, std::uint64_t generation) {
     Control* node = target;
     while (node && generation == sceneGeneration_) {
+        // Callbacks may detach or destroy the current node or one of its ancestors.
+        // Revalidate membership before dereferencing each saved pointer.
+        if (!active_ || !containsNode(&active_->rootWindow(), node)) break;
         Control* parent = node->parent_;
         const Vec2 origin = node->originInScene();
         const Vec2 local{scenePoint.x - origin.x, scenePoint.y - origin.y};
@@ -211,6 +214,10 @@ bool SceneManager::pointerDown(Vec2 logicalPoint) {
 bool SceneManager::pointerMove(Vec2 logicalPoint) {
     if (!captured_) return false;
     Control* target = captured_;
+    if (!active_ || !containsNode(&active_->rootWindow(), target)) {
+        captured_ = nullptr;
+        return false;
+    }
     const std::uint64_t generation = sceneGeneration_;
     dispatchBubbling(target, logicalPoint, 1, generation);
     return true;
@@ -219,6 +226,10 @@ bool SceneManager::pointerMove(Vec2 logicalPoint) {
 bool SceneManager::pointerUp(Vec2 logicalPoint) {
     if (!captured_) return false;
     Control* target = captured_;
+    if (!active_ || !containsNode(&active_->rootWindow(), target)) {
+        captured_ = nullptr;
+        return false;
+    }
     Window* modal = active_ ? findTopModalWindow(&active_->rootWindow()) : nullptr;
     Control* releaseTarget = nullptr;
     if (modal) {
@@ -239,6 +250,7 @@ void SceneManager::pointerCancel() {
     if (!captured_) return;
     Control* target = captured_;
     captured_ = nullptr;
+    if (!active_ || !containsNode(&active_->rootWindow(), target)) return;
     const std::uint64_t generation = sceneGeneration_;
     const Vec2 origin = target->originInScene();
     dispatchBubbling(target, origin, 3, generation);
@@ -255,8 +267,8 @@ bool SceneManager::containsNode(Control* root, Control* candidate) {
 
 bool SceneManager::setFocus(Control* control) {
     if (!control) { focused_ = nullptr; return true; }
-    if (!active_ || !control->focusable_ || !control->visible_ || !control->enabled_ ||
-        !containsNode(&active_->rootWindow(), control)) return false;
+    if (!active_ || !containsNode(&active_->rootWindow(), control) ||
+        !control->focusable_ || !control->visible_ || !control->enabled_) return false;
     Window* modal = findTopModalWindow(&active_->rootWindow());
     if (modal && !containsNode(modal, control)) return false;
     focused_ = control;
@@ -268,8 +280,10 @@ void SceneManager::clearFocus() {
 }
 
 bool SceneManager::dispatchKey(Control* target, int keyCode, bool isKeyDown) {
-    if (!active_ || !target || !target->visible_ || !target->enabled_ ||
-        !containsNode(&active_->rootWindow(), target)) return false;
+    if (!active_ || !target || !containsNode(&active_->rootWindow(), target)) return false;
+    for (Control* node = target; node; node = node->parent_) {
+        if (!node->visible_ || !node->enabled_) return false;
+    }
     // Delphi routes keyboard messages to the single focused control, not by
     // bubbling the key event through its parent windows.
     Control::KeyHandler handler = isKeyDown ? target->onKeyDown_ : target->onKeyUp_;
