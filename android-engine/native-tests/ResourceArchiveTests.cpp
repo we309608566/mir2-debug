@@ -36,7 +36,7 @@ Fixture makeFixture(const std::string& tag, bool modern, bool anniversary, bool 
     put16(w,off,1); put16(w,off+2,1); put16(w,off+4,0); put16(w,off+6,0);
     if (rs==12) put32(w,off+8,0);
     if (rgb565) put16(w,off+rs,0xF800);
-    else { w[wh+1024u+1u*4u+0u]=3; w[wh+1024u+1u*4u+1u]=2; w[wh+1024u+1u*4u+2u]=1; w[off+rs]=1; }
+    else { w[wh+1u*4u+0u]=3; w[wh+1u*4u+1u]=2; w[wh+1u*4u+2u]=1; w[off+rs]=1; }
     Fixture f{"/tmp/mir2-wil-"+tag+".wil","/tmp/mir2-wil-"+tag+".wix"};
     { std::ofstream o(f.wil,std::ios::binary); o.write(reinterpret_cast<const char*>(w.data()),static_cast<std::streamsize>(w.size())); }
     { std::ofstream o(f.wix,std::ios::binary); o.write(reinterpret_cast<const char*>(x.data()),static_cast<std::streamsize>(x.size())); }
