@@ -222,6 +222,10 @@ class ClientSceneRuntime(
 
     @Synchronized
     fun pointerDown(point: UiPoint): Boolean {
+        // A new down event must not silently replace an earlier captured gesture.
+        // Cancel it first so drag controls (including the virtual joystick) can
+        // release pressed state and stop continuous actions deterministically.
+        if (capturedNode != null) pointerCancel()
         val scene = current ?: return false
         val modal = scene.controls.topModalWindow()
         val target = if (modal != null) {
