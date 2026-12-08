@@ -67,6 +67,7 @@ int main() {
     assert(!manager.pointerMove({125.0f, 130.0f}));
 
     Control stack("stack");
+    stack.setBounds({0, 0, 100, 100});
     auto lower = std::make_unique<Control>("lower");
     lower->setBounds({0, 0, 100, 100});
     auto upper = std::make_unique<Control>("upper");
