@@ -198,8 +198,10 @@ std::atomic<uint64_t> resourceGeneration{0};
 std::mutex humanAssetMutex;
 size_t humanUploadCursor=0;
 int direction=4, standFrame=0, walkFrame=0;
-bool moveRequested=false, walking=false, runMode=false;
-int requestedDirection=4, stepDx=0, stepDy=1, stepTiles=1;
+std::atomic<bool> moveRequested{false};
+bool walking=false, runMode=false;
+std::atomic<int> requestedDirection{4};
+int stepDx=0, stepDy=1, stepTiles=1;
 int64_t worldTileX=0, worldTileY=0;
 std::chrono::steady_clock::time_point standClock{}, walkClock{};
 double walkProgress=0.0;
@@ -514,7 +516,7 @@ void beginStep(std::chrono::steady_clock::time_point now){
  // Both action groups shift one map cell; run must not skip an intermediate cell.
  activeRun=runMode;activeFrameMs=activeRun?120:90;
  activeStepMs=6*activeFrameMs;
- direction=requestedDirection;
+ direction=requestedDirection.load(std::memory_order_relaxed);
  static const int dx[8]={0,1,1,1,0,-1,-1,-1};
  static const int dy[8]={-1,-1,0,1,1,1,0,-1};
  stepDx=dx[direction];stepDy=dy[direction];stepTiles=1;
@@ -524,7 +526,7 @@ void beginStep(std::chrono::steady_clock::time_point now){
  walkFrame=0;walkProgress=0.0;walking=true;walkClock=now;
 }
 void updateActor(std::chrono::steady_clock::time_point now){
- if(moveRequested&&!walking)beginStep(now);
+ if(moveRequested.load(std::memory_order_acquire)&&!walking)beginStep(now);
  // Carry the exact step boundary forward instead of restarting the clock at the
  // render timestamp. This removes the small pause that accumulated between tiles.
  int completed=0;
@@ -540,7 +542,7 @@ void updateActor(std::chrono::steady_clock::time_point now){
   walking=false;walkProgress=0.0;walkFrame=0;
   walkClock+=std::chrono::milliseconds(activeStepMs);
   completed++;
-  if(moveRequested)beginStep(walkClock);
+  if(moveRequested.load(std::memory_order_acquire))beginStep(walkClock);
  }
  if(!walking && now-standClock>=std::chrono::milliseconds(200)){
   const auto ticks=std::chrono::duration_cast<std::chrono::milliseconds>(now-standClock).count()/200;
@@ -857,7 +859,12 @@ Java_com_dongyimanhuang_engine_MainActivity_nativeSetMovementMode(JNIEnv*,jclass
 extern "C" JNIEXPORT void JNICALL
 Java_com_dongyimanhuang_engine_MainActivity_nativeSetMoveVector(JNIEnv*,jclass,jfloat x,jfloat y){
  const int dx=(x>0.35f)?1:((x<-.35f)?-1:0),dy=(y>0.35f)?1:((y<-.35f)?-1:0);
- moveRequested=(dx!=0||dy!=0);if(moveRequested)requestedDirection=directionIndex(dx,dy);
+ if(dx!=0||dy!=0){
+  requestedDirection.store(directionIndex(dx,dy),std::memory_order_relaxed);
+  moveRequested.store(true,std::memory_order_release);
+ }else{
+  moveRequested.store(false,std::memory_order_release);
+ }
 }
 extern "C" JNIEXPORT void JNICALL
 Java_com_dongyimanhuang_engine_MainActivity_nativeSetCameraZoom(JNIEnv*,jclass,jfloat zoom){
