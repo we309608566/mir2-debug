@@ -59,6 +59,7 @@ bool scanAttempted=false, texturesReady=false, mapLoadAttempted=false, mapLoaded
 MapScene mapScene;
 std::unordered_map<std::string,MapTexture> mapTextureCache;
 std::list<std::string> mapTextureLru;
+uint64_t mapTextureBytes=0;
 void releaseGpuAssets(){
  if(!engineRuntime.gpuResources().releaseAll()){
   LOGE("GPU resource release rejected: caller is not the GL owner thread");
@@ -71,7 +72,6 @@ void releaseGpuAssets(){
 uint64_t mapDecodeCompleted=0,mapUploadCount=0;
 static constexpr size_t MAP_TEXTURE_CACHE_LIMIT=384;
 static constexpr uint64_t MAP_TEXTURE_CACHE_BYTES_LIMIT=64ull*1024ull*1024ull;
-uint64_t mapTextureBytes=0;
 uint64_t mapTextureHits=0,mapTextureMisses=0,mapTextureEvictions=0;
 std::chrono::steady_clock::time_point sceneClock{};
 std::atomic<bool> humanDecodeStarted{false},humanDecodeReady{false};
