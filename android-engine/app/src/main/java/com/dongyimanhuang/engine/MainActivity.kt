@@ -1272,6 +1272,16 @@ class MainActivity : Activity() {
             }
             if (handled) return true
         }
+        // Keep Android text editing/native widgets first-class; only unhandled
+        // keys fall through to the native focused-control router.
+        if (currentFocus !is EditText) {
+            val handled = when (event.action) {
+                KeyEvent.ACTION_DOWN -> nativeKeyDown(event.keyCode)
+                KeyEvent.ACTION_UP -> nativeKeyUp(event.keyCode)
+                else -> false
+            }
+            if (handled) return true
+        }
         return super.dispatchKeyEvent(event)
     }
 
@@ -1342,6 +1352,8 @@ class MainActivity : Activity() {
         @JvmStatic private external fun nativePause()
         @JvmStatic private external fun nativeResume()
         @JvmStatic private external fun nativeShutdown()
+        @JvmStatic private external fun nativeKeyDown(keyCode: Int): Boolean
+        @JvmStatic private external fun nativeKeyUp(keyCode: Int): Boolean
         @JvmStatic private external fun nativePointerDown(x: Float, y: Float): Boolean
         @JvmStatic private external fun nativePointerMove(x: Float, y: Float): Boolean
         @JvmStatic private external fun nativePointerUp(x: Float, y: Float): Boolean

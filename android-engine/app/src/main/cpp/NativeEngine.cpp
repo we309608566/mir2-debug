@@ -675,6 +675,14 @@ Java_com_dongyimanhuang_engine_MainActivity_nativeDecodeWilImage(
 
 
 extern "C" JNIEXPORT jboolean JNICALL
+Java_com_dongyimanhuang_engine_MainActivity_nativeKeyDown(JNIEnv*,jclass,jint keyCode){
+ return engineRuntime.clientEngine().keyDown(int(keyCode))?JNI_TRUE:JNI_FALSE;
+}
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_dongyimanhuang_engine_MainActivity_nativeKeyUp(JNIEnv*,jclass,jint keyCode){
+ return engineRuntime.clientEngine().keyUp(int(keyCode))?JNI_TRUE:JNI_FALSE;
+}
+extern "C" JNIEXPORT jboolean JNICALL
 Java_com_dongyimanhuang_engine_MainActivity_nativePointerDown(JNIEnv*,jclass,jfloat x,jfloat y){
  return engineRuntime.clientEngine().pointerDown({float(x),float(y)})?JNI_TRUE:JNI_FALSE;
 }
