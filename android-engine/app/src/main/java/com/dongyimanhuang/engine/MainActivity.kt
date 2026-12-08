@@ -1272,15 +1272,13 @@ class MainActivity : Activity() {
             }
             if (handled) return true
         }
-        // Keep Android text editing/native widgets first-class; only unhandled
-        // keys fall through to the native focused-control router.
-        if (currentFocus !is EditText) {
-            val handled = when (event.action) {
-                KeyEvent.ACTION_DOWN -> nativeKeyDown(event.keyCode)
-                KeyEvent.ACTION_UP -> nativeKeyUp(event.keyCode)
-                else -> false
+        // Keep Android text editing/native widgets first-class. Unhandled keys
+        // are queued to the GL thread because native scene focus is GL-thread-owned.
+        if (currentFocus !is EditText && ::surface.isInitialized) {
+            when (event.action) {
+                KeyEvent.ACTION_DOWN -> surface.queueEvent { nativeKeyDown(event.keyCode) }
+                KeyEvent.ACTION_UP -> surface.queueEvent { nativeKeyUp(event.keyCode) }
             }
-            if (handled) return true
         }
         return super.dispatchKeyEvent(event)
     }
@@ -1311,17 +1309,20 @@ class MainActivity : Activity() {
         }
 
         override fun onTouchEvent(event: MotionEvent): Boolean {
-            val handled = when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> nativePointerDown(event.x, event.y)
-                MotionEvent.ACTION_MOVE -> nativePointerMove(event.x, event.y)
-                MotionEvent.ACTION_UP -> nativePointerUp(event.x, event.y)
-                MotionEvent.ACTION_CANCEL -> {
-                    nativePointerCancel()
-                    true
-                }
-                else -> false
+            // SceneManager, scene updates and GLES rendering are confined to the
+            // GLSurfaceView thread. Never touch the native scene tree on Android's
+            // UI thread; queue immutable event coordinates in order instead.
+            val x = event.x
+            val y = event.y
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> queueEvent { nativePointerDown(x, y) }
+                MotionEvent.ACTION_MOVE -> queueEvent { nativePointerMove(x, y) }
+                MotionEvent.ACTION_UP -> queueEvent { nativePointerUp(x, y) }
+                MotionEvent.ACTION_CANCEL -> queueEvent { nativePointerCancel() }
+                MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_POINTER_UP -> return true
+                else -> return super.onTouchEvent(event)
             }
-            return handled || super.onTouchEvent(event)
+            return true
         }
     }
 
