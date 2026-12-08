@@ -52,8 +52,35 @@ class MainActivity : Activity() {
     private lateinit var sceneRuntime: ClientSceneRuntime
     private var resourcePermissionReady = false
     private val wilDecodeExecutor = Executors.newSingleThreadExecutor()
-    private val wilBitmapCache = object : LinkedHashMap<String, Bitmap>(48, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Bitmap>?): Boolean = size > 8
+    // Keep frequently reused WIL frames resident without allowing large archives
+    // to turn the UI cache into an unbounded bitmap heap. The character idle loop
+    // has 16 frames, so an entry-count-only limit of eight caused perpetual re-decode.
+    private var wilBitmapCacheBytes = 0L
+    private val wilBitmapCacheMaxBytes = 24L * 1024L * 1024L
+    private val wilBitmapCache = object : LinkedHashMap<String, Bitmap>(24, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Bitmap>?): Boolean {
+            val shouldEvict = size > 32 || wilBitmapCacheBytes > wilBitmapCacheMaxBytes
+            if (shouldEvict && eldest != null) {
+                wilBitmapCacheBytes -= eldest.value.allocationByteCount.toLong()
+            }
+            return shouldEvict
+        }
+    }
+
+    private fun cacheWilBitmap(key: String, bitmap: Bitmap) {
+        synchronized(wilBitmapCache) {
+            wilBitmapCache.put(key, bitmap)?.let { previous ->
+                wilBitmapCacheBytes -= previous.allocationByteCount.toLong()
+            }
+            wilBitmapCacheBytes += bitmap.allocationByteCount.toLong()
+            // LinkedHashMap only evaluates removeEldestEntry on insertion. If
+            // replacing an existing key crosses the budget, trim explicitly.
+            while (wilBitmapCache.isNotEmpty() && wilBitmapCacheBytes > wilBitmapCacheMaxBytes) {
+                val eldest = wilBitmapCache.entries.iterator().next()
+                wilBitmapCacheBytes -= eldest.value.allocationByteCount.toLong()
+                wilBitmapCache.remove(eldest.key)
+            }
+        }
     }
     private var activeWilArtwork: Pair<String, Int>? = null
     private var activeWilImageView: ImageView? = null
@@ -238,7 +265,7 @@ class MainActivity : Activity() {
             val root = Environment.getExternalStorageDirectory().absolutePath + "/mir2"
             val packed = nativeDecodeWilImage(root, request.first, request.second)
             val bitmap = decodePackedWilBitmap(packed)
-            if (bitmap != null) synchronized(wilBitmapCache) { wilBitmapCache[key] = bitmap }
+            if (bitmap != null) cacheWilBitmap(key, bitmap)
             runOnUiThread {
                 if (bitmap != null && generation == flowGeneration && generation == activeWilArtworkGeneration &&
                     target === activeWilImageView && target.parent === flowLayer) {
@@ -293,7 +320,7 @@ class MainActivity : Activity() {
                 Log.e(TAG, "WIL bitmap allocation failed: " + library + "[" + imageIndex + "]", e)
                 null
             }
-            if (bitmap != null) synchronized(wilBitmapCache) { wilBitmapCache[key] = bitmap }
+            if (bitmap != null) cacheWilBitmap(key, bitmap)
             runOnUiThread {
                 if (bitmap != null && generation == flowGeneration && target.isAttachedToWindow) {
                     target.setImageBitmap(bitmap)
@@ -396,7 +423,7 @@ class MainActivity : Activity() {
             val root = Environment.getExternalStorageDirectory().absolutePath + "/mir2"
             val packed = nativeDecodeWilImage(root, "Prguse", imageIndex)
             val bitmap = decodePackedWilBitmap(packed)
-            if (bitmap != null) synchronized(wilBitmapCache) { wilBitmapCache[key] = bitmap }
+            if (bitmap != null) cacheWilBitmap(key, bitmap)
             runOnUiThread { if (bitmap != null) apply(bitmap) }
         }
     }
@@ -415,7 +442,7 @@ class MainActivity : Activity() {
             val root = Environment.getExternalStorageDirectory().absolutePath + "/mir2"
             val packed = nativeDecodeWilImage(root, "Prguse", 60)
             val bitmap = decodePackedWilBitmap(packed)
-            if (bitmap != null) synchronized(wilBitmapCache) { wilBitmapCache[key] = bitmap }
+            if (bitmap != null) cacheWilBitmap(key, bitmap)
             runOnUiThread { if (bitmap != null) apply(bitmap) }
         }
     }
