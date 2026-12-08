@@ -490,24 +490,20 @@ class MainActivity : Activity() {
                             activePointerId = event.getPointerId(0)
                             val point = logicalPoint(0)
                             sceneRuntime.pointerDown(point)
-                            surface.queueEvent { nativePointerDownLogical(point.x, point.y) }
                         }
                         MotionEvent.ACTION_MOVE -> {
                             val index = event.findPointerIndex(activePointerId)
                             if (index >= 0) {
                                 val point = logicalPoint(index)
                                 sceneRuntime.pointerMove(point)
-                                surface.queueEvent { nativePointerMoveLogical(point.x, point.y) }
                             } else {
                                 sceneRuntime.pointerCancel()
-                                surface.queueEvent { nativePointerCancelLogical() }
                                 activePointerId = MotionEvent.INVALID_POINTER_ID
                             }
                         }
                         MotionEvent.ACTION_POINTER_UP -> {
                             if (event.getPointerId(event.actionIndex) == activePointerId) {
                                 sceneRuntime.pointerCancel()
-                                surface.queueEvent { nativePointerCancelLogical() }
                                 activePointerId = MotionEvent.INVALID_POINTER_ID
                             }
                         }
@@ -516,14 +512,12 @@ class MainActivity : Activity() {
                             if (index >= 0) {
                                 val point = logicalPoint(index)
                                 sceneRuntime.pointerUp(point)
-                                surface.queueEvent { nativePointerUpLogical(point.x, point.y) }
                                 onObservedTouch?.invoke(event)
                             }
                             activePointerId = MotionEvent.INVALID_POINTER_ID
                         }
                         MotionEvent.ACTION_CANCEL -> {
                             sceneRuntime.pointerCancel()
-                            surface.queueEvent { nativePointerCancelLogical() }
                             activePointerId = MotionEvent.INVALID_POINTER_ID
                         }
                     }
