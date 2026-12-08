@@ -49,6 +49,7 @@ class AndroidFlowScene final : public mir2::Scene {
 public:
  AndroidFlowScene(int sceneId,const char* sceneName):sceneId_(sceneId),sceneName_(sceneName){
   if(sceneId_==1) buildLoginControlTree();
+  if(sceneId_==2) buildServerSelectControlTree();
  }
  void onEnter() override { LOGI("ClientEngine scene enter: id=%d name=%s",sceneId_,sceneName_); }
  void onExit() override { LOGI("ClientEngine scene exit: id=%d name=%s",sceneId_,sceneName_); }
@@ -70,7 +71,43 @@ public:
   loginPanel_->addChild(std::move(button));
   LOGI("Native login control registered: %s bounds=(%.1f,%.1f %.1fx%.1f)",id.c_str(),x,y,width,height);
  }
+ void configureServerPanel(float left,float top,float width,float height){
+  if(!serverPanel_)return;
+  serverPanel_->setBounds({left,top,width,height});
+ }
+ void configureServerButton(int index,float x,float y,float width,float height,bool visible){
+  if(index<0||index>=static_cast<int>(serverButtons_.size())||!serverPanel_)return;
+  auto* button=serverButtons_[static_cast<size_t>(index)];
+  button->setBounds({x-serverPanel_->bounds().x,y-serverPanel_->bounds().y,width,height});
+  button->setVisible(visible);
+ }
+ void configureServerClose(float x,float y,float width,float height){
+  if(!serverClose_||!serverPanel_)return;
+  serverClose_->setBounds({x-serverPanel_->bounds().x,y-serverPanel_->bounds().y,width,height});
+ }
 private:
+ void buildServerSelectControlTree(){
+  auto panel=std::make_unique<mir2::Window>("DSelServerDlg");
+  panel->setModal(true);
+  panel->setBounds({0,0,0,0});
+  serverPanel_=panel.get();
+  for(int i=0;i<6;++i){
+   auto button=std::make_unique<mir2::Control>("DSServer"+std::to_string(i+1));
+   button->setVisible(false);
+   button->setFocusable(true);
+   button->setOnPointerDown([](mir2::Vec2){return true;});
+   button->setOnClick([](){});
+   serverButtons_.push_back(button.get());
+   serverPanel_->addChild(std::move(button));
+  }
+  auto close=std::make_unique<mir2::Control>("DSSrvClose");
+  close->setFocusable(true);
+  close->setOnPointerDown([](mir2::Vec2){return true;});
+  close->setOnClick([](){});
+  serverClose_=close.get();
+  serverPanel_->addChild(std::move(close));
+  root().addChild(std::move(panel));
+ }
  void buildLoginControlTree(){
   auto panel=std::make_unique<mir2::Window>("DLogin");
   panel->setModal(true);
@@ -96,6 +133,9 @@ private:
  mir2::Window* loginPanel_=nullptr;
  mir2::Control* account_=nullptr;
  mir2::Control* password_=nullptr;
+ mir2::Window* serverPanel_=nullptr;
+ std::vector<mir2::Control*> serverButtons_;
+ mir2::Control* serverClose_=nullptr;
 };
 // Worker thread calls the decoder before its implementation below.
 
@@ -723,6 +763,21 @@ Java_com_dongyimanhuang_engine_MainActivity_nativeKeyDown(JNIEnv*,jclass,jint ke
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_dongyimanhuang_engine_MainActivity_nativeKeyUp(JNIEnv*,jclass,jint keyCode){
  return engineRuntime.clientEngine().keyUp(int(keyCode))?JNI_TRUE:JNI_FALSE;
+}
+extern "C" JNIEXPORT void JNICALL
+Java_com_dongyimanhuang_engine_MainActivity_nativeConfigureServerPanel(JNIEnv*,jclass,jfloat left,jfloat top,jfloat width,jfloat height){
+ auto* scene=dynamic_cast<AndroidFlowScene*>(engineRuntime.clientEngine().scenes().active());
+ if(scene)scene->configureServerPanel(left,top,width,height);
+}
+extern "C" JNIEXPORT void JNICALL
+Java_com_dongyimanhuang_engine_MainActivity_nativeConfigureServerButton(JNIEnv*,jclass,jint index,jfloat x,jfloat y,jfloat width,jfloat height,jboolean visible){
+ auto* scene=dynamic_cast<AndroidFlowScene*>(engineRuntime.clientEngine().scenes().active());
+ if(scene)scene->configureServerButton(int(index),x,y,width,height,visible==JNI_TRUE);
+}
+extern "C" JNIEXPORT void JNICALL
+Java_com_dongyimanhuang_engine_MainActivity_nativeConfigureServerClose(JNIEnv*,jclass,jfloat x,jfloat y,jfloat width,jfloat height){
+ auto* scene=dynamic_cast<AndroidFlowScene*>(engineRuntime.clientEngine().scenes().active());
+ if(scene)scene->configureServerClose(x,y,width,height);
 }
 extern "C" JNIEXPORT void JNICALL
 Java_com_dongyimanhuang_engine_MainActivity_nativeConfigureLoginPanel(JNIEnv*,jclass,jfloat left,jfloat top,jfloat width,jfloat height){

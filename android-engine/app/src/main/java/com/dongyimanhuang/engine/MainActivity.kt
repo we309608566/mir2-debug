@@ -1197,6 +1197,7 @@ class MainActivity : Activity() {
                     bitmap.width.toFloat(),
                     bitmap.height.toFloat()
                 )
+                surface.queueEvent { nativeConfigureServerPanel(panelNode.bounds.x, panelNode.bounds.y, bitmap.width.toFloat(), bitmap.height.toFloat()) }
                 controls.post { layoutServerDialog() }
                 Log.i(TAG, "Delphi server panel loaded: WMain[256] size=${bitmap.width}x${bitmap.height}")
             }
@@ -1213,6 +1214,9 @@ class MainActivity : Activity() {
                         bitmap.height.toFloat()
                     )
                     triple.first.hitBitmap = bitmap
+                    val absoluteX = panelNode.bounds.x + node.bounds.x
+                    val absoluteY = panelNode.bounds.y + node.bounds.y
+                    surface.queueEvent { nativeConfigureServerButton(index, absoluteX, absoluteY, bitmap.width.toFloat(), bitmap.height.toFloat(), node.visible) }
                     controls.post { layoutServerDialog() }
                     Log.i(TAG, "Delphi ${node.name} loaded: $library[$imageIndex] size=${bitmap.width}x${bitmap.height}; visible=${node.visible}; caption=${returnedServers.getOrNull(index)?.first.orEmpty()}")
                 }
@@ -1221,6 +1225,7 @@ class MainActivity : Activity() {
                 closeSize = bitmap.width to bitmap.height
                 closeNode.bounds = UiRect(245f, 31f, bitmap.width.toFloat(), bitmap.height.toFloat())
                 closeButton.hitBitmap = bitmap
+                surface.queueEvent { nativeConfigureServerClose(panelNode.bounds.x + 245f, panelNode.bounds.y + 31f, bitmap.width.toFloat(), bitmap.height.toFloat()) }
                 controls.post { layoutServerDialog() }
                 Log.i(TAG, "Delphi server close control loaded: WMain[64] size=${bitmap.width}x${bitmap.height}")
             }
@@ -1369,6 +1374,9 @@ class MainActivity : Activity() {
         @JvmStatic private external fun nativeShutdown()
         @JvmStatic private external fun nativeKeyDown(keyCode: Int): Boolean
         @JvmStatic private external fun nativeKeyUp(keyCode: Int): Boolean
+        @JvmStatic private external fun nativeConfigureServerPanel(left: Float, top: Float, width: Float, height: Float)
+        @JvmStatic private external fun nativeConfigureServerButton(index: Int, x: Float, y: Float, width: Float, height: Float, visible: Boolean)
+        @JvmStatic private external fun nativeConfigureServerClose(x: Float, y: Float, width: Float, height: Float)
         @JvmStatic private external fun nativeConfigureLoginPanel(left: Float, top: Float, width: Float, height: Float)
         @JvmStatic private external fun nativeConfigureLoginButton(frame: Int, x: Float, y: Float, width: Float, height: Float)
         @JvmStatic private external fun nativePointerDownLogical(x: Float, y: Float): Boolean
