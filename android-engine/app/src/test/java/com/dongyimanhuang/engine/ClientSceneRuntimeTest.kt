@@ -45,6 +45,27 @@ class ClientSceneRuntimeTest {
     }
 
     @Test
+    fun detachedControlInvalidatesPointerCaptureAndCoordinates() {
+        val scene = TestScene()
+        var cancelled = false
+        val detached = ClientUiNode("self-removing", UiRect(10f, 10f, 80f, 40f)).apply {
+            onPointerDown = {
+                scene.controls.remove(this)
+                true
+            }
+            onPointerCancel = { cancelled = true; true }
+        }
+        scene.controls.add(detached)
+        val runtime = ClientSceneRuntime(mapOf(ClientSceneId.LOGIN to scene))
+        runtime.changeScene(ClientSceneId.LOGIN)
+
+        assertTrue(runtime.pointerDown(UiPoint(20f, 20f)))
+        assertEquals(false, runtime.pointerMove(UiPoint(30f, 30f)))
+        runtime.pointerCancel()
+        assertEquals(false, cancelled)
+    }
+
+    @Test
     fun pointerCancelUsesLastCapturedPointerPosition() {
         val scene = TestScene()
         var cancelled: UiPoint? = null
