@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../../EngineCore.h"
 #include "../assets/DecodeScheduler.h"
 #include "../render/GpuResourceRegistry.h"
 
@@ -21,21 +22,21 @@ public:
     void shutdown();
 
     std::uint64_t setResourceRoot(std::string root);
-    // Return snapshots: callers never retain references into mutable runtime state.
     std::string resourceRoot() const;
     std::uint64_t resourceGeneration() const;
 
     DecodeScheduler& decoder() { return decoder_; }
     GpuResourceRegistry& gpuResources() { return gpuResources_; }
+    mir2::ClientEngine& clientEngine() { return clientEngine_; }
 
     bool onGlContextCreated();
-    // Must be called on the GL owner thread while the context is still current.
     bool onGlContextAboutToBeDestroyed();
 
 private:
     mutable std::mutex stateMutex_;
     std::string resourceRoot_;
     std::uint64_t resourceGeneration_ = 0;
+    mir2::ClientEngine clientEngine_;
     DecodeScheduler decoder_{2, 256, 64, 64u * 1024u * 1024u};
     GpuResourceRegistry gpuResources_;
 };

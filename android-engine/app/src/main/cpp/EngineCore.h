@@ -33,12 +33,15 @@ enum class ControlState : std::uint8_t { Normal, Pressed, Disabled };
 
 class Control {
 public:
+    using PointerHandler = std::function<bool(Vec2 localPoint)>;
+
     explicit Control(std::string id = {});
     virtual ~Control() = default;
     Control(const Control&) = delete;
     Control& operator=(const Control&) = delete;
 
     const std::string& id() const { return id_; }
+    Control* parent() const { return parent_; }
     void setBounds(Rect bounds) { bounds_ = bounds; }
     Rect bounds() const { return bounds_; }
     void setVisible(bool value) { visible_ = value; }
@@ -47,10 +50,16 @@ public:
     bool enabled() const { return enabled_; }
     void setClipChildren(bool value) { clipChildren_ = value; }
     void setOnClick(std::function<void()> callback) { onClick_ = std::move(callback); }
+    void setOnPointerDown(PointerHandler callback) { onPointerDown_ = std::move(callback); }
+    void setOnPointerMove(PointerHandler callback) { onPointerMove_ = std::move(callback); }
+    void setOnPointerUp(PointerHandler callback) { onPointerUp_ = std::move(callback); }
+    void setOnPointerCancel(PointerHandler callback) { onPointerCancel_ = std::move(callback); }
     void addChild(std::unique_ptr<Control> child);
+    bool removeChild(Control* child);
+    void clearChildren();
     const std::vector<std::unique_ptr<Control>>& children() const { return children_; }
 
-    // Coordinates are local to the parent. Hit testing follows reverse draw order.
+    // Bounds are parent-local. Children draw in insertion order and hit-test in reverse order.
     Control* hitTest(Vec2 parentLocalPoint);
     virtual void update(double deltaSeconds);
     virtual void onClick();
@@ -58,12 +67,19 @@ public:
 protected:
     virtual bool hitSelf(Vec2 localPoint) const;
 private:
+    friend class SceneManager;
+    Vec2 originInScene() const;
     std::string id_;
     Rect bounds_{};
     bool visible_ = true;
     bool enabled_ = true;
     bool clipChildren_ = true;
+    Control* parent_ = nullptr;
     std::function<void()> onClick_;
+    PointerHandler onPointerDown_;
+    PointerHandler onPointerMove_;
+    PointerHandler onPointerUp_;
+    PointerHandler onPointerCancel_;
     std::vector<std::unique_ptr<Control>> children_;
 };
 
@@ -86,19 +102,22 @@ public:
     void update(double deltaSeconds);
     Scene* active() const { return active_.get(); }
     Control* hitTest(Vec2 logicalPoint);
+    bool pointerDown(Vec2 logicalPoint);
+    bool pointerMove(Vec2 logicalPoint);
+    bool pointerUp(Vec2 logicalPoint);
+    void pointerCancel();
 private:
+    static bool dispatchBubbling(Control* target, Vec2 scenePoint, int phase);
     std::unique_ptr<Scene> active_;
+    Control* captured_ = nullptr;
 };
 
-// Owns GLES program handles and their linked attribute/uniform locations.
-// The owner is reset on the GL thread whenever Android recreates the surface.
 class GraphicsProgramSet {
 public:
     void replace(std::uint32_t solid, std::uint32_t textured,
                  int solidPosition, int solidColor,
                  int texturePosition, int textureUv, int textureSampler);
     void release();
-    // Discard handles after EGL has replaced the context; never delete stale names.
     void abandon();
     std::uint32_t solid() const { return solid_; }
     std::uint32_t textured() const { return textured_; }
@@ -123,6 +142,10 @@ public:
     void resize(int pixelWidth, int pixelHeight);
     void update(double deltaSeconds);
     void setScene(std::unique_ptr<Scene> scene);
+    bool pointerDown(Vec2 screenPoint);
+    bool pointerMove(Vec2 screenPoint);
+    bool pointerUp(Vec2 screenPoint);
+    void pointerCancel();
     Viewport& viewport() { return viewport_; }
     SceneManager& scenes() { return scenes_; }
 private:

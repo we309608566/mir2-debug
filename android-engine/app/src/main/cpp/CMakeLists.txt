@@ -4,6 +4,7 @@ project(mir2engine LANGUAGES CXX)
 add_library(mir2engine SHARED
     NativeEngine.cpp
     EngineCore.cpp
+    EngineGraphics.cpp
     engine/assets/ResourceArchive.cpp
     engine/assets/MapAsset.cpp
     engine/assets/DecodeScheduler.cpp

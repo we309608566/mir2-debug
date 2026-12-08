@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <cmath>
 #include <utility>
-#include <GLES2/gl2.h>
 
 namespace mir2 {
 
@@ -35,7 +34,32 @@ bool Viewport::containsScreenPoint(Vec2 pixel) const {
 Control::Control(std::string id) : id_(std::move(id)) {}
 
 void Control::addChild(std::unique_ptr<Control> child) {
-    if (child) children_.push_back(std::move(child));
+    if (!child || child.get() == this || child->parent_) return;
+    child->parent_ = this;
+    children_.push_back(std::move(child));
+}
+
+bool Control::removeChild(Control* child) {
+    const auto it = std::find_if(children_.begin(), children_.end(),
+        [child](const std::unique_ptr<Control>& item) { return item.get() == child; });
+    if (it == children_.end()) return false;
+    (*it)->parent_ = nullptr;
+    children_.erase(it);
+    return true;
+}
+
+void Control::clearChildren() {
+    for (auto& child : children_) child->parent_ = nullptr;
+    children_.clear();
+}
+
+Vec2 Control::originInScene() const {
+    Vec2 origin{};
+    for (const Control* node = this; node; node = node->parent_) {
+        origin.x += node->bounds_.x;
+        origin.y += node->bounds_.y;
+    }
+    return origin;
 }
 
 Control* Control::hitTest(Vec2 parentLocalPoint) {
@@ -44,7 +68,6 @@ Control* Control::hitTest(Vec2 parentLocalPoint) {
     const bool inside = local.x >= 0.0f && local.y >= 0.0f &&
                         local.x < bounds_.width && local.y < bounds_.height;
     if (clipChildren_ && !inside) return nullptr;
-
     for (auto it = children_.rbegin(); it != children_.rend(); ++it) {
         if (Control* hit = (*it)->hitTest(local)) return hit;
     }
@@ -71,6 +94,7 @@ Control* Scene::hitTest(Vec2 logicalPoint) {
 }
 
 void SceneManager::change(std::unique_ptr<Scene> next) {
+    captured_ = nullptr;
     if (active_) active_->onExit();
     active_ = std::move(next);
     if (active_) active_->onEnter();
@@ -84,39 +108,48 @@ Control* SceneManager::hitTest(Vec2 logicalPoint) {
     return active_ ? active_->hitTest(logicalPoint) : nullptr;
 }
 
-void GraphicsProgramSet::replace(std::uint32_t solid, std::uint32_t textured,
-                                int solidPosition, int solidColor,
-                                int texturePosition, int textureUv, int textureSampler) {
-    release();
-    solid_ = solid;
-    textured_ = textured;
-    solidPosition_ = solidPosition;
-    solidColor_ = solidColor;
-    texturePosition_ = texturePosition;
-    textureUv_ = textureUv;
-    textureSampler_ = textureSampler;
+bool SceneManager::dispatchBubbling(Control* target, Vec2 scenePoint, int phase) {
+    for (Control* node = target; node; node = node->parent_) {
+        const Vec2 origin = node->originInScene();
+        const Vec2 local{scenePoint.x - origin.x, scenePoint.y - origin.y};
+        Control::PointerHandler* handler = nullptr;
+        switch (phase) {
+            case 0: handler = &node->onPointerDown_; break;
+            case 1: handler = &node->onPointerMove_; break;
+            case 2: handler = &node->onPointerUp_; break;
+            case 3: handler = &node->onPointerCancel_; break;
+            default: break;
+        }
+        if (handler && *handler && (*handler)(local)) return true;
+    }
+    return false;
 }
 
-void GraphicsProgramSet::abandon() {
-    solid_ = 0;
-    textured_ = 0;
-    solidPosition_ = solidColor_ = -1;
-    texturePosition_ = textureUv_ = textureSampler_ = -1;
+bool SceneManager::pointerDown(Vec2 logicalPoint) {
+    captured_ = hitTest(logicalPoint);
+    if (!captured_) return false;
+    dispatchBubbling(captured_, logicalPoint, 0);
+    return true;
 }
 
-void GraphicsProgramSet::release() {
-    if (solid_ != 0) {
-        const GLuint handle = static_cast<GLuint>(solid_);
-        glDeleteProgram(handle);
-    }
-    if (textured_ != 0) {
-        const GLuint handle = static_cast<GLuint>(textured_);
-        glDeleteProgram(handle);
-    }
-    solid_ = 0;
-    textured_ = 0;
-    solidPosition_ = solidColor_ = -1;
-    texturePosition_ = textureUv_ = textureSampler_ = -1;
+bool SceneManager::pointerMove(Vec2 logicalPoint) {
+    if (!captured_) return false;
+    dispatchBubbling(captured_, logicalPoint, 1);
+    return true;
+}
+
+bool SceneManager::pointerUp(Vec2 logicalPoint) {
+    if (!captured_) return false;
+    Control* target = captured_;
+    dispatchBubbling(target, logicalPoint, 2);
+    if (hitTest(logicalPoint) == target) target->onClick();
+    captured_ = nullptr;
+    return true;
+}
+
+void SceneManager::pointerCancel() {
+    if (captured_) dispatchBubbling(captured_, captured_->originInScene(), 3);
+    captured_ = nullptr;
 }
 
 void ClientEngine::resize(int pixelWidth, int pixelHeight) {
@@ -129,6 +162,23 @@ void ClientEngine::update(double deltaSeconds) {
 
 void ClientEngine::setScene(std::unique_ptr<Scene> scene) {
     scenes_.change(std::move(scene));
+}
+
+bool ClientEngine::pointerDown(Vec2 screenPoint) {
+    if (!viewport_.containsScreenPoint(screenPoint)) return false;
+    return scenes_.pointerDown(viewport_.screenToLogical(screenPoint));
+}
+
+bool ClientEngine::pointerMove(Vec2 screenPoint) {
+    return scenes_.pointerMove(viewport_.screenToLogical(screenPoint));
+}
+
+bool ClientEngine::pointerUp(Vec2 screenPoint) {
+    return scenes_.pointerUp(viewport_.screenToLogical(screenPoint));
+}
+
+void ClientEngine::pointerCancel() {
+    scenes_.pointerCancel();
 }
 
 } // namespace mir2

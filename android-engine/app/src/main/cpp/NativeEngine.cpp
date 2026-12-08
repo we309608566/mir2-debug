@@ -29,7 +29,6 @@
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
 
 namespace {
-mir2::ClientEngine clientEngine;
 mir2::engine::EngineRuntime engineRuntime;
 using Frame = mir2::assets::Frame;
 using MapCell = mir2::assets::MapCell;
@@ -675,7 +674,7 @@ Java_com_dongyimanhuang_engine_MainActivity_nativeSurfaceCreated(JNIEnv*,jclass)
 extern "C" JNIEXPORT void JNICALL
 Java_com_dongyimanhuang_engine_MainActivity_nativeSurfaceChanged(JNIEnv*,jclass,jint w,jint h){
  surfaceW=std::max(1,int(w));surfaceH=std::max(1,int(h));
- clientEngine.resize(surfaceW,surfaceH);
+ engineRuntime.clientEngine().resize(surfaceW,surfaceH);
  const float scale=std::min(float(surfaceW)/float(LOGICAL_WIDTH),float(surfaceH)/float(LOGICAL_HEIGHT));
  const int viewportW=std::max(1,int(std::lround(float(LOGICAL_WIDTH)*scale)));
  const int viewportH=std::max(1,int(std::lround(float(LOGICAL_HEIGHT)*scale)));
@@ -690,7 +689,7 @@ Java_com_dongyimanhuang_engine_MainActivity_nativeRenderFrame(JNIEnv*,jclass){
  const auto now=std::chrono::steady_clock::now();
  const double deltaSeconds=std::chrono::duration<double>(now-previousFrame).count();
  previousFrame=now;
- clientEngine.update(std::clamp(deltaSeconds,0.0,0.1));
+ engineRuntime.clientEngine().update(std::clamp(deltaSeconds,0.0,0.1));
  glClearColor(.02f,.025f,.022f,1);glClear(GL_COLOR_BUFFER_BIT);
  uploadOneDecodedMapTexture();
  if(!humanDecodeStarted.load(std::memory_order_acquire)&&!resourceRoot.empty()){

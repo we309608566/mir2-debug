@@ -44,8 +44,6 @@ bool EngineRuntime::onGlContextCreated() {
 }
 
 bool EngineRuntime::onGlContextAboutToBeDestroyed() {
-    // Never mutate the registry from a non-owner thread. The caller must arrange
-    // teardown on the GL thread while its EGL context is still current.
     return gpuResources_.releaseAll();
 }
 

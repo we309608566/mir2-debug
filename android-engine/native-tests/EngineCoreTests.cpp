@@ -1,0 +1,80 @@
+#include "EngineCore.h"
+
+#include <cassert>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace {
+class TestScene final : public mir2::Scene {
+public:
+    int enters = 0;
+    int exits = 0;
+    void onEnter() override { ++enters; }
+    void onExit() override { ++exits; }
+};
+}
+
+int main() {
+    using namespace mir2;
+
+    Viewport viewport;
+    viewport.resize(1600, 900);
+    assert(viewport.containsScreenPoint({800.0f, 450.0f}));
+    assert(!viewport.containsScreenPoint({10.0f, 450.0f}));
+    const Vec2 logical = viewport.screenToLogical({800.0f, 450.0f});
+    assert(logical.x == 400.0f && logical.y == 300.0f);
+
+    SceneManager manager;
+    auto scene = std::make_unique<TestScene>();
+    TestScene* scenePtr = scene.get();
+    auto parent = std::make_unique<Control>("window");
+    parent->setBounds({100.0f, 100.0f, 300.0f, 200.0f});
+    int parentDown = 0, childDown = 0, childUp = 0, childClicks = 0;
+    parent->setOnPointerDown([&](Vec2 p) {
+        assert(p.x == 25.0f && p.y == 30.0f);
+        ++parentDown;
+        return false; // let the event bubble to the scene root
+    });
+    auto child = std::make_unique<Control>("button");
+    child->setBounds({20.0f, 20.0f, 80.0f, 50.0f});
+    child->setOnPointerDown([&](Vec2 p) {
+        assert(p.x == 5.0f && p.y == 10.0f);
+        ++childDown;
+        return true;
+    });
+    child->setOnPointerUp([&](Vec2) { ++childUp; return true; });
+    child->setOnClick([&]() { ++childClicks; });
+    parent->addChild(std::move(child));
+    scene->root().addChild(std::move(parent));
+    manager.change(std::move(scene));
+
+    assert(scenePtr->enters == 1);
+    assert(manager.pointerDown({125.0f, 130.0f}));
+    assert(parentDown == 0); // child consumed pointer-down
+    assert(childDown == 1);
+    assert(manager.pointerMove({600.0f, 500.0f})); // captured outside bounds
+    assert(manager.pointerUp({125.0f, 130.0f}));
+    assert(childUp == 1 && childClicks == 1);
+
+    assert(manager.pointerDown({125.0f, 130.0f}));
+    manager.pointerCancel();
+    auto next = std::make_unique<TestScene>();
+    TestScene* nextPtr = next.get();
+    manager.change(std::move(next));
+    assert(scenePtr->exits == 1);
+    assert(nextPtr->enters == 1);
+    assert(!manager.pointerMove({125.0f, 130.0f}));
+
+    Control stack("stack");
+    auto lower = std::make_unique<Control>("lower");
+    lower->setBounds({0, 0, 100, 100});
+    auto upper = std::make_unique<Control>("upper");
+    upper->setBounds({0, 0, 100, 100});
+    Control* upperPtr = upper.get();
+    stack.addChild(std::move(lower));
+    stack.addChild(std::move(upper));
+    assert(stack.hitTest({10, 10}) == upperPtr); // reverse draw order
+
+    return 0;
+}
