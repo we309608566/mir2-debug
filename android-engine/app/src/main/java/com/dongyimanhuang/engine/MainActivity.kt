@@ -961,7 +961,7 @@ class MainActivity : Activity() {
             }
             val rootNode = sceneRuntime.currentControls()
                 ?: error("SELECT_COUNTRY scene has no active control root")
-            val panelNode = rootNode.add(ClientUiNode("DSelServerDlg", UiRect(0f, 0f, 0f, 0f), artwork = UiArtworkRef("WMain", 256)))
+            val panelNode = rootNode.add(ClientUiWindow("DSelServerDlg", UiRect(0f, 0f, 0f, 0f), artwork = UiArtworkRef("WMain", 256)))
             // FState.Initialize creates six distinct controls. Their source artwork,
             // initial positions and one/two-server overrides mirror Delphi.
             val serverNodes = (0 until 6).map { index ->

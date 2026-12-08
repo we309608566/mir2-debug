@@ -19,7 +19,7 @@ data class UiRect(val x: Float, val y: Float, val width: Float, val height: Floa
 
 data class UiArtworkRef(val library: String, val imageIndex: Int)
 
-class ClientUiNode(
+open class ClientUiNode(
     val name: String,
     var bounds: UiRect = UiRect(0f, 0f, 0f, 0f),
     var visible: Boolean = true,
@@ -58,6 +58,12 @@ class ClientUiNode(
         return removed
     }
 
+    fun bringChildToFront(child: ClientUiNode): Boolean {
+        if (!mutableChildren.remove(child)) return false
+        mutableChildren += child
+        return true
+    }
+
     fun clearChildren() {
         mutableChildren.forEach { it.parent = null }
         mutableChildren.clear()
@@ -94,6 +100,29 @@ class ClientUiNode(
         if (!visible) return
         output += this
         mutableChildren.forEach { it.drawOrder(output) }
+    }
+
+    internal fun topModalWindow(): ClientUiWindow? {
+        for (child in mutableChildren.asReversed()) {
+            child.topModalWindow()?.let { return it }
+        }
+        return (this as? ClientUiWindow)?.takeIf { it.visible && it.modal }
+    }
+}
+
+class ClientUiWindow(
+    name: String,
+    bounds: UiRect = UiRect(0f, 0f, 0f, 0f),
+    visible: Boolean = true,
+    enabled: Boolean = true,
+    artwork: UiArtworkRef? = null,
+    onActivate: (() -> Unit)? = null,
+    var modal: Boolean = false,
+    var floating: Boolean = false
+) : ClientUiNode(name, bounds, visible, enabled, true, artwork, onActivate) {
+    fun show() {
+        visible = true
+        if (floating) parent?.bringChildToFront(this)
     }
 }
 
@@ -175,7 +204,13 @@ class ClientSceneRuntime(
     @Synchronized
     fun pointerDown(point: UiPoint): Boolean {
         val scene = current ?: return false
-        val target = scene.controls.hitTest(point) ?: return false
+        val modal = scene.controls.topModalWindow()
+        val target = if (modal != null) {
+            val parentOrigin = modal.parent?.absoluteOrigin() ?: UiPoint(0f, 0f)
+            modal.hitTest(point, parentOrigin) ?: return true // modal window blocks the scene behind it
+        } else {
+            scene.controls.hitTest(point) ?: return false
+        }
         capturedNode = target
         val generation = sceneGeneration
         dispatchBubbling(target, point, 0, generation)

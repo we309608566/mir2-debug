@@ -8,10 +8,12 @@
 namespace {
 class TestScene final : public mir2::Scene {
 public:
-    int enters = 0;
-    int exits = 0;
+    TestScene(int& enterCount, int& exitCount) : enters(enterCount), exits(exitCount) {}
     void onEnter() override { ++enters; }
     void onExit() override { ++exits; }
+private:
+    int& enters;
+    int& exits;
 };
 }
 
@@ -26,8 +28,8 @@ int main() {
     assert(logical.x == 400.0f && logical.y == 300.0f);
 
     SceneManager manager;
-    auto scene = std::make_unique<TestScene>();
-    TestScene* scenePtr = scene.get();
+    int sceneEnters = 0, sceneExits = 0, nextSceneEnters = 0, nextSceneExits = 0;
+    auto scene = std::make_unique<TestScene>(sceneEnters, sceneExits);
     auto parent = std::make_unique<Control>("window");
     parent->setBounds({100.0f, 100.0f, 300.0f, 200.0f});
     int parentDown = 0, childDown = 0, childUp = 0, childClicks = 0;
@@ -49,7 +51,7 @@ int main() {
     scene->root().addChild(std::move(parent));
     manager.change(std::move(scene));
 
-    assert(scenePtr->enters == 1);
+    assert(sceneEnters == 1);
     assert(manager.pointerDown({125.0f, 130.0f}));
     assert(parentDown == 0); // child consumed pointer-down
     assert(childDown == 1);
@@ -59,11 +61,10 @@ int main() {
 
     assert(manager.pointerDown({125.0f, 130.0f}));
     manager.pointerCancel();
-    auto next = std::make_unique<TestScene>();
-    TestScene* nextPtr = next.get();
+    auto next = std::make_unique<TestScene>(nextSceneEnters, nextSceneExits);
     manager.change(std::move(next));
-    assert(scenePtr->exits == 1);
-    assert(nextPtr->enters == 1);
+    assert(sceneExits == 1);
+    assert(nextSceneEnters == 1);
     assert(!manager.pointerMove({125.0f, 130.0f}));
 
     Control stack("stack");
@@ -76,6 +77,44 @@ int main() {
     stack.addChild(std::move(lower));
     stack.addChild(std::move(upper));
     assert(stack.hitTest({10, 10}) == upperPtr); // reverse draw order
+
+    auto windowScene = std::make_unique<TestScene>(nextSceneEnters, nextSceneExits);
+    Window* modalWindow = nullptr;
+    auto modal = std::make_unique<Window>("modal-window");
+    modalWindow = modal.get();
+    modal->setBounds({100, 100, 200, 200});
+    modal->setModal(true);
+    modal->setFloating(true);
+    int modalClicks = 0;
+    auto modalButton = std::make_unique<Control>("modal-button");
+    modalButton->setBounds({20, 20, 60, 60});
+    modalButton->setOnClick([&]() { ++modalClicks; });
+    modal->addChild(std::move(modalButton));
+    windowScene->rootWindow().addChild(std::move(modal));
+    manager.change(std::move(windowScene));
+    assert(manager.pointerDown({20, 20})); // modal blocks the scene behind it
+    assert(!manager.pointerMove({20, 20})); // outside modal: no target captured
+    assert(manager.pointerDown({130, 130}));
+    assert(manager.pointerUp({130, 130}));
+    assert(modalClicks == 1);
+    modalWindow->setVisible(false);
+
+    auto floatingA = std::make_unique<Window>("floating-a");
+    auto floatingB = std::make_unique<Window>("floating-b");
+    floatingA->setBounds({0, 0, 20, 20});
+    floatingB->setBounds({0, 0, 20, 20});
+    floatingA->setFloating(true);
+    Window* floatingAPtr = floatingA.get();
+    auto& root = manager.drawOrder();
+    (void)root;
+    Control orderRoot("order-root");
+    orderRoot.setBounds({0, 0, 100, 100});
+    orderRoot.addChild(std::move(floatingA));
+    orderRoot.addChild(std::move(floatingB));
+    floatingAPtr->show();
+    std::vector<Control*> ordered;
+    orderRoot.collectDrawOrder(ordered);
+    assert(ordered.back() == floatingAPtr); // floating window moves to top
 
     return 0;
 }

@@ -53,6 +53,32 @@ void Control::clearChildren() {
     children_.clear();
 }
 
+bool Control::bringChildToFront(Control* child) {
+    const auto it = std::find_if(children_.begin(), children_.end(),
+        [child](const std::unique_ptr<Control>& item) { return item.get() == child; });
+    if (it == children_.end() || std::next(it) == children_.end()) return it != children_.end();
+    auto item = std::move(*it);
+    children_.erase(it);
+    children_.push_back(std::move(item));
+    return true;
+}
+
+bool Control::sendChildToBack(Control* child) {
+    const auto it = std::find_if(children_.begin(), children_.end(),
+        [child](const std::unique_ptr<Control>& item) { return item.get() == child; });
+    if (it == children_.end() || it == children_.begin()) return it != children_.end();
+    auto item = std::move(*it);
+    children_.erase(it);
+    children_.insert(children_.begin(), std::move(item));
+    return true;
+}
+
+void Control::collectDrawOrder(std::vector<Control*>& output) {
+    if (!visible_) return;
+    output.push_back(this);
+    for (const auto& child : children_) child->collectDrawOrder(output);
+}
+
 Vec2 Control::originInScene() const {
     Vec2 origin{};
     for (const Control* node = this; node; node = node->parent_) {
@@ -85,12 +111,25 @@ void Control::onClick() {
 
 bool Control::hitSelf(Vec2) const { return true; }
 
+Window::Window(std::string id) : Control(std::move(id)) {}
+
+void Window::show() {
+    setVisible(true);
+    if (floating() && parent()) parent()->bringChildToFront(this);
+}
+
 Scene::Scene() {
     root_.setBounds({0.0f, 0.0f, 800.0f, 600.0f});
 }
 
 Control* Scene::hitTest(Vec2 logicalPoint) {
     return root_.hitTest(logicalPoint);
+}
+
+std::vector<Control*> Scene::drawOrder() {
+    std::vector<Control*> output;
+    root_.collectDrawOrder(output);
+    return output;
 }
 
 void SceneManager::change(std::unique_ptr<Scene> next) {
@@ -106,6 +145,20 @@ void SceneManager::update(double deltaSeconds) {
 
 Control* SceneManager::hitTest(Vec2 logicalPoint) {
     return active_ ? active_->hitTest(logicalPoint) : nullptr;
+}
+
+std::vector<Control*> SceneManager::drawOrder() {
+    return active_ ? active_->drawOrder() : std::vector<Control*>{};
+}
+
+Window* SceneManager::findTopModalWindow(Control* root) {
+    if (!root || !root->visible()) return nullptr;
+    const auto& children = root->children();
+    for (auto it = children.rbegin(); it != children.rend(); ++it) {
+        if (Window* nested = findTopModalWindow(it->get())) return nested;
+    }
+    auto* window = dynamic_cast<Window*>(root);
+    return window && window->visible() && window->modal() ? window : nullptr;
 }
 
 bool SceneManager::dispatchBubbling(Control* target, Vec2 scenePoint, int phase) {
@@ -126,7 +179,15 @@ bool SceneManager::dispatchBubbling(Control* target, Vec2 scenePoint, int phase)
 }
 
 bool SceneManager::pointerDown(Vec2 logicalPoint) {
-    captured_ = hitTest(logicalPoint);
+    Window* modal = active_ ? findTopModalWindow(&active_->rootWindow()) : nullptr;
+    if (modal) {
+        const Vec2 parentOrigin = modal->parent() ? modal->parent()->originInScene() : Vec2{};
+        const Vec2 parentLocal{logicalPoint.x - parentOrigin.x, logicalPoint.y - parentOrigin.y};
+        captured_ = modal->hitTest(parentLocal);
+        if (!captured_) return true; // A visible modal window blocks controls behind it.
+    } else {
+        captured_ = hitTest(logicalPoint);
+    }
     if (!captured_) return false;
     dispatchBubbling(captured_, logicalPoint, 0);
     return true;
@@ -167,6 +228,10 @@ void ClientEngine::setScene(std::unique_ptr<Scene> scene) {
 bool ClientEngine::pointerDown(Vec2 screenPoint) {
     if (!viewport_.containsScreenPoint(screenPoint)) return false;
     return scenes_.pointerDown(viewport_.screenToLogical(screenPoint));
+}
+
+std::vector<Control*> ClientEngine::drawOrder() {
+    return scenes_.drawOrder();
 }
 
 bool ClientEngine::pointerMove(Vec2 screenPoint) {

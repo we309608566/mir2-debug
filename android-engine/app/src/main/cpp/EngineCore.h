@@ -57,6 +57,9 @@ public:
     void addChild(std::unique_ptr<Control> child);
     bool removeChild(Control* child);
     void clearChildren();
+    bool bringChildToFront(Control* child);
+    bool sendChildToBack(Control* child);
+    void collectDrawOrder(std::vector<Control*>& output);
     const std::vector<std::unique_ptr<Control>>& children() const { return children_; }
 
     // Bounds are parent-local. Children draw in insertion order and hit-test in reverse order.
@@ -83,6 +86,19 @@ private:
     std::vector<std::unique_ptr<Control>> children_;
 };
 
+class Window : public Control {
+public:
+    explicit Window(std::string id = {});
+    void setModal(bool value) { modal_ = value; }
+    bool modal() const { return modal_; }
+    void setFloating(bool value) { floating_ = value; }
+    bool floating() const { return floating_; }
+    void show();
+private:
+    bool modal_ = false;
+    bool floating_ = false;
+};
+
 class Scene {
 public:
     Scene();
@@ -91,9 +107,11 @@ public:
     virtual void onExit() {}
     virtual void update(double) {}
     virtual Control* hitTest(Vec2 logicalPoint);
+    std::vector<Control*> drawOrder();
     Control& root() { return root_; }
+    Window& rootWindow() { return root_; }
 private:
-    Control root_{"scene-root"};
+    Window root_{"scene-root"};
 };
 
 class SceneManager {
@@ -102,12 +120,14 @@ public:
     void update(double deltaSeconds);
     Scene* active() const { return active_.get(); }
     Control* hitTest(Vec2 logicalPoint);
+    std::vector<Control*> drawOrder();
     bool pointerDown(Vec2 logicalPoint);
     bool pointerMove(Vec2 logicalPoint);
     bool pointerUp(Vec2 logicalPoint);
     void pointerCancel();
 private:
     static bool dispatchBubbling(Control* target, Vec2 scenePoint, int phase);
+    static Window* findTopModalWindow(Control* root);
     std::unique_ptr<Scene> active_;
     Control* captured_ = nullptr;
 };
@@ -143,6 +163,7 @@ public:
     void update(double deltaSeconds);
     void setScene(std::unique_ptr<Scene> scene);
     bool pointerDown(Vec2 screenPoint);
+    std::vector<Control*> drawOrder();
     bool pointerMove(Vec2 screenPoint);
     bool pointerUp(Vec2 screenPoint);
     void pointerCancel();
