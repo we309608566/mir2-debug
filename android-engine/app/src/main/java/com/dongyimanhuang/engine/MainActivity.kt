@@ -483,10 +483,22 @@ class MainActivity : Activity() {
                     val pixelY = event.rawY - rootBounds.top
                     val point = UiPoint((pixelX - offsetX) / scale, (pixelY - offsetY) / scale)
                     when (event.actionMasked) {
-                        MotionEvent.ACTION_DOWN -> sceneRuntime.pointerDown(point)
-                        MotionEvent.ACTION_MOVE -> sceneRuntime.pointerMove(point)
-                        MotionEvent.ACTION_UP -> sceneRuntime.pointerUp(point)
-                        MotionEvent.ACTION_CANCEL -> sceneRuntime.pointerCancel()
+                        MotionEvent.ACTION_DOWN -> {
+                            sceneRuntime.pointerDown(point)
+                            surface.queueEvent { nativePointerDownLogical(point.x, point.y) }
+                        }
+                        MotionEvent.ACTION_MOVE -> {
+                            sceneRuntime.pointerMove(point)
+                            surface.queueEvent { nativePointerMoveLogical(point.x, point.y) }
+                        }
+                        MotionEvent.ACTION_UP -> {
+                            sceneRuntime.pointerUp(point)
+                            surface.queueEvent { nativePointerUpLogical(point.x, point.y) }
+                        }
+                        MotionEvent.ACTION_CANCEL -> {
+                            sceneRuntime.pointerCancel()
+                            surface.queueEvent { nativePointerCancelLogical() }
+                        }
                     }
                     onObservedTouch?.invoke(event)
                 }
@@ -655,6 +667,7 @@ class MainActivity : Activity() {
                     bitmap.width.toFloat(),
                     bitmap.height.toFloat()
                 )
+                surface.queueEvent { nativeConfigureLoginButton(frame, x.toFloat(), y.toFloat(), bitmap.width.toFloat(), bitmap.height.toFloat()) }
                 node.hitTestFilter = { point -> hit.containsOpaqueImagePoint(point.x, point.y) }
                 bindSceneControlTouch(hit, node, controls, generation)
                 val relayout = {
@@ -700,6 +713,7 @@ class MainActivity : Activity() {
             loginPanelNode.bounds = UiRect(
                 panelLeft.toFloat(), panelTop.toFloat(), bitmap.width.toFloat(), bitmap.height.toFloat()
             )
+            surface.queueEvent { nativeConfigureLoginPanel(panelLeft.toFloat(), panelTop.toFloat(), bitmap.width.toFloat(), bitmap.height.toFloat()) }
             accountNode.bounds = UiRect(350f - panelLeft, 258f - panelTop, 112f, 16f)
             passwordNode.bounds = UiRect(350f - panelLeft, 290f - panelTop, 112f, 16f)
             addOfficialButton(62, panelLeft + 169, panelTop + 163, "确定", submit)
@@ -1355,6 +1369,12 @@ class MainActivity : Activity() {
         @JvmStatic private external fun nativeShutdown()
         @JvmStatic private external fun nativeKeyDown(keyCode: Int): Boolean
         @JvmStatic private external fun nativeKeyUp(keyCode: Int): Boolean
+        @JvmStatic private external fun nativeConfigureLoginPanel(left: Float, top: Float, width: Float, height: Float)
+        @JvmStatic private external fun nativeConfigureLoginButton(frame: Int, x: Float, y: Float, width: Float, height: Float)
+        @JvmStatic private external fun nativePointerDownLogical(x: Float, y: Float): Boolean
+        @JvmStatic private external fun nativePointerMoveLogical(x: Float, y: Float): Boolean
+        @JvmStatic private external fun nativePointerUpLogical(x: Float, y: Float): Boolean
+        @JvmStatic private external fun nativePointerCancelLogical()
         @JvmStatic private external fun nativePointerDown(x: Float, y: Float): Boolean
         @JvmStatic private external fun nativePointerMove(x: Float, y: Float): Boolean
         @JvmStatic private external fun nativePointerUp(x: Float, y: Float): Boolean

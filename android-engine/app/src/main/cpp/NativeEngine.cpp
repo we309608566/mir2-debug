@@ -47,14 +47,55 @@ struct MapSceneDecodeData {
 };
 class AndroidFlowScene final : public mir2::Scene {
 public:
- AndroidFlowScene(int sceneId,const char* sceneName):sceneId_(sceneId),sceneName_(sceneName){}
+ AndroidFlowScene(int sceneId,const char* sceneName):sceneId_(sceneId),sceneName_(sceneName){
+  if(sceneId_==1) buildLoginControlTree();
+ }
  void onEnter() override { LOGI("ClientEngine scene enter: id=%d name=%s",sceneId_,sceneName_); }
  void onExit() override { LOGI("ClientEngine scene exit: id=%d name=%s",sceneId_,sceneName_); }
  void update(double deltaSeconds) override { elapsedSeconds_+=deltaSeconds; }
+ void configureLoginPanel(float left,float top,float width,float height){
+  if(!loginPanel_)return;
+  loginPanel_->setBounds({left,top,width,height});
+  if(account_)account_->setBounds({350.0f-left,258.0f-top,112.0f,16.0f});
+  if(password_)password_->setBounds({350.0f-left,290.0f-top,112.0f,16.0f});
+ }
+ void configureLoginButton(int frame,float x,float y,float width,float height){
+  if(sceneId_!=1||!loginPanel_)return;
+  const std::string id="TLoginButton["+std::to_string(frame)+"]";
+  auto button=std::make_unique<mir2::Control>(id);
+  button->setBounds({x-loginPanel_->bounds().x,y-loginPanel_->bounds().y,width,height});
+  button->setFocusable(true);
+  button->setOnPointerDown([](mir2::Vec2){return true;});
+  button->setOnClick([](){});
+  loginPanel_->addChild(std::move(button));
+  LOGI("Native login control registered: %s bounds=(%.1f,%.1f %.1fx%.1f)",id.c_str(),x,y,width,height);
+ }
 private:
+ void buildLoginControlTree(){
+  auto panel=std::make_unique<mir2::Window>("DLogin");
+  panel->setModal(true);
+  panel->setBounds({0,0,0,0});
+  loginPanel_=panel.get();
+  auto account=std::make_unique<mir2::Control>("TAccountEdit");
+  account->setFocusable(true);
+  account->setBounds({0,0,0,0});
+  account->setOnPointerDown([](mir2::Vec2){return true;});
+  account_=account.get();
+  auto password=std::make_unique<mir2::Control>("TPasswordEdit");
+  password->setFocusable(true);
+  password->setBounds({0,0,0,0});
+  password->setOnPointerDown([](mir2::Vec2){return true;});
+  password_=password.get();
+  loginPanel_->addChild(std::move(account));
+  loginPanel_->addChild(std::move(password));
+  root().addChild(std::move(panel));
+ }
  int sceneId_;
  const char* sceneName_;
  double elapsedSeconds_=0.0;
+ mir2::Window* loginPanel_=nullptr;
+ mir2::Control* account_=nullptr;
+ mir2::Control* password_=nullptr;
 };
 // Worker thread calls the decoder before its implementation below.
 
@@ -682,6 +723,32 @@ Java_com_dongyimanhuang_engine_MainActivity_nativeKeyDown(JNIEnv*,jclass,jint ke
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_dongyimanhuang_engine_MainActivity_nativeKeyUp(JNIEnv*,jclass,jint keyCode){
  return engineRuntime.clientEngine().keyUp(int(keyCode))?JNI_TRUE:JNI_FALSE;
+}
+extern "C" JNIEXPORT void JNICALL
+Java_com_dongyimanhuang_engine_MainActivity_nativeConfigureLoginPanel(JNIEnv*,jclass,jfloat left,jfloat top,jfloat width,jfloat height){
+ auto* scene=dynamic_cast<AndroidFlowScene*>(engineRuntime.clientEngine().scenes().active());
+ if(scene)scene->configureLoginPanel(left,top,width,height);
+}
+extern "C" JNIEXPORT void JNICALL
+Java_com_dongyimanhuang_engine_MainActivity_nativeConfigureLoginButton(JNIEnv*,jclass,jint frame,jfloat x,jfloat y,jfloat width,jfloat height){
+ auto* scene=dynamic_cast<AndroidFlowScene*>(engineRuntime.clientEngine().scenes().active());
+ if(scene)scene->configureLoginButton(int(frame),x,y,width,height);
+}
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_dongyimanhuang_engine_MainActivity_nativePointerDownLogical(JNIEnv*,jclass,jfloat x,jfloat y){
+ return engineRuntime.clientEngine().scenes().pointerDown({float(x),float(y)})?JNI_TRUE:JNI_FALSE;
+}
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_dongyimanhuang_engine_MainActivity_nativePointerMoveLogical(JNIEnv*,jclass,jfloat x,jfloat y){
+ return engineRuntime.clientEngine().scenes().pointerMove({float(x),float(y)})?JNI_TRUE:JNI_FALSE;
+}
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_dongyimanhuang_engine_MainActivity_nativePointerUpLogical(JNIEnv*,jclass,jfloat x,jfloat y){
+ return engineRuntime.clientEngine().scenes().pointerUp({float(x),float(y)})?JNI_TRUE:JNI_FALSE;
+}
+extern "C" JNIEXPORT void JNICALL
+Java_com_dongyimanhuang_engine_MainActivity_nativePointerCancelLogical(JNIEnv*,jclass){
+ engineRuntime.clientEngine().scenes().pointerCancel();
 }
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_dongyimanhuang_engine_MainActivity_nativePointerDown(JNIEnv*,jclass,jfloat x,jfloat y){
