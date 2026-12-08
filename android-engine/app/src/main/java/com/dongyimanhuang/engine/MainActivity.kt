@@ -12,6 +12,7 @@ import android.widget.ImageView
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicLong
 import java.util.WeakHashMap
+import java.lang.ref.WeakReference
 import java.io.File
 import android.database.Cursor
 import android.provider.OpenableColumns
@@ -59,6 +60,14 @@ class MainActivity : Activity() {
     private val wilTargetRequestSequence = AtomicLong(0L)
     private val wilTargetRequestLock = Any()
     private val wilTargetRequests = WeakHashMap<ImageView, Long>()
+    private data class WilDecodeSubscriber(
+        val target: WeakReference<ImageView>,
+        val generation: Int,
+        val requestId: Long,
+        val onLoaded: ((Bitmap) -> Unit)?
+    )
+    private val wilPendingLock = Any()
+    private val wilPendingSubscribers = HashMap<String, MutableList<WilDecodeSubscriber>>()
 
     private fun nextWilTargetRequest(target: ImageView): Long {
         val request = wilTargetRequestSequence.incrementAndGet()
@@ -313,6 +322,23 @@ class MainActivity : Activity() {
                 return
             }
         }
+
+        val subscriber = WilDecodeSubscriber(WeakReference(target), generation, requestId, onLoaded)
+        val shouldStartDecode = synchronized(wilPendingLock) {
+            val waiting = wilPendingSubscribers[key]
+            if (waiting != null) {
+                waiting.add(subscriber)
+                false
+            } else {
+                wilPendingSubscribers[key] = mutableListOf(subscriber)
+                true
+            }
+        }
+        if (!shouldStartDecode) {
+            Log.d(TAG, "Joined pending WIL decode: $library[$imageIndex]")
+            return
+        }
+
         wilDecodeExecutor.execute {
             val root = Environment.getExternalStorageDirectory().absolutePath + "/mir2"
             val rootDir = File(root)
@@ -322,8 +348,7 @@ class MainActivity : Activity() {
                 Log.e(TAG, "WIL decode failure: root=$root library=$library index=$imageIndex", e)
                 null
             }
-            // Reject corrupt or implausibly large dimensions before allocating a Bitmap.
-            // A malformed WIL header must never terminate the asynchronous loader thread.
+            // Validate dimensions and payload length before allocating a Bitmap.
             val bitmap = try {
                 if (packed != null && packed.size >= 3 &&
                     packed[0] in 1..8192 && packed[1] in 1..8192 &&
@@ -339,16 +364,24 @@ class MainActivity : Activity() {
                 null
             }
             if (bitmap != null) cacheWilBitmap(key, bitmap)
+            val subscribers = synchronized(wilPendingLock) {
+                wilPendingSubscribers.remove(key)?.toList().orEmpty()
+            }
             runOnUiThread {
-                if (bitmap != null && generation == flowGeneration && target.isAttachedToWindow &&
-                    isLatestWilTargetRequest(target, requestId)) {
-                    target.setImageBitmap(bitmap)
-                    onLoaded?.invoke(bitmap)
-                    Log.i(TAG, "WIL frame decoded: rootExists=${rootDir.isDirectory} library=$library index=$imageIndex size=${bitmap.width}x${bitmap.height}")
-                } else if (bitmap == null) {
-                    Log.e(TAG, "WIL frame unavailable: rootExists=${rootDir.isDirectory} root=$root library=$library index=$imageIndex generation=$generation currentGeneration=$flowGeneration")
-                } else {
-                    Log.d(TAG, "Discarded stale WIL frame: $library[$imageIndex] request=$requestId latest=${isLatestWilTargetRequest(target, requestId)} generation=$generation current=$flowGeneration attached=${target.isAttachedToWindow}")
+                if (bitmap == null) {
+                    Log.e(TAG, "WIL frame unavailable: rootExists=${rootDir.isDirectory} root=$root library=$library index=$imageIndex subscribers=${subscribers.size}")
+                    return@runOnUiThread
+                }
+                subscribers.forEach { pending ->
+                    val view = pending.target.get() ?: return@forEach
+                    if (pending.generation == flowGeneration && view.isAttachedToWindow &&
+                        isLatestWilTargetRequest(view, pending.requestId)) {
+                        view.setImageBitmap(bitmap)
+                        pending.onLoaded?.invoke(bitmap)
+                        Log.i(TAG, "WIL frame delivered: library=$library index=$imageIndex size=${bitmap.width}x${bitmap.height}")
+                    } else {
+                        Log.d(TAG, "Discarded stale WIL subscriber: $library[$imageIndex] request=${pending.requestId} generation=${pending.generation} current=$flowGeneration attached=${view.isAttachedToWindow}")
+                    }
                 }
             }
         }
