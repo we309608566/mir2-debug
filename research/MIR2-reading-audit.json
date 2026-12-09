@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-09T21:41:51.462Z",
+  "generated_at_utc": "2026-12-09T22:11:25.039Z",
   "file_count": 495,
   "files": [
     {
@@ -171,37 +171,57 @@
       "path": "LegendOfMir2_Client/Common/Button.cpp",
       "blob_sha": "756b5a642d39d4fc5fd520878a53fe0653ce72b7",
       "size_bytes": 7891,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 254
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "本轮完整读取254行。已梳理CTextButton构造/销毁、AddButton单双文本重载、按可见行与矩形命中、ClickCheck切换点击态、ButtonDown/Up状态、按钮列表清理与索引访问。依赖CMTxtBtn结构已核对Typedeftxt.h；仍需追踪绘制调用者、滚动窗口坐标和实际消费Param的模块，暂不标记完全理解。"
     },
     {
       "path": "LegendOfMir2_Client/Common/Button.H",
       "blob_sha": "1bec103dd4089c59a3547105706f2a4c84df3ea8",
       "size_bytes": 1332,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 35
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "本轮完整读取35行。确认CTextButton公开接口、PDL列表成员、初始化参数及私有可见行数/行距/起始坐标状态；与Button.cpp及CMTxtBtn定义交叉核对。等待调用者与绘制链核验后再标记理解完成。"
     },
     {
       "path": "LegendOfMir2_Client/Common/ChatEditBox.cpp",
       "blob_sha": "aadbbf5678003105d376e22b4b8bd86469ba18f6",
       "size_bytes": 6923,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 271
+        }
+      ],
+      "understood": true,
+      "notes": "本轮完整读取271行。理解CChatEdit以全局单例指针接收Win32 EDIT子窗口回调；Create创建编辑框、替换WndProc、设置字体和输入上限；Enter取出文本、清空并隐藏编辑框，将@命令标记通过_WM_USER_MSG_INPUTTED的wParam转交主窗口；F1-F8/Escape/Tab转发主窗口键盘消息；析构释放字体与窗口。已与Define.h中的消息定义及GameProc.cpp的DefMainWndProc/OnMsgInputted/命令分析和SendSay路径交叉核验。注意代码中if(m_szInputMsg)对数组地址的判断恒真，需在移植时按首字符/长度正确处理；DestroyDialog的空句柄防护也需核验。"
     },
     {
       "path": "LegendOfMir2_Client/Common/ChatEditBox.h",
       "blob_sha": "8ad6ad8427fdd2b885941efc623269f9716ac5c4",
       "size_bytes": 1481,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 49
+        }
+      ],
+      "understood": true,
+      "notes": "本轮完整读取49行。理解CChatEdit封装Win32窗口句柄、字体、原WndProc、输入缓冲和创建/销毁/限长/全选接口；与ChatEditBox.cpp及GameProc.cpp调用关系交叉核验。"
     },
     {
       "path": "LegendOfMir2_Client/Common/ClientSocket.cpp",
@@ -307,19 +327,29 @@
       "path": "LegendOfMir2_Client/Common/MirButton.cpp",
       "blob_sha": "fd58f36c37a15b03558e4ed0f8591d14e2f74c5b",
       "size_bytes": 1565,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 80
+        }
+      ],
+      "understood": true,
+      "notes": "本轮完整读取80行。理解CMirButton本地行为：以BUTTONINFO建立父窗口、ID、矩形和初始状态；命中检测复用IsInRect；按下命中设DOWN、移动命中设ON、抬起无条件设UP。ChangeBtnRect当前为空实现，鼠标移出不主动恢复UP状态；其局部状态机已理解，外部调用者尚待追踪。"
     },
     {
       "path": "LegendOfMir2_Client/Common/MirButton.h",
       "blob_sha": "354edd4f8ae2819bba9911160a5e3efe0423c7f8",
       "size_bytes": 1377,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 55
+        }
+      ],
+      "understood": true,
+      "notes": "本轮完整读取55行。确认BUTTONINFO布局、UP/ON/DOWN常量、矩形命中边界为含边界、按钮ID/父窗口/矩形/状态成员；与MirButton.cpp交叉核验。"
     },
     {
       "path": "LegendOfMir2_Client/Common/MirMsgBox.cpp",
