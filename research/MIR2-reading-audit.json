@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-09T21:40:26.540Z",
+  "generated_at_utc": "2026-12-09T21:41:29.242Z",
   "file_count": 495,
   "files": [
     {
@@ -710,10 +710,15 @@
       "path": "LegendOfMir2_Client/GameProcess/Interface.cpp",
       "blob_sha": "a176e4f964187bb27afb3b0aa2764fe7ef14643d",
       "size_bytes": 53843,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 1960
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1960行（源SHA a176e4f964187bb27afb3b0aa2764fe7ef14643d），并核对Interface.h（5816字节，SHA 1c00bc87e95eabd803d3f944f8ba0273d1a5adcd）。已理解CInterface是游戏HUD/UI总控而非单一窗口：负责初始化/销毁、加载gameinter.wil/interfacec2.wil、创建多个子窗口和16个主HUD按钮、主界面/HP MP EXP负重/等级地图坐标职业属性/聊天/快捷键渲染；窗口激活状态由ID顺序链表维护，尾部为顶层，渲染按链表顺序，命中测试从顶层向下，点击时先交消息框/聊天滚动条/主按钮，再命中子窗；子窗未消费点击才进入拖动准备，拖动时置焦点并提升Z顺序，鼠标释放结束拖动；鼠标移动/滚轮/双击/键盘事件按顶层窗口路由；窗口内按钮回调触发背包、状态/技能、交易、行会、组队、聊天、任务、选项、坐骑等激活/网络动作。公共拖拽物品COMMONITEMSET由背包/状态窗口共享，渲染时跟随鼠标。聊天消息拆行、限行、保留队列并驱动滚动条。理解范围为CInterface调度层及其与子窗口接口的职责；各子窗口内部物品槽位/按钮业务仍属于独立源文件，不在本文件理解范围内。Android复刻应保留窗口层级/Z顺序、命中测试、事件消费优先级、拖动状态、共享拖拽物品和HUD绘制顺序，但将Win32鼠标/键盘和GDI/DirectX绘制替换为触控/渲染抽象。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/Interface.h",
