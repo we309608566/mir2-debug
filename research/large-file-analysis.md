@@ -273,3 +273,34 @@ WHDXGraphic（Surface、纹理绘制与合成）
 ### 统计口径
 
 本次记录只更新大文件专项报告，不修改整体审计JSON：虽然WHDXGraphic.cpp已完整读取，但其算法与调用关系尚未全部核验，因此暂不增加“已理解”文件数。整体完整阅读39/495、理解30/495保持不变；Android独立复刻可执行度仍为0%，因为本次没有新增Android实现或设备/模拟器验收证据。
+
+
+## 2026-12-09 批量阅读：Common UI 控件与聊天输入
+
+参考仓库：`legend176/LegendOfMir2_VC`，固定提交 `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+本轮完整读取以下6个文件，均从第1行覆盖到末行，SHA与审计清单一致：
+
+| 文件 | SHA | 行数 | 阅读 | 理解 |
+|---|---|---:|---|---|
+| `LegendOfMir2_Client/Common/Button.cpp` | `756b5a642d39d4fc5fd520878a53fe0653ce72b7` | 254 | 完整 | 待调用链核验 |
+| `LegendOfMir2_Client/Common/Button.H` | `1bec103dd4089c59a3547105706f2a4c84df3ea8` | 35 | 完整 | 待调用链核验 |
+| `LegendOfMir2_Client/Common/ChatEditBox.cpp` | `aadbbf5678003105d376e22b4b8bd86469ba18f6` | 271 | 完整 | 完成 |
+| `LegendOfMir2_Client/Common/ChatEditBox.h` | `8ad6ad8427fdd2b885941efc623269f9716ac5c4` | 49 | 完整 | 完成 |
+| `LegendOfMir2_Client/Common/MirButton.cpp` | `fd58f36c37a15b03558e4ed0f8591d14e2f74c5b` | 80 | 完整 | 完成（类内状态机） |
+| `LegendOfMir2_Client/Common/MirButton.h` | `354edd4f8ae2819bba9911160a5e3efe0423c7f8` | 55 | 完整 | 完成（类内状态机） |
+
+### 分析结论
+
+1. **CTextButton** 是文本区域内的行按钮管理器。按钮记录 `CMTxtBtn` 保存主/副文本、颜色、行号、矩形、参数和点击状态；可见行范围由当前顶行和最大显示行控制；命中坐标由窗口原点、起始偏移、行高/行距和按钮矩形共同计算。ClickCheck切换点击态，ButtonDown/Up分别设置按下/释放状态。已核对 `Typedeftxt.h` 的结构定义；绘制调用者、Param消费位置和滚动列表实际接线仍待核验，故不标记完全理解。
+2. **CChatEdit** 是Win32 EDIT子窗口封装，使用全局当前实例指针转发WndProc。创建时设置字体、输入长度并隐藏；Enter取文本、清空、隐藏并将输入通过 `_WM_USER_MSG_INPUTTED` 交回主窗口；以首字符 `@` 区分命令。F1–F8、Escape和Tab转发给主窗口。已与 `Define.h` 消息定义及 `GameProc.cpp` 的消息处理、命令分析和聊天发送路径交叉核验。
+3. **CMirButton** 是轻量矩形按钮状态对象，保存ID、父窗口、矩形和UP/ON/DOWN状态。矩形边界包含左右/上下边界；按下命中置DOWN，移动命中置ON，抬起无条件置UP。当前 `ChangeBtnRect` 为空，鼠标移出不主动复位状态；已理解类内行为，外部调用者仍待追踪。
+4. 移植注意：Android聊天输入不应照搬Win32子窗口，但需保留输入缓冲、命令/普通聊天分流、回车提交、快捷键转发语义；按钮控件需保留命中区域、可见行偏移和按下/释放状态，不可仅画出按钮贴图。
+5. 源码风险观察：`ChatEditProc` 中 `if (m_szInputMsg)` 检查的是数组地址而非内容，恒为真；移植时必须改为长度或首字符判断。销毁窗口和字体句柄也应做空句柄防护。
+
+### 本轮统计
+
+- 完整阅读：39 → 45 / 495（9.09%）。
+- 理解完成：30 → 34 / 495（6.87%）。
+- 本轮新增：完整阅读6个文件；理解完成4个文件；另2个文件保留待核验状态。
+- 独立复刻可执行度仍为0%，本轮没有Android实现构建及设备/模拟器验收证据。
