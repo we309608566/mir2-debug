@@ -1,0 +1,4463 @@
+{
+  "source_repository": "legend176/LegendOfMir2_VC",
+  "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
+  "generated_at_utc": "2026-12-09T20:36:35.328358+00:00",
+  "file_count": 495,
+  "files": [
+    {
+      "path": ".gitignore",
+      "blob_sha": "1a370456756aaad9f00ff4f5d819fbdf98489ef6",
+      "size_bytes": 13,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/AVI/Avi.cpp",
+      "blob_sha": "bea0803af86cc65f711828725909b205dffb3bcf",
+      "size_bytes": 12390,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/AVI/Avi.h",
+      "blob_sha": "207744117791df8ce79c3954993e4952601a56d1",
+      "size_bytes": 1674,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/CharSelectProcess/BackGround/BackGround.cpp",
+      "blob_sha": "7096c3270548edd268138c255e769254fc292536",
+      "size_bytes": 3349,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/CharSelectProcess/BackGround/BackGround.h",
+      "blob_sha": "c98663420ac348e9b0b8d9a7b6a9146c86f078d8",
+      "size_bytes": 1336,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/CharSelectProcess/CharacterProcess.cpp",
+      "blob_sha": "eb10e8c7c8b3d4711edecbb18d41f7bf96f2a21f",
+      "size_bytes": 20992,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/CharSelectProcess/CharacterProcess.h",
+      "blob_sha": "02c8ecb8cf6823584445bb43aab8946ac39f5ea4",
+      "size_bytes": 2942,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/CharSelectProcess/Common/define.h",
+      "blob_sha": "84f77ed347515fd87495022bfb4cc414e116483f",
+      "size_bytes": 3755,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/CharSelectProcess/CreateChr/CreateChr.cpp",
+      "blob_sha": "9ac06d7aee99fe22baf2ac8028931bbbf19e8364",
+      "size_bytes": 3190,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/CharSelectProcess/CreateChr/CreateChr.h",
+      "blob_sha": "683e6ada27793fff378582451be4b24a365df479",
+      "size_bytes": 1201,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/CharSelectProcess/SelectChr/SelectChr.cpp",
+      "blob_sha": "c0b1f9b822a7778d35ea3451c44c9f24312b7a82",
+      "size_bytes": 8528,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/CharSelectProcess/SelectChr/SelectChr.h",
+      "blob_sha": "20a947b7cb3fdb12bf4487bca1a1a3f503f87df1",
+      "size_bytes": 1561,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/Common/Button.cpp",
+      "blob_sha": "756b5a642d39d4fc5fd520878a53fe0653ce72b7",
+      "size_bytes": 7891,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/Common/Button.H",
+      "blob_sha": "1bec103dd4089c59a3547105706f2a4c84df3ea8",
+      "size_bytes": 1332,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/Common/ChatEditBox.cpp",
+      "blob_sha": "aadbbf5678003105d376e22b4b8bd86469ba18f6",
+      "size_bytes": 6923,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/Common/ChatEditBox.h",
+      "blob_sha": "8ad6ad8427fdd2b885941efc623269f9716ac5c4",
+      "size_bytes": 1481,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/Common/ClientSocket.cpp",
+      "blob_sha": "cef64015f3f15c76f1b54c187dd000cdffea0148",
+      "size_bytes": 14762,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/Common/ClientSocket.h",
+      "blob_sha": "38492b62d03a705d534b43557e08e71ec348f61e",
+      "size_bytes": 2738,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/Common/DblList.cpp",
+      "blob_sha": "b4e87b72425bdba10e65581480db1211d2edd150",
+      "size_bytes": 541,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/Common/DblList.h",
+      "blob_sha": "99624ff11c4d589907a60b8c52a1a9972a6f9ff6",
+      "size_bytes": 6092,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/Common/DLinkedList.cpp",
+      "blob_sha": "d463172518fc500202ed0789c31955d0ec5cfe17",
+      "size_bytes": 531,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/Common/DLinkedList.h",
+      "blob_sha": "34b45762b415f76dce5a341deadd09aa874af509",
+      "size_bytes": 4967,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/Common/EnDecode.cpp",
+      "blob_sha": "43729d2231285768d364157b91dc2ab7e8a33ab3",
+      "size_bytes": 2468,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/Common/EnDecode.h",
+      "blob_sha": "7981d3eacec5b411a233d3122f85d5915fbf1e20",
+      "size_bytes": 1530,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/Common/ImageHandler.cpp",
+      "blob_sha": "71239961b0fd58afacdee6306c820eb315986d72",
+      "size_bytes": 11370,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/Common/ImageHandler.h",
+      "blob_sha": "aadeceb048c51cba3173f5b1585a794a237cba92",
+      "size_bytes": 3499,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/Common/MirButton.cpp",
+      "blob_sha": "fd58f36c37a15b03558e4ed0f8591d14e2f74c5b",
+      "size_bytes": 1565,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/Common/MirButton.h",
+      "blob_sha": "354edd4f8ae2819bba9911160a5e3efe0423c7f8",
+      "size_bytes": 1377,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/Common/MirMsgBox.cpp",
+      "blob_sha": "821476a08a56ff254f4867b50fc908eb4b288cc2",
+      "size_bytes": 8397,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/Common/MirMsgBox.h",
+      "blob_sha": "ba7daab8a8fc92244b2d8d28c268869262497a71",
+      "size_bytes": 1813,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/Common/MirMsgBox3D.cpp",
+      "blob_sha": "48db967743b277bc65e1e91c92aef8235295eb60",
+      "size_bytes": 9205,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/Common/MirMsgBox3D.h",
+      "blob_sha": "14a2ea54861fd23e5b9294762dc0cc7a368c75f9",
+      "size_bytes": 1214,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/Common/MsgBox.cpp",
+      "blob_sha": "5fa15857fad3a106c347b9b84a4fd9c12f94ffff",
+      "size_bytes": 1965,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/Common/MsgBox.h",
+      "blob_sha": "8cfc6125d588bb8308b831f1bbe605ec2c49370e",
+      "size_bytes": 3374,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/Common/NoticeBox.cpp",
+      "blob_sha": "228839285dc27ac1e912ad8d8049f032ba5cb730",
+      "size_bytes": 7064,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/Common/NoticeBox.h",
+      "blob_sha": "ba89cf17c8e74dfd9bab6daa94fb36d7f27ee697",
+      "size_bytes": 2062,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/Common/NPCTxtAnalysis.cpp",
+      "blob_sha": "e7f0fcf9561fb68ddfaa050a1f6dc5fbc283c33f",
+      "size_bytes": 24746,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/Common/NPCTxtAnalysis.h",
+      "blob_sha": "f1a3810166afacf4c302680b12d44c6e6904ffe8",
+      "size_bytes": 1731,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/Common/Protocol.h",
+      "blob_sha": "fc3b338ea9ff4d27e375f53657dd3fd7f84fea93",
+      "size_bytes": 4620,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/Common/Queue.cpp",
+      "blob_sha": "827103454d4f351ea14b39f46c714d3b22ba32c6",
+      "size_bytes": 1491,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/Common/Queue.h",
+      "blob_sha": "f0b78fa71c5e598c3058f88858a31c63944066de",
+      "size_bytes": 452,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/Common/Typedeftxt.h",
+      "blob_sha": "51fc84e0c91f4533b5283f9f340b45b613a570ac",
+      "size_bytes": 688,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/Define.h",
+      "blob_sha": "a8a7def820c178b098689dc4d71782d735de4c80",
+      "size_bytes": 37299,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/Extern.h",
+      "blob_sha": "1743ffaaa50687bcd86b36d8f14bfac7704d46a0",
+      "size_bytes": 784,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/GameProcess/Actor.cpp",
+      "blob_sha": "c48e1469fca7c528b8d6a12bd1f35d32610c01d8",
+      "size_bytes": 178879,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/GameProcess/Actor.h",
+      "blob_sha": "2ba7996fa943e437e0fa07c488bc75744132ba48",
+      "size_bytes": 16374,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/GameProcess/ChatPopWnd.cpp",
+      "blob_sha": "1726cd6964a3371018fba3672a313e9f58b61d77",
+      "size_bytes": 4922,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/GameProcess/ChatPopWnd.h",
+      "blob_sha": "a0e41ccb4de6cb1f9b1506ab8e26f1607c1f5fdf",
+      "size_bytes": 1134,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/GameProcess/ClientSysMsg.cpp",
+      "blob_sha": "b39ce7e76cf715d68eafd2ffb8ea36aa84129f95",
+      "size_bytes": 2605,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/GameProcess/ClientSysMsg.h",
+      "blob_sha": "a324d1d5b8c80b1814471706e74f3cc9dfc3567d",
+      "size_bytes": 457,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/GameProcess/ExchangeWnd.cpp",
+      "blob_sha": "e50702e377a1520f3052d3e714fce3b2cf2bbb6b",
+      "size_bytes": 1925,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/GameProcess/ExchangeWnd.h",
+      "blob_sha": "3c33cbf30c71f4a3bb0f6a401b6eda0b47ff54eb",
+      "size_bytes": 617,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/GameProcess/GameBtn.cpp",
+      "blob_sha": "95a7a8d944f5e7d2067d75b49212412c8e28b52d",
+      "size_bytes": 7078,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/GameProcess/GameBtn.h",
+      "blob_sha": "0852c9d8348ddc8a380870abe71466a754a2e973",
+      "size_bytes": 2684,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/GameProcess/GameProc.cpp",
+      "blob_sha": "08160d7c150f58b2a0b597f02b4b21c5fb6c43e7",
+      "size_bytes": 129251,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/GameProcess/GameProc.h",
+      "blob_sha": "03ad8dbf494469e093a777f8387b528aa4e19f67",
+      "size_bytes": 4826,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/GameProcess/GameWnd.cpp",
+      "blob_sha": "6485f269ccf7d7a4906b43fd2f9a92159684e745",
+      "size_bytes": 7368,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/GameProcess/GameWnd.h",
+      "blob_sha": "a3342efcfa59b18a0cf70387dc77dc4c0bcd421c",
+      "size_bytes": 1292,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/GameProcess/GroupPopWnd.cpp",
+      "blob_sha": "51b60a30fa105a0db3551a0937dc0b0e703ba37c",
+      "size_bytes": 1463,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/GameProcess/GroupPopWnd.h",
+      "blob_sha": "ef98a8b621b8f10aa7e72e3fbcdbb67ceec86537",
+      "size_bytes": 641,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/GameProcess/GroupWnd.cpp",
+      "blob_sha": "232e0e0634cfe58eb450935ad20fa09f3d0e246e",
+      "size_bytes": 3561,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/GameProcess/GroupWnd.h",
+      "blob_sha": "142f9a85bd0913530fc9b0b2da61eeb15d54b65f",
+      "size_bytes": 668,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/GameProcess/GuildMasterWnd.cpp",
+      "blob_sha": "4e70168391a3fdd693c3169da9252d605003a9bf",
+      "size_bytes": 1991,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/GameProcess/GuildMasterWnd.h",
+      "blob_sha": "2d82d9d7ba399cda0b04f3e51d018edbbbab2bae",
+      "size_bytes": 694,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/GameProcess/GuildWnd.cpp",
+      "blob_sha": "781134fa51ce72d17602a553f6f00a7a96dace2d",
+      "size_bytes": 1424,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/GameProcess/GuildWnd.h",
+      "blob_sha": "5c9ac1094251ba908208a00fb7015ba968bd3ae9",
+      "size_bytes": 612,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/GameProcess/HorseWnd.cpp",
+      "blob_sha": "c80c7f6cff8cd502679b89d0f8efd036379b184a",
+      "size_bytes": 1859,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/GameProcess/HorseWnd.h",
+      "blob_sha": "de055cb2a7e94bd1a254ada0073759e0bfcbca53",
+      "size_bytes": 640,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/GameProcess/Interface.cpp",
+      "blob_sha": "a176e4f964187bb27afb3b0aa2764fe7ef14643d",
+      "size_bytes": 53843,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/GameProcess/Interface.h",
+      "blob_sha": "1c00bc87e95eabd803d3f944f8ba0273d1a5adcd",
+      "size_bytes": 5816,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/GameProcess/InventoryWnd.cpp",
+      "blob_sha": "743f3a4e67f1e2f213742153ec28e442e42215cd",
+      "size_bytes": 41073,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/GameProcess/InventoryWnd.h",
+      "blob_sha": "77ee1c7ab8b9913860ad65ee019c4ef761cba445",
+      "size_bytes": 3062,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/GameProcess/Item.cpp",
+      "blob_sha": "e45c9c9470f91977ca5f4c207bd12b31e5eb6a84",
+      "size_bytes": 21745,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/GameProcess/Item.h",
+      "blob_sha": "4659b9646ba1b2c99a8d55a90ee2cbba68b28c2f",
+      "size_bytes": 1253,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/GameProcess/LightFog.cpp",
+      "blob_sha": "e90ad86ce439cd7eb83401a0f14fffdcb30add1c",
+      "size_bytes": 17387,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/GameProcess/LightFog.h",
+      "blob_sha": "c4d4d6dcb64c4a92d29f5ebe4aab928138970628",
+      "size_bytes": 1992,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/GameProcess/Magic.cpp",
+      "blob_sha": "24542eb7d73a3494119744ecdaa3cdf9e97c32f5",
+      "size_bytes": 36639,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/GameProcess/Magic.h",
+      "blob_sha": "2397e47b62dd15371159d37c04aabe615acae598",
+      "size_bytes": 4740,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/GameProcess/MapHandler.cpp",
+      "blob_sha": "8f8f7ca6f7e1f15251139ba480eb82f882bc6838",
+      "size_bytes": 40119,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/GameProcess/MapHandler.h",
+      "blob_sha": "def62b22cc33f092a03b9e2e9be2d1be6469a902",
+      "size_bytes": 5299,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/GameProcess/NPCWnd.cpp",
+      "blob_sha": "6df0cf2d4fe9134558ee3655ac9f910a9ab841f6",
+      "size_bytes": 19593,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/GameProcess/NPCWnd.h",
+      "blob_sha": "1f50c5f0ebc2fda86e5c372a7bdf533d232eb94f",
+      "size_bytes": 1418,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/GameProcess/OptionWnd.cpp",
+      "blob_sha": "0b619dcbe30e2c50064ebbbf52f51db748ad0c34",
+      "size_bytes": 1879,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/GameProcess/OptionWnd.h",
+      "blob_sha": "44bc0a87f28594b3a314d6c9d3e2563e6b3c8fab",
+      "size_bytes": 649,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/GameProcess/Particle.cpp",
+      "blob_sha": "304f17bb8fa30daeffa458fea38df812e1db92d8",
+      "size_bytes": 58001,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/GameProcess/Particle.h",
+      "blob_sha": "d8639baab152380a6cccf0776254c36422781915",
+      "size_bytes": 11370,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/GameProcess/PlayerChar.cpp",
+      "blob_sha": "2463f2ee34e28c20059c8812a3449a4757bdf07e",
+      "size_bytes": 795,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/GameProcess/PlayerChar.h",
+      "blob_sha": "237763bee77bb60c57286b828f16b05a227bc29f",
+      "size_bytes": 981,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/GameProcess/QuestWnd.cpp",
+      "blob_sha": "c923b475a63640b11ec3aa936f60e6fb16d05821",
+      "size_bytes": 1859,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/GameProcess/QuestWnd.h",
+      "blob_sha": "e8c1d1e067601425c1c34ab6ee43329e1c22ba26",
+      "size_bytes": 640,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/GameProcess/SprDfn.cpp",
+      "blob_sha": "8d73236e51a6cb431b37897d4913463d02e7b458",
+      "size_bytes": 30870,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/GameProcess/SprDfn.h",
+      "blob_sha": "61351a14967d89837537f3ae7c2a987c984cdc0f",
+      "size_bytes": 3056,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/GameProcess/SpriteInfo.cpp",
+      "blob_sha": "a5230e92a4c6e326f7dbd834d757bb709a4e8da2",
+      "size_bytes": 9448,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/GameProcess/SpriteInfo.h",
+      "blob_sha": "247a1881dda6c74f4b08d0e2cc41ef3250121b97",
+      "size_bytes": 4450,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/GameProcess/StatusWnd.cpp",
+      "blob_sha": "e3930f1e75624e7efd67396faea92255d7fee656",
+      "size_bytes": 44729,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/GameProcess/StatusWnd.h",
+      "blob_sha": "492ddb465354503e00ca456219ae21c95affd5a6",
+      "size_bytes": 3448,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/GameProcess/StoreWnd.cpp",
+      "blob_sha": "90e2f04b3e46e412be8a361ec7900ed59b98a348",
+      "size_bytes": 17952,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/GameProcess/StoreWnd.h",
+      "blob_sha": "777ee0e2e1d56a385aa021664a989cfcd2d9c29d",
+      "size_bytes": 2362,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/GameProcess/Water.cpp",
+      "blob_sha": "0b1f7537be55f3ec0135a007e81556b49b7c5821",
+      "size_bytes": 21265,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/GameProcess/Water.h",
+      "blob_sha": "c2630ab3beae52823a1e4d9ff5172bfc612a0a2f",
+      "size_bytes": 2077,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/GameProcess/WeatherEffect.cpp",
+      "blob_sha": "f0f563c34f213291384bb40da9af6c9e2f1c0a69",
+      "size_bytes": 15298,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/GameProcess/WeatherEffect.h",
+      "blob_sha": "b92afe9e8d0e685052522d77a03fc97106505829",
+      "size_bytes": 1394,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/GFun.cpp",
+      "blob_sha": "057282490163247ca1bf650fc94927510004d532",
+      "size_bytes": 1642,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/GFun.h",
+      "blob_sha": "d50486dd11733c13d1aaf09b7e2a779bdd8dbe39",
+      "size_bytes": 476,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/harrow.cur",
+      "blob_sha": "0d7f82c1bbe154dd8e83a0cc9de0ad35264f39b7",
+      "size_bytes": 766,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/LoginProcess/Change Pwd/ChgPwd.cpp",
+      "blob_sha": "08d070de85095250bf416cb3cd04e1986afb0885",
+      "size_bytes": 7214,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/LoginProcess/Change Pwd/ChgPwd.h",
+      "blob_sha": "f02b16142f8a6b7e1d59d6364620d3f7fdc1ab2c",
+      "size_bytes": 1320,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/LoginProcess/Common/BMWnd.cpp",
+      "blob_sha": "23ac5292542012d7376799c57487c973dd34dc50",
+      "size_bytes": 1011,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/LoginProcess/Common/BMWnd.h",
+      "blob_sha": "f972663186d9febd35bf03260daceecd384dc605",
+      "size_bytes": 1308,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/LoginProcess/Common/define.h",
+      "blob_sha": "f39c59d6c661a0b3c71899b6b12249d57bc9aa19",
+      "size_bytes": 5126,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/LoginProcess/Common/typedef.h",
+      "blob_sha": "4d6d955c627ab16073e26eaaed12dc32ff6735e9",
+      "size_bytes": 679,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/LoginProcess/Intro/LoginAvi.cpp",
+      "blob_sha": "c5d035713404637f31354c18cb71da10b437e1a4",
+      "size_bytes": 2559,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/LoginProcess/Intro/LoginAvi.h",
+      "blob_sha": "3598dbaf4adf56557bfd1d60500c41dea5b43975",
+      "size_bytes": 1245,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/LoginProcess/Login/Login.cpp",
+      "blob_sha": "f74e7c22b8355b37a7c0487c194a51302d7ed0a1",
+      "size_bytes": 8650,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/LoginProcess/Login/Login.h",
+      "blob_sha": "482da088f2f6c1f732f6f5bf4271dd587aac67c9",
+      "size_bytes": 1286,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/LoginProcess/LoginProcess.cpp",
+      "blob_sha": "5698d02f11a132f66d2ba1ca4035a0acc54aa487",
+      "size_bytes": 27576,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/LoginProcess/LoginProcess.h",
+      "blob_sha": "039c55b6049c8ada4af9f6747a5333a5fee7ad30",
+      "size_bytes": 3548,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/LoginProcess/New Account/NewAccount.cpp",
+      "blob_sha": "4f2c1534902442bacd586344d2c1907b25c23a60",
+      "size_bytes": 7304,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/LoginProcess/New Account/NewAccount.h",
+      "blob_sha": "b4e29829f7c1b5444eb080451ddcccaa61d9e868",
+      "size_bytes": 1358,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/LoginProcess/Patch.cpp",
+      "blob_sha": "4ba8c9ec61802df8f6cb14e0e354e41cd894713c",
+      "size_bytes": 17552,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/LoginProcess/Patch.h",
+      "blob_sha": "66abee9dcb7ecac5aff8e45ab71e7ad304a4ad3a",
+      "size_bytes": 1873,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/LoginProcess/Select Srv/SelectSrv.cpp",
+      "blob_sha": "c668c1723596564b49230aa3529c8794e43d78f6",
+      "size_bytes": 9014,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/LoginProcess/Select Srv/SelectSrv.h",
+      "blob_sha": "536ddff9ae98d9febda54b90c946c6c7b4012a94",
+      "size_bytes": 1313,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/Mir2Ei.ini",
+      "blob_sha": "5c3935c75a831c15fd94e53b665668fd1865634b",
+      "size_bytes": 368,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/Mir2Ex.cpp",
+      "blob_sha": "d6feaa3ef96874415e414d7126d3e1663e5d3df7",
+      "size_bytes": 4924,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/Mir2Ex.dsp",
+      "blob_sha": "976d7e08789aa517ced369ebea5be0c76cb960f5",
+      "size_bytes": 14272,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/Mir2Ex.dsw",
+      "blob_sha": "9c97a419422c42b166135d95b62daba60e43e5c0",
+      "size_bytes": 1010,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/Mir2Ex.ICO",
+      "blob_sha": "ac92ef562a97ab706a36c3c218841f2246ec39be",
+      "size_bytes": 766,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/Mir2Ex.ncb",
+      "blob_sha": "7ef459ea6984af1b6d5f70f569fcf532c4a40980",
+      "size_bytes": 1410048,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/Mir2Ex.opt",
+      "blob_sha": "efb751fb353fcfe845c352c787209ad48ddc221c",
+      "size_bytes": 118784,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/Mir2Ex.plg",
+      "blob_sha": "2e5af7120c8c94f96efb77fdbe35bf33f0dbac28",
+      "size_bytes": 10473,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/Mir2Ex.positions",
+      "blob_sha": "a3788ededdacd34b479b6d5b57fa79f483baa00f",
+      "size_bytes": 532,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/Mir2Ex.sln",
+      "blob_sha": "a90776b8d98f159a4feae5e6e4ca68e21de26879",
+      "size_bytes": 1494,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/Mir2Ex.suo",
+      "blob_sha": "cac5e812f81f380ebb0bce3e73558cf9327ef5d7",
+      "size_bytes": 13312,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/Mir2Ex.vcproj",
+      "blob_sha": "a32eed2d6ce8e278a8312e47f552e5a4b0a6c541",
+      "size_bytes": 40043,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/Patch.lst",
+      "blob_sha": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "size_bytes": 0,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/ReadMe.txt",
+      "blob_sha": "ade79eaa4af0275166bd92080b4a715fd1ef87a7",
+      "size_bytes": 1209,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/Resource.aps",
+      "blob_sha": "ec8115b5241c1468b40e20ef190360df863982e3",
+      "size_bytes": 32256,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/resource.h",
+      "blob_sha": "d1d3896154a10c9825265fdfc8b50574c9c2d32e",
+      "size_bytes": 457,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/Resource.rc",
+      "blob_sha": "2ec472223b4cb0a5b4e83a4ef7e62f3059991bcc",
+      "size_bytes": 1690,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/ServerSelectProcess/SvrSelProc.cpp",
+      "blob_sha": "b4900e19f052b3052ee635b5551d817f55dac205",
+      "size_bytes": 2008,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/ServerSelectProcess/SvrSelProc.h",
+      "blob_sha": "d7043d856006a953b4be6422ee4fad1feee3c924",
+      "size_bytes": 1180,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/Sound/BMMP3.cpp",
+      "blob_sha": "03888e75555f8eedfd3c6c76d7d39030cde9a522",
+      "size_bytes": 5845,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/Sound/BMMP3.h",
+      "blob_sha": "348c11cb3c10a22984c829c6997de4fca2100339",
+      "size_bytes": 1761,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/Sound/MirSound.cpp",
+      "blob_sha": "0194611224f775f7b2b7c9b0245ead84ca5722a0",
+      "size_bytes": 24931,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/Sound/MirSound.h",
+      "blob_sha": "e13413f20560f2b0038459132e40f67fb800cbb0",
+      "size_bytes": 3117,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/Sound/SBuffer.cpp",
+      "blob_sha": "fb1c401985a170202731ee65d5584b14f4c71b13",
+      "size_bytes": 16439,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/Sound/SBuffer.h",
+      "blob_sha": "a38fce3a21b640f5122ac32a83014ce4f8449f7b",
+      "size_bytes": 2784,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/Sound/Sound.cpp",
+      "blob_sha": "fa7be682fde0519e350e12c76cfdd653f2ccd2f3",
+      "size_bytes": 5665,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/Sound/Sound.h",
+      "blob_sha": "f27e985de466e32308c59ae4cf3f825bcc90be81",
+      "size_bytes": 2160,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/Sound/TypeDef.h",
+      "blob_sha": "86702539f7892fa887a22188ca87ecc26c79b37f",
+      "size_bytes": 726,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/StdAfx.cpp",
+      "blob_sha": "ca4b05ff0cb0bd85db57d68aeb10e6d253da93da",
+      "size_bytes": 293,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/StdAfx.h",
+      "blob_sha": "7bb822ee32b9af5f037ebc197e46738f4289c218",
+      "size_bytes": 3718,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/vssver.scc",
+      "blob_sha": "94d0328ccc27aaa490b1985f07ab89cef21e44cc",
+      "size_bytes": 48,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/WindHorn/D3DCommon/d3dmath.cpp",
+      "blob_sha": "af57f4ea6a29e5fd681034040b0d730986a03382",
+      "size_bytes": 11410,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/WindHorn/D3DCommon/d3dmath.h",
+      "blob_sha": "1d877d5baeeeed8b51b1099a5d6b35fcf8221527",
+      "size_bytes": 3727,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/WindHorn/D3DCommon/d3dtextr.cpp",
+      "blob_sha": "cbbc634cbe55f6482e8b89a308a0589c7956bb08",
+      "size_bytes": 34116,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/WindHorn/D3DCommon/d3dtextr.h",
+      "blob_sha": "a52dc2007dbf40c6e8d2aae071ad199be16da5cb",
+      "size_bytes": 2458,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/WindHorn/D3DCommon/d3dutil.cpp",
+      "blob_sha": "bd4374b73de31d850bafaefbe4be31b14414cc2a",
+      "size_bytes": 15424,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/WindHorn/D3DCommon/d3dutil.h",
+      "blob_sha": "69c6445eea6d1c0f9572a60aad9876427becdcd1",
+      "size_bytes": 4293,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/WindHorn/D3DCommon/ddutil.cpp",
+      "blob_sha": "f3c4f494fde5a5a9b9c6dd1941bc9b541e1a7780",
+      "size_bytes": 17912,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/WindHorn/D3DCommon/ddutil.h",
+      "blob_sha": "1f7735948824326995d87cd14ff80fc8608d761a",
+      "size_bytes": 1480,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/WindHorn/Readme.txt",
+      "blob_sha": "4e8c477a0f397b4601e39d3e95bae38efe022361",
+      "size_bytes": 875,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/WindHorn/RegHandler.cpp",
+      "blob_sha": "d61fcfa8af9bf18f90bb3b3c146390db85a6fd1f",
+      "size_bytes": 2118,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/WindHorn/RegHandler.h",
+      "blob_sha": "3fa9ebc10f912b075d86d322a2becb4b8a3e9b0e",
+      "size_bytes": 861,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/WindHorn/Resource.aps",
+      "blob_sha": "0a2fbecc85f45eeb72d0ee7b7987f9d264264260",
+      "size_bytes": 42424,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/WindHorn/StdAfx.cpp",
+      "blob_sha": "41a1bd2162fe9c378f6e106724d981f4241b6bbb",
+      "size_bytes": 206,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/WindHorn/StdAfx.h",
+      "blob_sha": "ac7712566ce46a2c71ef6fda6785f05245aa32c5",
+      "size_bytes": 706,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/WindHorn/WH3DInit.cpp",
+      "blob_sha": "107b7a157c57edebd6aa71782b97119bf55b2a60",
+      "size_bytes": 2186,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/WindHorn/WH3DInit.h",
+      "blob_sha": "0725ba840b0533b87a1e22585734ed48050b12e2",
+      "size_bytes": 1274,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/WindHorn/WHDefProcess.cpp",
+      "blob_sha": "fecae75552594090d2688d317fae628514e8f29c",
+      "size_bytes": 1665,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/WindHorn/WHDefProcess.h",
+      "blob_sha": "5ca76f7b93e4ccbc68f5c18a9f1ee178a4b074f5",
+      "size_bytes": 782,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/WindHorn/WHDXGraphic.cpp",
+      "blob_sha": "4e5c144e0f6e4723ff04b7af0a52777b4799f38e",
+      "size_bytes": 233623,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/WindHorn/WHDXGraphic.h",
+      "blob_sha": "58a7a82d7c7a2ef74091d5e8018f3bba55f95f6a",
+      "size_bytes": 13084,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/WindHorn/WHEngine.h",
+      "blob_sha": "c7caa5f9bad12f3e09fec8a6918f034d54ea3401",
+      "size_bytes": 1840,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/WindHorn/WHImage.cpp",
+      "blob_sha": "68c5993d5f34b54d16be75e870780e0ad7e704f9",
+      "size_bytes": 11262,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/WindHorn/WHImage.h",
+      "blob_sha": "61688aecd162cbc8acb6c5bb81367f1a5ef619ee",
+      "size_bytes": 840,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/WindHorn/WHSurface.cpp",
+      "blob_sha": "d2e3884ebe4b2f34e3fc92c8c9b703d405a4a3d7",
+      "size_bytes": 3344,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/WindHorn/WHSurface.h",
+      "blob_sha": "8edd58188ddfac1ebb1555182579377f2498b86a",
+      "size_bytes": 785,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/WindHorn/WHWilImage.cpp",
+      "blob_sha": "3046ecefd9a88bfe16c1d796d71161838e0e82b8",
+      "size_bytes": 6595,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/WindHorn/WHWilImage.h",
+      "blob_sha": "21f7adcf30a1df09478dd7896f3fb0b50e74bd4a",
+      "size_bytes": 3246,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/WindHorn/WHWilTexture.cpp",
+      "blob_sha": "5f09fc611de63fe70805662e5449fcc02be6c196",
+      "size_bytes": 17905,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/WindHorn/WHWilTexture.h",
+      "blob_sha": "c6e239b0b90c6d63170f19ad5ccc2c1025c9dc0e",
+      "size_bytes": 2462,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/WindHorn/WHWindow.cpp",
+      "blob_sha": "a63279ee7e91559f58147035224beca0f1aa6705",
+      "size_bytes": 7931,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/WindHorn/WHWindow.h",
+      "blob_sha": "e237f56ba1cc6e289baf703172c30dfb9675fe18",
+      "size_bytes": 1572,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/WindHorn/WindHorn.dsp",
+      "blob_sha": "2837747066141b17139a0b66df784815b602a349",
+      "size_bytes": 4885,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/WindHorn/WindHorn.dsw",
+      "blob_sha": "db7a3cd4e71d41d24c0d10e3a7e13815b6d10d0b",
+      "size_bytes": 834,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/WindHorn/WindHorn.ncb",
+      "blob_sha": "dce127f132aa516fb220c2d1212739b646585853",
+      "size_bytes": 238592,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/WindHorn/WindHorn.opt",
+      "blob_sha": "66b12c9bf2f6d474c5fd705364734ab2d34cb79e",
+      "size_bytes": 112640,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/WindHorn/WindHorn.plg",
+      "blob_sha": "fc08b2ad09443c8196865abd752fb0120baee6ce",
+      "size_bytes": 250,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/WindHorn/WindHorn.positions",
+      "blob_sha": "bdb291f4832df3bc7c633e1c14e667ed2bb48704",
+      "size_bytes": 175,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Client/WindHorn/WindHorn.vcproj",
+      "blob_sha": "4a12e83d431b96ddb03317c17e2757855a672447",
+      "size_bytes": 10619,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/AdminCmd/AdminCmd.aps",
+      "blob_sha": "cc45f673d8dbc0e583b32992c1013fe595e5ce54",
+      "size_bytes": 38128,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/AdminCmd/AdminCmd.cpp",
+      "blob_sha": "ccaba85e44de79045a3c7b217fd090791d53b728",
+      "size_bytes": 267,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/AdminCmd/AdminCmd.dsp",
+      "blob_sha": "de1b1311aca5b2c1d9641688a56e6d7d703b9b36",
+      "size_bytes": 4442,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/AdminCmd/AdminCmd.plg",
+      "blob_sha": "7fc94d225cf23b4196eb764d7c8c8177f3e5517e",
+      "size_bytes": 2049,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/AdminCmd/AdminCmd.rc",
+      "blob_sha": "8188c4d8964821a378f873f681de52f1829c7d66",
+      "size_bytes": 4508,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/AdminCmd/ReadMe.txt",
+      "blob_sha": "5bdf03896a550b4a603ab2d8e63fba0705cd69bc",
+      "size_bytes": 1625,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/AdminCmd/resource.h",
+      "blob_sha": "a64dea6b4627ddb5fae6e91f894ce823d7019948",
+      "size_bytes": 3525,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/AdminCmd/StdAfx.cpp",
+      "blob_sha": "98f907871ee64e19bfd86ac1718a6107b083c99c",
+      "size_bytes": 295,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/AdminCmd/StdAfx.h",
+      "blob_sha": "8fab6149ad84aff8cacea8f865787bc0194fa6d1",
+      "size_bytes": 802,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/DBSvr/ConfigDlgFunc.cpp",
+      "blob_sha": "2e3e41688e3aefa53dc8e5a4fd43e2e14aa56655",
+      "size_bytes": 1576,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/DBSvr/DBSvr.aps",
+      "blob_sha": "1ad68555e91c06994813712db46e1f9e40474355",
+      "size_bytes": 22140,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/DBSvr/DBSvr.cpp",
+      "blob_sha": "3050771abac12f8cbd378871ff4e5d1c58edfb11",
+      "size_bytes": 8485,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/DBSvr/DBSvr.dsp",
+      "blob_sha": "e34640a8fbce575a485adcfd1eccb4ab89cef83d",
+      "size_bytes": 7849,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/DBSvr/DBSvr.dsw",
+      "blob_sha": "ef74cfda0a6d5910bc7b06d4caeec7ff9863b0c4",
+      "size_bytes": 533,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/DBSvr/DBSvr.h",
+      "blob_sha": "9a795554cb328c538c4fe61c3e2cc5d6133103b3",
+      "size_bytes": 2599,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/DBSvr/DBSvr.ncb",
+      "blob_sha": "167e33c5d39587901018b11e3a2c8ce1d075e854",
+      "size_bytes": 369664,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/DBSvr/DBSvr.opt",
+      "blob_sha": "f2552293d06db82a17cfd43d7795c99d81aab203",
+      "size_bytes": 114688,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/DBSvr/DBSvr.plg",
+      "blob_sha": "a2736873f3f084d01be3b219f121dfbaf43283d8",
+      "size_bytes": 6509,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/DBSvr/DBSvr.rc",
+      "blob_sha": "e94409d4ad056f942dde0b3bbd40661b7839fcee",
+      "size_bytes": 5523,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/DBSvr/GameGateSockMsg.cpp",
+      "blob_sha": "716dda68f14b9fc4e8bd4c6fee02e9a21374ee46",
+      "size_bytes": 23,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/DBSvr/GateCommSockMsg.cpp",
+      "blob_sha": "0dabff3b560ee9ee3fc4cdac237b80092cb2cc0e",
+      "size_bytes": 2998,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/DBSvr/GateInfo.cpp",
+      "blob_sha": "e73ba2eae8c2c7dc6e8e287d3825e5e6ed81458c",
+      "size_bytes": 12001,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/DBSvr/GlobalUserList.cpp",
+      "blob_sha": "8f9c34e1b5ae05ce88145aeaaeba10c3007a0d3c",
+      "size_bytes": 1427,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/DBSvr/GlobalUserList.h",
+      "blob_sha": "a67815f000bfd54a31ade4e62072257a1f019f5c",
+      "size_bytes": 875,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/DBSvr/MainWndProc.cpp",
+      "blob_sha": "630020f3541bd8de36e99dbd13c304626a6b2a57",
+      "size_bytes": 6013,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/DBSvr/ProcessDBMsg.cpp",
+      "blob_sha": "7a866757276d25428950114be6df3db989ea7ba3",
+      "size_bytes": 19709,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/DBSvr/ProcessDBMsg.h",
+      "blob_sha": "b9e8c9791bdbf2e558109069cb4d042529306ca2",
+      "size_bytes": 135,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/DBSvr/ProcessGateMsg.cpp",
+      "blob_sha": "5d519db59014797f5215ab251085753c58d6f591",
+      "size_bytes": 2013,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/DBSvr/ProcessServerMsg.cpp",
+      "blob_sha": "a27b824da782d355c894b3d323d33c5c72f3bd67",
+      "size_bytes": 21,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/DBSvr/ReadMe.txt",
+      "blob_sha": "75d4de7dac407c9e4b99915b1bfb9703847d9865",
+      "size_bytes": 1203,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/DBSvr/Res/MIR2.ICO",
+      "blob_sha": "ac92ef562a97ab706a36c3c218841f2246ec39be",
+      "size_bytes": 766,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/DBSvr/Res/TOOLBAR.BMP",
+      "blob_sha": "2d3f538b37f799fe4043ca11aa824ccadbbff7ab",
+      "size_bytes": 358,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/DBSvr/resource.h",
+      "blob_sha": "678d8a3191c146e1d0471b0896168365127825ab",
+      "size_bytes": 2100,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/DBSvr/ServerCommSockMsg.cpp",
+      "blob_sha": "54c831e23ddd369d663fbedc228f0bc5119a2875",
+      "size_bytes": 7336,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/DBSvr/StdAfx.cpp",
+      "blob_sha": "d980aa8f5d10a1752b0d0c2c60215259118d152a",
+      "size_bytes": 292,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/DBSvr/StdAfx.h",
+      "blob_sha": "3adde74b6e83cb3deb29f3ece96742b994ca02db",
+      "size_bytes": 1859,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/DBSvr/TableList.cpp",
+      "blob_sha": "695e33af5be6937596a5056970a9d6f2ae5ff690",
+      "size_bytes": 1302,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/DBSvr/TableList.h",
+      "blob_sha": "490041751b671f538c701bf3933cd0b5dcd8974f",
+      "size_bytes": 501,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/Def/_OrzEx/bstree.h",
+      "blob_sha": "90577d32afd069bd73c2b4b382963d778af4ff33",
+      "size_bytes": 9355,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/Def/_OrzEx/database.cpp",
+      "blob_sha": "405b92b9137b4f11b548777da51d2c8d24d068d3",
+      "size_bytes": 8411,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/Def/_OrzEx/database.h",
+      "blob_sha": "53faff3cc2f88040aa5a7a8a4bf7f487e37f4839",
+      "size_bytes": 2289,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/Def/_OrzEx/datatype.h",
+      "blob_sha": "1c21bf17b71f6b4b89f25d283ca59b7a890eb359",
+      "size_bytes": 191,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/Def/_OrzEx/error.cpp",
+      "blob_sha": "9c8e090800b45d801c4c89fcdfbe9595f2cf96c7",
+      "size_bytes": 242,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/Def/_OrzEx/error.h",
+      "blob_sha": "46366520afe1a85268f06c86385d702a15c1b3be",
+      "size_bytes": 333,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/Def/_OrzEx/fsa.h",
+      "blob_sha": "4e8a23816bd57e95725394149d34a5160089e3c2",
+      "size_bytes": 1735,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/Def/_OrzEx/indexmap.h",
+      "blob_sha": "378ae70d70d569d67b3e2487b31091fe1659f9db",
+      "size_bytes": 1921,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/Def/_OrzEx/list.h",
+      "blob_sha": "bb4eafda14cf29f05624fc48be8ce86725e818c4",
+      "size_bytes": 6578,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/Def/_OrzEx/map.h",
+      "blob_sha": "0c8f341601f8b4b29f5bd84952b84d12b63e989e",
+      "size_bytes": 4514,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/Def/_OrzEx/pqueue.h",
+      "blob_sha": "19c65af5abbfc9b3be4e5345f725f7b3c32a6efd",
+      "size_bytes": 3954,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/Def/_OrzEx/prime.cpp",
+      "blob_sha": "0e657410c5a9919b4f1afe59c141e41f59418881",
+      "size_bytes": 496,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/Def/_OrzEx/prime.h",
+      "blob_sha": "448cd83392cad2b08a48e390f5935edecd0d5a03",
+      "size_bytes": 354,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/Def/_OrzEx/queue.h",
+      "blob_sha": "9d34c0a7bb518389294f7b7ab9ba77e10318002a",
+      "size_bytes": 689,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/Def/_OrzEx/stack.h",
+      "blob_sha": "ab1183c7c71ffb7f30a848ba95f350f9afcdc172",
+      "size_bytes": 663,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/Def/_OrzEx/streambf.h",
+      "blob_sha": "1400a746d7693bb89d36daee150686cac4e3fdb6",
+      "size_bytes": 1910,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/Def/_OrzEx/stringex.cpp",
+      "blob_sha": "c6881c9179e60a6dc9f811126ff2a674802c3c76",
+      "size_bytes": 5409,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/Def/_OrzEx/stringex.h",
+      "blob_sha": "eb055c4501fdf442bea77116cca72a2d7effe5e8",
+      "size_bytes": 1439,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/Def/_OrzEx/syncobj.cpp",
+      "blob_sha": "d791a9f56470788003789c3561a78299b091ade2",
+      "size_bytes": 410,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/Def/_OrzEx/syncobj.h",
+      "blob_sha": "e251277431d16eb46cd2b564358b3f28acaae03a",
+      "size_bytes": 442,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/Def/_OrzEx/util.cpp",
+      "blob_sha": "d7de6f762ebd330d9dddade89bc56a2e43a6d568",
+      "size_bytes": 1009,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/Def/_OrzEx/util.h",
+      "blob_sha": "462b33c3ad95ce5af8524f0848689103af79e9b3",
+      "size_bytes": 719,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/Def/dbmgr.cpp",
+      "blob_sha": "63c93809594f783f9ad5e56598d6d793360bb3c9",
+      "size_bytes": 5298,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/Def/dbmgr.h",
+      "blob_sha": "06eb16c99939dc16e5d71ea1d43d5c4f1e500a31",
+      "size_bytes": 1498,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/Def/DynamicArray.cpp",
+      "blob_sha": "6d55063fd0d50643f3fe4ba774e62c107657b0e1",
+      "size_bytes": 1238,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/Def/DynamicArray.h",
+      "blob_sha": "c2979daabecdcedda67a1876cbba3eb572293a12",
+      "size_bytes": 3149,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/Def/EnDecode.cpp",
+      "blob_sha": "dfe61f20ac882cb5fa17b432fcddf5481af818d0",
+      "size_bytes": 4527,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/Def/EnDecode.h",
+      "blob_sha": "4b09d4e1f1cc86c66951e0a393e0e01bfc8e735c",
+      "size_bytes": 2755,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/Def/List.cpp",
+      "blob_sha": "3ae90eeaa8a4ae6ad391fd27cf59ed152ae236ef",
+      "size_bytes": 3727,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/Def/List.h",
+      "blob_sha": "5612e85c2e3af8b58cd9383a1c4271e7337b2f1c",
+      "size_bytes": 4653,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/Def/Misc.cpp",
+      "blob_sha": "5811496c713bbb2843c377ca6804dfedf49a89b0",
+      "size_bytes": 3061,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/Def/Misc.h",
+      "blob_sha": "b49663a77e986defb9c9337f5ba01daae5ffb9e9",
+      "size_bytes": 458,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/Def/Protocol.h",
+      "blob_sha": "7a7c2ac9222fa0b7fc3ef99548c2e877cc78d968",
+      "size_bytes": 12498,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/Def/Queue.cpp",
+      "blob_sha": "f8eaa6ae65c5d701dda3252e34258ece628ccd0e",
+      "size_bytes": 1536,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/Def/Queue.h",
+      "blob_sha": "bfaeba74c3e6903312b8b3730527319302050da3",
+      "size_bytes": 910,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/Def/RegstryHandler.cpp",
+      "blob_sha": "d61fcfa8af9bf18f90bb3b3c146390db85a6fd1f",
+      "size_bytes": 2118,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/Def/ServerSockHandler.cpp",
+      "blob_sha": "877461768c7f6c2ae1e554f1529f657b9e0152b0",
+      "size_bytes": 8611,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/Def/ServerSockHandler.h",
+      "blob_sha": "859ef3f2702f1ac83ffa283b46fa368f0057d529",
+      "size_bytes": 1111,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/Def/StaticArray.h",
+      "blob_sha": "0f6a9f65aae58a7ba95e9c9edeee1a268e72cfd4",
+      "size_bytes": 1145,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/Def/TableColumn.h",
+      "blob_sha": "32d652367dd4030d4dda1790c15699193867d1b0",
+      "size_bytes": 608,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameGate/Abusive.cpp",
+      "blob_sha": "edbf94ceb1f68e3ea89967722871b56a1d5a3ba2",
+      "size_bytes": 1159,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameGate/Abusive.h",
+      "blob_sha": "b02dbb32815696e12e8d0f603fa9f1c0f19f3d4c",
+      "size_bytes": 202,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameGate/ClientSockMsg.cpp",
+      "blob_sha": "909963c13bf33fe41c1b3ef7dc8c04fe29f825d2",
+      "size_bytes": 8428,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameGate/ConfigDlgFunc.cpp",
+      "blob_sha": "bd4e813a7607de4c00f590c2ffb805f938c921cf",
+      "size_bytes": 2668,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameGate/GameGate.aps",
+      "blob_sha": "9101e722d7d274aa4bd33c5bc7f17ef07c9b0165",
+      "size_bytes": 7500,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameGate/GameGate.cpp",
+      "blob_sha": "ea026b4e5e1123ba4a301e714c08571c3e889953",
+      "size_bytes": 7719,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameGate/GameGate.dsp",
+      "blob_sha": "c4ad925aebf8a2e584d648c6f1a9aecad0806ce1",
+      "size_bytes": 6112,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameGate/GameGate.dsw",
+      "blob_sha": "f613a639b5afc31009e653956929996bce786db4",
+      "size_bytes": 539,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameGate/GameGate.h",
+      "blob_sha": "8cf242ddaee8bc10e3e9e69314dc1f5a112d9b0e",
+      "size_bytes": 2273,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameGate/GameGate.ncb",
+      "blob_sha": "c15eaa356f4321fba0de6131fab87de717027268",
+      "size_bytes": 41984,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameGate/GameGate.opt",
+      "blob_sha": "34af172dba9a929ae7580701f62834a1340d6772",
+      "size_bytes": 77824,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameGate/GameGate.plg",
+      "blob_sha": "e702b78f2b3f642ceec352b1a0297fdf8e91cd76",
+      "size_bytes": 4836,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameGate/GameGate.rc",
+      "blob_sha": "ee0026bf775e9d25d360c507d0f11a9edc0436f1",
+      "size_bytes": 5075,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameGate/MainWndProc.cpp",
+      "blob_sha": "1d08205c97eaea560b0c73a30f3957a56cbd79f1",
+      "size_bytes": 5107,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameGate/ReadMe.txt",
+      "blob_sha": "38d36f647b3bc6dd2bee7d30ad049e3480257135",
+      "size_bytes": 801,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameGate/RES/MIR2.ICO",
+      "blob_sha": "ac92ef562a97ab706a36c3c218841f2246ec39be",
+      "size_bytes": 766,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameGate/RES/TOOLBAR.BMP",
+      "blob_sha": "2d3f538b37f799fe4043ca11aa824ccadbbff7ab",
+      "size_bytes": 358,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameGate/RESOURCE.H",
+      "blob_sha": "2061f7819249d96b6c847bb9e23e9beb4659428a",
+      "size_bytes": 2061,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameGate/ServerSockMsg.cpp",
+      "blob_sha": "40b12227a32985dfb1724e506230c0dbdd49155e",
+      "size_bytes": 5457,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameGate/StdAfx.cpp",
+      "blob_sha": "4754f84e61ad05bd1f941114f22cc718e1213962",
+      "size_bytes": 295,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameGate/StdAfx.h",
+      "blob_sha": "f60a40f7b4a93923c6804e4ff90c86e3e9f69f63",
+      "size_bytes": 1999,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameGate/ThreadFuncForComm.cpp",
+      "blob_sha": "5df1cd8f8d50df7d0d816b50dd1b3c825b5adb54",
+      "size_bytes": 1099,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameGate/ThreadFuncForMsg.cpp",
+      "blob_sha": "d1a9f938b60ae08ebdf50be18f3880791058605b",
+      "size_bytes": 4137,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameSvr/capture.txt",
+      "blob_sha": "11f62aecaf27fc52de1ae9a9a41c674bad84e23e",
+      "size_bytes": 220,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameSvr/ConfigDlgFunc.cpp",
+      "blob_sha": "5e2f293110fa70d2b510ab2f982ff251d6384ec7",
+      "size_bytes": 3427,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameSvr/DataHandler.h",
+      "blob_sha": "76d69f3e9b96835214d6381cdedd477923b2a7ea",
+      "size_bytes": 2507,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameSvr/FrontEngine.h",
+      "blob_sha": "6bcabfd04860134ced392418b48f6a65064732a6",
+      "size_bytes": 682,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameSvr/GameSvr.aps",
+      "blob_sha": "3be0ed1fa4ea2443f45ed823930ee9b56d6b6c37",
+      "size_bytes": 29600,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameSvr/GameSvr.cpp",
+      "blob_sha": "ae2e86f52de8aef3b8f902a70bbb868106c86234",
+      "size_bytes": 8293,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameSvr/GameSvr.dsp",
+      "blob_sha": "cb3361588bf51159ee47dcdd1f13df39f68119f7",
+      "size_bytes": 8742,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameSvr/GameSvr.dsw",
+      "blob_sha": "6fc04afdf04586b87aeaf4c8bdabfe7d4ff3dc6f",
+      "size_bytes": 537,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameSvr/GameSvr.h",
+      "blob_sha": "30cc2a95b456c817df0755420814051208446d5c",
+      "size_bytes": 6372,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameSvr/GameSvr.plg",
+      "blob_sha": "9a2dfa6d0713e48926caa80ea05b4d8f5e338dd8",
+      "size_bytes": 248,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameSvr/GameSvr.positions",
+      "blob_sha": "d6149c654c4463b1b799d683bf6b7b7321abd4bf",
+      "size_bytes": 65,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameSvr/GameSvr.rc",
+      "blob_sha": "18c2da3155915b2eadddc09deaf8eaa157f007c4",
+      "size_bytes": 10744,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameSvr/GateInfo.cpp",
+      "blob_sha": "b03512a96b5e6e0f41c02bb3a561a2993d06689e",
+      "size_bytes": 6233,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameSvr/Global.cpp",
+      "blob_sha": "9243d4080a89eda83695944b173e6a761935ee94",
+      "size_bytes": 4227,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameSvr/Global.h",
+      "blob_sha": "c81a2afa5beb627ee6ee1c01a63315ac58206f40",
+      "size_bytes": 2463,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameSvr/Handler_CommonDB.cpp",
+      "blob_sha": "579daf57c2173dc5c084684c9f8fe77fd88cfbe3",
+      "size_bytes": 17787,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameSvr/Handler_Item.cpp",
+      "blob_sha": "535128404c6e7c95ab5963425b03ad5d3feedfb1",
+      "size_bytes": 11416,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameSvr/Handler_Magic.cpp",
+      "blob_sha": "0b6d9fd533f0c9df7f4231f441b483220e21b524",
+      "size_bytes": 1210,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameSvr/Handler_Map.cpp",
+      "blob_sha": "a9db48abfd692d0e5fcae6cc77a6920c0c309a96",
+      "size_bytes": 17965,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameSvr/ItemHandler.h",
+      "blob_sha": "c8fa838ea4e712a21fae780b3152d4c2ec0cfc93",
+      "size_bytes": 2190,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameSvr/MagicHandler.h",
+      "blob_sha": "6e5bce173b47276d391e02f5ac051f735f1169d5",
+      "size_bytes": 2510,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameSvr/MainWndProc.cpp",
+      "blob_sha": "15b96bfb9f8f5eee6b8a8e7a8677d44304b43042",
+      "size_bytes": 7411,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameSvr/ObjectEngine.cpp",
+      "blob_sha": "528852b610026b1a718c7427f510c9d2015885a8",
+      "size_bytes": 83514,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameSvr/ObjectEngine.h",
+      "blob_sha": "93a6a31cc18694a03dd99c8defea681f3b96d09d",
+      "size_bytes": 10346,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameSvr/ObjectEvent.cpp",
+      "blob_sha": "35b334a195b9fa00157231da8f0e816012f210b6",
+      "size_bytes": 2255,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameSvr/ObjectEvent.h",
+      "blob_sha": "4abdc1c4aa85f918c9c49d860c29d438801377fe",
+      "size_bytes": 1368,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameSvr/ObjectMerchant.cpp",
+      "blob_sha": "4a3554cbe6095e567181fc1eb46383f3e03445a4",
+      "size_bytes": 436,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameSvr/ObjectMonster.cpp",
+      "blob_sha": "a4ad2a88c8ecfd65dce09d5bcb0e3a7cf785f874",
+      "size_bytes": 60520,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameSvr/ObjectMonster.h",
+      "blob_sha": "4a03a5aeb32d2c6b7c2ae4b60a0a235eaaa90c9c",
+      "size_bytes": 6116,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameSvr/ObjectNPC.cpp",
+      "blob_sha": "8f9451b831984d322ada9c10f1e5bb9315410f53",
+      "size_bytes": 145,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameSvr/ObjectNPC.h",
+      "blob_sha": "d98b241f31f8620c0347cc8b3ea3c47010a9d3d7",
+      "size_bytes": 518,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameSvr/ObjectPlayer.cpp",
+      "blob_sha": "b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162",
+      "size_bytes": 100395,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameSvr/ObjectPlayer.h",
+      "blob_sha": "efdb7948191daf0255caf9db3ac3a3730c90b3f6",
+      "size_bytes": 3195,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameSvr/ObjectPlayerAdmin.cpp",
+      "blob_sha": "a0672969cdc802d5e29310ea6bb66f0180575e84",
+      "size_bytes": 8838,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameSvr/ObjectPlayerAdminSaid.cpp",
+      "blob_sha": "7e587812410bbe1dc108c5742bf4bcd084ddbc4f",
+      "size_bytes": 8688,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameSvr/ObjectPlayerClone.cpp",
+      "blob_sha": "878f89fd4fe0d7469b7af247bec769db6ea2a8d7",
+      "size_bytes": 588,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameSvr/ObjectPlayerClone.h",
+      "blob_sha": "355080ae6e1c617b1b1155489c8b7715639e6e8b",
+      "size_bytes": 191,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameSvr/ObjectPlayerSaid.cpp",
+      "blob_sha": "520cd0e3e33fd987eaabc8d14765beb3e2a1d9f0",
+      "size_bytes": 2778,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameSvr/ObjectScripter.cpp",
+      "blob_sha": "d5623d0281d8a59c824f10265d848d59c62f898f",
+      "size_bytes": 1021,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameSvr/ObjectScripter.h",
+      "blob_sha": "9f1690e7963734eda8daab0a94bf223183c0a2a3",
+      "size_bytes": 226,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameSvr/ProcessEvents.cpp",
+      "blob_sha": "b93f190dab2ad7f4d05df2d3b02f8024a9ddd744",
+      "size_bytes": 2382,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameSvr/ProcessLogin.cpp",
+      "blob_sha": "48460959b4948773e3a59564ca1fc00519392bcf",
+      "size_bytes": 8348,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameSvr/ProcessMerchants.cpp",
+      "blob_sha": "1a09d7a7f952cd797a7dfc64cb84a3f90596e45a",
+      "size_bytes": 2217,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameSvr/ProcessMonster.cpp",
+      "blob_sha": "e2e77e5e43c071bff4c65f2e05b91d63836fff37",
+      "size_bytes": 6404,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameSvr/ProcessNPC.cpp",
+      "blob_sha": "e24a52ada2fe0b02ff212a46dc7ed2d21708537f",
+      "size_bytes": 2928,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameSvr/ProcessUserHuman.cpp",
+      "blob_sha": "9fc896a8d16b56caf85c913d4971c69667b1e46a",
+      "size_bytes": 2631,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameSvr/ProcessUserMsg.cpp",
+      "blob_sha": "3a5c53a1ad2b8cee2195aad872ff9ebe9b7645f1",
+      "size_bytes": 79,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameSvr/ReadMe.txt",
+      "blob_sha": "b35d48ab2c23990869c79071d95ab6612cb50f01",
+      "size_bytes": 1215,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameSvr/Res/MIR2.ICO",
+      "blob_sha": "ac92ef562a97ab706a36c3c218841f2246ec39be",
+      "size_bytes": 766,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameSvr/Res/toolbar.bmp",
+      "blob_sha": "77be8ca4cd95a0168bf94825a14a27f913a0c2a7",
+      "size_bytes": 598,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameSvr/resource.h",
+      "blob_sha": "e377f2c13f6dbefa561b481b3ea2831bf4125b89",
+      "size_bytes": 5577,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameSvr/SockMsg_DBSrv.cpp",
+      "blob_sha": "4620b39f686b840d3dc2b2699454b556471de7b6",
+      "size_bytes": 10788,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameSvr/SockMsg_GateComm.cpp",
+      "blob_sha": "3c46eec7ac51ca2f863e1ecccc36e2fa2b0dfb8b",
+      "size_bytes": 6161,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameSvr/SockMsg_LogSvr.cpp",
+      "blob_sha": "75a626cb9a9533a7a9c542196822cd8c032b3ea7",
+      "size_bytes": 526,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameSvr/StdAfx.cpp",
+      "blob_sha": "bf3b856feb6fcd40141b50b0fe7aa2fd700cb22d",
+      "size_bytes": 294,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameSvr/StdAfx.h",
+      "blob_sha": "bf265937af47d0a582c4b3ec2658cdaefbd13f9c",
+      "size_bytes": 3098,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameSvr/Tables.h",
+      "blob_sha": "395e09acd3c3ace2ccb34079da95d6ac68fc4d67",
+      "size_bytes": 1877,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameSvr/ThreadFuncForComm.cpp",
+      "blob_sha": "667520ee9586d177922d42f536e508470a7b7da8",
+      "size_bytes": 721,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/GameSvr/UserInfo.cpp",
+      "blob_sha": "47a1558ae6454acf102d57ade63b22b457fce7d6",
+      "size_bytes": 29595,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/LegendOfMir2_Server.dsw",
+      "blob_sha": "1de37da9a1fa988cb08944abbb32ef7001c37687",
+      "size_bytes": 1736,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/LegendOfMir2_Server.ncb",
+      "blob_sha": "bf7704f2c72837d404179631e8537872a51c74ab",
+      "size_bytes": 902144,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/LegendOfMir2_Server.opt",
+      "blob_sha": "042d20a87380a460dce2341115c2b21c82e19770",
+      "size_bytes": 80384,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/LegendOfMir2_Server.positions",
+      "blob_sha": "3d8b4789aee984ebc0c21222a5c223499d708422",
+      "size_bytes": 158,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/LoginGate/ClientSockMsg.cpp",
+      "blob_sha": "48d92b95bed68998b7ff09db424b96ab731f8843",
+      "size_bytes": 2214,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/LoginGate/ConfigDlgFunc.cpp",
+      "blob_sha": "9ac0e65ca27ca7d79e6272e60a90c53238323f24",
+      "size_bytes": 2675,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/LoginGate/IOCPFunc.cpp",
+      "blob_sha": "9eb864ad467c232187e144edfedc9247619ccbf7",
+      "size_bytes": 1284,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/LoginGate/IOCPFunc.h",
+      "blob_sha": "ea41db0a92e44281e6fac3a588f06de43b657788",
+      "size_bytes": 137,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/LoginGate/LoginGate.aps",
+      "blob_sha": "cfecd8c2963526071201f748efff7e8117745d0e",
+      "size_bytes": 21504,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/LoginGate/LoginGate.cpp",
+      "blob_sha": "7292d962876ff272359eb76d9c7e8a8abf7f5dd2",
+      "size_bytes": 7785,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/LoginGate/LoginGate.dsp",
+      "blob_sha": "6888336ae9c4f86faf69bc57bdd07580d0f7adb4",
+      "size_bytes": 5681,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/LoginGate/LoginGate.dsw",
+      "blob_sha": "75bcdb904735091a6f0796879c699ad63f50672e",
+      "size_bytes": 541,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/LoginGate/LoginGate.h",
+      "blob_sha": "3516dd4b43e848d832c6c5f3e389e4632ba217fb",
+      "size_bytes": 1130,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/LoginGate/LoginGate.ncb",
+      "blob_sha": "b7dc3ef11bd3c26f95d9e58e687469919f1de517",
+      "size_bytes": 156672,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/LoginGate/LoginGate.opt",
+      "blob_sha": "a5c0c9908a5db53272d4ec2f7eebc29639368782",
+      "size_bytes": 80896,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/LoginGate/LoginGate.plg",
+      "blob_sha": "99815a54ccccec33b503b3eb43832d21559dd291",
+      "size_bytes": 252,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/LoginGate/LoginGate.rc",
+      "blob_sha": "9c5a81b574b348651c26bf5c86ad1aa019d17b6d",
+      "size_bytes": 4735,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/LoginGate/MainWndProc.cpp",
+      "blob_sha": "d27c2d122d27c5cfa8c6395435ec6ae394e94a21",
+      "size_bytes": 6836,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/LoginGate/ReadMe.txt",
+      "blob_sha": "bff76fc45f2c6956d8404fa52925ad46a4d06317",
+      "size_bytes": 2557,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/LoginGate/Res/CONNECT.ICO",
+      "blob_sha": "57416f9a64b929f1c686a100b0dcda7b5fbb4e26",
+      "size_bytes": 766,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/LoginGate/Res/ICON1.ICO",
+      "blob_sha": "e41955df637f275bed6cb4d9fcdcc552c0b49048",
+      "size_bytes": 766,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/LoginGate/Res/MIR2.ICO",
+      "blob_sha": "ac92ef562a97ab706a36c3c218841f2246ec39be",
+      "size_bytes": 766,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/LoginGate/Res/TOOLBAR.BMP",
+      "blob_sha": "e454b6faebbce4d5132c7b6403640da487776d44",
+      "size_bytes": 658,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/LoginGate/RESOURCE.H",
+      "blob_sha": "8f108dfc51aee188eb56414770ad9d9726164e4a",
+      "size_bytes": 1574,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/LoginGate/ServerSockMsg.cpp",
+      "blob_sha": "47f9021fbd9812dd958f18b9dd28788b809b1a3f",
+      "size_bytes": 4442,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/LoginGate/StdAfx.cpp",
+      "blob_sha": "9a7374fc1135be8f2d79e602eeffd935ae18ed98",
+      "size_bytes": 296,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/LoginGate/StdAfx.h",
+      "blob_sha": "f07e422ba8cbf7d6c385b8ee2979969d6d9eefd7",
+      "size_bytes": 1956,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/LoginGate/ThreadFuncForComm.cpp",
+      "blob_sha": "e6d196468ffa62f629fed81fc4e558265b5719e9",
+      "size_bytes": 1134,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/LoginGate/ThreadFuncForMsg.cpp",
+      "blob_sha": "7c84814a89078af20be3673200ee5f6d1d185f2a",
+      "size_bytes": 3351,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/LoginSvr/AddSvrListFunc.cpp",
+      "blob_sha": "f177e62450f3d2851f73a183d69ecf6e634033fc",
+      "size_bytes": 3317,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/LoginSvr/ConfigDlgFunc.cpp",
+      "blob_sha": "d29720645efa8ea1c4fa2ce80e664505d255716d",
+      "size_bytes": 1650,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/LoginSvr/GateCommSockMsg.cpp",
+      "blob_sha": "033c0927a8bf4d5466180c52e5cc0765955c061c",
+      "size_bytes": 3784,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/LoginSvr/GateInfo.cpp",
+      "blob_sha": "912864cf3f80f8652851af0a2b23fdbdd200dc5a",
+      "size_bytes": 15787,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/LoginSvr/LoginSvr.aps",
+      "blob_sha": "af72794974dee14a40c86776eb875ff85b0a4738",
+      "size_bytes": 24156,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/LoginSvr/LoginSvr.cpp",
+      "blob_sha": "9e227fa370471b113b09c9ac29eb4485d6819eba",
+      "size_bytes": 8141,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/LoginSvr/LoginSvr.dsp",
+      "blob_sha": "b5af6c303d307bc29417a6319540723b7a0e1bb6",
+      "size_bytes": 6402,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/LoginSvr/LoginSvr.dsw",
+      "blob_sha": "e48b1b3db638b3cf73fff0b72e3569d7a10249b4",
+      "size_bytes": 539,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/LoginSvr/LoginSvr.h",
+      "blob_sha": "73241b8fcc0ca44d8f37a7a9960c8b32ed87ed31",
+      "size_bytes": 2463,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/LoginSvr/LoginSvr.ncb",
+      "blob_sha": "79c7bf2af7dd3fc8cd318965ba8dc11777a597ef",
+      "size_bytes": 451584,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/LoginSvr/LoginSvr.opt",
+      "blob_sha": "88d96bcb1e9d4cfac1e05e7ec77231b627693159",
+      "size_bytes": 113664,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/LoginSvr/LoginSvr.plg",
+      "blob_sha": "0d1ca8219618ce089b095174fee62325d9efcb17",
+      "size_bytes": 5038,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/LoginSvr/LoginSvr.rc",
+      "blob_sha": "9724c2bdc4fb1dab9c96d0dc89d4adf755a1025b",
+      "size_bytes": 6781,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/LoginSvr/MainWndProc.cpp",
+      "blob_sha": "c191ecb554ea12cf6c7bac7a02bb7b102628a68b",
+      "size_bytes": 8007,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/LoginSvr/ReadMe.txt",
+      "blob_sha": "52d79287ee7c73fa1eaff8367e5468a8f08da11d",
+      "size_bytes": 873,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/LoginSvr/Res/MIR2.ICO",
+      "blob_sha": "ac92ef562a97ab706a36c3c218841f2246ec39be",
+      "size_bytes": 766,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/LoginSvr/Res/toolbar.bmp",
+      "blob_sha": "e454b6faebbce4d5132c7b6403640da487776d44",
+      "size_bytes": 658,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/LoginSvr/resource.h",
+      "blob_sha": "df8a9b5a770c30b41fd58cd46ab7e0b949ae21d3",
+      "size_bytes": 2697,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/LoginSvr/ServerListProc.cpp",
+      "blob_sha": "5b1d617836449306dd5e4226ae38dee886fe4740",
+      "size_bytes": 3012,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/LoginSvr/StdAfx.cpp",
+      "blob_sha": "48f1d63f0aaa6faea52ec8b3c724dd54dc4ff56b",
+      "size_bytes": 295,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/LoginSvr/StdAfx.h",
+      "blob_sha": "52b694f6375b77e5e9881255556090370c6e7c6e",
+      "size_bytes": 1954,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/LoginSvr/ThreadFuncForMsg.cpp",
+      "blob_sha": "1ff0ebe6a520ac885984caff7dcdc702e784136a",
+      "size_bytes": 1859,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/ManConsole/ConsoleSocket.cpp",
+      "blob_sha": "92a818f2252c6a8631882795b73f37905027b43c",
+      "size_bytes": 743,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/ManConsole/ConsoleSocket.h",
+      "blob_sha": "b6ea1456f1941e13e32d3e61784305f5e7b10b52",
+      "size_bytes": 1155,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/ManConsole/ManConsole.aps",
+      "blob_sha": "0cfb1cd4132440d555fb0f4f5864747b12b871bd",
+      "size_bytes": 36108,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/ManConsole/ManConsole.clw",
+      "blob_sha": "c1c65362f1e70055aa61890d84106479e7adbd29",
+      "size_bytes": 1363,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/ManConsole/ManConsole.cpp",
+      "blob_sha": "e65c0b582174dc104b72782f8481918279ca8803",
+      "size_bytes": 2213,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/ManConsole/ManConsole.dsp",
+      "blob_sha": "709a55bd0a8cad4e556c179ef708c4ffe79ad973",
+      "size_bytes": 4366,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/ManConsole/ManConsole.dsw",
+      "blob_sha": "29f84c2020b5cab66c82826a823d634eb33393f1",
+      "size_bytes": 543,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/ManConsole/ManConsole.h",
+      "blob_sha": "91fd92e58f6e83ca29562b3ef4c817912f7e9b8a",
+      "size_bytes": 1368,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/ManConsole/ManConsole.ncb",
+      "blob_sha": "d7cb8e91f137ce992f6cd7a3d1cec80bba467d0f",
+      "size_bytes": 41984,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/ManConsole/ManConsole.opt",
+      "blob_sha": "9bfa0f2200a7ae60f9f95763526dfb499e87d920",
+      "size_bytes": 111616,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/ManConsole/ManConsole.plg",
+      "blob_sha": "068bdc3b3fb169364899ec5428f5ace58f6a3fd4",
+      "size_bytes": 1705,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/ManConsole/ManConsole.rc",
+      "blob_sha": "93390d26dd073079bb2b01f210d0d64ed157f873",
+      "size_bytes": 5594,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/ManConsole/ManConsoleDlg.cpp",
+      "blob_sha": "51f0f85e6a8bd29e1850057c130cdbd5b117075a",
+      "size_bytes": 4178,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/ManConsole/ManConsoleDlg.h",
+      "blob_sha": "d38be859526bfe812fe8dd31526ccf9faef03f4e",
+      "size_bytes": 1386,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/ManConsole/ReadMe.txt",
+      "blob_sha": "0799e0981820f51becd80a3e349e2155201164d3",
+      "size_bytes": 3651,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/ManConsole/res/ManConsole.ico",
+      "blob_sha": "c1c95177033bfd4841e14c63ad0dc31345424d0d",
+      "size_bytes": 1078,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/ManConsole/res/ManConsole.rc2",
+      "blob_sha": "8c6cd43afefa7df8b92871f111123f97c970965f",
+      "size_bytes": 402,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/ManConsole/resource.h",
+      "blob_sha": "deac1d21b33795593dcb66c593656db82fb498ec",
+      "size_bytes": 779,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/ManConsole/StdAfx.cpp",
+      "blob_sha": "519a7f6ff82afd71f1abb0921e861ec52f56b924",
+      "size_bytes": 212,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/ManConsole/StdAfx.h",
+      "blob_sha": "13b3522e612cccbcaf1568beabbee7f665d12ecf",
+      "size_bytes": 1102,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/SelGate/ClientSockMsg.cpp",
+      "blob_sha": "f529e92908729f57e2065561385259c63a0fc62a",
+      "size_bytes": 2581,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/SelGate/ConfigDlgFunc.cpp",
+      "blob_sha": "768b6a01b79a963dc09f417acb8afcc5ca4f1e1b",
+      "size_bytes": 2661,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/SelGate/IOCPFunc.cpp",
+      "blob_sha": "9eb864ad467c232187e144edfedc9247619ccbf7",
+      "size_bytes": 1284,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/SelGate/IOCPFunc.h",
+      "blob_sha": "ea41db0a92e44281e6fac3a588f06de43b657788",
+      "size_bytes": 137,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/SelGate/LoginGate.cpp",
+      "blob_sha": "67d07002b6e8592385394dcbf2083216182165f1",
+      "size_bytes": 7696,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/SelGate/MainWndProc.cpp",
+      "blob_sha": "9494a401c4444d2b0ef8be9e6facdd52cd8732e9",
+      "size_bytes": 6960,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/SelGate/ReadMe.txt",
+      "blob_sha": "3223e0488c1a867f9dbeff821088ff2f1da0302d",
+      "size_bytes": 1215,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/SelGate/Res/MIR2.ICO",
+      "blob_sha": "ac92ef562a97ab706a36c3c218841f2246ec39be",
+      "size_bytes": 766,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/SelGate/Res/TOOLBAR.BMP",
+      "blob_sha": "e454b6faebbce4d5132c7b6403640da487776d44",
+      "size_bytes": 658,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/SelGate/RESOURCE.H",
+      "blob_sha": "ce1d7769dbeffdd57715243f78f74859e6ab9acd",
+      "size_bytes": 1617,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/SelGate/SelGate.aps",
+      "blob_sha": "ef224889aff7ad3ab39d05613e57e2101402f912",
+      "size_bytes": 36688,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/SelGate/SelGate.cpp",
+      "blob_sha": "c66a7ac1b68f2a7aa8b9cf7b214a84ab8d1c8af4",
+      "size_bytes": 7263,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/SelGate/SelGate.dsp",
+      "blob_sha": "a447489180dc7ceaa59e51cd6f9f142fc4d45005",
+      "size_bytes": 5489,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/SelGate/SelGate.dsw",
+      "blob_sha": "061ee1a6bfe59518584ce7ea7a26de441fe1d3ad",
+      "size_bytes": 537,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/SelGate/SelGate.h",
+      "blob_sha": "dd14ff892be489c28e9aba6c932635832cdf9a7c",
+      "size_bytes": 1080,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/SelGate/SelGate.ncb",
+      "blob_sha": "871d89d20ddfae81b142880207607285f433fe78",
+      "size_bytes": 82944,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/SelGate/SelGate.opt",
+      "blob_sha": "ce75c5a4ca48b26518221a0190440cf2d7e7b1db",
+      "size_bytes": 80896,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/SelGate/SelGate.plg",
+      "blob_sha": "3fdcfd87f5bc4f8d6720730d5c9c00e0a24b1c42",
+      "size_bytes": 3242,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/SelGate/SelGate.rc",
+      "blob_sha": "c3845bf59bc9bc7e23e6a99a692d3050c50974f3",
+      "size_bytes": 4760,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/SelGate/ServerSockMsg.cpp",
+      "blob_sha": "1f8af744e528da3e584d31c36858720bc7b8a089",
+      "size_bytes": 4814,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/SelGate/StdAfx.cpp",
+      "blob_sha": "9a7374fc1135be8f2d79e602eeffd935ae18ed98",
+      "size_bytes": 296,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/SelGate/StdAfx.h",
+      "blob_sha": "c387720b4c0929de6d888981b835220c75f5e921",
+      "size_bytes": 1994,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/SelGate/ThreadFuncForComm.cpp",
+      "blob_sha": "da8262650d408e5f4d137cc07d34a8909604a3db",
+      "size_bytes": 1130,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/SelGate/ThreadFuncForMsg.cpp",
+      "blob_sha": "48b3caa2ab7795ef096db69a7d9242a40217c987",
+      "size_bytes": 3454,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/SQL_Scripts/create_db.sql",
+      "blob_sha": "151180715d8b15ca18f371c53fc34bfb4453a3af",
+      "size_bytes": 709,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/SQL_Scripts/create_tbl.sql",
+      "blob_sha": "1cbe6ae1f7bb3a061d6d4691bcad65c90debadc5",
+      "size_bytes": 6667,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/SQL_Scripts/create_tbl_account.sql",
+      "blob_sha": "395b6ddef026464af47b01c2b5666614d7fdb97b",
+      "size_bytes": 664,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/SQL_Scripts/create_tbl_accountadd.sql",
+      "blob_sha": "878d8e8cb6eb6ad7dba5a65a14c172d45733295e",
+      "size_bytes": 1017,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/SQL_Scripts/create_tbl_character.sql",
+      "blob_sha": "5aaa89c81207f76d73fd6aba50fe5a2d83d186f7",
+      "size_bytes": 1242,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/SQL_Scripts/create_tbl_character_item.sql",
+      "blob_sha": "764fd8eb91c7e766f4e6c1f34a0f4f0a5dab74ae",
+      "size_bytes": 2612,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/SQL_Scripts/create_tbl_character_magic.sql",
+      "blob_sha": "abe5296cd6302068e7dab4c5d1aaa16a79bcd3e1",
+      "size_bytes": 4142,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/SQL_Scripts/create_tbl_guard.sql",
+      "blob_sha": "0121afcc4d4d2282dc67b3992d2810026f15510d",
+      "size_bytes": 730,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/SQL_Scripts/create_tbl_horse.sql",
+      "blob_sha": "9f3e10b3c4d09a779b02869443634e5934d8ed83",
+      "size_bytes": 716,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/SQL_Scripts/create_tbl_magic.sql",
+      "blob_sha": "d8a1248380e85b248067fc7906d8c175f452b972",
+      "size_bytes": 1099,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/SQL_Scripts/create_tbl_mapinfo.sql",
+      "blob_sha": "7620d02075a8285f0920a8d03255e7478434033d",
+      "size_bytes": 729,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/SQL_Scripts/create_tbl_merchant.sql",
+      "blob_sha": "4048984d5b352bca5e09f38e9ecf06e2746c5339",
+      "size_bytes": 789,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/SQL_Scripts/create_tbl_mongen.sql",
+      "blob_sha": "db81b14b3feadbe90e4bb3d6ea39889e2da4e3c9",
+      "size_bytes": 805,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/SQL_Scripts/create_tbl_monster.sql",
+      "blob_sha": "090da584f2d6507889e2191eda604ce34c58cdee",
+      "size_bytes": 970,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/SQL_Scripts/create_tbl_movemapevnt.sql",
+      "blob_sha": "f95f4c34e45bc9177a00151d02c1af379d4b6ecc",
+      "size_bytes": 789,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/SQL_Scripts/create_tbl_npc.sql",
+      "blob_sha": "16f6cbb008088a4968bc2fceba43d62d00154aa4",
+      "size_bytes": 782,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/SQL_Scripts/create_tbl_serverinfo.sql",
+      "blob_sha": "5950bd0d0ebfc20d679830743c76ded573619406",
+      "size_bytes": 643,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/SQL_Scripts/create_tbl_startpnt.sql",
+      "blob_sha": "2d29c87d5b5ae685b1a4f8605181daa33734a90f",
+      "size_bytes": 587,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/SQL_Scripts/create_tbl_stditem.sql",
+      "blob_sha": "fae65309c9de239034506a6d10c8528554d5bb50",
+      "size_bytes": 1183,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/SQL_Scripts/create_tbl_stditem_Accessory.sql",
+      "blob_sha": "de1644310dfcfac1800ade56dd7eb4313fe03a59",
+      "size_bytes": 1199,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/SQL_Scripts/create_tbl_stditem_etc.sql",
+      "blob_sha": "d90a2a7940fc6aaf86c84c9854c0e8d05dde0ebb",
+      "size_bytes": 782,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/SQL_Scripts/create_tbl_stditemarmor.sql",
+      "blob_sha": "9d630903d8a2a24612a9571501bb3b2323f1fbe2",
+      "size_bytes": 1184,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/SQL_Scripts/create_tbl_stditemweapon.sql",
+      "blob_sha": "f616bd8a47e582ce676d719f07f609e33beca96d",
+      "size_bytes": 1188,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/SQL_Scripts/create_tbl_useritem.sql",
+      "blob_sha": "c072b1746b2d1ac95a84c6b8364f4aa593b348cc",
+      "size_bytes": 1224,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/SQL_Scripts/create_usr.sql",
+      "blob_sha": "67626867098571ab6f7600256ff892498fb0a034",
+      "size_bytes": 474,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/Tools/EncodeSize.cpp",
+      "blob_sha": "6e2a89b3e9b116ea2f7e4af8b5de93e7d4f0adc3",
+      "size_bytes": 1277,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/Tools/encodesize.exe",
+      "blob_sha": "16aa9a4e5d08ba2daa0452f36c58335f7203d79e",
+      "size_bytes": 40960,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/Tools/encodesize.obj",
+      "blob_sha": "69559da273973278f04ce0d2cb5c7bc270fcc956",
+      "size_bytes": 936,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/Tools/test_encode.cpp",
+      "blob_sha": "84c07614c54d9806740dcd6c9dda3d59520157be",
+      "size_bytes": 2994,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/Tools/test_encode.exe",
+      "blob_sha": "e703063cb2e3df47151a495c46724f351e718caf",
+      "size_bytes": 40960,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/Tools/test_encode.obj",
+      "blob_sha": "c1b45e96084d4fb9d3b1c740e2002df11fae3d1d",
+      "size_bytes": 1790,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/VirtualClient/DlgFunc.cpp",
+      "blob_sha": "b35d09b0e6ec6053dc0759522f43b1b1200df3db",
+      "size_bytes": 1484,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/VirtualClient/InitClient.cpp",
+      "blob_sha": "0f9ad280b3ba35cd0950933e94a7b05e37ae6457",
+      "size_bytes": 1423,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/VirtualClient/InitClient.h",
+      "blob_sha": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "size_bytes": 0,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/VirtualClient/ReadMe.txt",
+      "blob_sha": "1984158e9b8d5e5c25af75c83a21c5bbd3609206",
+      "size_bytes": 1251,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/VirtualClient/RESOURCE.H",
+      "blob_sha": "c9ae40227b58583703c85c6a92f9279606ce270d",
+      "size_bytes": 1245,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/VirtualClient/StdAfx.cpp",
+      "blob_sha": "fc9d42770b18c92ef0f949b49f30a3df5ffa375e",
+      "size_bytes": 300,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/VirtualClient/StdAfx.h",
+      "blob_sha": "6b790d471dca66984eec5b36473a6846b203ffaa",
+      "size_bytes": 1018,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/VirtualClient/VirtualClient.aps",
+      "blob_sha": "28689e51c556e62984a25c6130cbd8b4f9867fad",
+      "size_bytes": 33704,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/VirtualClient/VirtualClient.cpp",
+      "blob_sha": "1768c8c085198dd49f618e9949f343431e53b064",
+      "size_bytes": 5928,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/VirtualClient/VirtualClient.dsp",
+      "blob_sha": "cda798bfc5e418f9e6bb66f0564c66dce9eafcc7",
+      "size_bytes": 4853,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/VirtualClient/VirtualClient.dsw",
+      "blob_sha": "589a16f5e1cc8cec7396edb91f04b2b026397f05",
+      "size_bytes": 549,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/VirtualClient/VirtualClient.ncb",
+      "blob_sha": "bcc72f6c6d500ca8dc0ccc7b5421153f303df08d",
+      "size_bytes": 74752,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/VirtualClient/VirtualClient.opt",
+      "blob_sha": "85d6ac0e73df0e5dd4d7dc1e8e40d210ab85317a",
+      "size_bytes": 77824,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/VirtualClient/VirtualClient.plg",
+      "blob_sha": "a2d83473d6d932eaf81aa820ec5fed5b59bfc3f5",
+      "size_bytes": 1330,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/VirtualClient/VirtualClient.positions",
+      "blob_sha": "90b43429ce5448f3fff764f4d1fd544df216683d",
+      "size_bytes": 145,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/VirtualClient/VirtualClient.rc",
+      "blob_sha": "deaed396c43e64a6f8e0c330ae1206c51bc77d81",
+      "size_bytes": 4552,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    },
+    {
+      "path": "README.md",
+      "blob_sha": "b0c42e85e3460028f88d367b33a6bf5a71dd4ab1",
+      "size_bytes": 177,
+      "status": "pending",
+      "read_ranges": [],
+      "understood": false,
+      "notes": ""
+    }
+  ]
+}

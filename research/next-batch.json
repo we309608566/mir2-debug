@@ -1,0 +1,16 @@
+{
+  "generated_at_utc": "2026-12-09T20:36:35.328358+00:00",
+  "batch_size": 10,
+  "paths": [
+    ".gitignore",
+    "LegendOfMir2_Client/AVI/Avi.cpp",
+    "LegendOfMir2_Client/AVI/Avi.h",
+    "LegendOfMir2_Client/CharSelectProcess/BackGround/BackGround.cpp",
+    "LegendOfMir2_Client/CharSelectProcess/BackGround/BackGround.h",
+    "LegendOfMir2_Client/CharSelectProcess/CharacterProcess.cpp",
+    "LegendOfMir2_Client/CharSelectProcess/CharacterProcess.h",
+    "LegendOfMir2_Client/CharSelectProcess/Common/define.h",
+    "LegendOfMir2_Client/CharSelectProcess/CreateChr/CreateChr.cpp",
+    "LegendOfMir2_Client/CharSelectProcess/CreateChr/CreateChr.h"
+  ]
+}
