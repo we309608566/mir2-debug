@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-09T20:55:50.453Z",
+  "generated_at_utc": "2026-12-09T21:13:28.949Z",
   "file_count": 495,
   "files": [
     {
@@ -474,35 +474,15 @@
       "path": "LegendOfMir2_Client/GameProcess/Actor.cpp",
       "blob_sha": "c48e1469fca7c528b8d6a12bd1f35d32610c01d8",
       "size_bytes": 178879,
-      "status": "partial",
+      "status": "read",
       "read_ranges": [
         {
           "start_line": 1,
-          "end_line": 964
-        },
-        {
-          "start_line": 1736,
-          "end_line": 2146
-        },
-        {
-          "start_line": 2545,
-          "end_line": 2683
-        },
-        {
-          "start_line": 2899,
-          "end_line": 3183
-        },
-        {
-          "start_line": 3478,
-          "end_line": 3696
-        },
-        {
-          "start_line": 4117,
-          "end_line": 4390
+          "end_line": 6163
         }
       ],
       "understood": false,
-      "notes": "本轮按函数/功能区分段阅读，尚未完整覆盖文件，不能计入完整阅读或理解。已核验：CActor初始化/创建/动作帧选择/移动像素偏移；普通Actor移动帧更新与绘制；CHero初始化/创建；玩家移动帧更新、服务端角色动作包处理；CHero消息队列状态门控；CMyHero输入/队列部分。核心机制：动画帧区间由SpriteInfo按职业/性别/怪物/NPC、动作、方向计算；移动动画帧同时驱动像素插值并在接近末帧时提交逻辑格坐标；主角与普通Actor使用不同的移动状态和消息队列；绘制根据地图视口、瓦片坐标、帧图像锚点/尺寸、阴影和颜色/透明状态合成。仍需补读4391-6163及若干缺口，核对SetMoved/SetMotionState/输入/攻击/特效/坐骑和消息入口。"
+      "notes": "本专项已逐段覆盖完整6163行（固定源commit SHA c48e1469fca7c528b8d6a12bd1f35d32610c01d8），分段拉取后核对区间无缺口。完成函数组：CActor资源创建/动作帧与移动插值/普通角色消息队列和服务端动作包/帧绘制阴影与特效；CNPC更新与绘制；CHero玩家特征装备叠层、命中/技能/动作处理；CMyHero输入、移动请求、视口跟随、动作锁、移动帧和鼠标连续输入。核心链路已能解释：输入目标→CalcDirection/地图可走性→SetMotionState发CM_WALK/CM_RUN/CM_TRUN等请求→服务端动作包进入Actor队列→UpdatePacketState按动作状态消费→UpdateMove逐帧插值并在指定帧SetMoved提交逻辑格→ScrollMap同步视口→DrawActor按WIL帧元数据绘制角色/装备/坐骑/阴影/特效。普通点击走路通常逐格；右键跑步按前方2格（骑马3格）检查通行性；主角移动期间输入锁和动作锁分离，移动动画结束清理偏移/滚动缓冲并继续处理按住的鼠标输入。完整阅读已完成，但理解状态暂不标为true：仍需对照Actor.h确认全部状态字段/常量、MapHandler的SetMoved与ScrollMap、GameProc消息分发、Protocol包定义及服务端权威移动逻辑，特别核验RUN多格位移与客户端/服务端坐标提交时序。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/Actor.h",
