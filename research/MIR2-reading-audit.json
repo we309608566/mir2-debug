@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-09T21:14:03.393Z",
+  "generated_at_utc": "2026-12-09T21:23:19.942Z",
   "file_count": 495,
   "files": [
     {
@@ -569,19 +569,15 @@
       "path": "LegendOfMir2_Client/GameProcess/GameProc.cpp",
       "blob_sha": "08160d7c150f58b2a0b597f02b4b21c5fb6c43e7",
       "size_bytes": 129251,
-      "status": "partial",
+      "status": "read",
       "read_ranges": [
         {
           "start_line": 1,
-          "end_line": 2400
-        },
-        {
-          "start_line": 3901,
           "end_line": 4208
         }
       ],
       "understood": false,
-      "notes": "大型文件专项首轮分块阅读：已读1-2400与3901-4208（未覆盖中间2401-3900，不计完整阅读）。已确认职责链：Init/Load初始化图像、地图、界面、主角、光照天气粒子与网络连接；RenderScene驱动主角动作、地图缓存、角色/魔法/天气/光照/UI绘制；CheckMappedData将Actor/地面魔法/掉落物按视口瓦片映射到MEMMAPPEDID；RenderObject按短对象/长对象分层绘制，插入地面物品、主角、其他角色和地面魔法；窗口消息处理鼠标/键盘输入；ProcessPacket按主角与其他Actor分流消息并创建角色对象，OnSvrMsgLogon/OnSvrMsgNewMap负责登录后主角初始化和地图加载。待补读消息解析中段、RenderMapTileGrid、完整包分派和函数间依赖。"
+      "notes": "本专项已分段覆盖1–4208行，无区间缺口；固定源SHA 08160d7c150f58b2a0b597f02b4b21c5fb6c43e7。已核验生命周期/主循环/地图对象绘制与遮挡、输入消息入口、TCP文本帧拆分与6-bit协议解码、服务端消息ID分派、角色/物品/装备/魔法/门状态更新、默认包队列与Actor队列分流。RenderMapTileGrid展示Cell/Tile/Obj1/Obj2/阻挡格/门状态；DefMainWndProc分派Win32输入与socket事件；OnMessageReceive按!分帧并处理*确认及#连续帧；OnSocketMessageRecieve先解_TDEFAULTMESSAGE，再按wIdent即时更新玩家状态/UI/地图物品/地面魔法，未即时处理的对象动作包进入m_xWaitPacketQueue，消失/清场进入m_xWaitDefaultPacketQueue；ProcessDefaultPacket清理Actor及其待处理动作队列；ProcessPacket对本地主角死亡包优先队列、换图包更新坐标/视口并加载地图，其余按Actor身份/类型路由。理解仍未标true：需与GameProc.h、Protocol.h、Actor队列消费、MapHandler地图/门/坐标提交、服务端广播逻辑交叉核对；此外代码中存在旧式字符串帧协议、若干缺少break的switch分支和裸指针/缓冲区边界风险，需结合协议长度与服务端实际发送路径判断。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/GameProc.h",
