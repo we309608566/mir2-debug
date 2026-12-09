@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-09T21:37:34.554Z",
+  "generated_at_utc": "2026-12-09T21:38:11.482Z",
   "file_count": 495,
   "files": [
     {
@@ -491,7 +491,8 @@
       "status": "read",
       "read_ranges": [
         {
-          "start_line": 1
+          "start_line": 1,
+          "end_line": 482
         }
       ],
       "understood": true,
@@ -3065,10 +3066,15 @@
       "path": "LegendOfMir2_Server/GameSvr/ObjectPlayer.cpp",
       "blob_sha": "b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162",
       "size_bytes": 100395,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 3211
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "专项完整阅读3211行，源SHA b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162，分段覆盖1-750、751-1500、1501-2250、2251-3211，无缺口。已识别玩家对象初始化/角色属性与装备重算/技能与法术/背包和物品数据库同步/地图进入与换图/定时Run与延迟消息队列/客户端命令队列Operate/动作确认与广播。关键移动链：客户端CM_WALK/CM_RUN进入m_ProcessQ；Operate按消息ID调用WalkTo/RunTo（服务端CCharObject实现地图CanMove和MoveToMovingObject权威提交）；成功/失败分别回+GOOD/+FAIL并附服务器tick；移动实际发生后RM_WALK/RM_RUN由可见范围玩家的ProcessQ序列化为SM_WALK/SM_RUN广播给其他玩家，当前玩家通过短控制确认同步自己的请求结果；服务端移动坐标来自地图对象提交，不信任客户端传入目标坐标。完整阅读不等于完全理解：尚需核验Socket消息解码/ProcessLogin或Gate到玩家命令入队路径、消息队列的线程/调度时序、Map类占位与碰撞实现，以及客户端收到GOOD/FAIL后坐标回滚和动作包的确切关联。"
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/ObjectPlayer.h",
