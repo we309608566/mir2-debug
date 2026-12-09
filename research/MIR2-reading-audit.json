@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-09T22:11:25.039Z",
+  "generated_at_utc": "2026-12-09T23:13:10.632Z",
   "file_count": 495,
   "files": [
     {
@@ -241,28 +241,43 @@
       "path": "LegendOfMir2_Client/Common/ClientSocket.h",
       "blob_sha": "38492b62d03a705d534b43557e08e71ec348f61e",
       "size_bytes": 2738,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 86
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读头文件。声明客户端Socket生命周期、连接/断线/错误处理、统一SendPacket编码发送入口，以及登录/选区/改密/注册、角色查询创建删除选择、游戏动作/聊天/物品/NPC/组队等协议命令接口。需与ClientSocket.cpp及服务端消息处理逐项核对参数语义后再做协议实现。"
     },
     {
       "path": "LegendOfMir2_Client/Common/DblList.cpp",
       "blob_sha": "b4e87b72425bdba10e65581480db1211d2edd150",
       "size_bytes": 541,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 20
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "完整阅读文件全部内容。该模板实现文件仅含复制构造函数，且存在明显标识符不一致/未定义引用（DLList、DDList、tempt 与形参 PDLList），当前代码按现状疑似无法编译；复制语义和模板实例化情况待查调用者。"
     },
     {
       "path": "LegendOfMir2_Client/Common/DblList.h",
       "blob_sha": "99624ff11c4d589907a60b8c52a1a9972a6f9ff6",
       "size_bytes": 6092,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 292
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "完整阅读模板双向循环链表定义。节点含前后指针，头尾与当前游标、计数和位置；支持添加、删除（释放数据/仅删节点两种）、游标移动、清空和访问。发现边界风险：空表移动前后节点可能解引用空指针；MovePreviousNode无空指针保护；删除头尾时位置计数处理需用测试验证；析构默认释放节点数据，所有权语义重要。"
     },
     {
       "path": "LegendOfMir2_Client/Common/DLinkedList.cpp",
@@ -300,10 +315,15 @@
       "path": "LegendOfMir2_Client/Common/EnDecode.h",
       "blob_sha": "7981d3eacec5b411a233d3122f85d5915fbf1e20",
       "size_bytes": 1530,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 56
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读协议结构与编码函数声明。客户端_TDEFAULTMESSAGE字段为nRecog、wIdent、wParam、wTag、wSeries；另有短消息、PACKETMSG和网关头结构；声明6-bit编解码及默认消息编码解码。发现_DEFBLOCKSIZE宏重复定义；需与EnDecode.cpp和服务端Def/EnDecode.h核对客户端/服务端字符宽度与消息长度差异。"
     },
     {
       "path": "LegendOfMir2_Client/Common/ImageHandler.cpp",
