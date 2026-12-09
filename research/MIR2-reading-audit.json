@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-09T21:37:20.335Z",
+  "generated_at_utc": "2026-12-09T21:37:34.554Z",
   "file_count": 495,
   "files": [
     {
@@ -488,10 +488,14 @@
       "path": "LegendOfMir2_Client/GameProcess/Actor.h",
       "blob_sha": "2ba7996fa943e437e0fa07c488bc75744132ba48",
       "size_bytes": 16374,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读头文件（源SHA 2ba7996fa943e437e0fa07c488bc75744132ba48）。已核对CActor的服务端身份/外观、动作帧区间、逻辑瓦片坐标与像素/瓦片偏移、动作包队列和积压标记、特效/生命状态及绘制接口；CNPC/CHero继承扩展装备层、坐骑、技能动作包；CMyHero具有独立优先包队列、输入锁与动作锁、地图引用、移动/攻击延迟字段，SetMotionState是玩家动作请求入口，OnLButtonDown/OnRButtonDown/OnKeyDown为输入入口，CalcDirection/CanWalk/CanRun约束移动请求。头文件与Actor.cpp配合，确认客户端不能用摇杆直接改坐标，应将方向输入转成动作意图，经SetMotionState/服务端响应/动作队列消费与UpdateMove完成移动。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/ChatPopWnd.cpp",
