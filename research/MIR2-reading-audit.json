@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-09T21:23:19.942Z",
+  "generated_at_utc": "2026-12-09T21:37:20.335Z",
   "file_count": 495,
   "files": [
     {
@@ -2963,10 +2963,27 @@
       "path": "LegendOfMir2_Server/GameSvr/ObjectEngine.cpp",
       "blob_sha": "528852b610026b1a718c7427f510c9d2015885a8",
       "size_bytes": 83514,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 1400
+        },
+        {
+          "start_line": 1401,
+          "end_line": 2200
+        },
+        {
+          "start_line": 2201,
+          "end_line": 2800
+        },
+        {
+          "start_line": 2801,
+          "end_line": 3344
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "专项完整阅读3344行，源文件SHA 528852b610026b1a718c7427f510c9d2015885a，区段1-1400此前已逐段阅读，本轮续读1401-3344，区间连续无缺口。已梳理：地图周边可见对象/物品/事件扫描与进入/离开视野消息；角色消失/幽灵/隐身/转向；WalkNextPos八方向格移动；WalkTo/WalkXY先检查门事件和CanMove，再由MoveToMovingObject提交地图占位，成功后广播RM_WALK并更新服务端逻辑坐标；RunTo普通2格、骑马3格逐格CanMove后一次MoveToMovingObject并广播RM_RUN，更新坐标并扣除不同健康/魔法计时；攻击命中、伤害/护甲/装备耐久、推挤/冲锋；范围魔法、治疗、防御、隐身、召唤/怪物与状态消息；SendSocket组装AA55AA55消息头、GM_DATA、用户网关/索引/socket及默认消息或负长度控制包，压入网关发送队列。理解状态暂不标true：需继续核验ObjectEngine.h/Map相关实现、对象消息队列处理与Player对象输入包入口，明确服务端循环时序、移动包参数及客户端预测/回滚协议。"
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/ObjectEngine.h",
