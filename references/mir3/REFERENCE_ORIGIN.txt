@@ -1,1 +1,0 @@
-Read-only snapshot source: https://github.com/tensafe/LegendOfMir3_Src.git
