@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-09T20:55:33.924Z",
+  "generated_at_utc": "2026-12-09T20:55:50.453Z",
   "file_count": 495,
   "files": [
     {
@@ -2419,7 +2419,7 @@
           "end_line": null
         }
       ],
-      "understood": true,
+      "understood": false,
       "notes": "此前已实际完整阅读并核验；本轮迁移既有研究记录，未重复计为本轮新阅读。"
     },
     {
@@ -2478,7 +2478,7 @@
           "end_line": null
         }
       ],
-      "understood": true,
+      "understood": false,
       "notes": "此前已实际完整阅读并核验；本轮迁移既有研究记录，未重复计为本轮新阅读。"
     },
     {
@@ -3131,7 +3131,7 @@
           "end_line": null
         }
       ],
-      "understood": true,
+      "understood": false,
       "notes": "此前已实际完整阅读并核验；本轮迁移既有研究记录，未重复计为本轮新阅读。"
     },
     {
@@ -3514,7 +3514,7 @@
           "end_line": null
         }
       ],
-      "understood": true,
+      "understood": false,
       "notes": "此前已实际完整阅读并核验；本轮迁移既有研究记录，未重复计为本轮新阅读。"
     },
     {
@@ -3582,7 +3582,7 @@
           "end_line": null
         }
       ],
-      "understood": true,
+      "understood": false,
       "notes": "此前已实际完整阅读并核验；本轮迁移既有研究记录，未重复计为本轮新阅读。"
     },
     {
