@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-09T21:41:29.242Z",
+  "generated_at_utc": "2026-12-09T21:41:51.462Z",
   "file_count": 495,
   "files": [
     {
@@ -869,10 +869,15 @@
       "path": "LegendOfMir2_Client/GameProcess/Particle.cpp",
       "blob_sha": "304f17bb8fa30daeffa458fea38df812e1db92d8",
       "size_bytes": 58001,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 1912
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1912行（SHA 304f17bb8fa30daeffa458fea38df812e1db92d8），并核对Particle.h（SHA d8639baab152380a6cccf0776254c36422781915）及GameProc.cpp中初始化/更新/渲染调用。已理解CParticle通用状态：寿命/当前寿命、位置/旧位置、速度/加速度/局部力、质量/尺寸/颜色/透明度、帧延迟/帧号；CParticleSystem统一分配数组、环境力/空气阻力/边界反弹和积分移动。派生效果：Snow固定粒子数、下落与地面淡出；Rain雨线下落并在生命周期末段切换雨滴水花帧；CFly按生成点产生发光飞行粒子并随寿命变色/变大；CBoom按触发位置批量生成最多10个爆炸粒子并缩小消亡；CFlyingTail最多按请求生成少量尾迹粒子并渐隐；CSmoke从技能位置生成烟雾、扩散放大渐隐；CElec通过细分网格顶点扰动生成闪电带。每种效果自行加载/恢复/销毁独立BMP纹理，RenderSystem用D3D7矩阵、材质、混合状态和四边形/索引网格绘制；GameProc每帧更新并渲染雪雨（开关控制）、飞行尾迹和烟雾，魔法系统另有CElecMagic绘制，CElec当前主循环调用被注释。Android复刻可保留粒子生命周期/力学/发射策略/颜色与帧曲线，将D3D纹理和矩阵绘制替换GPU批次/粒子实例；应避免每个粒子系统单独BeginScene、重复状态切换和旧资源句柄生命周期方式。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/Particle.h",
