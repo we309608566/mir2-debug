@@ -1,107 +1,162 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-09T20:36:35.328358+00:00",
+  "generated_at_utc": "2026-12-09T20:55:33.924Z",
   "file_count": 495,
   "files": [
     {
       "path": ".gitignore",
       "blob_sha": "1a370456756aaad9f00ff4f5d819fbdf98489ef6",
       "size_bytes": 13,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 3
+        }
+      ],
+      "understood": true,
+      "notes": "已完整检查：仅忽略.tags与.tags1。"
     },
     {
       "path": "LegendOfMir2_Client/AVI/Avi.cpp",
       "blob_sha": "bea0803af86cc65f711828725909b205dffb3bcf",
       "size_bytes": 12390,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 467
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读467行。理解AVI生命周期、视频流/音频流初始化、帧解码、帧率节拍、DirectDraw表面绘制、音频环形缓冲区与循环/倒放控制；资源释放与异常路径仍需实机/调用点核验。"
     },
     {
       "path": "LegendOfMir2_Client/AVI/Avi.h",
       "blob_sha": "207744117791df8ce79c3954993e4952601a56d1",
       "size_bytes": 1674,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 75
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读75行。理解CAvi公开接口、视频/音频资源句柄、解码缓冲区、同步临界区及播放状态字段。"
     },
     {
       "path": "LegendOfMir2_Client/CharSelectProcess/BackGround/BackGround.cpp",
       "blob_sha": "7096c3270548edd268138c255e769254fc292536",
       "size_bytes": 3349,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 165
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读165行。理解角色选择/创建背景的静态图与AVI状态机：_RENDER_STILL_1、_RENDER_AVI_IN、_RENDER_STILL_2、_RENDER_AVI_OUT、_RENDER_AVI_START；状态切换时停止并重建对应AVI。"
     },
     {
       "path": "LegendOfMir2_Client/CharSelectProcess/BackGround/BackGround.h",
       "blob_sha": "c98663420ac348e9b0b8d9a7b6a9146c86f078d8",
       "size_bytes": 1336,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 46
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读46行。理解背景窗口封装、两段AVI成员、资源图像指针和渲染状态接口。"
     },
     {
       "path": "LegendOfMir2_Client/CharSelectProcess/CharacterProcess.cpp",
       "blob_sha": "eb10e8c7c8b3d4711edecbb18d41f7bf96f2a21f",
       "size_bytes": 20992,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 886
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "完整阅读886行。已梳理加载/连接、消息分发、角色列表响应解析、状态机渲染、转入游戏流程；但存在大段注释旧逻辑、新旧协议字段处理差异和角色数据解析边界，暂不计入完全理解，需结合SelectChr与Socket协议进一步核验。"
     },
     {
       "path": "LegendOfMir2_Client/CharSelectProcess/CharacterProcess.h",
       "blob_sha": "02c8ecb8cf6823584445bb43aab8946ac39f5ea4",
       "size_bytes": 2942,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 93
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读93行。理解角色流程类职责、消息/Socket回调、场景渲染入口、角色列表/矩形列表、背景与选择控件成员。"
     },
     {
       "path": "LegendOfMir2_Client/CharSelectProcess/Common/define.h",
       "blob_sha": "84f77ed347515fd87495022bfb4cc414e116483f",
       "size_bytes": 3755,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 137
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读137行。理解角色选择/创建状态常量、WIL图像索引、按钮坐标、角色结构体打包布局及MP3路径定义。"
     },
     {
       "path": "LegendOfMir2_Client/CharSelectProcess/CreateChr/CreateChr.cpp",
       "blob_sha": "9ac06d7aee99fe22baf2ac8028931bbbf19e8364",
       "size_bytes": 3190,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 134
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读134行。理解创建角色控件的按钮资源初始化、默认性别/职业、输入处理及WIL图像索引计算和角色预览绘制；当前按钮交互实现有注释掉的旧逻辑。"
     },
     {
       "path": "LegendOfMir2_Client/CharSelectProcess/CreateChr/CreateChr.h",
       "blob_sha": "683e6ada27793fff378582451be4b24a365df479",
       "size_bytes": 1201,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 44
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读44行。理解创建角色窗口封装、按钮数组、图像资源指针与职业/性别状态字段。"
     },
     {
       "path": "LegendOfMir2_Client/CharSelectProcess/SelectChr/SelectChr.cpp",
       "blob_sha": "c0b1f9b822a7778d35ea3451c44c9f24312b7a82",
       "size_bytes": 8528,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": null
+        }
+      ],
+      "understood": true,
+      "notes": "此前已实际完整阅读并核验；本轮迁移既有研究记录，未重复计为本轮新阅读。"
     },
     {
       "path": "LegendOfMir2_Client/CharSelectProcess/SelectChr/SelectChr.h",
@@ -152,10 +207,15 @@
       "path": "LegendOfMir2_Client/Common/ClientSocket.cpp",
       "blob_sha": "cef64015f3f15c76f1b54c187dd000cdffea0148",
       "size_bytes": 14762,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": null
+        }
+      ],
+      "understood": true,
+      "notes": "此前已实际完整阅读并核验；本轮迁移既有研究记录，未重复计为本轮新阅读。"
     },
     {
       "path": "LegendOfMir2_Client/Common/ClientSocket.h",
@@ -206,10 +266,15 @@
       "path": "LegendOfMir2_Client/Common/EnDecode.cpp",
       "blob_sha": "43729d2231285768d364157b91dc2ab7e8a33ab3",
       "size_bytes": 2468,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": null
+        }
+      ],
+      "understood": true,
+      "notes": "此前已实际完整阅读并核验；本轮迁移既有研究记录，未重复计为本轮新阅读。"
     },
     {
       "path": "LegendOfMir2_Client/Common/EnDecode.h",
@@ -350,10 +415,15 @@
       "path": "LegendOfMir2_Client/Common/Protocol.h",
       "blob_sha": "fc3b338ea9ff4d27e375f53657dd3fd7f84fea93",
       "size_bytes": 4620,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": null
+        }
+      ],
+      "understood": true,
+      "notes": "此前已实际完整阅读并核验；本轮迁移既有研究记录，未重复计为本轮新阅读。"
     },
     {
       "path": "LegendOfMir2_Client/Common/Queue.cpp",
@@ -503,10 +573,15 @@
       "path": "LegendOfMir2_Client/GameProcess/GameProc.h",
       "blob_sha": "03ad8dbf494469e093a777f8387b528aa4e19f67",
       "size_bytes": 4826,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": null
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "此前已实际完整阅读并核验；本轮迁移既有研究记录，未重复计为本轮新阅读。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/GameWnd.cpp",
@@ -710,19 +785,29 @@
       "path": "LegendOfMir2_Client/GameProcess/MapHandler.cpp",
       "blob_sha": "8f8f7ca6f7e1f15251139ba480eb82f882bc6838",
       "size_bytes": 40119,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": null
+        }
+      ],
+      "understood": true,
+      "notes": "此前已实际完整阅读并核验；本轮迁移既有研究记录，未重复计为本轮新阅读。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/MapHandler.h",
       "blob_sha": "def62b22cc33f092a03b9e2e9be2d1be6469a902",
       "size_bytes": 5299,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": null
+        }
+      ],
+      "understood": true,
+      "notes": "此前已实际完整阅读并核验；本轮迁移既有研究记录，未重复计为本轮新阅读。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/NPCWnd.cpp",
@@ -1025,10 +1110,15 @@
       "path": "LegendOfMir2_Client/LoginProcess/Login/Login.cpp",
       "blob_sha": "f74e7c22b8355b37a7c0487c194a51302d7ed0a1",
       "size_bytes": 8650,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": null
+        }
+      ],
+      "understood": true,
+      "notes": "此前已实际完整阅读并核验；本轮迁移既有研究记录，未重复计为本轮新阅读。"
     },
     {
       "path": "LegendOfMir2_Client/LoginProcess/Login/Login.h",
@@ -1043,10 +1133,15 @@
       "path": "LegendOfMir2_Client/LoginProcess/LoginProcess.cpp",
       "blob_sha": "5698d02f11a132f66d2ba1ca4035a0acc54aa487",
       "size_bytes": 27576,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": null
+        }
+      ],
+      "understood": true,
+      "notes": "此前已实际完整阅读并核验；本轮迁移既有研究记录，未重复计为本轮新阅读。"
     },
     {
       "path": "LegendOfMir2_Client/LoginProcess/LoginProcess.h",
@@ -1268,10 +1363,15 @@
       "path": "LegendOfMir2_Client/ServerSelectProcess/SvrSelProc.cpp",
       "blob_sha": "b4900e19f052b3052ee635b5551d817f55dac205",
       "size_bytes": 2008,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": null
+        }
+      ],
+      "understood": true,
+      "notes": "此前已实际完整阅读并核验；本轮迁移既有研究记录，未重复计为本轮新阅读。"
     },
     {
       "path": "LegendOfMir2_Client/ServerSelectProcess/SvrSelProc.h",
@@ -2312,10 +2412,15 @@
       "path": "LegendOfMir2_Server/Def/EnDecode.cpp",
       "blob_sha": "dfe61f20ac882cb5fa17b432fcddf5481af818d0",
       "size_bytes": 4527,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": null
+        }
+      ],
+      "understood": true,
+      "notes": "此前已实际完整阅读并核验；本轮迁移既有研究记录，未重复计为本轮新阅读。"
     },
     {
       "path": "LegendOfMir2_Server/Def/EnDecode.h",
@@ -2366,10 +2471,15 @@
       "path": "LegendOfMir2_Server/Def/Protocol.h",
       "blob_sha": "7a7c2ac9222fa0b7fc3ef99548c2e877cc78d968",
       "size_bytes": 12498,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": null
+        }
+      ],
+      "understood": true,
+      "notes": "此前已实际完整阅读并核验；本轮迁移既有研究记录，未重复计为本轮新阅读。"
     },
     {
       "path": "LegendOfMir2_Server/Def/Queue.cpp",
@@ -3014,10 +3124,15 @@
       "path": "LegendOfMir2_Server/GameSvr/ProcessLogin.cpp",
       "blob_sha": "48460959b4948773e3a59564ca1fc00519392bcf",
       "size_bytes": 8348,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": null
+        }
+      ],
+      "understood": true,
+      "notes": "此前已实际完整阅读并核验；本轮迁移既有研究记录，未重复计为本轮新阅读。"
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/ProcessMerchants.cpp",
@@ -3392,10 +3507,15 @@
       "path": "LegendOfMir2_Server/LoginGate/ServerSockMsg.cpp",
       "blob_sha": "47f9021fbd9812dd958f18b9dd28788b809b1a3f",
       "size_bytes": 4442,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": null
+        }
+      ],
+      "understood": true,
+      "notes": "此前已实际完整阅读并核验；本轮迁移既有研究记录，未重复计为本轮新阅读。"
     },
     {
       "path": "LegendOfMir2_Server/LoginGate/StdAfx.cpp",
@@ -3455,10 +3575,15 @@
       "path": "LegendOfMir2_Server/LoginSvr/GateCommSockMsg.cpp",
       "blob_sha": "033c0927a8bf4d5466180c52e5cc0765955c061c",
       "size_bytes": 3784,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": null
+        }
+      ],
+      "understood": true,
+      "notes": "此前已实际完整阅读并核验；本轮迁移既有研究记录，未重复计为本轮新阅读。"
     },
     {
       "path": "LegendOfMir2_Server/LoginSvr/GateInfo.cpp",
