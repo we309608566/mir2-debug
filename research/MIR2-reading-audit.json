@@ -474,10 +474,35 @@
       "path": "LegendOfMir2_Client/GameProcess/Actor.cpp",
       "blob_sha": "c48e1469fca7c528b8d6a12bd1f35d32610c01d8",
       "size_bytes": 178879,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "partial",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 964
+        },
+        {
+          "start_line": 1736,
+          "end_line": 2146
+        },
+        {
+          "start_line": 2545,
+          "end_line": 2683
+        },
+        {
+          "start_line": 2899,
+          "end_line": 3183
+        },
+        {
+          "start_line": 3478,
+          "end_line": 3696
+        },
+        {
+          "start_line": 4117,
+          "end_line": 4390
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "本轮按函数/功能区分段阅读，尚未完整覆盖文件，不能计入完整阅读或理解。已核验：CActor初始化/创建/动作帧选择/移动像素偏移；普通Actor移动帧更新与绘制；CHero初始化/创建；玩家移动帧更新、服务端角色动作包处理；CHero消息队列状态门控；CMyHero输入/队列部分。核心机制：动画帧区间由SpriteInfo按职业/性别/怪物/NPC、动作、方向计算；移动动画帧同时驱动像素插值并在接近末帧时提交逻辑格坐标；主角与普通Actor使用不同的移动状态和消息队列；绘制根据地图视口、瓦片坐标、帧图像锚点/尺寸、阴影和颜色/透明状态合成。仍需补读4391-6163及若干缺口，核对SetMoved/SetMotionState/输入/攻击/特效/坐骑和消息入口。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/Actor.h",
