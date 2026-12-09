@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-09T21:38:48.528Z",
+  "generated_at_utc": "2026-12-09T21:39:46.420Z",
   "file_count": 495,
   "files": [
     {
@@ -481,8 +481,8 @@
           "end_line": 6163
         }
       ],
-      "understood": false,
-      "notes": "本专项已逐段覆盖完整6163行（固定源commit SHA c48e1469fca7c528b8d6a12bd1f35d32610c01d8），分段拉取后核对区间无缺口。完成函数组：CActor资源创建/动作帧与移动插值/普通角色消息队列和服务端动作包/帧绘制阴影与特效；CNPC更新与绘制；CHero玩家特征装备叠层、命中/技能/动作处理；CMyHero输入、移动请求、视口跟随、动作锁、移动帧和鼠标连续输入。核心链路已能解释：输入目标→CalcDirection/地图可走性→SetMotionState发CM_WALK/CM_RUN/CM_TRUN等请求→服务端动作包进入Actor队列→UpdatePacketState按动作状态消费→UpdateMove逐帧插值并在指定帧SetMoved提交逻辑格→ScrollMap同步视口→DrawActor按WIL帧元数据绘制角色/装备/坐骑/阴影/特效。普通点击走路通常逐格；右键跑步按前方2格（骑马3格）检查通行性；主角移动期间输入锁和动作锁分离，移动动画结束清理偏移/滚动缓冲并继续处理按住的鼠标输入。完整阅读已完成，但理解状态暂不标为true：仍需对照Actor.h确认全部状态字段/常量、MapHandler的SetMoved与ScrollMap、GameProc消息分发、Protocol包定义及服务端权威移动逻辑，特别核验RUN多格位移与客户端/服务端坐标提交时序。"
+      "understood": true,
+      "notes": "本专项完整6163行并已完成跨文件核验，源SHA c48e1469fca7c528b8d6a12bd1f35d32610c01d8。结合Actor.h、MapHandler.cpp/.h、GameProc.cpp、Protocol.h、服务端ObjectEngine.cpp/ObjectEngine.h、ObjectPlayer.cpp及UserInfo.cpp核对客户端移动闭环。主角输入经CalcDirection/本地地图阻挡与Actor占位检测，SetMotionState保存旧坐标/方向，设置m_bMotionLock与m_bInputLock，发送CM_WALK/CM_RUN后立即启动本地动作与视口滚动；服务端按方向重新计算WalkTo/RunTo，不采信客户端目标坐标，成功回复+GOOD仅释放动作锁，失败+FAIL触发SetOldPosition回滚旧坐标并清锁。普通步行移动1格；跑步服务端按普通2格、骑马3格检查整条路径后一次提交终点格，客户端m_bMoveSpeed和SetMoved按相同格数提交本地位置。SM_WALK/SM_RUN用于向其他可见玩家广播，主角自身不依赖该广播更新位置。动画插值、逻辑格提交、地图缓存平移/重绘与视口中心保持分离。已理解动作帧/队列/装备叠层/绘制职责及消息处理；剩余差异属于平台移植和实机时序验证，不阻碍对源码模块职责和核心状态机的理解。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/Actor.h",
@@ -581,8 +581,8 @@
           "end_line": 4208
         }
       ],
-      "understood": false,
-      "notes": "本专项已分段覆盖1–4208行，无区间缺口；固定源SHA 08160d7c150f58b2a0b597f02b4b21c5fb6c43e7。已核验生命周期/主循环/地图对象绘制与遮挡、输入消息入口、TCP文本帧拆分与6-bit协议解码、服务端消息ID分派、角色/物品/装备/魔法/门状态更新、默认包队列与Actor队列分流。RenderMapTileGrid展示Cell/Tile/Obj1/Obj2/阻挡格/门状态；DefMainWndProc分派Win32输入与socket事件；OnMessageReceive按!分帧并处理*确认及#连续帧；OnSocketMessageRecieve先解_TDEFAULTMESSAGE，再按wIdent即时更新玩家状态/UI/地图物品/地面魔法，未即时处理的对象动作包进入m_xWaitPacketQueue，消失/清场进入m_xWaitDefaultPacketQueue；ProcessDefaultPacket清理Actor及其待处理动作队列；ProcessPacket对本地主角死亡包优先队列、换图包更新坐标/视口并加载地图，其余按Actor身份/类型路由。理解仍未标true：需与GameProc.h、Protocol.h、Actor队列消费、MapHandler地图/门/坐标提交、服务端广播逻辑交叉核对；此外代码中存在旧式字符串帧协议、若干缺少break的switch分支和裸指针/缓冲区边界风险，需结合协议长度与服务端实际发送路径判断。"
+      "understood": true,
+      "notes": "完整覆盖4208行并已完成跨文件核验。结合GameProc.h/Protocol.h、Actor.cpp/.h、MapHandler.cpp/.h、UserInfo.cpp、SockMsg_GateComm.cpp、GateInfo.cpp、ProcessUserHuman.cpp和ObjectPlayer.cpp核实了主循环、网络帧解析、默认消息分派、Actor动作队列、UI/地图更新与服务端反馈链。OnMessageReceive按!切包并处理*确认与#连续帧；OnSocketMessageRecieve区分+GOOD/+FAIL控制短包和6-bit编码默认消息；GOOD释放CMyHero动作锁，FAIL回滚旧坐标；SM_WALK/RUN等对象动作包进入Actor队列，本地主角优先包处理死亡等紧急状态；RenderScene按节拍更新Actor动作、地图缓存、对象映射和遮挡绘制。已理解平台窗口/输入/Socket入口、消息分流与渲染主循环的整体职责。已识别旧式字符串帧协议、switch缺少break风险、裸指针和缓冲区边界等历史实现风险，后续Android复刻应保留协议语义但重构安全解析与生命周期。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/GameProc.h",
