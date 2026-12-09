@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-09T21:39:46.420Z",
+  "generated_at_utc": "2026-12-09T21:40:26.540Z",
   "file_count": 495,
   "files": [
     {
@@ -2993,7 +2993,7 @@
         }
       ],
       "understood": false,
-      "notes": "专项完整阅读3344行，源文件SHA 528852b610026b1a718c7427f510c9d2015885a，区段1-1400此前已逐段阅读，本轮续读1401-3344，区间连续无缺口。已梳理：地图周边可见对象/物品/事件扫描与进入/离开视野消息；角色消失/幽灵/隐身/转向；WalkNextPos八方向格移动；WalkTo/WalkXY先检查门事件和CanMove，再由MoveToMovingObject提交地图占位，成功后广播RM_WALK并更新服务端逻辑坐标；RunTo普通2格、骑马3格逐格CanMove后一次MoveToMovingObject并广播RM_RUN，更新坐标并扣除不同健康/魔法计时；攻击命中、伤害/护甲/装备耐久、推挤/冲锋；范围魔法、治疗、防御、隐身、召唤/怪物与状态消息；SendSocket组装AA55AA55消息头、GM_DATA、用户网关/索引/socket及默认消息或负长度控制包，压入网关发送队列。理解状态暂不标true：需继续核验ObjectEngine.h/Map相关实现、对象消息队列处理与Player对象输入包入口，明确服务端循环时序、移动包参数及客户端预测/回滚协议。"
+      "notes": "专项完整阅读3344行，源SHA 528852b610026b1a718c7427f510c9d2015885a，区段1-1400、1401-2200、2201-2800、2801-3344连续无缺口。已梳理地图可见对象/物品/事件同步、角色消失/幽灵/隐身、八方向移动、攻击伤害与装备耐久、推挤/冲锋、范围魔法/治疗/防御/召唤、状态消息与SendSocket封包。移动主链已交叉核验：WalkXY检查门事件/CanMove后通过CMirMap::MoveToMovingObject提交占位并更新坐标；RunTo普通2格/骑马3格逐格检查，随后一次提交终点格；RM_WALK/RM_RUN进入可见玩家的ProcessQ并由ObjectPlayer序列化。Handler_Map.cpp关键CanMove/MoveToMovingObject/RemoveObject/AddNewObject已读取核对，ObjectEngine.h结构和接口已核对。understood仍为false：全文件包含大量战斗/魔法/状态/可见性业务分支，当前只完成主要职责与移动链理解，尚未逐组核验所有魔法参数、目标筛选、延迟事件和地图事件语义。"
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/ObjectEngine.h",
@@ -3084,7 +3084,7 @@
         }
       ],
       "understood": false,
-      "notes": "专项完整阅读3211行，源SHA b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162，分段覆盖1-750、751-1500、1501-2250、2251-3211，无缺口。已识别玩家对象初始化/角色属性与装备重算/技能与法术/背包和物品数据库同步/地图进入与换图/定时Run与延迟消息队列/客户端命令队列Operate/动作确认与广播。关键移动链：客户端CM_WALK/CM_RUN进入m_ProcessQ；Operate按消息ID调用WalkTo/RunTo（服务端CCharObject实现地图CanMove和MoveToMovingObject权威提交）；成功/失败分别回+GOOD/+FAIL并附服务器tick；移动实际发生后RM_WALK/RM_RUN由可见范围玩家的ProcessQ序列化为SM_WALK/SM_RUN广播给其他玩家，当前玩家通过短控制确认同步自己的请求结果；服务端移动坐标来自地图对象提交，不信任客户端传入目标坐标。完整阅读不等于完全理解：尚需核验Socket消息解码/ProcessLogin或Gate到玩家命令入队路径、消息队列的线程/调度时序、Map类占位与碰撞实现，以及客户端收到GOOD/FAIL后坐标回滚和动作包的确切关联。"
+      "notes": "专项完整阅读3211行，源SHA b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162，分段覆盖1-750、751-1500、1501-2250、2251-3211无缺口。已梳理玩家对象初始化/属性与装备重算/技能法术/背包物品数据库同步/地图进入换图/延迟消息队列/命令队列Operate/动作确认与广播。移动命令链已与UserInfo.cpp、SockMsg_GateComm.cpp、GateInfo.cpp、ProcessUserHuman.cpp、ThreadFuncForComm.cpp、ObjectPlayer.h、ObjectEngine.cpp/.h及Handler_Map.cpp交叉核验：IOCP GM_DATA收包→CUserInfo::ProcessUserMessage解析CM_WALK/CM_RUN并入玩家ProcessQ→玩家循环调用Operate→WalkTo/RunTo权威移动→+GOOD/+FAIL反馈→RM_WALK/RM_RUN对其他可见玩家广播。理解状态仍为false：物品DB更新/装备校验、角色属性成长、法术分支、玩家定时状态和各种消息序列化仍需逐功能组核对，不能仅凭移动链完成就将整文件标为完全理解。"
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/ObjectPlayer.h",
