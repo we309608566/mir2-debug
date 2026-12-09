@@ -1,0 +1,41 @@
+name: MIR2 Source Research
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 */2 * * *'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mir2-source-research
+  cancel-in-progress: false
+
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Inventory pinned source repository
+        env:
+          SOURCE_REPO: legend176/LegendOfMir2_VC
+          SOURCE_COMMIT: 23a64e435468ccbb198eff9c31d6dfcbc0c236ad
+        run: python scripts/inventory.py
+      - name: Commit inventory and audit queue
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add research/
+          if git diff --cached --quiet; then
+            echo 'No inventory changes.'
+          else
+            git commit -m 'Update MIR2 source inventory and reading queue'
+            git push
+          fi
