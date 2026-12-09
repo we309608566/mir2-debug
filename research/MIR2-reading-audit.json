@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-09T21:13:28.949Z",
+  "generated_at_utc": "2026-12-09T21:14:03.393Z",
   "file_count": 495,
   "files": [
     {
@@ -569,10 +569,19 @@
       "path": "LegendOfMir2_Client/GameProcess/GameProc.cpp",
       "blob_sha": "08160d7c150f58b2a0b597f02b4b21c5fb6c43e7",
       "size_bytes": 129251,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "partial",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 2400
+        },
+        {
+          "start_line": 3901,
+          "end_line": 4208
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "大型文件专项首轮分块阅读：已读1-2400与3901-4208（未覆盖中间2401-3900，不计完整阅读）。已确认职责链：Init/Load初始化图像、地图、界面、主角、光照天气粒子与网络连接；RenderScene驱动主角动作、地图缓存、角色/魔法/天气/光照/UI绘制；CheckMappedData将Actor/地面魔法/掉落物按视口瓦片映射到MEMMAPPEDID；RenderObject按短对象/长对象分层绘制，插入地面物品、主角、其他角色和地面魔法；窗口消息处理鼠标/键盘输入；ProcessPacket按主角与其他Actor分流消息并创建角色对象，OnSvrMsgLogon/OnSvrMsgNewMap负责登录后主角初始化和地图加载。待补读消息解析中段、RenderMapTileGrid、完整包分派和函数间依赖。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/GameProc.h",
