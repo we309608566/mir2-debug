@@ -138,3 +138,46 @@
 ### 统计修正
 
 本次完成后，GameProc.cpp从partial转为read；完整阅读计数增加1，理解计数不变。此前报告中的“中间区间未覆盖”已过期，以审计JSON最新记录为准。
+
+
+## 2026-12-09 专项续读与跨文件核验（21:xx UTC）
+
+### 最新已核验状态
+
+| 文件 | 完整阅读 | 理解状态 | 源SHA |
+|---|---:|---|---|
+| `Actor.cpp` | 6,163/6,163 | 已完成跨文件理解 | `c48e1469fca7c528b8d6a12bd1f35d32610c01d8` |
+| `Actor.h` | 482/482 | 已理解 | `2ba7996fa943e437e0fa07c488bc75744132ba48` |
+| `GameProc.cpp` | 4,208/4,208 | 已完成跨文件理解 | `08160d7c150f58b2a0b597f02b4b21c5fb6c43e7` |
+| `ObjectEngine.cpp` | 3,344/3,344 | 完整阅读，理解待补 | `528852b610026b1a718c7427f510c9d2015885a8` |
+| `ObjectPlayer.cpp` | 3,211/3,211 | 完整阅读，理解待补 | `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162` |
+
+### 客户端主角移动：已由源码闭环确认
+
+1. `CMyHero::SetMotionState`对步行/跑步先检查本地地图通行与门状态，保存旧瓦片坐标和方向，设置动作锁/输入锁，发送`CM_WALK`或`CM_RUN`，并立即启动本地移动动画和视口滚动。
+2. 服务端`CUserInfo::ProcessUserMessage`从默认消息头中提取方向、目标坐标等字段，转成`CPlayerObject::AddProcess`队列项；`CPlayerObject::Operate`消费队列时，步行/跑步实际只按方向调用`WalkTo`/`RunTo`，不采信客户端给出的终点坐标。
+3. 服务端`WalkTo`/`RunTo`经`CMirMap::CanMove`检查地图格与对象占位，再由`MoveToMovingObject`从旧格移除对象并加入目标格；成功回`+GOOD`，失败回`+FAIL`并附服务器tick。
+4. 客户端`CGameProcess::OnProcPacketNotEncode`收到GOOD只解除动作锁；收到FAIL调用`SetOldPosition`恢复旧坐标/方向并清除锁。也就是说主角采用本地先行动画、服务端权威校验、失败回滚的预测式流程。
+5. 服务端的`RM_WALK`/`RM_RUN`再由周边玩家的消息队列转成`SM_WALK`/`SM_RUN`广播给其他可见客户端；当前玩家自身通过GOOD/FAIL确认，不靠自己的广播包提交位置。
+6. 普通走路提交1格；普通跑步检查2格，骑马跑步检查3格，客户端`m_bMoveSpeed`、`SetMoved`和视口滚动必须与服务端格数一致。动画像素插值、逻辑瓦片提交和地图缓存移动是三个独立步骤。
+
+### 服务端移动与调度证据
+
+- `ObjectEngine.cpp`全3344行完成阅读；`WalkXY`检查门事件/通行后更新地图占位、逻辑坐标并发出RM_WALK；`RunTo`逐格检查2/3格路径，随后一次提交终点格并发出RM_RUN。
+- `ObjectEngine.h`核对了角色坐标、地图指针、普通/延迟消息队列、可见对象表和移动接口。
+- `Handler_Map.cpp`已核对关键实现：`CanMove`先看地图可行走标志，再按对象类型/死亡/隐身/管理员状态判断占位；`MoveToMovingObject`通过RemoveObject与AddNewObject完成格子注册转移。
+- `ObjectPlayer.cpp`全3211行完成阅读；`Operate`处理动作命令与业务消息，`Run`处理定时角色状态和延迟消息，`RM_WALK/RM_RUN`广播编码给其他玩家。
+- `UserInfo.cpp`、`SockMsg_GateComm.cpp`、`GateInfo.cpp`、`ProcessUserHuman.cpp`、`ThreadFuncForComm.cpp`和`ObjectPlayer.h`已完整阅读并纳入审计：IOCP收包→Gate包校验→UserInfo解码/入队→玩家循环消费→Gate发送队列聚合发送。
+
+### 对Android摇杆实现的直接约束
+
+- 摇杆应持续产生方向/移动意图，但不能直接改`m_wPosX/m_wPosY`或地图占位。
+- 客户端应有本地通行性预检查和门状态处理，随后走移动请求/预测动画路径；服务端仍负责最终碰撞与坐标权威提交。
+- GOOD/FAIL必须与请求序列关联，防止连续摇杆请求时旧确认解除新动作锁或错误回滚；这是Android重构时需要比旧版更健壮的部分。
+- 普通走/跑格数、动画位移速度、视口偏移、瓦片缓存更新必须使用同一套方向/距离定义。
+
+### 当前仍未完成
+
+- `ObjectEngine.cpp`与`ObjectPlayer.cpp`虽然完整阅读，但尚不把它们计为完全理解；仍需把其全部业务函数组与服务端地图/队列/线程模型逐一对照，避免仅凭移动主链就认定整文件全懂。
+- `Particle.cpp`、`Interface.cpp`、`WHDXGraphic.cpp`仍未完成专项阅读。
+- 本次源码理解不等于Android实现完成；独立复刻可执行度仍需以真实代码、构建和设备/模拟器运行证据计算。
