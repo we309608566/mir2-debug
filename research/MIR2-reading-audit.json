@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-09T21:38:11.482Z",
+  "generated_at_utc": "2026-12-09T21:38:48.528Z",
   "file_count": 495,
   "files": [
     {
@@ -2878,10 +2878,15 @@
       "path": "LegendOfMir2_Server/GameSvr/GateInfo.cpp",
       "blob_sha": "b03512a96b5e6e0f41c02bb3a561a2993d06689e",
       "size_bytes": 6233,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 257
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读。理解Gate会话用户分配/关闭、消息发送队列聚合与WSASend、Recv与IOCP重叠收包、HasCompletionPacket按消息头长度判断完整包、ExtractPacket切出单包并压缩接收缓冲。"
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/Global.cpp",
@@ -2994,10 +2999,15 @@
       "path": "LegendOfMir2_Server/GameSvr/ObjectEngine.h",
       "blob_sha": "93a6a31cc18694a03dd99c8defea681f3b96d09d",
       "size_bytes": 10346,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 389
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读。理解服务端角色核心数据结构：逻辑坐标/地图/方向、普通与延迟ProcessQ、可见对象/物品/事件列表、属性/状态计时、移动/攻击/寻路/广播接口；WalkTo/RunTo与AddProcess/AddRefMsg的契约可与ObjectEngine.cpp实现对应。"
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/ObjectEvent.cpp",
@@ -3080,10 +3090,15 @@
       "path": "LegendOfMir2_Server/GameSvr/ObjectPlayer.h",
       "blob_sha": "efdb7948191daf0255caf9db3ac3a3730c90b3f6",
       "size_bytes": 3195,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 111
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读。理解CPlayerObject继承CCharObject并实现线程锁与静态数组数据接口，公开Operate/Initialize/Run/Spell/物品/属性同步接口，确认玩家对象由UserInfo持有并由玩家线程驱动。"
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/ObjectPlayerAdmin.cpp",
@@ -3202,10 +3217,15 @@
       "path": "LegendOfMir2_Server/GameSvr/ProcessUserHuman.cpp",
       "blob_sha": "9fc896a8d16b56caf85c913d4971c69667b1e46a",
       "size_bytes": 2631,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 123
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读。理解玩家线程遍历USERMODE_PLAYGAME会话调用CUserInfo::Operate，并周期性调用GateInfo发送队列xSend；线程以SleepEx(1)让出调度。说明玩家命令消费与网关发送队列处于独立的游戏循环线程。"
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/ProcessUserMsg.cpp",
@@ -3265,10 +3285,15 @@
       "path": "LegendOfMir2_Server/GameSvr/SockMsg_GateComm.cpp",
       "blob_sha": "3c46eec7ac51ca2f863e1ecccc36e2fa2b0dfb8b",
       "size_bytes": 6161,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 246
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读。理解IOCP接入、AcceptThread建立Gate会话和完成端口、ServerWorkerThread处理收包完成事件；按AA55AA55消息头分发GM_OPEN/GM_CLOSE/GM_CHECKCLIENT/GM_DATA，GM_DATA在校验会话、用户索引和socket后转交CUserInfo::ProcessUserMessage。"
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/SockMsg_LogSvr.cpp",
@@ -3310,19 +3335,29 @@
       "path": "LegendOfMir2_Server/GameSvr/ThreadFuncForComm.cpp",
       "blob_sha": "667520ee9586d177922d42f536e508470a7b7da8",
       "size_bytes": 721,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 30
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读。理解其主要职责为DB服务器断线后的定时重连，不是玩家移动命令的核心入口。"
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/UserInfo.cpp",
       "blob_sha": "47a1558ae6454acf102d57ade63b22b457fce7d6",
       "size_bytes": 29595,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 1150
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1150行。理解用户会话数据/背包与技能记录/用户状态维护；关键ProcessUserMessage将客户端CM_WALK/CM_RUN/CM_TURN等消息字段映射为CPlayerObject::AddProcess参数，CM_SPELL和物品操作有独立参数布局；CUserInfo::Operate定期触发SearchViewRange后调用玩家Operate；CloseUserHuman保存当前位置/地图/方向/等级经验并保存角色记录。由此核实网络消息解包→玩家命令队列的桥接层。"
     },
     {
       "path": "LegendOfMir2_Server/LegendOfMir2_Server.dsw",
