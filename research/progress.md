@@ -336,3 +336,11 @@
 - 火墙技能调用在ObjectPlayer.cpp：`_SKILL_EATTHFIRE`分支计算nHTime后调用MagMakeFireCross；后者创建CFireBurnEvent并将施法者指针保存在m_pOwnObject。CFireBurnEvent::Run在每次有效tick通过Owner执行IsProperTarget。当前证据证明事件Owner依赖持续有效的对象身份，但玩家下线只把其从地图移除/标记非存活，并未在本函数解除Owner；对象池复用可能带来旧事件绑定到被复用对象的风险，具体需核验PlayerObject槽的回收/重置和事件最大持续时间后定级。
 - ProcessMonster对幽灵怪物超过3分钟时delete并从刷新组列表摘除；在当前函数该删除路径前没有看到对以怪物为Owner的事件做统一Close/Owner解除。是否会触发有效事件超过怪物生命周期，需以事件持续时间配置进一步确认，故仍标记为条件性风险。
 - 常规审计计数未变：495记录/唯一路径，425完整阅读、372理解完成、53待理解、70未完整阅读；本轮是对已读文件的跨文件深入核验，没有增加文件计数。Android可执行度仍0%。
+
+
+## 本轮补充（2026-12-10：玩家对象池回收路径完成全GameSvr静态扫描）
+
+- 对固定提交`23a64e435468ccbb198eff9c31d6dfcbc0c236ad`的GameSvr全部C++源文件及头文件逐一fetch并扫描`m_bEmpty`赋值、`g_xPlayerObjectArr`、`GetFreeKey()`引用。关键证据：Global.cpp SHA 9243d4080a89eda83695944b173e6a761935ee94定义`g_xPlayerObjectArr(10000)`；ObjectPlayer.cpp SHA b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162的构造函数将`m_bEmpty=true`；ProcessLogin.cpp SHA 48460959b4948773e3a59564ca1fc00519392bcf在LoadPlayer两个入口把空槽取出并设`m_bEmpty=false`；UserInfo.cpp SHA 47a1558ae6454acf102d57ade63b22b457fce7d6的CloseUserHuman只设置`CUserInfo::m_bEmpty=true`，没有恢复PlayerObject槽标志。
+- 本轮扫描覆盖GameSvr全部CPP与头文件（包括ObjectPlayer、ObjectEngine、ProcessLogin、ProcessUserHuman、GateInfo、SockMsg_GateComm等）；在这些文件中，PlayerObject的`m_bEmpty=true`仅见于对象构造初始化，运行期分配点只见LoadPlayer两处设FALSE，没有找到运行期重新设TRUE的回收路径。CStaticArray由Global.cpp静态构造10000个对象；GetFreeKey只返回IsEmpty()为真的槽位，否则返回-1。因此可确认：在当前GameSvr源码路径中，玩家对象槽下线后不归还；每个曾分配的槽位会持续占用，累计达到10000个不同槽位后后续LoadPlayer无法取得索引。这里是静态代码闭环，不是压测复现。
+- 更精确边界：CloseUserHuman把CUserInfo槽标空，但没有把其PlayerObject槽标空；CPlayerObject对象是静态数组成员，不会在玩家下线时delete。其`m_pUserInfo`仍保留旧UserInfo地址，直到同槽再次被LoadPlayer写入，但由于PlayerObject槽未归还，正常路径也不会再复用它。这进一步支持对象池槽位泄漏结论。
+- 本轮常规统计不变：495条记录、495唯一路径；425完整阅读、372理解完成、53待理解、70未完整阅读。Android可执行度仍0%。
