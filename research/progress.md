@@ -199,3 +199,15 @@
 - `Global.cpp` SHA `9243d4080a89eda83695944b173e6a761935ee94`：g_xUserInfoArr和g_xPlayerObjectArr均为10000槽静态数组。
 - 修正上一轮表述：旧节点残留已由正常登出控制流证实；“同一槽下一次成功重登后重复挂链”受锁泄漏阻断，不应写成无条件结果。应优先修复外层Unlock/统一锁所有权，并在正常登出路径显式从在线列表摘除。
 - 本轮仍不增加常规完整阅读/理解计数；是既有文件的跨文件调用链与锁语义专项核验。
+
+
+## 本轮补充（2026-12-10：正常登出与角色运行循环的并发窗口）
+
+- 固定源提交：`23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+- `LegendOfMir2_Server/GameSvr/SockMsg_GateComm.cpp` SHA `3c46eec7ac51ca2f863e1ecccc36e2fa2b0dfb8b`：GM_CLOSE分支直接写入`m_btCurrentMode=USERMODE_LOGOFF`并将CUserInfo加入`g_xLoginOutUserInfo`，该分支没有先对CUserInfo执行Lock。
+- `LegendOfMir2_Server/GameSvr/ProcessUserHuman.cpp` SHA `9fc896a8d16b56caf85c913d4971c69667b1e46a`：常规线程独立遍历`g_xUserInfoList`，读取`m_btCurrentMode`并在PLAYGAME时调用`Operate()`；停止分支则遍历同一列表调用`CloseUserHuman()`并摘除节点。
+- `LegendOfMir2_Server/GameSvr/UserInfo.cpp` SHA `47a1558ae6454acf102d57ade63b22b457fce7d6`：`CUserInfo::Operate()`直接调用`m_pxPlayerObject->Operate()`，没有取得CUserInfo锁；`CloseUserHuman()`内部Lock后保存角色数据、清可见对象、从地图移除PlayerObject并清理物品/魔法记录。
+- `ProcessLogin.cpp` SHA `48460959b4948773e3a59564ca1fc00519392bcf`：另一线程消费登出队列并调用CloseUserHuman；正常登出分支在外层Lock后调用CloseUserHuman，随后RemoveNode并continue，仍跳过外层Unlock。
+- 由此确认：若ProcessUserHuman线程已通过PLAYGAME判断并进入Operate，ProcessLogin线程可以并行开始CloseUserHuman清理同一个PlayerObject；GM_CLOSE的模式写入也没有与读取形成受锁保护的同步。代码允许该并发窗口，但尚未动态复现具体崩溃/存档损坏，不将其表述为必然故障。
+- 与已确认的递归临界区锁泄漏叠加后，登出路径同时存在“外层锁未释放”和“Operate不遵循该锁”的两个独立问题。Android复刻应由单一会话执行器串行化输入/Operate/登出清理，状态转换与对象摘除应在同一所有权边界内完成。
+- 本轮没有新增常规完整阅读或理解文件数；是对既有文件的跨线程调用链核验。
