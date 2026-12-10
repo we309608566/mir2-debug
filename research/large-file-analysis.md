@@ -933,3 +933,12 @@ WHDXGraphic（Surface、纹理绘制与合成）
 - RM_MAGSTRUCK在伤害大于0时扣减并更新HP/MP，再入队RM_STRUCK_MAG；RM_DIGUP/DIGDOWN、RM_ITEMSHOW/HIDE、RM_DURACHANGE、RM_WEIGHTCHANGED、RM_GOLDCHANGED、RM_WINEXP等负责动作与物品/经济状态广播。
 
 专项关注：多个分支把结构体编码为6-bit文本并写入固定szEncodeMsg，必须核对编码函数的返回值是否可能超过缓冲区、是否保证终止符空间；RM_CHANGEMAP直接访问m_pMap成员，调用前置条件必须确保地图对象有效；死亡/挖矿/物品展示等分支从消息对象取指针和字符串，需追踪消息节点生命周期与pszData所有权。当前片段只确认分派和序列化语义，不据此推断完整服务端状态处理已理解。
+
+
+## 2026-12-10 06:14 UTC 专项复读：GameSvr/ObjectPlayer.cpp 3101–3209
+
+本轮从参考仓库读取 `LegendOfMir2_Server/GameSvr/ObjectPlayer.cpp`，源SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`。请求区间3101–3211，但工具实际返回109行，因此只登记实际覆盖的3101–3209，不把请求范围差额计入。该文件已在常规线完整阅读，本段只计专项复读。
+
+本段补全消息分派尾部：RM_HIDEEVENT发送SM_HIDEEVENT；RM_CHANGENAMECOLOR从角色对象读取名字颜色；RM_FLYAXE/RM_LIGHTING把目标坐标/标签编码到MsgBodyWL并发送；RM_ITEMUPDATE/RM_USERNAME编码pszData字符串；RM_CHANGEFACE组合角色Feature与Status发送SM_CHANGEFACE。switch结束后统一delete[] pszData并delete消息节点，确认此分派路径对pszData采用数组释放约定。
+
+风险：多处分支将编码返回位置nPos直接写入szEncodeMsg[nPos]，未见本段对负值或容量边界的防护；RM_CHANGENAMECOLOR、RM_CHANGEFACE等直接解引用pCharObject，部分仅检查lParam而未检查pCharObject；RM_FLYAXE/RM_LIGHTING将lParam3解释为角色指针，需核对消息生产者是否始终传入有效对象；pszData统一delete[]要求所有生产者均以new[]分配，必须追踪跨线程消息所有权。
