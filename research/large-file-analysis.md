@@ -2292,3 +2292,25 @@ Android网络模块不应复刻Win32窗口消息驱动的WSAAsyncSelect或IOCP�
 - 日志列表最多保留50条；InsertLogMsgParam通过`_stprintf`向256字符缓冲区写格式化内容，没有安全长度限制。
 - 文本长度判断允许`<=256`，但固定缓冲区必须为终止符保留空间。
 - 需继续追踪DBManager初始化失败处理、数据库连接关闭和服务退出清理顺序。
+
+
+## 2026-12-10 专项阅读：LoginSvr/MainWndProc.cpp（1–292，EOF）
+
+- 固定参考提交：`23a64e435468ccbb198eff9c31d6dfcbc0c236ad`
+- 源SHA：`c191ecb554ea12cf6c7bac7a02bb7b102628a68b`
+- 请求1–400，实际返回292行并到达EOF；本轮新增专项覆盖1–292，292行，无重复。
+
+### 服务生命周期与消息处理
+- `LoadAccountRecords`先清理账号认证计数，再从数据库读取游戏区列表并拼接全局服务器列表，随后启动消息线程并创建Gate通信Socket；数据库记录字符串直接复制到固定数组，列表拼接使用`strcat`且未见容量约束。
+- 启动命令将`g_fTerminated`置FALSE并创建`LoadAccountRecords`线程，但线程句柄保存在局部变量且未检查创建失败；全局`g_hThreadForMsg`与本次线程变量关系需核对。
+- 停止命令仅调用`ClearSocket(g_gcSock)`并切换菜单状态；本文件没有等待后台线程退出、关闭线程句柄或确认Socket回调停止的逻辑。
+- 关闭窗口时调用停止命令，随后立即`CoUninitialize`、`WSACleanup`并退出消息循环；若工作线程/Socket回调仍在运行，可能访问已清理的Winsock/UI资源。
+- `SwitchMenuItem`直接操作主窗口菜单、工具栏并插入日志；若从后台线程调用，需要核验UI线程封送与线程安全。
+- `WM_SIZE`用窗口矩形/客户区尺寸重排工具栏、状态栏和日志列表，并重设状态栏分段；未检查子窗口句柄及尺寸异常。
+- 配置属性页结构体未整体清零，部分可选字段未初始化；`LoadString`的长度参数以`sizeof(szText)`传入，若TCHAR为宽字符则单位应为字符数而非字节数。
+- `SetFontColor`/`SetBackColor`改变日志列表颜色；服务端启动/停止菜单仅切换界面状态，不等价于确认后台线程已安全停止。
+
+### 关键后续核验
+1. 沿`InitServerThreadForMsg`和Socket回调追踪消息线程停止/等待与句柄释放。
+2. 核验`ClearSocket`是否会同步阻断回调，以及关闭时工作线程是否可能继续访问DBManager、g_hMainWnd和Winsock。
+3. 对服务器名称/IP字段和`g_szServerList`增加长度约束，确认数据库字段最大长度与缓冲区布局。
