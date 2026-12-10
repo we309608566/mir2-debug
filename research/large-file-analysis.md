@@ -2641,3 +2641,22 @@ Android端应把网络动作队列准入、动作时钟、积压追帧、技能�
 - `CNPC::UpdateMotionState`与部分普通Actor路径没有主角相同的`m_bMsgHurryCheck`减半逻辑；不能把主角队列追帧行为泛化到所有Actor类别。
 
 本次全文件检索用于核验恢复机制，不新增专项行覆盖。
+
+
+## WHDXGraphic.cpp 深入核验：DirectDraw生命周期与缓冲区锁（2026-12-10）
+
+- 固定来源：`legend176/LegendOfMir2_VC`，commit `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+- 文件SHA：`4e5c144e0f6e4723ff04b7af0a52777b4799f38e`，全文件此前已完成6295/6295行覆盖；本轮是已覆盖内容的理解深化，不增加行覆盖。
+- `CreateDXG`在创建DirectDraw后设置窗口/全屏协作级别、显示模式、主surface、可选D3D设备和ZBuffer。但主surface错误判断写成`FAILED(hr == CreatePrimarySurface())`：先比较两个HRESULT得到BOOL，再传给FAILED宏，不能正确检测CreatePrimarySurface失败；而且没有把调用结果写回hr。应视为真实代码缺陷，不是一般风格问题。
+- `ResetDXG`先销毁旧设备，再修改模式与窗口样式；随后写成`if ( hr = FAILED(CreateDXG()) )`，将FAILED返回的BOOL赋给hr，虽然0/1仍可用于当前分支，但丢失真实HRESULT错误码，诊断信息不可用。销毁阶段如果中途失败，会留下部分资源/模式状态，后续恢复路径需要单独核验。
+- `DestroyDXGObjects`在释放D3D设备前要求释放后的引用计数为0，否则提前返回；之后释放surface/clipper/D3D对象。DirectDraw Release的非零返回只写入调试变量而不失败。对象空指针保护并不一致：全屏RestoreDisplayMode发生在检查`m_pDD`之前，需确认调用约束保证非空。
+- `CreatePrimarySurface`分别创建窗口模式的Primary+Offscreen backbuffer，或全屏Primary+Flip链；随后创建clipper并绑定窗口。失败分支释放clipper但surface释放依赖外层Destroy，初始化失败后需确认对象状态可以安全重试。
+- `Present`当前实际始终执行FrontBuffer Blt（Flip分支被注释）。对`DDERR_SURFACELOST`分别调用两个surface的Restore，但不检查Restore结果，也没有重建/重新绑定clipper；随后仍按原始Blt HRESULT判断并返回，恢复成功与否都没有显式重试一次呈现。只对`DDERR_WASSTILLDRAWING`循环，且使用忙等。
+- `RestoreSurfaces`调用`RestoreAllSurfaces`，但纹理恢复由另一路`D3DTextr_RestoreAllTextures`负责；应核验设备丢失时两者调用顺序和资源重建完整性。
+- 典型像素绘制路径（约1550–1660行）调用BackBuffer Lock后只检查`ddsd.lpSurface`，忽略Lock HRESULT；若锁失败但surface字段残留/未初始化，可能错误访问；若锁成功但surface为空则直接返回，没有Unlock。像素步长按`lPitch >> 1`计算，依赖16-bit目标surface，必须核对实际像素格式。
+- 显示模式枚举回调每收到一个模式都new一个更大的数组、memcpy旧数据、删除旧数组，复杂度近似O(n²)；new失败未检查。设备枚举回调也没有验证模式数组分配成功后再qsort。
+- 本轮检查区段：430–520、540–900、1550–1660、5860–5965、5965–6163行。
+
+### Android复刻启示
+
+不要移植DirectDraw接口形状，而要保留其明确的资源生命周期语义：Surface/纹理设备丢失状态、恢复结果、重新绑定渲染目标、CPU/GPU同步边界、锁成功与解锁配对、pitch/像素格式。Android端应以RAII或作用域锁保证每次成功锁定必定解锁；呈现失败需分类处理，不可忙等；设备恢复后必须重建失效纹理与渲染状态。
