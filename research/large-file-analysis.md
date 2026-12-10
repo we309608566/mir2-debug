@@ -550,3 +550,13 @@ WHDXGraphic（Surface、纹理绘制与合成）
 - DrawWithABlendCompDataWithLightedColor对源像素通道做约0.3强度的非线性提亮，再按C2/C3替换色进行比例染色。通道掩码最大值作为除数，掩码为0时有除零风险。
 - 在右边界裁剪分支，写回表达式疑似把蓝色分量左移RShift、红色分量左移BShift，与常规分支顺序相反；需用原始位掩码与截图/像素样本确认是否为源码缺陷或特殊格式处理。部分坐标写入使用nYCnt+nY及nLastWidth+nX，需检查与裁剪偏移的对应关系。
 - 本轮三个大文件实际复读合计952行（ObjectEngine 193、ObjectPlayer 59、WHDXGraphic 700），不是按请求上限1050行计数；前两个文件已到EOF。
+
+
+## 本轮超大文件专项复读（2026-12-10，3851–4899）
+- 源文件：LegendOfMir2_Client/WindHorn/WHDXGraphic.cpp，SHA 4e5c144e0f6e4723ff04b7af0a52777b4799f38e；本轮读取3851–4899，实际1049行。
+- 继续分析DrawWithABlendCompDataWithLightedColor后半段，以及DrawWithImageForCompClipRgnColor多个重载和DrawWithImageForCompClipRgnGray。
+- 这些函数共用压缩图像行格式：每行以宽度字计数，C0跳过透明区，C1携带普通像素段，C2/C3携带两种指定颜色段；渲染时按裁剪左边界、右边界或完整段分支定位源和目标。
+- DrawWithImageForCompClipRgnColor提供焦点态提亮（rbLightRate=0.6）和可选背景混合（固定50/100混合权重）；wColor为0时根据源像素亮度生成灰阶，否则按指定颜色与源像素通道比例生成状态色。
+- 带两个选择色参数的重载将C2/C3映射到wChooseColor1/2，再执行通道比例着色；灰阶重载固定RGB565风格的通道范围（蓝/红5位、绿6位），通过加权亮度转灰。
+- 风险：多个函数对Lock返回值不作显式HRESULT判断，只看lpSurface；空Surface直接return，若Lock已成功但指针异常可能没有Unlock。裁剪分支中for循环有WORD计数器与sizeof(WORD)混合，部分地方虽化简后等价于像素数，仍需逐分支核对。多个重载重复手写裁剪逻辑，左/右边界坐标、源偏移和目标偏移可能出现分支不一致；灰阶及指定颜色算法依赖RGB565通道假设，与通用mask字段混用，需检查实际像素格式是否固定。
+- 本轮专项实际新增1049行；本轮专项复读总量包括上轮3151–3850的700行，累计1749行（不同轮次分别记录，不重复计数）。
