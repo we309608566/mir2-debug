@@ -2,11 +2,11 @@
 
 - 来源仓库：legend176/LegendOfMir2_VC
 - 固定提交：23a64e435468ccbb198eff9c31d6dfcbc0c236ad
-- 审计时间（UTC）：2026-12-10T17:53:33.369640+00:00
+- 审计时间（UTC）：2026-12-10T18:23:27.729Z
 - 文件清点：495 / 495（100%）
 - 常规线完整阅读：425 / 495（85.86%）
-- 常规线理解完成：358 / 495（72.32%）
-- 已完整阅读但理解未完成：67
+- 常规线理解完成：372 / 495（75.15%）
+- 已完整阅读但理解未完成：53
 - 尚未完整阅读：70
 - 大文件专项：WHDXGraphic.cpp（6,295行）全行覆盖；Actor.cpp（6,163行）全行覆盖、理解待交叉验证；D3DTextr.cpp（1,031行）全行阅读；本轮继续交叉核验ResetDXG后普通纹理消费者与WIL缓存持有者。
 - Android 独立复刻可执行度：0%（本轮没有Android实现、APK运行截图或移动验收证据）。
@@ -250,3 +250,14 @@
 - 客户端“离开视野”应销毁或隐藏Actor时，必须同步通知目标引用系统。
 - Actor重新出现即使身份ID相同，也应通过稳定句柄重新解析，而不是继续使用旧对象地址。
 - 魔法目标失效策略需明确：按最后坐标继续、立即转爆炸、或结束效果；不得静默保留裸指针。
+
+
+## 本轮补充（2026-12-10，服务端角色消失消息与地图移动占位）
+
+- 重新核对固定源提交中的 `ObjectEngine.cpp`（SHA `528852b610026b1a718c7427f510c9d2015885a`）、`ObjectPlayer.cpp`（SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`）、`Handler_Map.cpp`（SHA `a9db48abfd692d0e5fcae6cc77a6920c0c309a96`）、`ProcessUserHuman.cpp`（SHA `9fc896a8d16b56caf85c913d4971c69667b1e46a`）和 `ProcessMonster.cpp`（SHA `e2e77e5e43c071bff4c65f2e05b91d63836fff37`）。
+- 角色可见性链已闭合一段：`CCharObject::UpdateVisibleObject`发现某对象不再可见时，向该观察者的ProcessQ加入 `RM_DISAPPEAR`；玩家 `Operate` 消费该消息后调用 `SendSocket` 发出 `SM_DISAPPEAR`。观察者进入另一地图时，`SpaceMove` 清理其可见对象列表并排入 `RM_CLEAROBJECTS` 与 `RM_CHANGEMAP`，玩家处理阶段分别序列化为 `SM_CLEAROBJECTS` 和 `SM_CHANGEMAP`。这说明消失消息是按观察者会话排队发送，不是Actor析构时直接全局广播。
+- `AddRefMsg`按角色周围地图格扫描可见玩家并给其ProcessQ投递消息；在缓存窗口内复用 `m_xCacheObjectList`。其扫描与地图对象链表操作同样没有有效锁保护。
+- `CMirMap::MoveToMovingObject`的执行顺序是先从旧格 `RemoveObject`，再向目标格 `AddNewObject`。若目标插入失败，函数返回FALSE但没有回滚旧格；`WalkXY`/`RunXY`只在成功后更新角色逻辑坐标，因此失败路径可能出现“角色坐标仍是旧格，但旧格占位已删除”的地图索引不一致。该风险为代码路径确定，具体触发需目标格失效/插入分配失败等异常条件。
+- `AddNewObject`会动态创建对象列表与 `_TOSOBJECT` 节点，但忽略 `AddNewNode` 的返回值；当前片段没有证明底层AddNewNode失败的常规条件，暂不将其单独定为已复现缺陷。
+- `ProcessUserHuman`与`ProcessMonster`各自包含独立的常驻调度循环，分别调用玩家 `Operate` 和怪物 `Operate`；地图格读写函数的Enter/LeaveCriticalSection在 `Handler_Map.cpp` 中大量被注释。线程入口的实际创建/启动位置尚未完全追到，因此“这些循环同时运行时存在数据竞争”作为条件性并发风险，不夸大为已确认的运行时竞态。
+- 本轮仅做跨文件交叉理解，未新增完整阅读文件数；常规线仍为425/495完整阅读、372/495理解完成、53项待理解、70项未完整阅读。Android独立复刻可执行度仍为0%。
