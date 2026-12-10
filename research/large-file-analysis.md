@@ -4408,3 +4408,36 @@ ProcessUserHuman每轮（末尾SleepEx(1)）都会再次调用xSend；WSASend是
 **修复建议（待行为验证）：** LoadMapData只负责读取和校验数据，不调用LoadNewMapBuffer；LoadMapHandler应在LoadMapImage和SetStartViewTile(nX,nY)之后仅构建一次可见缓冲。若LoadNewMapBuffer也被其它地图滚动/切换路径调用，需保留其通用职责，但确保调用者已完成Tile资源绑定与视口起点设置。
 
 本轮新增的是初始化顺序证据；未运行真实MAP文件，故不宣称已动态复现崩溃或出生画面错误。
+
+
+## 本轮补充与前次结论修正（2026-12-10：实际地图加载调用链）
+
+### 固定源码与复核范围
+- `LegendOfMir2_Client/GameProcess/GameProc.cpp` SHA `08160d7c150f58b2a0b597f02b4b21c5fb6c43e7`，本轮完整读取并按行筛查全部`m_xMap.`调用；关键范围1–180、180–330、860–900、3885–3910、4080–4100。
+- `LegendOfMir2_Client/GameProcess/MapHandler.cpp` SHA `8f8f7ca6f7e1f15251139ba480eb82f882bc6838`，本轮复核1–290、290–510、500–810、800–850、850–1120、1120–1323。
+- `LegendOfMir2_Client/GameProcess/MapHandler.h` SHA `def62b22cc33f092a03b9e2e9be2d1be6469a902`。
+
+### 必须修正的旧结论
+此前记录将`LoadMapHandler()`的调用顺序问题描述为高优先级实际地图加载空指针候选，容易让人误以为当前游戏启动必然经过该封装。此次核对`GameProc.cpp`的实际调用链后，必须缩小该结论：
+- `CGameProcess::Load()`先调用`m_xImage.LoadAllImage()`，随后执行`m_xMap.LoadMapImage(&m_xImage)`，然后才连接服务器等待地图消息。
+- 初始地图消息`OnSvrMsgNewMap()`先更新主角逻辑坐标，再调用`SetStartViewTile(...)`，最后调用`LoadMapData(mapName)`。
+- 普通切图`SM_CHANGEMAP`分支同样先更新主角坐标和`SetStartViewTile(...)`，再通过`LoadMapChanged()`调用`LoadMapData()`。
+- `LoadMapChanged()`仅调用`LoadMapData()`并清空Actor映射缓存；它的已核实调用点在SM_CHANGEMAP分支，调用前已经设置视口起点。
+- `LoadMapData()`内部`FreeMapData()`后读MAP文件并调用`LoadNewMapBuffer()`。在上述真实路径中，Tile图片组已经绑定，视口起点也已设置，因此此前推断的`m_pxTileImg[]`必为NULL以及按(0,0)构建出生缓冲，**不适用于这两条已核实的实际入口**。
+- `LoadMapHandler()`封装自身仍有“Init清空图片组→LoadMapData提前构建缓冲→LoadMapImage绑定图片→LoadNewMapBuffer→SetStartViewTile设置出生视口”的顺序缺陷；但本轮在完整`GameProc.cpp`的调用筛查中没有发现它的调用点，GitHub代码搜索也未返回命中。由于未对仓库全部源文件做全局全文检索，不能断言全仓绝对无人调用。应将其分类为**未证实被调用的封装函数内部缺陷**，不再列为实际游戏路径的已触发风险。
+- 因此，之前“实际初始地图必然在图片组未绑定时调用LoadNewMapBuffer”和“真实游戏出生缓冲可能先按(0,0)构建”的判断均撤回，改为只保留对LoadMapHandler函数自身的静态问题描述。
+
+### 实际地图缓冲和首帧绘制闭环
+- `GameProc.cpp::Load()`先完成ImageHandler加载，再把14组Tile图像指针写入MapHandler的`m_pxTileImg[0..13]`。
+- `OnSvrMsgNewMap()`和`SM_CHANGEMAP`分支在读地图前设置视口起点；`LoadMapData()`读完TileInfo/CellInfo后调用`LoadNewMapBuffer()`，后者把基础Tile解码绘制到`m_wSavedMapBuffer`。
+- 游戏主循环在`m_bRender`为TRUE后，先更新主角移动状态，再通过`DrawWithImagePerLineClipRgn(...,m_xMap.m_wSavedMapBuffer,...)`绘制该基础地图缓冲，之后再进行Actor/对象/地图动态Tile绘制。
+- 因而实际路径的顺序是：资源加载与绑定→设置地图出生视口→读MAP结构→构建基础Tile缓冲→允许渲染→绘制基础缓冲和动态对象层。此为当前源码中可见的真实主路径。
+
+### 本轮保留的地图风险（不受上述修正影响）
+1. `GetTileAttribute(nX,nY)`仅检查`m_pstCellInfo`非空，随后直接按`nY+nX*mapHeight`索引，没有本函数内部的X/Y范围检查。
+2. `GetNextTileCanMove()`按方向和gap计算目标格并直接调用GetTileAttribute；本函数也没有先校验目标坐标是否处于地图边界。
+3. 这仍是条件性越界风险；需继续审计所有调用方是否预先做边界保护，不能把潜在风险表述为每次移动必然越界。
+4. `SetMovedTileBuffer(X,Y)`分轴更新视口起点，并依据两个轴的正负组合执行不同memmove和边缘补绘；Actor Run/HorseRun分支重复传X的疑点仍成立，尚未动态复现。
+
+### 本轮结论
+实际主路径没有证据支持先前提出的LoadMapHandler空指针/错误出生视口风险；已撤回对实际路径的过度推断。新增的是实际加载时序闭环与风险分级修正，不增加常规文件阅读/理解计数。
