@@ -70,3 +70,13 @@
 - 视口像素滚动与逻辑Tile起点/缓存平移是分离状态；Android需保留该分层，并在地图加载时先绑定素材组再构建图像缓存。
 - 常规审计统计按当前审计文件实测：425/495完整阅读，372/495理解完成，53已读待理解，70未完整阅读；唯一记录路径495。本轮新增MapHandler专项理解，不改变文件审计计数。
 - Android独立复刻可执行度仍0%，没有新增Android实现、APK或设备验收证据。
+
+
+## 本轮补充（2026-12-10：MapHandler 初始化顺序二次核验）
+
+- 补读MapHandler.cpp第1–100行，确认InitMapHandler把视口起点归零并清空全部m_pxTileImg指针。
+- LoadMapHandler顺序为InitMapHandler→LoadMapData→LoadMapImage→LoadNewMapBuffer→SetStartViewTile；LoadMapData内部在LoadMapImage之前再次调用LoadNewMapBuffer。
+- 首次缓冲调用在tile图像组尚未绑定时运行；若(0,0)可见区域含有效Tile索引，会在m_pxTileImg[nFileIdx]->NewSetIndex处解引用NULL。第二次缓冲仍在SetStartViewTile(nX,nY)之前，因此按0,0构建后才设置出生视口，存在初始缓冲与出生位置不一致候选。实际触发依赖真实MAP数据和后续首帧调用，尚未动态复现。
+- 建议将LoadNewMapBuffer从LoadMapData移出，在资源绑定及SetStartViewTile之后统一构建；仍需追踪其它调用方确认兼容性。
+- 当前常规统计经审计文件实测：425/495完整阅读，372/495理解完成，53待理解，70未完整阅读，唯一路径495；本轮不增加常规阅读计数。
+- Android独立复刻可执行度仍为0%，本轮无Android代码、APK或设备验收证据。
