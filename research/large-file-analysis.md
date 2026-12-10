@@ -3870,3 +3870,32 @@ Android实现必须使用稳定Actor ID/弱句柄，Actor移除时通知魔法�
 
 ### 实现建议
 Android ActorRegistry应以稳定实体ID管理对象实例；视野退出事件使旧实例句柄失效并通知特效系统，重新入场生成新实例后允许魔法按ID重解析。不能让魔法对象直接长期持有Actor内存地址。
+
+
+## 服务端消失消息、可见对象与地图占位专项（2026-12-10）
+
+### 消失/清场消息的端到端路径
+
+- 固定提交 `ObjectEngine.cpp` SHA `528852b610026b1a718c7427f510c9d2015885a`：`CCharObject::UpdateVisibleObject`扫描当前视野对象，对已从可见集合消失的对象，调用观察者的 `AddProcess(..., RM_DISAPPEAR, ...)`，然后释放该观察者自己的可见对象记录。
+- 固定提交 `ObjectPlayer.cpp` SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`：玩家 `Operate`从延迟消息队列及普通ProcessQ取消息；普通队列的 `RM_DISAPPEAR` 分支构造 `SM_DISAPPEAR` 并调用 `SendSocket`。因此SM_DISAPPEAR是由每个观察者的消息队列逐一发送，不是被删除Actor统一广播。
+- 同一文件的 `RM_CLEAROBJECTS` 分支构造 `SM_CLEAROBJECTS`。固定提交 `ObjectEngine.cpp` 中 `SpaceMove` 在清除本角色的可见对象记录后，排入 `RM_CLEAROBJECTS` 和 `RM_CHANGEMAP`；玩家消息处理再分别发送客户端清场和换图消息。
+- 这条链解释了客户端为什么可能在同一服务端Actor仍然存在时收到某个观察者专属的消失消息：可见性关系变化本身就会触发该消息。尚需继续区分死亡、隐身、换图、离开视野、断线等具体业务分支的消息顺序，并将它们与客户端活动魔法目标生命周期对齐。
+
+### 地图移动占位失败路径
+
+- 固定提交 `Handler_Map.cpp` SHA `a9db48abfd692d0e5fcae6cc77a6920c0c309a96`：`MoveToMovingObject`先调用 `RemoveObject(oldX,oldY,...)`，成功后才调用 `AddNewObject(targetX,targetY,...)`。目标格添加失败时直接返回FALSE，没有重新把对象插回旧格。
+- `ObjectEngine.cpp`中的 `WalkXY`/`RunXY`只有在该函数返回TRUE时才更新 `m_nCurrX/Y`；因此插入失败时，角色字段仍指向旧坐标，但旧格链表节点已经移除，造成地图占位状态与角色坐标分离。
+- `AddNewObject`对目标地图格存在且可行走位标志为真有要求，并动态分配对象节点；`RemoveObject`和 `AddNewObject`中保护地图格链表的临界区代码被注释。异常触发窗口和服务端恢复机制仍需实测/继续核验。
+
+### 服务端调度与并发证据边界
+
+- `ProcessUserHuman.cpp`（SHA `9fc896a8d16b56caf85c913d4971c69667b1e46a`）的 `ProcessUserHuman`是常驻循环，遍历用户列表并调用游戏态会话的 `Operate`，随后调用Gate发送队列处理并SleepEx(1)。
+- `ProcessMonster.cpp`（SHA `e2e77e5e43c071bff4c65f2e05b91d63836fff37`）的 `ProcessMonster`是另一常驻循环，按怪物运行节拍调用 `SearchViewRange` 与 `Operate`，同样SleepEx(1)。
+- `Handler_Map.cpp`的地图对象格访问函数中，多处EnterCriticalSection/LeaveCriticalSection处于注释状态。若玩家调度与怪物AI调度并发运行，它们可同时遍历/修改相同地图格链表，存在竞态和链表失效风险。
+- 目前已证实两个线程入口及无锁地图访问代码，但仍需追踪两个线程的实际启动点和生命周期管理；在该证据补齐前，只将并发问题列为条件性风险，不标记为运行时复现。
+
+### Android移植约束
+
+- 地图格对象占位更新应作为单个原子事务：验证目标格、取得格锁/地图写锁、移除旧占位、插入新占位，任一步失败必须回滚；更新逻辑坐标与地图索引必须在同一提交边界内完成。
+- Actor可见性关系应与Actor全局生命周期分离；每个观察者维护自己的可见集合，离开视野/换图产生观察者定向事件，Actor销毁时再对所有引用者做统一失效。
+- Android端不要直接照搬旧版裸指针和异步消息中的地址参数；使用稳定Actor ID/代次句柄，并在消息消费时解析存活对象。
