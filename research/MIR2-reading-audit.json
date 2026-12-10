@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T17:02:00Z",
+  "generated_at_utc": "2026-12-10T17:16:00Z",
   "file_count": 495,
   "files": [
     {
@@ -4101,10 +4101,15 @@
       "path": "LegendOfMir2_Server/GameSvr/GameSvr.h",
       "blob_sha": "30cc2a95b456c817df0755420814051208446d5c",
       "size_bytes": 6372,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 204
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读GameSvr核心声明：定义Gate状态、攻击模式、用户模式、最大用户数5000；OVERLAPPEDEX持有OVERLAPPED、WSABUF、双倍接收缓存及bufLen；CGateInfo拥有发送队列和两个重叠操作槽；CUserInfo继承CIntLock与静态数组数据接口，保存账号/角色、Gate索引、人物记录、物品/魔法列表、技能指针、坐骑等状态。重要风险：OVERLAPPEDEX的bufLen和WSABUF长度必须维持一致并受容量约束；两个OVERLAPPED槽位的操作类型/生命周期要和完成端口关联；大量裸指针及链表所有权需要明确；GetUseItem直接按传入位置索引szTakeItem，调用方必须保证范围；SetWeapon声明返回_LPTUSERITEMRCD却没有return，属于接口实现缺陷/未定义返回值。 源SHA 30cc2a95b456c817df0755420814051208446d5c。"
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/GameSvr.plg",
@@ -4160,10 +4165,15 @@
       "path": "LegendOfMir2_Server/GameSvr/Global.h",
       "blob_sha": "c81a2afa5beb627ee6ee1c01a63315ac58206f40",
       "size_bytes": 2463,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 84
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读GameSvr全局外部状态声明：暴露IOCP句柄、Win32窗口句柄、ODBC数据库连接、用户与Gate链表、静态用户/玩家数组、准备队列、事件/NPC/商人对象、地图/魔法/怪物/物品等全局数据，以及多个监听/客户端socket和线程句柄。该头文件揭示服务端强依赖进程级共享可变状态，Android客户端不应照搬；服务器移植时需将全局依赖收敛到明确的服务上下文，并对跨线程访问、初始化顺序和销毁顺序建立约束。 源SHA c81a2afa5beb627ee6ee1c01a63315ac58206f40。"
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/Handler_CommonDB.cpp",
@@ -4187,10 +4197,15 @@
       "path": "LegendOfMir2_Server/GameSvr/Handler_Magic.cpp",
       "blob_sha": "0b6d9fd533f0c9df7f4231f441b483220e21b524",
       "size_bytes": 1210,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 45
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读魔法训练经验升级逻辑。GetPower13把基础威力拆分后按技能等级增加训练收益，并在防御上下限不同时用rand()%差值生成随机防御；差值为负时模运算语义异常，且rand全局状态不具备线程隔离。CheckMagicLevelup把非法等级归零，达到nTrain阈值后扣经验、等级加一并安排RM_MAGIC_LVEXP延迟处理。需注意训练阈值数组索引依赖等级范围，技能记录指针未判空，升级只提升一级且不循环处理超额经验。 源SHA 0b6d9fd533f0c9df7f4231f441b483220e21b524。"
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/Handler_Map.cpp",
@@ -4347,10 +4362,15 @@
       "path": "LegendOfMir2_Server/GameSvr/ObjectNPC.cpp",
       "blob_sha": "8f9451b831984d322ada9c10f1e5bb9315410f53",
       "size_bytes": 145,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 9
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读NPC对象构造函数：基类CCharObject以NULL参数构造，NPC运行调度间隔设为250，搜索间隔设为3000，灯光值设为6。文件只有构造初始化，没有AI/移动/交互行为，不能据此推断NPC逻辑；需继续追踪NPC对象的Operate、搜索及消息处理调用方。 源SHA 8f9451b831984d322ada9c10f1e5bb9315410f53。"
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/ObjectNPC.h",
