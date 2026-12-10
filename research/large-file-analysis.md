@@ -1013,3 +1013,21 @@ WHDXGraphic（Surface、纹理绘制与合成）
 5. MakeIndex和标准物品索引直接参与数组访问/记录更新，依赖上游数据完整性。
 
 本段补齐了玩家拾取的“地图对象移除→数据库归属更新→客户端隐藏/背包新增”主链，但数据库更新失败时的物品回滚语义仍需追踪，不能据此认定拾取事务已完全理解。
+
+
+## 2026-12-10T11:51:16.056Z 专项复读：GameSvr/ObjectPlayer.cpp 851–1150
+
+参考仓库：`legend176/LegendOfMir2_VC`，固定提交 `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。实际读取 `LegendOfMir2_Server/GameSvr/ObjectPlayer.cpp` 851–1150，共300行，源SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`。该文件已在常规线完整阅读，本段仅计专项复读。
+
+- 属性重算尾部遍历装备槽，累计装备附加属性、手持/穿戴重量和武器强度；按隐身状态变化发送角色状态消息；依据右手物品耐久设置照明范围；合并装备附加属性与基础属性，并应用防御/魔防状态加成。
+- `ServerGetMagicKeyChange`按魔法ID遍历魔法记录并更新快捷键。
+- `SendMyMagics`调用`EncodeMyMagic`编码魔法列表，发送`SM_SENDMYMAGIC`。
+- `SendBagItems`分别遍历普通物品和通用物品，生成客户端物品结构，6-bit编码并用斜杠分隔，发送`SM_BAGITEMS`。
+- `RecalcLevelAbilitys`按道士、法师、战士职业及等级公式计算HP/MP上限、负重和DC/MC/SC/AC/MAC，最后将当前HP/MP限制在新上限内。
+
+专项风险：
+1. `SendMyMagics`和`SendBagItems`依赖编码函数返回位置和容量语义；SendBagItems追加分隔符及末尾NUL时需保留额外空间，当前片段未显式保护所有边界。
+2. `SendBagItems`对前缀名使用strcpy，依赖标准结构体字段和数据库字段长度约束。
+3. 装备标准索引直接用于标准物品数组，需确认角色记录加载阶段已经校验索引范围。
+4. 属性累加写入BYTE/WORD等窄类型字段，需检查装备叠加与等级成长极值下是否溢出。
+5. 属性重算中角色状态变更消息、光照变化消息和最终属性消息存在不同发送路径，客户端应按消息顺序处理，后续需与客户端状态更新代码交叉核验。
