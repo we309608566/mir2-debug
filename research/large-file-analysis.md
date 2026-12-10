@@ -2509,3 +2509,13 @@ Android网络模块不应复刻Win32窗口消息驱动的WSAAsyncSelect或IOCP�
 - 本轮实际新增覆盖2341–3380行；累计连续覆盖1–3380行，尚未确认EOF，下一段从3381行继续。
 - 新增模块：带裁剪区域的压缩图绘制；压缩像素流alpha混合；投影阴影绘制。解码控制标记：0xC0透明run、0xC1复制run、0xC2/0xC3两种染色run；alpha混合通道公式以bOpa控制目标/背景权重；阴影类型48不绘制、49斜向压缩投影、50矩形投影，支持直接着色或混合。
 - 新增风险：BYTE通道差值可能在无符号运算阶段下溢；bOpa未约束0..100；pwShadowClrSrc未判空即读取首元素；surface Lock HRESULT未检查，lpSurface为空的早退路径未Unlock；压缩流每行长度和命令数据长度无校验；阴影memcpy的源数据长度依赖调用者；裁剪宽高、目标surface实际尺寸、pitch和投影坐标边界仍需验证。
+
+
+## 本轮大文件专项续读（2026-12-10 15:42 UTC）
+
+### Client/WindHorn/WHDXGraphic.cpp（续读）
+- 固定参考提交：`23a64e435468ccbb198eff9c31d6dfcbc0c236ad`；源SHA：`4e5c144e0f6e4723ff04b7af0a52777b4799f38e`。
+- 本轮新增3641–3900行；累计连续覆盖1–3900行，尚未确认EOF，下一段从3901行继续。
+- 新增模块：`DrawWithABlendCompDataWithLightedColor`对压缩图像RGB通道做0.3系数的亮度增强，沿用0xC0透明run、0xC1复制run、0xC2/0xC3染色run和裁剪逻辑。
+- 可疑点：个别路径写目标像素时蓝色通道使用RShift、红色通道使用BShift，可能是红蓝通道移位交叉，需结合完整函数与mask定义确认。
+- 风险：RGB mask最大值为零时比例除零；增强后先转BYTE可能回绕，后续钳制不足；Lock HRESULT与空surface早退清理；压缩流长度、裁剪坐标和pitch边界校验不足。
