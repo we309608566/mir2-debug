@@ -3001,3 +3001,23 @@ Android复刻建议将RLE命令解码与绘制分离：先进行有长度约束�
 - 静态对象 `CD3DWILTextureManager g_StaticWILTextureEngine` 的析构函数在全局链表非空时执行 `delete g_ptcWILTextureList`。单个 `WILTextureContainer` 析构只摘除当前节点，不递归释放后继节点；但 `D3DWILTextr_DestroyAllTextures` 已有显式逐节点循环，静态析构路径是否存在剩余链表节点，需继续检查程序退出时的调用顺序。
 
 当前结论：借用指针所有权边界已明确；实际悬空访问与静态退出清理问题均列为时序待核验，不扩大为已证实故障。
+
+
+## 全局纹理链表销毁与静态析构路径（2026-12-10）
+
+源码：`LegendOfMir2_Client/WindHorn/WHWilTexture.cpp`，SHA `5f09fc611de63fe70805662e5449fcc02be6c196`，复核1–130、570–640行。
+
+### 两种销毁路径的差别
+
+- `D3DWILTextr_DestroyAllTextures()` 显式保存当前节点的 `m_pNext`，再 `SAFE_DELETE(ptcWILTexture)`，然后推进到已保存的下一个节点。此循环能逐节点清空整个全局纹理链表。
+- 静态对象 `g_StaticWILTextureEngine` 的析构函数只有 `if (g_ptcWILTextureList) delete g_ptcWILTextureList;`，仅删除链表头节点一次。
+- `WILTextureContainer::~WILTextureContainer()` 在头节点析构时会将全局头指针改为 `m_pNext`，但不会递归删除后继节点。因此若进程退出时链表仍有多个节点，静态析构只删除第一个，后续节点和它们持有的Surface不会由该析构函数释放，形成条件性退出泄漏。若此前 `D3DWILTextr_DestroyAllTextures` 已清空链表，则没有该问题。
+- 目前尚未找到足够证据证明退出前一定调用 `D3DWILTextr_DestroyAllTextures`，所以结论限定为“退出时链表非空且包含多个节点时会泄漏”，不宣称每次退出必然泄漏。
+
+### 设备恢复缺陷再次确认
+
+`D3DWILTextr_InvalidateAllTextures` 将每个节点Surface置空；`D3DWILTextr_RestoreAllTextures` 却以 `ptcWILTexture && ptcWILTexture->m_pddsSurface` 作为循环条件。因此紧接InvalidateAllTextures调用时，若链表头Surface为空，恢复函数不进入循环。另其循环体调用单项Restore但不检查返回值，最终固定返回S_OK。
+
+### Android启示
+
+全局资源管理器必须有明确的、幂等的全链表清理入口；析构函数不能假设头节点析构会递归清理链表。设备恢复必须遍历所有缓存记录，而不能以旧GPU句柄是否仍有效作为遍历条件。
