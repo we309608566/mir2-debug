@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T15:41:56.306Z",
+  "generated_at_utc": "2026-12-10T15:43:30.994Z",
   "file_count": 495,
   "files": [
     {
@@ -5370,10 +5370,15 @@
       "path": "LegendOfMir2_Server/ManConsole/ConsoleSocket.h",
       "blob_sha": "b6ea1456f1941e13e32d3e61784305f5e7b10b52",
       "size_bytes": 1155,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 44
+        }
+      ],
+      "understood": true,
+      "notes": "完整覆盖1–44行。定义MFC CAsyncSocket派生类CConsoleSocket，但没有新增成员、回调或协议处理实现；实际网络行为需在其他文件/基类调用中寻找。"
     },
     {
       "path": "LegendOfMir2_Server/ManConsole/ManConsole.aps",
@@ -5397,10 +5402,15 @@
       "path": "LegendOfMir2_Server/ManConsole/ManConsole.cpp",
       "blob_sha": "e65c0b582174dc104b72782f8481918279ca8803",
       "size_bytes": 2213,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 79
+        }
+      ],
+      "understood": true,
+      "notes": "完整覆盖1–79行。MFC应用入口，InitInstance调用AfxSocketInit，失败弹窗退出；启用控件容器及3D控件，创建CManConsoleDlg模态对话框，关闭后退出消息泵。风险：DoModal返回值后的OK/Cancel分支均为空；没有应用级业务初始化或异常恢复。"
     },
     {
       "path": "LegendOfMir2_Server/ManConsole/ManConsole.dsp",
@@ -5424,10 +5434,15 @@
       "path": "LegendOfMir2_Server/ManConsole/ManConsole.h",
       "blob_sha": "91fd92e58f6e83ca29562b3ef4c817912f7e9b8a",
       "size_bytes": 1368,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 48
+        }
+      ],
+      "understood": true,
+      "notes": "完整覆盖1–48行。声明CManConsoleApp继承CWinApp及InitInstance覆盖，要求先包含stdafx.h并引入resource.h；无额外状态或业务接口。"
     },
     {
       "path": "LegendOfMir2_Server/ManConsole/ManConsole.ncb",
@@ -5469,19 +5484,29 @@
       "path": "LegendOfMir2_Server/ManConsole/ManConsoleDlg.cpp",
       "blob_sha": "51f0f85e6a8bd29e1850057c130cdbd5b117075a",
       "size_bytes": 4178,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 169
+        }
+      ],
+      "understood": true,
+      "notes": "完整覆盖1–169行。标准MFC模态对话框：构造加载图标、OnInitDialog加入About系统菜单并设置图标、OnSysCommand打开About、OnPaint绘制最小化图标、OnQueryDragIcon返回图标。业务初始化留TODO，未绑定控制台列表/编辑框或网络命令。风险：LoadIcon结果未检查，系统菜单/AppendMenu/SetIcon结果未检查。"
     },
     {
       "path": "LegendOfMir2_Server/ManConsole/ManConsoleDlg.h",
       "blob_sha": "d38be859526bfe812fe8dd31526ccf9faef03f4e",
       "size_bytes": 1386,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 48
+        }
+      ],
+      "understood": true,
+      "notes": "完整覆盖1–48行。声明对话框IDD_MANCONSOLE_DIALOG、图标句柄及OnInitDialog/OnSysCommand/OnPaint/OnQueryDragIcon消息处理；没有列表/编辑框成员和命令接口。"
     },
     {
       "path": "LegendOfMir2_Server/ManConsole/ReadMe.txt",
@@ -5514,28 +5539,43 @@
       "path": "LegendOfMir2_Server/ManConsole/resource.h",
       "blob_sha": "deac1d21b33795593dcb66c593656db82fb498ec",
       "size_bytes": 779,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 22
+        }
+      ],
+      "understood": true,
+      "notes": "完整覆盖1–22行。定义About对话框、主控制台对话框、socket初始化失败字符串、主图标、列表/编辑框控件ID；资源编辑器后续编号信息。控件虽有IDC_LIST1/IDC_EDIT1，但当前对话框实现没有绑定或操作它们。"
     },
     {
       "path": "LegendOfMir2_Server/ManConsole/StdAfx.cpp",
       "blob_sha": "519a7f6ff82afd71f1abb0921e861ec52f56b924",
       "size_bytes": 212,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 7
+        }
+      ],
+      "understood": true,
+      "notes": "完整覆盖1–7行。仅包含stdafx.h的预编译头编译单元。"
     },
     {
       "path": "LegendOfMir2_Server/ManConsole/StdAfx.h",
       "blob_sha": "13b3522e612cccbcaf1568beabbee7f665d12ecf",
       "size_bytes": 1102,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 27
+        }
+      ],
+      "understood": true,
+      "notes": "完整覆盖1–27行。MFC核心/扩展/自动化/日期控件/通用控件和MFC socket头；VC_EXTRALEAN减少Windows头包含。无项目协议或服务端依赖。"
     },
     {
       "path": "LegendOfMir2_Server/SelGate/ClientSockMsg.cpp",
@@ -5555,10 +5595,15 @@
       "path": "LegendOfMir2_Server/SelGate/ConfigDlgFunc.cpp",
       "blob_sha": "768b6a01b79a963dc09f417acb8afcc5ca4f1e1b",
       "size_bytes": 2661,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 74
+        }
+      ],
+      "understood": true,
+      "notes": "完整覆盖1–74行。选区网关配置对话框读取RemoteIP/RemotePort/LocalPort并显示；IDOK写Installed和三个配置值，但缺break贯穿IDCANCEL，最终以IDCANCEL结束。风险：注册表/API结果未检查；GetWindowText长度以sizeof字节传入Unicode字符缓冲；端口仅限制5字符且_wtoi无合法性/范围验证；控件句柄未检查。"
     },
     {
       "path": "LegendOfMir2_Server/SelGate/IOCPFunc.cpp",
@@ -5578,10 +5623,15 @@
       "path": "LegendOfMir2_Server/SelGate/IOCPFunc.h",
       "blob_sha": "ea41db0a92e44281e6fac3a588f06de43b657788",
       "size_bytes": 137,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 3
+        }
+      ],
+      "understood": true,
+      "notes": "完整覆盖1–3行。仅声明CheckAvailableIOCP和CreateIOCPWorkerThread两个接口，没有实现、线程生命周期或错误策略信息。"
     },
     {
       "path": "LegendOfMir2_Server/SelGate/LoginGate.cpp",
@@ -5642,10 +5692,15 @@
       "path": "LegendOfMir2_Server/SelGate/RESOURCE.H",
       "blob_sha": "ce1d7769dbeffdd57715243f78f74859e6ab9acd",
       "size_bytes": 1617,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 41
+        }
+      ],
+      "understood": true,
+      "notes": "完整覆盖1–41行。梳理选区网关字符串、对话框、菜单、图标、工具栏、IP/端口控件及服务命令ID；ID 101被IDD_DIALOG1/IDR_MAINMENU/IDM_FONTCOLOR共用，102被IDI_MIR2/IDM_BACKCOLOR共用，需核对资源类型上下文。"
     },
     {
       "path": "LegendOfMir2_Server/SelGate/SelGate.aps",
@@ -5692,10 +5747,15 @@
       "path": "LegendOfMir2_Server/SelGate/SelGate.h",
       "blob_sha": "dd14ff892be489c28e9aba6c932635832cdf9a7c",
       "size_bytes": 1080,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 55
+        }
+      ],
+      "understood": true,
+      "notes": "完整覆盖1–55行。定义CSessionInfo的SOCKET、OVERLAPPED、WSABUF、固定接收缓冲、bufLen；Recv投递WSARecv，HasCompletionPacket以'!'识别帧尾，ExtractPacket复制包并移动剩余数据。风险：构造函数只初始化bufLen；ExtractPacket不检查memchr结果、目标缓冲容量和bufLen边界；memmove移动DATA_BUFSIZE-packetLen而非明确剩余长度；socket及Overlapped状态未初始化。"
     },
     {
       "path": "LegendOfMir2_Server/SelGate/SelGate.ncb",
