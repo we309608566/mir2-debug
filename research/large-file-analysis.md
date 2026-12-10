@@ -3143,3 +3143,37 @@ Particle.cpp SHA `304f17bb8fa30daeffa458fea38df812e1db92d8` 与Water.cpp SHA `0b
 ### 同轮常规线交叉核验
 - `CharacterProcess.cpp`仍保持“已完整阅读、理解待完成”：已与`SelectChr.cpp`、`ClientSocket.cpp`和角色选择`define.h`交叉核验客户端流程，但服务端响应字段和TCP文本帧边界仍待核验。
 - 发现`SM_QUERYCHR`路径清空角色矩形列表却没有同步清空角色数据列表，重复查询可能残留旧角色；`CSelectChr`为每个按钮单独分配对象但析构只释放指针数组，按钮对象可能泄漏。均为静态源码风险，尚未运行时复现。
+
+
+## 2026-12-10 大文件专项续读：WHDXGraphic.cpp 1201–3000行（本轮）
+
+- 固定源码：`legend176/LegendOfMir2_VC` @ `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+- 文件SHA：`4e5c144e0f6e4723ff04b7af0a52777b4799f38e`（6295行）。
+- 本轮实际读取：1201–1500、1501–1800、1801–2100、2101–2400、2401–2700、2701–3000；专项阅读覆盖累计推进至3000行。该记录不代表整个文件已理解。
+
+### 文本断行与像素格式
+1. `StringDivide`按字节逐步扩展候选字符串，每次调用`GetStrLength`测量宽度；用有符号CHAR的负值判断双字节字符，再通过`nWordCheck`奇偶状态避免在双字节字符中间断开。超出宽度时插入反引号作为断行标记。实现依赖旧Windows代码页和有符号char语义，Android UTF-8不能直接照搬；应先确认资源/文本实际编码，再以Unicode码点或字素边界实现等价断行。
+2. `GetRGBMaskInfoIN16Bits`从Surface像素格式取得RGB掩码，并逐位计算各通道移位与位宽；`ConvertColor24To16`按目标掩码位宽缩放24位颜色并打包成16位像素。此处是设备像素格式适配，不等于资源WIL本身固定采用某一种16位通道布局。
+3. `DrawWithGDI`通过Surface DC创建画笔/画刷并执行线段、矩形边框或填充；这属于调试/界面辅助绘制，不是地图WIL图像解码。
+
+### DrawWithImage与逐行压缩数据
+1. `DrawWithImage`直接读取固定宽高的WORD像素阵列，像素值0视为透明，其余直接覆盖目标BackBuffer；目标寻址使用Surface的`lPitch >> 1`，正确考虑了目标行跨度，而不是假定屏幕紧密排列。
+2. `DrawWithImagePerLineClipRgn`仍按固定宽度源像素读取，但允许调用者指定裁剪宽高，并以逐行memcpy复制；与前者的关键差别是无逐像素透明色判断，调用者需保证源行数据语义适用。
+3. `DrawWithImageForCompMemToMem`、`DrawWithImageForComp`、`DrawWithImageForCompClipRgnBase`等函数消费逐行压缩的WORD流：每行开头先给出该行压缩数据长度；行内通过控制字和run长度描述透明跳过、原样像素复制以及按指定颜色着色的像素段。当前可从消费者代码确认的控制字语义：
+   - `0xC0`：读取后续run长度，推进目标x坐标但不写目标像素（透明/跳过段）。
+   - `0xC1`：读取run长度，随后复制对应数量的原始WORD像素。
+   - `0xC2` / `0xC3`：读取run长度及像素数据，分别选择调用方传入的两种替换颜色，再按源像素各RGB通道强度调制目标颜色。
+4. 这些函数先按目标裁剪矩形确定源数据中需要消费的行段/像素段，避免无关像素写入；压缩流仍必须被正确扫描，透明段和被裁剪掉的段也要推进源游标。Android实现应先写独立、带边界检查的行RLE解码器，再由统一合成器执行透明、复制、着色和裁剪，避免在每个绘制函数里重复维护脆弱的游标逻辑。
+5. 着色路径通过目标Surface掩码解出源像素各通道比例，再乘调用方选择颜色的通道值，最后重新打包。此语义不是简单纯色替换，而是保留原始图像的亮度/颜色强度信息；移植时需要以像素级样本验证。
+6. `DrawWithABlendCompDataWithBackBuffer`按通道对源像素和BackBuffer像素做百分比插值：`(bOpa * (dst - src) + 100 * src) / 100`。因此参数0时输出源像素，参数100时保留目标BackBuffer；其数值方向与常见“source opacity”命名直觉相反，Android接口应明确命名为背景保留比例或按原式定义，避免误用。
+
+### 本段源码风险与待核验项
+- 多个绘制函数调用Surface Lock后只检查`ddsd.lpSurface`，未检查Lock HRESULT；若失败路径返回时没有Unlock，则需在真实DirectDraw行为下确认是否可能留下锁状态。
+- `GetRGBMaskInfoIN16Bits`的掩码位扫描默认掩码非零且连续；零掩码时移位扫描可能越界/不终止，格式异常时也没有检查GetPixelFormat结果。
+- RLE消费代码没有携带源缓冲区总长度参数，无法在函数内部证明行长度、控制字、run长度及像素段不会越界；Android解码器必须以显式span长度和逐行剩余字数做严格验证。
+- 多个Comp绘制函数之间大量复制粘贴，裁剪边界、行跨度和着色公式容易发生分叉；Android侧应共享一个经过测试的解码/合成核心。
+
+### 与常规线的协议交叉核验
+- 复读 `SelGate/ClientSockMsg.cpp`、`SelGate/ServerSockMsg.cpp`、`LoginGate/ClientSockMsg.cpp`、`LoginGate/ServerSockMsg.cpp`、`LoginSvr/GateCommSockMsg.cpp`。网关层并不解释角色选择命令，而是将客户端数据包装为内部 `%A<socket>/<packet>$` 消息向上游转发；连接建立/关闭分别使用 `%O`、`%X`，登录服务器接收后再分派到GateInfo。
+- IOCP网关在收到数据后累加 `bufLen`，循环调用 `HasCompletionPacket()` / `ExtractPacket()`，说明其设计目标是处理TCP分段和一次接收多个完整包；但当前仍未读取这些函数的实现，也未定位最终处理角色选择命令的业务服务器，因此不能据网关层断言 `SM_QUERYCHR` 的响应字段或最终帧格式已经核实。
+- GitHub代码搜索未命中 `SM_QUERYCHR`、`SM_STARTPLAY`、`CM_SELCHR` 字面量，下一步需从客户端命令常量定义、GameSvr会话入口及DB/角色数据处理调用链继续追踪，而不是把网关转发代码误当业务处理。
