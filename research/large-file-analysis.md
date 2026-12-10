@@ -3553,7 +3553,7 @@ WHDXGraphic.cpp已完成1–6295行分段覆盖，但不等于全部函数已完
 ### 常规源码线
 
 - `ProcessLogin.cpp` SHA `48460959b4948773e3a59564ca1fc00519392bcf`：`LoadPlayer()`从`g_xPlayerObjectArr.GetFreeKey()`取得静态数组槽，将`m_bEmpty=false`，并把数组元素地址赋给`CUserInfo::m_pxPlayerObject`。玩家对象不是每次登录动态new/delete。
-- `StaticArray.h` SHA `d9a7...`（路径已核对；当前记录未将其SHA纳入审计）：`GetFreeKey()`只按元素`IsEmpty()`寻找空槽，找到后推进cursor；若无空槽返回-1。
+- `StaticArray.h` SHA `0f6a9f65aae58a7ba95e9c9edeee1a268e72cfd4`：`GetFreeKey()`只按元素`IsEmpty()`寻找空槽，找到后推进cursor；若无空槽返回-1。
 - `ObjectPlayer.cpp` SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`：`CPlayerObject::Constructor()`唯一可见的`m_bEmpty=true`赋值；`IsEmpty()`直接返回此字段。`ProcessLogin::LoadPlayer()`会将其置false。
 - `UserInfo.cpp` SHA `47a1558ae6454acf102d57ade63b22b457fce7d6`：`CloseUserHuman()`退出时清理可见对象、地图引用、角色数据并标记`m_fIsAlive=false`，但没有delete静态数组对象，也未看到将玩家槽`m_bEmpty`恢复true。当前已检查的Player/UserInfo/ProcessLogin/GateInfo路径中未找到回收赋值。初步判断玩家槽可能只分配不回收，重复登录可能耗尽对象池；仍需全GameSvr范围搜索确认不存在其他赋值位置后，才升级为确定缺陷。
 - 需区分`CUserInfo::m_bEmpty`与`CPlayerObject::m_bEmpty`：GateInfo可复位用户会话槽，但这不等于释放玩家对象数组槽。
