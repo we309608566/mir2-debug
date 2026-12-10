@@ -1916,10 +1916,17 @@
       "path": "LegendOfMir2_Client/Resource.rc",
       "blob_sha": "2ec472223b4cb0a5b4e83a4ef7e62f3059991bcc",
       "size_bytes": 1690,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 72,
+          "lines": 72,
+          "sha": "2ec472223b4cb0a5b4e83a4ef7e62f3059991bcc"
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取72行。VC资源脚本仅定义Korean资源区域、代码页949及IDI_ICON指向Mir2Ex.ico；afxres.h和AppStudio TEXTINCLUDE属于Windows资源编辑器依赖，不包含游戏UI素材映射。Android无需移植该RC资源系统，应用图标应走Android资源/manifest配置；需留意韩文资源代码页与客户端其他文本编码的一致性。"
     },
     {
       "path": "LegendOfMir2_Client/ServerSelectProcess/SvrSelProc.cpp",
