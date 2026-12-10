@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T06:14:00+00:00",
+  "generated_at_utc": "2026-12-10T06:15:00+00:00",
   "file_count": 495,
   "files": [
     {
@@ -2114,7 +2114,7 @@
       "read_ranges": [
         {
           "start_line": 1,
-          "end_line": 0
+          "end_line": 434
         }
       ],
       "understood": true,
@@ -2128,7 +2128,7 @@
       "read_ranges": [
         {
           "start_line": 1,
-          "end_line": 0
+          "end_line": 109
         }
       ],
       "understood": true,
