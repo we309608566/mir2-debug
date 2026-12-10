@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T15:24:25.565Z",
+  "generated_at_utc": "2026-12-10T15:27:00Z",
   "file_count": 495,
   "files": [
     {
@@ -2381,55 +2381,15 @@
       "path": "LegendOfMir2_Client/WindHorn/WHDXGraphic.cpp",
       "blob_sha": "4e5c144e0f6e4723ff04b7af0a52777b4799f38e",
       "size_bytes": 233623,
-      "status": "pending",
+      "status": "partial",
       "read_ranges": [
         {
           "start_line": 1,
-          "end_line": 300
-        },
-        {
-          "start_line": 301,
-          "end_line": 600
-        },
-        {
-          "start_line": 601,
-          "end_line": 900
-        },
-        {
-          "start_line": 901,
-          "end_line": 1200
-        },
-        {
-          "start_line": 1201,
-          "end_line": 1500
-        },
-        {
-          "start_line": 1501,
-          "end_line": 1800
-        },
-        {
-          "start_line": 1801,
-          "end_line": 2100
-        },
-        {
-          "start_line": 2101,
-          "end_line": 2400
-        },
-        {
-          "start_line": 2401,
-          "end_line": 2700
-        },
-        {
-          "start_line": 2701,
-          "end_line": 3000
-        },
-        {
-          "start_line": 3001,
-          "end_line": 3300
+          "end_line": 780
         }
       ],
       "understood": false,
-      "notes": "专项复读新增3001–3300行，实际300行，源SHA与blob_sha一致；status仍为pending。继续核对DrawWithABlendCompDataWithBackBuffer染色段：此处公式为(dst-wanted)*bOpa/100+wanted，bOpa=0得到wanted色，bOpa=100保留目标背景，证实bOpa更像背景保留权重。随后进入DrawWithShadowABlend：bShadowType==48直接不绘制；49生成斜向压缩投影（隔行跳过，y按nYCnt-nYCnt/2+nY，x额外加行偏移），50为矩形投影；影子颜色取pwShadowClrSrc[0]；bBlend决定是否绘制纯色或进入混合分支。风险：pwShadowClrSrc未检查空指针；bShadowType除48/49/50外未见默认处理，可能未初始化目标坐标；投影矩形计算和裁剪边界需继续读后续；Lock HRESULT未检查且失败分支可能未Unlock；RLE行长度/源总长度缺乏边界验证；混合参数bOpa未限幅。 本轮另对3301–3600行作了300行重复复核（源SHA 4e5c144e0f6e4723ff04b7af0a52777b4799f38e）；该区间已包含在large-file-analysis.md此前记录的3151–6295覆盖中，因此不重复写入read_ranges，也不增加专项唯一覆盖行数。复核确认DrawWithShadowABlend：pwShadowClrSrc[0]在空指针检查前读取；Lock后若ddsd.lpSurface为空直接return而未Unlock；bBlend分支对横向跨界片段的左/右边界条件留空，片段可能被整段跳过而非裁剪；RLE宽度表/控制字/像素段均无总长度参数约束；非blend路径memcpy长度由解码出的nCntCopyWord决定，需确认pwShadowClrSrc实际容量。函数随后开始DrawWithABlendCompDataWithLightedColor。 本轮专项读取WHDXGraphic.cpp 1–300行，实际300行，源SHA与blob_sha一致。分析模块静态设备枚举数组及CWHDXGraphicWindow全局单例指针；构造函数初始化DirectDraw/Direct3D/前后缓冲/clipper/状态字段并将this写入静态m_pxDXGWnd；析构释放枚举资源与DXG对象后无条件清空静态指针。Create先调用基类创建Win32窗口，再枚举DirectDraw设备并创建DXG对象，成功后标记ready并创建默认字体；MainWndProcDXG转发系统键、移动、尺寸、销毁、光标消息。风险：`hr = SUCCEEDED(...)`把BOOL结果而非原HRESULT赋给HRESULT，丢失真实错误码；Create失败路径未见回滚基类窗口/已建资源；全局单例在多实例构造/析构时可能被覆盖或提前清空；UsedAndFreeMemoryCheck未检查m_pDD及GetAvailableVidMem返回值；构造/析构和DXG资源清理需结合后续段落确认完整性。 本轮新增专项读取301–600行，实际300行，源SHA与blob_sha一致。分析OnMove/OnDestroy、Alt+Enter式全屏切换、FindDriverAndDevice、DestroyDXGObjects、CreateDXG。风险：OnSysKeyDown先Invalidate/Destroys纹理，ResetDXG失败仅弹窗但仍无条件RestoreAllTextures并把ready设TRUE；FindDriverAndDevice用CHAR作递减索引，依赖设备数小于CHAR范围且设备枚举数组已初始化；DestroyDXGObjects在fullscreen分支先调用m_pDD->RestoreDisplayMode再检查m_pDD，空指针风险，且多个FAILED路径提前返回会遗留后续COM资源；CreateDXG中`FAILED(hr == CreatePrimarySurface())`把HRESULT比较结果(bool)传入FAILED宏，失败结果也变成0/1，FAILED永远为false，主表面创建失败检查失效；创建步骤中途失败直接return，已创建DirectDraw/表面/D3D对象可能未释放。 本轮对WHDXGraphic.cpp 3601–3900进行了299行复核（请求1-based inclusive 3601–3900，源SHA 4e5c144e0f6e4723ff04b7af0a52777b4799f38e）。此段位于large-file-analysis.md既有3151–6295专项复读范围内，属于重复复核，不增加唯一覆盖行数。重点检查DrawWithABlendCompDataWithLightedColor：对RLE 0xC0透明跳过、0xC1原像素、0xC2/0xC3指定色染色执行亮度增强，亮度因子fBright=0.3；颜色分量先按mask/shift提取，再按通道最大值归一化并增强。发现右边界裁剪分支的像素重组移位疑似交叉：蓝通道使用bRShift、红通道使用bBShift，与左边界和完整片段分支不一致，可能造成红蓝通道互换；需用RGB565及其他mask样本做像素级验证。多处分母`mask >> shift`未检查为零；源RLE仍无总长度边界；Lock失败只检查lpSurface空值且直接return，可能未Unlock；裁剪宽高与目标pitch寻址需继续核对。"
+      "notes": "本轮新增常规线与大文件专项线共同覆盖1–780行（分段1–260、261–520、521–780），源SHA固定。已理解DirectDraw窗口初始化、窗口/全屏模式切换入口、窗口消息与活动状态、设备枚举选择、DXG对象释放/创建、ResetDXG及主/后台表面和clipper初始化前段。文件尚未到EOF，不能计完整阅读；后续需续读781行起。发现Create中HRESULT变量被赋为SUCCEEDED布尔值后再判断、CreateDXG中FAILED(hr == CreatePrimarySurface())比较表达式错误、ResetDXG的FAILED(CreateDXG())分支赋值为布尔值、DestroyDXGObjects对m_pDD空指针调用RestoreDisplayMode风险、释放失败路径可能提前返回并遗留资源；还需核验设备枚举边界、DirectDraw/D3D接口生命周期、surface恢复和clipper失败回滚。"
     },
     {
       "path": "LegendOfMir2_Client/WindHorn/WHDXGraphic.h",
