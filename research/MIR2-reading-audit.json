@@ -4093,10 +4093,15 @@
       "path": "LegendOfMir2_Server/GameSvr/GameSvr.dsp",
       "blob_sha": "cb3361588bf51159ee47dcdd1f13df39f68119f7",
       "size_bytes": 8742,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 380
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1-380行（Visual C++ 6.0工程配置文件，非C++实现源码）。确认GameSvr为Win32 x86 GUI应用，Release/Debug均使用MBCS、预编译头stdafx.h；Debug输出到../_Bin/Debug，中间文件到../_Obj_Debug/GameSvr。工程源文件清单覆盖地图、物品、魔法、怪物、NPC、玩家、事件、登录和DB/Gate通信处理，并编入Def下编码、注册表、Socket及同步库。Android复刻时可用该清单作为服务端模块边界索引，但编译选项、Win32依赖不能直接沿用。"
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/GameSvr.dsw",
@@ -4659,10 +4664,15 @@
       "path": "LegendOfMir2_Server/GameSvr/ReadMe.txt",
       "blob_sha": "b35d48ab2c23990869c79071d95ab6612cb50f01",
       "size_bytes": 1215,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 36
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1-36行（工程模板说明文档）。内容仅说明GameSvr.cpp为应用入口、DSP为项目构建配置、stdafx用于预编译头，并提示AppWizard TODO；没有额外协议或运行行为规格。文档为模板遗留，不能作为服务器业务逻辑证据。"
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/Res/MIR2.ICO",
@@ -4986,10 +4996,15 @@
       "path": "LegendOfMir2_Server/LoginGate/LoginGate.rc",
       "blob_sha": "9c5a81b574b348651c26bf5c86ad1aa019d17b6d",
       "size_bytes": 4735,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 166
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1-166行（Win32资源脚本）。确认登录网关GUI包含Service菜单（启动/停止/配置/退出）、MIR2图标、工具栏位图、登录服务器IP/端口和本地端口配置对话框，以及韩文服务状态/连接/断线/重连提示。资源以韩文LANGUAGE和代码页949编译；Android如复刻经典界面需区分界面资源语义与原始韩文文案，不应误当作游戏客户端登录UI。"
     },
     {
       "path": "LegendOfMir2_Server/LoginGate/MainWndProc.cpp",
@@ -5217,10 +5232,15 @@
       "path": "LegendOfMir2_Server/LoginSvr/LoginSvr.dsp",
       "blob_sha": "b5af6c303d307bc29417a6319540723b7a0e1bb6",
       "size_bytes": 6402,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 241
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1-241行（Visual C++ 6.0工程配置文件）。LoginSvr为Win32 x86 GUI应用，Release/Debug使用MBCS和stdafx预编译头；工程清单明确包括AddSvrList、GateCommSockMsg、ServerListProc、ThreadFuncForMsg、数据库管理、GateInfo和主窗口逻辑，并链接Def层编码/Socket/注册表工具及Oranze数据库/同步库。可据此建立登录服务器模块依赖图；该工程设置不等同于运行时调用顺序。"
     },
     {
       "path": "LegendOfMir2_Server/LoginSvr/LoginSvr.dsw",
@@ -5515,10 +5535,15 @@
       "path": "LegendOfMir2_Server/ManConsole/ManConsole.rc",
       "blob_sha": "93390d26dd073079bb2b01f210d0d64ed157f873",
       "size_bytes": 5594,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 211
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1-211行（管理员控制台资源脚本）。确认MFC管理工具对话框含列表视图、单行命令输入框、确认/取消按钮，另有关于框、版本资源和Winsock初始化失败提示；韩文资源使用代码页949。该UI更像管理员命令控制台，不是玩家游戏界面，命令处理行为需与ManConsole源文件交叉验证。"
     },
     {
       "path": "LegendOfMir2_Server/ManConsole/ManConsoleDlg.cpp",
