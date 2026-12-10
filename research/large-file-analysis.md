@@ -2592,3 +2592,12 @@ Android网络模块不应复刻Win32窗口消息驱动的WSAAsyncSelect或IOCP�
 - `ChatMsgAdd`用`StringDivide`按聊天宽度拆分文本，再以`sscanf`按反引号分隔写入固定的5个参数缓冲；格式串没有各目标数组宽度限制，输入内容/分行数超预期可能溢出，返回字段数也未检查。
 - `ShowMessage`以3000ms清除聊天消息，绘制半透明聊天底板时修改D3D材质、混合、纹理阶段和世界变换，结束后手动恢复部分状态；多处D3D调用结果未检查，若中途失败可能污染后续绘制状态。`m_nDividedChatLine`用作数组索引和循环上限，需确保不超过5。
 - `CNPC::DrawActor`与普通角色共享屏幕坐标、图像元数据、命中区域和阴影逻辑，但直接调用`NewSetIndex`后不检查返回值，随后立即解引用当前图像信息；存在无效帧/资源时的空指针风险。NPC绘制不使用传入的`bUseScrnPos`来控制坐标计算。
+
+
+## Actor.cpp 专项交叉核验补充（2401–2700行）
+
+- `CNPC::UpdatePacketState`中原本限制仅站立时处理消息的条件被注释，实际每次更新最多消费一条队列消息，不等待当前NPC动作结束；这与普通Actor消息消费策略不同，可能造成NPC动作被新消息覆盖，需结合协议事件预期验证。
+- `CNPC::UpdateMotionState`按累计时间推进当前帧、消费一条消息，并在达到结束帧时重置到首帧；`bIsMoveTime`参数未使用。动作帧推进与消息处理顺序是NPC表现的重要时序。
+- `CHero::InitActor`初始化头发/武器/坐骑图像指针、动作帧、特效计数和矩形；`DestroyActor`先销毁基类资源再调用InitActor清空派生状态。
+- `CHero::Create`先调用基类Create，但随后把`m_stFeatureEx.bHorse`强制设为0，服装色/头发色强制设为0xFF；从而忽略传入`pstFeatureEx`的外观扩展数据（原memcpy被注释）。性别只接受男/女，武器和头发索引有上限回退；图像处理器指针及资源列表索引仍依赖调用方有效性。
+- 本段末尾进入`CHero::PlayActSound`，按武器编号映射攻击音效；后续需继续追踪声音编号边界及动作帧触发时机。
