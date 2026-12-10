@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T14:26:15.735Z",
+  "generated_at_utc": "2026-12-10T14:28:08.308Z",
   "file_count": 495,
   "files": [
     {
@@ -4075,10 +4075,15 @@
       "path": "LegendOfMir2_Server/GameSvr/ObjectMerchant.cpp",
       "blob_sha": "4a3554cbe6095e567181fc1eb46383f3e03445a4",
       "size_bytes": 436,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 21
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取21行，SHA与固定参考提交一致。CMerchantObject构造时以NULL用户信息初始化CCharObject，关闭隐藏模式，记录运行/搜索tick，下一运行间隔250ms，搜索间隔2000–3999ms随机。RunRace每次调用先以1/40概率随机转向（方向0–7），否则以1/50概率发送RM_HIT动作消息；因else-if互斥，同次调用不会同时执行两者。没有移动、交易或库存处理逻辑，本文件仅实现商人NPC的待机动作表现。风险：rand()全局伪随机状态与线程安全/可复现性依赖进程其他代码；RunRace每次概率与调用频率耦合，实际动作频率取决于调度周期；RM_HIT仅为动作广播，不应误读成商人进行战斗攻击。"
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/ObjectMonster.cpp",
