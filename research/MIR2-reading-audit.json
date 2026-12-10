@@ -582,19 +582,29 @@
       "path": "LegendOfMir2_Client/Common/Typedeftxt.h",
       "blob_sha": "51fc84e0c91f4533b5283f9f340b45b613a570ac",
       "size_bytes": 688,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start": 1,
+          "end": 25
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取1-25行。定义NPC对话文本和文本按钮的数据布局：CMTxtBtn含普通/点击颜色、主副显示文本、矩形、行位置、参数和点击状态；CMText含颜色、居中标记、水平位置、零基行号和文本指针。与NPCTxtAnalysis的输出结构直接对应。风险：文本与参数均为固定70字节数组，调用端必须限制长度；CMText::pText为裸指针，节点销毁必须负责释放；RECT字段注释要求top固定为0，垂直位置由行号/滚动偏移计算。"
     },
     {
       "path": "LegendOfMir2_Client/Define.h",
       "blob_sha": "a8a7def820c178b098689dc4d71782d735de4c80",
       "size_bytes": 37299,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start": 1,
+          "end": 1080
+        }
+      ],
+      "understood": true,
+      "notes": "完整分段读取1-1080行。该文件是客户端全局常量协议表，涵盖启动过程/窗口消息、61组图像资源索引及纹理文件分类、物品/角色/怪物/NPC类型、方向和动作帧编号、动画速度、特效与技能编号、游戏视口与昼夜/雾状态、窗口/按钮/背包布局、光照网格、地图tile/cell尺寸与可行走属性、装备槽、客户端到服务器CM消息号、服务器到客户端SM消息号、资源DLL字符串索引及登录/选区/角色/游戏状态机编号。关键复刻基准：逻辑视口800x492，登录界面640x480；基础地图tile 96x64、cell 48x32（每tile四cell），视图cell 24x24，物体纵向视图44；英雄33种动作定义、怪物10种、NPC3种；登录流程PRG_CONNECT=-1至PRG_PLAY_GAME=10，含选服/选角/建角转换状态。发现需调用点核验的常量问题：CM_CLICKNPC重复定义；SM_DOOROPEN与SM_OPENDOOR_OK均为612；SM_GOLDCHANGE与SM_GOLDCHANGED均为653；SM_CHANGEFACE宏值带尾随分号；_SKILL_SNOWWIND与_SKILL_JUMPSHOT均为33；聊天颜色宏在多个章节重复定义。Android不能把这些宏仅当显示配置，必须保持资源索引、动画编号、地图坐标尺度和网络消息编号一致；消息编号冲突需检查编译单元和协议实际分发。"
     },
     {
       "path": "LegendOfMir2_Client/Extern.h",
