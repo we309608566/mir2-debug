@@ -3447,3 +3447,28 @@ WHDXGraphic.cpp已完成1–6295行分段覆盖，但不等于全部函数已完
 - `ObjectPlayer.cpp` 固定SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`，定向复读1450–2117行。`CPlayerObject::Run`先执行恢复与召唤物列表清理，再调用`CCharObject::Run`；`SpellXY/DoSpell`按技能ID将即时效果与延迟效果分开，典型延迟包括治疗800ms、雷电1400ms、火球900ms、神兽召唤1200ms。技能切换型开关（远攻/半月/烈火）不走普通MP扣除分支。该段进一步补充延迟消息的真实生产场景。
 - `WHDXGraphic.cpp` 固定SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`，复读4010–4325行。`DrawWithImageForCompClipRgnColor(...,bFocused,bBlend)`的右边界裁剪分支写回时确实把蓝色移位设为`bRShift`、红色移位设为`bBShift`，而同函数左边界和完整run路径均按B/G/R各自shift写回。错误被限制在右边界run裁剪路径；仍需真实WIL样本/目标像素格式测试确定可见影响。
 - 该函数调用`Lock`后只检查`ddsd.lpSurface`，没有检查HRESULT；空指针分支直接返回且未见对应Unlock。RLE扫描依赖调用者保证源数据完整，函数签名没有源长度。
+
+
+## 2026-12-10 追加核验：队列消费者闭环与文本绘制安全边界
+
+### 常规源码线：ObjectPlayer.cpp 2118–3211行
+
+固定源SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`。本轮终于定位到此前缺失的消息队列消费者：`CPlayerObject::Operate()`在`Run()`之后先处理延迟队列，再处理普通队列。
+
+- 延迟队列按进入本轮时的`GetCount()`快照循环Pop；未到`dwDeliveryTime`的消息重新Push，已到期消息按`wIdent`分派，处理后`delete`消息结构。
+- 延迟`RM_DELAYMAGIC`会检查目标对象指针和施法坐标范围，满足条件后向目标普通队列添加`RM_MAGSTRUCK`；延迟治疗消息会累计`m_IncHealing`。
+- 普通队列处理`CM_TURN/CM_WALK/CM_RUN/CM_HIT/CM_SPELL`等玩家命令，并将`RM_WALK/RM_RUN/RM_SPELL/RM_STRUCK`等状态转换为客户端协议包。
+- 普通消息在分派后释放`pszData`（`delete[]`）并删除消息对象；延迟消息消费者本段只`delete`消息对象，是否存在带字符串的延迟消息及其清理完整性还要结合生产端核验。
+- 两条队列都按本轮开始时的数量快照处理；本轮处理过程中新入队的消息留到下一轮，避免同轮无限消费。消息中的`pCharObject`是裸指针，本段未显示通用引用计数保活，仍需查`AddRefMsg`及对象析构清理。
+
+这补齐了“入队→到期判断→消息分派→释放”的主体路径，但对象引用生命周期仍未闭环，ObjectPlayer仍不标记完全理解。
+
+### 大文件专项线：WHDXGraphic.cpp 1000–1350行
+
+固定源SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`。复核`PutsHan`与文本尺寸/换行逻辑：
+
+- `GetStrLength`使用固定`CHAR szBuf[1024]`接收`vsprintf`输出，没有格式化长度上限；调用者提供过长格式化文本会越界写栈缓冲。
+- 两个`PutsHan`重载调用`GetDC`后没有检查HRESULT或`hDC`，随后直接设置字体/颜色并绘制，失败路径不安全。
+- `StringDivide`按旧版有符号char负值规则识别双字节字符，并用反引号作为换行标记；Android UTF-8不能沿用该字节规则，必须按编码/字素边界重做。该函数逐字节截取并反复调用`GetStrLength`，存在重复度量开销。
+
+以上为本轮新证据；大文件仍按完整分段覆盖与语义理解分别统计。
