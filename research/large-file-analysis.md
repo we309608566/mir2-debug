@@ -3597,3 +3597,15 @@ WHDXGraphic.cpp已完成1–6295行分段覆盖，但不等于全部函数已完
 - `DrawWithImageForCompClipRgnBase()`也采用相同的Lock/指针检查结构；需要继续追后续重载确认是否复用同样缺陷。
 - 前一段`DrawWithImageForCompMemToMem()`没有Lock却在函数末尾Unlock，仍是独立的锁配对错误。当前都属于静态源码证据，未运行时复现。
 - 继续检查RLE行首长度、`0xC0`透明跳过、`0xC1`原色复制、`0xC2/0xC3`着色段的裁剪分支，重点关注源矩形偏移和屏幕目标偏移是否一致，暂不根据未核实调用约定定性坐标缺陷。
+
+
+## 2026-12-10 追加核验：颜色裁剪的WORD计数和通道位移错误
+
+### 大文件专项线：WHDXGraphic.cpp 3970–4660
+
+固定源码版本 `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`，文件SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`。
+
+- `DrawWithImageForCompClipRgnColor(..., WORD wColor, ...)`及带`wChooseColor1/wChooseColor2`的同名重载，右边界裁剪循环将`sizeof(WORD) * pixelCount`直接作为`WORD*`数组索引循环上限；相同函数的左边界和整段分支则按WORD像素数量（或除以2）循环。由于`pwSrc`/`pwdDst`均为`WORD*`，右边界路径循环次数翻倍，可能读取当前RLE段以外的数据并写过裁剪右边界。这里是源码中可直接确认的单位错误；具体是否造成可见破坏取决于右侧后续缓冲内容和调用参数。
+- `DrawWithImageForCompClipRgnColor(..., bFocused, bBlend)`右边界分支的像素打包将蓝通道左移`bRShift`、红通道左移`bBShift`，与其左边界/整段分支以及正常RGB565通道顺序相反。右边界绘制会发生红蓝通道交换/颜色失真。
+- 这些问题集中在“右边界裁剪”路径，普通路径可能正常，因此单纯在屏幕中央验证不能覆盖。Android端应建立四类几何测试：完整落入、左边界相交、右边界相交、完全在边界外，并对RGB565逐像素比对。
+- 本轮读取到`DrawWithImageForCompClipRgnGray`相邻实现，但还需逐个重载检查右边界循环表达式，暂不将上述计数错误扩大到所有灰度重载。
