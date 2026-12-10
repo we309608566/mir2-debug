@@ -311,3 +311,36 @@ WHDXGraphic（Surface、纹理绘制与合成）
 - ObjectPlayer.cpp：本轮重新读取并复核第1–350行（源SHA b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162）。该段覆盖玩家对象初始化、攻击模式目标过滤、技能书学习、消耗品处理、物品数据编码发送及拾取逻辑起始；发现攻击模式分支存在大量注释掉的规则，需继续核对是否由其他层实现。
 - WHDXGraphic.cpp：本轮重新读取并复核第1–350行（源SHA 4e5c144e0f6e4723ff04b7af0a52777b4799f38e）。该段覆盖DX窗口构造/销毁、窗口创建、窗口消息分发、活动状态与边界更新；本段尚未触及完整纹理像素解码及设备恢复路径。
 - 本轮属于专项文件的定点复读/交叉分析，不重复计入大文件首次完整阅读率；大文件理解状态不因此自动标记完成。
+
+
+## 2026-12-10 继续阅读与专项复核
+
+### 常规线新增完整阅读
+
+参考仓库：`legend176/LegendOfMir2_VC`，固定提交 `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+| 文件 | SHA | 阅读覆盖 | 理解状态 |
+|---|---|---:|---|
+| `LegendOfMir2_Client/Common/DLinkedList.cpp` | `d463172518fc500202ed0789c31955d0ec5cfe17` | 1–20 / 20 | 待核验 |
+| `LegendOfMir2_Client/Common/DLinkedList.h` | `34b45762b415f76dce5a341deadd09aa874af509` | 1–246 / 246 | 待核验 |
+
+分析发现：CDLList追加节点时将新节点的next指向自身且没有同步更新head的prev，破坏多节点循环双向链结构；空表调用MovePreviousNode/GetCurrentData存在空指针风险。复制构造函数实现还存在DLList/DDList、tempT/tempt等标识符不一致，以及模板实现放在.cpp导致的可见性/链接风险。上述问题需要继续查调用者和编译配置，故只登记完整阅读，不计入理解完成。
+
+### 大文件专项第351–700行复核
+
+以下均为定点专项复读，不改变首次完整阅读率：
+
+- `LegendOfMir2_Server/GameSvr/ObjectEngine.cpp`（SHA `528852b610026b1a718c7427f510c9d2015885a8`）：复核状态位打包、HP/MP自然恢复、持续治疗计时、掉落物创建和角色状态计时。发现恢复逻辑中MP增量分支写入nHP的可疑赋值，以及自然恢复/持续治疗的条件优先级需要对照原始Delphi语义核验。
+- `LegendOfMir2_Server/GameSvr/ObjectPlayer.cpp`（SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`）：复核地面物品拾取、地图对象移除、物品数据库更新、背包加入、物品更新SQL、重量通知、私聊与经验计算。数据库更新失败时地图对象回滚路径需核验；SQL参数拼接与物品属性字段映射存在风险点。
+- `LegendOfMir2_Client/WindHorn/WHDXGraphic.cpp`（SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`）：复核Alt+Enter模式切换、纹理失效/恢复、设备枚举、设备对象销毁/创建与ResetDXG。发现CreateDXG中`FAILED(hr == CreatePrimarySurface())`疑似把HRESULT比较结果传给FAILED，而非检查CreatePrimarySurface返回值；DestroyDXGObjects全屏分支在检查m_pDD空指针前调用RestoreDisplayMode，需核验调用前提。
+
+### 本轮统计
+
+- 完整阅读：49 → 51/495（10.30%），新增2个文件。
+- 理解完成：36 → 36/495（7.27%），本轮不增加理解完成数。
+- 尚未完整阅读：444；已阅读但理解未完成：15。
+- Android独立复刻可执行度仍为0%，本轮没有新增Android代码、构建或设备验收。
+
+### 历史统计说明
+
+此前报告曾出现39/495、45/495等阶段性旧数；均为历史快照。当前权威统计以 `research/MIR2-reading-audit.json` 本次更新为准。旧版 `progress.md` 曾误写0/495，本次已修正为审计JSON实际计数。
