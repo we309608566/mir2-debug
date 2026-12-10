@@ -5907,19 +5907,29 @@
       "path": "LegendOfMir2_Server/SQL_Scripts/create_db.sql",
       "blob_sha": "151180715d8b15ca18f371c53fc34bfb4453a3af",
       "size_bytes": 709,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 33
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1-33行。SQL Server脚本若数据库已存在即DROP DATABASE LEGENDOFMIR后重建；数据/日志文件路径硬编码D:\\DATA，数据文件初始10、最大50、增长10，日志5MB/最大25MB/增长5MB。脚本具有破坏性，不能在已有正式数据环境直接执行；路径、容量和备份策略均需部署参数化。"
     },
     {
       "path": "LegendOfMir2_Server/SQL_Scripts/create_tbl.sql",
       "blob_sha": "1cbe6ae1f7bb3a061d6d4691bcad65c90debadc5",
       "size_bytes": 6667,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 309
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1-309行。一次性DROP并重建账号、怪物、标准物品、魔法、刷新点、地图、传送、商人、守卫、NPC和出生点等基础表。账号表含登录ID/密码/实名证件/生日/电话/地址/邮箱及密保问答字段；静态表存怪物属性、物品属性、技能训练门槛、地图服务器归属、刷新和传送坐标。多处CREATE TABLE字段列表末尾有逗号（如TBL_MONSTER、TBL_STDITEM、TBL_MAGIC、TBL_MONGEN等），按SQL Server语法属于潜在/确定的DDL语法错误，需在目标SQL Server版本实测；多个表未定义主键或外键（商人、守卫、NPC、出生点等），部分约束名复制错误。大量CHAR定长字段与C++结构/查询映射必须逐字段核对，不能随意改VARCHAR或扩大长度。"
     },
     {
       "path": "LegendOfMir2_Server/SQL_Scripts/create_tbl_account.sql",
@@ -5943,28 +5953,43 @@
       "path": "LegendOfMir2_Server/SQL_Scripts/create_tbl_character.sql",
       "blob_sha": "5aaa89c81207f76d73fd6aba50fe5a2d83d186f7",
       "size_bytes": 1242,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 52
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1-52行。角色表以(FLD_LOGINID,FLD_CHARNAME)复合主键；保存职业、性别、等级、朝向、地图坐标、地图名、金币及衣服/武器/左右手/头盔/项链/左右护腕/戒指等装备外观ID。字段采用CHAR/TINYINT/INT，决定了角色存档的窄类型和固定宽度协议约束。CREATE TABLE最后一个装备字段后有多余逗号，可能导致SQL Server DDL失败。"
     },
     {
       "path": "LegendOfMir2_Server/SQL_Scripts/create_tbl_character_item.sql",
       "blob_sha": "764fd8eb91c7e766f4e6c1f34a0f4f0a5dab74ae",
       "size_bytes": 2612,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 96
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1-96行。角色普通物品表以账号+角色复合主键，将物品存为FLD_ITEM1至FLD_ITEM66共66个CHAR(12)槽位，而非规范化逐物品行表。槽位顺序、空槽表示、长度填充和角色表关联必须与DBSvr读写代码严格一致；末尾FLD_ITEM66后有多余逗号，存在DDL语法问题。"
     },
     {
       "path": "LegendOfMir2_Server/SQL_Scripts/create_tbl_character_magic.sql",
       "blob_sha": "abe5296cd6302068e7dab4c5d1aaa16a79bcd3e1",
       "size_bytes": 4142,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 154
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1-154行。角色魔法表同样以账号+角色复合主键，采用FLD_LEVEL0..30、FLD_USEKEY0..30、FLD_CURRTRAIN0..30的平铺列模式，分别存技能等级、快捷键和当前修炼值，默认值均为0；意味着最多31个技能槽，列索引与客户端/服务器技能表编号映射必须核对。末尾FLD_CURRTRAIN30后存在多余逗号，可能使DDL无法执行。"
     },
     {
       "path": "LegendOfMir2_Server/SQL_Scripts/create_tbl_guard.sql",
