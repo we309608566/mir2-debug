@@ -261,3 +261,13 @@
 - `AddNewObject`会动态创建对象列表与 `_TOSOBJECT` 节点，但忽略 `AddNewNode` 的返回值；当前片段没有证明底层AddNewNode失败的常规条件，暂不将其单独定为已复现缺陷。
 - `ProcessUserHuman`与`ProcessMonster`各自包含独立的常驻调度循环，分别调用玩家 `Operate` 和怪物 `Operate`；地图格读写函数的Enter/LeaveCriticalSection在 `Handler_Map.cpp` 中大量被注释。线程入口的实际创建/启动位置尚未完全追到，因此“这些循环同时运行时存在数据竞争”作为条件性并发风险，不夸大为已确认的运行时竞态。
 - 本轮仅做跨文件交叉理解，未新增完整阅读文件数；常规线仍为425/495完整阅读、372/495理解完成、53项待理解、70项未完整阅读。Android独立复刻可执行度仍为0%。
+
+
+## 本轮补充（2026-12-10：GameSvr启动、IOCP收包与世界循环线程边界）
+
+- 复核固定源码提交中的 `GameSvr.cpp`（SHA `ae2e86f52de8aef3b8f902a70bbb868106c86234`）、`MainWndProc.cpp`（SHA `15b96bfb9f8f5eee6b8a8e7a8677d44304b43042`）、`SockMsg_GateComm.cpp`（SHA `3c46eec7ac51ca2f863e1ecccc36e2fa2b0dfb8b`）、`ProcessNPC.cpp`（SHA `e24a52ada2fe0b02ff212a46dc7ed2d21708537f`）、`ProcessEvents.cpp`（SHA `b93f190dab2ad7f4d05df2d3b02f8024a9ddd744`）及 `ProcessMerchants.cpp`（SHA `1a09d7a7f952cd797a7dfc64cb84a3f90596e45a`）。
+- 已确认服务启动入口：UI的 `IDM_STARTSERVICE` 置 `g_fTerminated=FALSE`，调用 `InitDataInDatabase()`，然后用 `_beginthreadex` 启动 `InitializingServer`。初始化线程读取searchTable、逐张加载地图、初始化GM命令并连接DB服务器；启动调用方未检查线程创建返回值，也未保存/等待/关闭该线程句柄。停止服务设置终止标志后立即调用 `UnInitializingServer`，没有在该路径等待初始化线程结束，需检查停止与地图加载/配置读取并发时是否释放仍在使用的数据。
+- Gate网络IOCP链：`AcceptThread`接受Gate连接并将socket关联到IOCP；`ServerWorkerThread`通过 `GetQueuedCompletionStatus` 取完成包，按GM_OPEN/GM_CLOSE/GM_CHECKCLIENT/GM_DATA分发。游戏态GM_DATA调用 `CUserInfo::ProcessUserMessage`；因此网络命令解析与玩家世界逻辑循环是不同处理阶段。
+- `ProcessNPC`循环中直接串行调用 `ProcessMerchants` 与 `ProcessEvents`，再调度NPC和Scripter；这两个函数本身不是独立线程入口，而是NPC循环中的子处理步骤。
+- 当前仍未定位 `ProcessUserHuman`、`ProcessMonster`、`AcceptThread`、`ServerWorkerThread` 的实际创建点/线程池初始化位置。已确认函数定义和调度职责，但不可据此断言世界循环一定在运行或一定未启动。下一轮要继续从工程入口、IOCP初始化/线程池配置及跨项目调用位置反查。
+- 统计未变化：常规完整阅读425/495、理解372/495、待理解53、未完整阅读70；本轮属于已读文件交叉理解，不新增常规完整阅读计数。Android独立复刻可执行度仍为0%。
