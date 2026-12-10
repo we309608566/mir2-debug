@@ -956,3 +956,13 @@ WHDXGraphic（Surface、纹理绘制与合成）
 - SpellXY按快捷键取得技能记录与技能配置；部分技能切换远程/半月/火剑开关并发送命令，其余技能先扣MP、更新HP/MP，确定目标方向和Spell/Spell2动作，再调用DoSpell；DoSpell按技能ID分派治疗、探测等具体效果。
 
 专项关注：ServerGetTakeOffItem直接以wWhere索引装备数组，需核对调用方范围约束；ServerGetButch解引用m_pMap前仅在对象有效性调用处间接依赖地图存在，需确认生命周期；SpellXY将整数nTargetObj强转为CCharObject指针，协议/调用者必须保证指针来源与有效期；技能流程在执行具体DoSpell前已扣MP，失败分支是否返还资源需继续核对。
+
+## 2026-12-10 07:34 UTC 专项复读：GameSvr/ObjectPlayer.cpp 1151–1450
+
+本轮从只读参考仓库 `legend176/LegendOfMir2_VC` 固定提交 `23a64e435468ccbb198eff9c31d6dfcbc0c236ad` 读取`LegendOfMir2_Server/GameSvr/ObjectPlayer.cpp` 1151–1450，源SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`，实际返回300行。该文件已在常规线完整阅读，本段只计超大文件专项复读，不计常规新增文件/行数。
+
+- 玩家对象初始化从角色记录恢复坐标、方向和地图；地图有效时将对象加入地图，排入登录、转向、基础/次级属性、昼夜、装备和技能同步消息，并重算等级与能力。
+- `DoRideHorse`当前实现直接返回FALSE，骑马状态切换在此服务端对象路径中未实现（旧逻辑被注释）。
+- `MakeFeature`从用户角色记录组装性别、衣服、头发、武器和坐骑外观字段。
+- `CheckTakeOnItem`按装备槽校验性别、负重和等级/攻击/魔法/道术需求；`ServerGetTakeOnGenItem`与`ServerGetTakeOnItem`按物品索引查找物品，将索引写入角色装备槽，重算属性并排队属性与外观同步，向客户端返回成功/失败消息。
+- 风险：装备槽参数`wWhere`直接用于`szTakeItem[wWhere]`，本段未见范围检查；`nStdIndex`直接索引标准物品表，依赖上游合法性；对象初始化仅在地图查找成功后排入登录和属性消息，地图缺失时后续对象状态如何处理需追踪调用方；骑马接口当前恒失败，不能把客户端骑马动作视为服务端已支持。
