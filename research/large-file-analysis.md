@@ -579,3 +579,13 @@ WHDXGraphic（Surface、纹理绘制与合成）
 - MsgAdd先将消息转发聊天弹窗，再按聊天区域宽度切分最多5行，使用sscanf写入5个MAX_PATH缓冲，strcpy到CHAT结构；聊天链表达到50条时从头删除。风险：StringDivide/sscanf字段数和输入长度未充分校验，CHAT pszChat长度与strcpy源长度需核对。
 - ShowWndList从窗口Z序链表取ID并switch调用各窗口Show方法；本段只见到库存、状态、商店、交换、公会、公会主窗口等分派的开头，后续渲染顺序和事件路由仍需继续读。
 - 本轮专项复读新增350行；Interface.cpp此前常规完整阅读1960行且理解完成，但专项复读独立统计，不重复计入常规线。
+
+
+## 本轮超大文件专项复读（2026-12-10，Interface.cpp 351–700）
+- 源文件SHA：a176e4f964187bb27afb3b0aa2764fe7ef14643d；实际读取351–700，共350行。
+- ShowWndList按窗口Z序链表依次调用各窗口Show函数，明确覆盖Inventory、Status、Store、Exchange、GuildMaster、Guild、Group、GroupPop、ChatPop、NPCChat、Quest、Option、Horse等窗口；窗口层绘制顺序由链表顺序控制。
+- ShowChatList从m_nFstLine偏移开始绘制，最多显示_MAX_CHATLINE条，每行纵向间隔15像素。
+- RenderInterface的顺序为：窗口列表→鼠标携带物品→快捷带→主界面底图→聊天→角色状态→16个按钮→聊天滚动条→系统消息→消息框→快捷技能提示。这是Android重建原版UI层级/遮挡关系的重要证据。
+- ShowBeltItem以每次10像素推进/收回，最大高度46；只有状态非STAY时绘制快捷带背景和6格物品，快捷带物品坐标与主界面固定布局绑定。
+- ShowGameStatus读取主角职业、等级、AC/DC/MC/SC、昼夜、HP/MP、负重、经验；按昼/暮/夜/晨选择130–133帧，HP/MP/经验/负重比率绘制对应填充条。当前只读到函数中段，后续文字、职业图标和防零保护仍需继续核验。
+- 本轮专项新增350行；Interface.cpp专项累计1–700共700行，常规全文件1960行的既有理解状态不变，专项数字独立统计。
