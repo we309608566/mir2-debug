@@ -759,3 +759,15 @@ WHDXGraphic（Surface、纹理绘制与合成）
 - `CNPC::OnTurn`读取坐标、方向和光照大小后刷新角色描述并切站立帧；`OnHit`更新坐标并切受击帧。
 - `CNPC::UpdatePacketState`从站立状态开始处理消息，本段到函数分发逻辑中段，下一轮继续。
 - 风险：聊天文本分割后的sscanf目标数组长度/终止符依赖上游；聊天底板改变D3D全局状态；NPC帧索引和阴影元数据缺失路径；透明度检查逻辑错误；NPC命中矩形需与Android触控/选中逻辑一致。
+
+
+## 本轮专项复读（2026-12-10 UTC）
+
+### GameProcess/Actor.cpp：2451–2750（300行）
+
+- `CNPC::UpdatePacketState`在消息队列非空时弹出一条消息；队列积压达到3条设置加速标志；按SM_OPENHEALTH、SM_CLOSEHEALTH、SM_CHANGELIGHT、SM_USERNAME、SM_CHANGENAMECOLOR、SM_HEALTHSPELLCHANGED、SM_TURN、SM_HIT分发，处理后释放消息对象。
+- `CNPC::UpdateMotionState`按延迟推进当前帧，调用UpdatePacketState，并在到达末帧后回绕到起始帧，行为与玩家Actor的移动/消息优先逻辑不同。
+- `CHero::InitActor`先调用基类初始化，再清空扩展外观、头发/武器/坐骑图像指针、动作帧和矩形状态。
+- `CHero::Create`先调用CActor::Create，随后当前代码强制把坐骑置0、服装颜色和头发颜色设为0xFF；FEATUREEX的memcpy被注释。按性别选择男女头发与武器图像组，校验头发/武器/坐骑编号后绑定对应图像资源。
+- `PlayActSound`按受击动作帧、武器编号、性别、攻击动作类型及半月/二段剑气状态映射音效编号；说明动作帧事件与音效并非独立定时，而是由当前动作帧驱动。
+- 风险：NPC队列每次只处理一条且拥塞时改变动作推进节奏；消息释放必须覆盖未知消息；CHero::Create忽略传入FEATUREEX并强制外观扩展值，可能导致坐骑/染色数据无法还原；性别值非法会在创建部分资源后返回FALSE，需确认调用方回收；音效映射需按帧同步移植。
