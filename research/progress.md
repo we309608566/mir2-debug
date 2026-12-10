@@ -282,3 +282,37 @@
 - 本轮常规新增：1个文件、648行。
 - 本轮大文件专项复读：Actor.cpp 301–600，实际300行（独立统计）。
 - Android独立复刻可执行度：0%；本轮无Android实现、构建或设备验收证据。
+
+
+## 本轮新增（2026-12-10 UTC）
+
+### 常规逐文件阅读
+
+新增完整阅读 `LegendOfMir2_Client/StdAfx.cpp`，实际8行，源SHA `ca4b05ff0cb0bd85db57d68aeb10e6d253da93da`。该文件仅包含StdAfx.h并生成Mir2Ex.pch/StdAfx.obj，没有额外运行时逻辑；与Mir2Ex.dsp中/Yc创建、其他翻译单元/Yu使用预编译头的配置相互印证。
+
+### 大文件专项复读
+
+读取 `LegendOfMir2_Client/GameProcess/Actor.cpp` 请求区间601–900，工具实际返回299行（按实际内容计为601–899），源SHA `c48e1469fca7c528b8d6a12bd1f35d32610c01d8`。该文件常规线已完整阅读，本段只计专项复读。
+
+本段读到PlayActSound主体及SetMoving、SetBackStepMoving主体，并进入SetMoved：
+- PlayActSound用100项怪物声音映射表，将怪物外观编号、动作类别和当前动画帧映射为音效编号；人物受击声音则按武器类别分组。实际PlayActorWav调用被整段注释，因此当前函数只计算nWaveNum，不会在此处播放声音。
+- SetMoving依据八方向分别计算X/Y像素偏移，使用当前动画帧在动作帧区间中的比例，将格移动拆为逐帧插值；m_bMoveSpeed参与位移倍率。
+- SetBackStepMoving使用反向动作帧计数和方向计算后退位移，公式与正向移动类似，但使用m_bBackStepFrame及m_bBackStepFrameCnt。
+- 本次只读到SetMoved函数开头，未覆盖其完整实现。
+
+风险：
+1. PlayActSound中条件`m_bCurrMtn == _MT_MON_STAND || _MT_MON_WALK`将枚举常量直接作为逻辑值，若_WALK常量非0，该条件几乎恒真；应核对是否本意为两个相等比较。
+2. nActorSndTbl按m_stFeature.bDress直接索引100项表，缺少本段可见的范围校验；表项为-1时继续参与200+值*10的编号计算。
+3. 当前音效播放调用被注释，不能把该函数当作已经接通的音效播放实现。
+4. SetMoving用wFrmCnt作除数，SetBackStepMoving用m_bBackStepFrameCnt作除数；需确保动作帧区间非空、后退帧数非0，且当前帧不越界。
+5. 位移公式以整数除法计算CELL_WIDTH/HEIGHT比例，帧数与移动速度组合可能产生舍入和速度不均；Android需验证每步总位移闭合、帧率变化下连续性及八方向速度一致性。
+
+### 当前累计（495个审计文件）
+
+- 常规完整阅读：192/495（38.79%）。
+- 源码理解完成：120/495（24.24%）。
+- 已完整阅读但理解未完成：72。
+- 尚未完整阅读：303；partial：0。
+- 本轮常规新增：1个文件、8行。
+- 本轮大文件专项复读：Actor.cpp 601–899，实际299行。
+- Android独立复刻可执行度：0%；本轮无Android实现、构建或设备验收证据。
