@@ -2478,3 +2478,14 @@ Android网络模块不应复刻Win32窗口消息驱动的WSAAsyncSelect或IOCP�
 - 完整覆盖1–292行，确认EOF。
 - 专项理解：服务启停UI状态、账号认证计数清理、数据库读取游戏区列表、区服列表序列化、网关通信socket初始化、工作线程启动和窗口关闭清理。
 - 重点风险：区服名称/IP写入固定字段无长度保护；g_szServerList拼接无容量边界；记录集/线程创建结果检查不足；工作线程直接更新UI；停止服务时线程退出与socket清理顺序不明确；窗口关闭流程注释掉部分断连清理。
+
+
+## 本轮大文件专项新增（2026-12-10 15:27 UTC）
+
+### Client/WindHorn/WHDXGraphic.cpp（分段续读）
+- 固定参考提交：`23a64e435468ccbb198eff9c31d6dfcbc0c236ad`
+- 源SHA：`4e5c144e0f6e4723ff04b7af0a52777b4799f38e`
+- 文件大小：233,623 bytes；本轮实际覆盖1–780行，分段1–260、261–520、521–780。尚未确认EOF，不能标记专项完成；下一次从781行继续，累计区间不可重复。
+- 当前已理解：DirectDraw窗口对象初始化；创建窗口及枚举驱动；窗口/全屏样式调整；窗口消息转发、最小尺寸、活动状态和边界更新；Enter切换显示模式前失效纹理、重建设备并恢复纹理；设备选择；DirectDraw/D3D对象销毁；CreateDXG创建协作级别、显示模式、主/后台surface、D3D设备与ZBuffer；ResetDXG及窗口模式主surface初始化。
+- 当前识别的高优先级缺陷：`Create`将`SUCCEEDED(DirectDrawEnumerateEx(...))`的BOOL写入HRESULT；`CreateDXG`对`CreatePrimarySurface()`使用`FAILED(hr == ...)`，表达式错误；`ResetDXG`将`FAILED(CreateDXG())`布尔值赋给hr；`DestroyDXGObjects`在判空m_pDD之前可能调用RestoreDisplayMode；多处失败返回前没有统一释放已创建的DirectDraw/D3D资源；clipper设置失败分支释放对象但未清空成员指针。后续需继续核验设备枚举数组边界、COM引用计数、surface丢失恢复、ZBuffer及D3D状态对象创建/释放。
+- 本专项与常规逐文件线同步记录，但两条统计仍独立：当前该文件均为部分覆盖，不能将780行等同于全文件完成。
