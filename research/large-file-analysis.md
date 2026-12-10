@@ -3177,3 +3177,34 @@ Particle.cpp SHA `304f17bb8fa30daeffa458fea38df812e1db92d8` 与Water.cpp SHA `0b
 - 复读 `SelGate/ClientSockMsg.cpp`、`SelGate/ServerSockMsg.cpp`、`LoginGate/ClientSockMsg.cpp`、`LoginGate/ServerSockMsg.cpp`、`LoginSvr/GateCommSockMsg.cpp`。网关层并不解释角色选择命令，而是将客户端数据包装为内部 `%A<socket>/<packet>$` 消息向上游转发；连接建立/关闭分别使用 `%O`、`%X`，登录服务器接收后再分派到GateInfo。
 - IOCP网关在收到数据后累加 `bufLen`，循环调用 `HasCompletionPacket()` / `ExtractPacket()`，说明其设计目标是处理TCP分段和一次接收多个完整包；但当前仍未读取这些函数的实现，也未定位最终处理角色选择命令的业务服务器，因此不能据网关层断言 `SM_QUERYCHR` 的响应字段或最终帧格式已经核实。
 - GitHub代码搜索未命中 `SM_QUERYCHR`、`SM_STARTPLAY`、`CM_SELCHR` 字面量，下一步需从客户端命令常量定义、GameSvr会话入口及DB/角色数据处理调用链继续追踪，而不是把网关转发代码误当业务处理。
+
+
+## 2026-12-10 常规线继续理解：客户端选角协议与服务端入口边界核验
+
+### 客户端消息格式证据
+
+源码：`LegendOfMir2_Client/Common/ClientSocket.cpp` SHA `cef64015f3f15c76f1b54c187dd000cdffea0148`，重点复核93–145、272–345、412–447行。
+
+- `SendQueryChr`（调用处对应CM_QUERYCHR）将用户ID和认证码拼成 `userID/certification`，交给`SendPacket`。
+- `SendSelChr`以 `userID/characterName` 作为CM_SELCHR负载；创建角色请求负载为 `name/hair/job/sex`，删除角色则传角色名。
+- `SendPacket`先将默认消息结构编码，再将可选文本负载追加，最终以 `#<sync><encoded-message><body>!` 形式发送；同步编号循环使用有限小范围值。
+- 选角/登录阶段的FD_READ数据进入`m_szBuff`并交给`m_pxDefProc->OnMessageReceive`，返回未消费尾部后保留到下一次接收；游戏阶段则把收到的数据块放入PacketQ，转交游戏消息队列路径。两个阶段的接收处理并不相同。
+
+### 服务端入口边界
+
+源码：
+- `GameSvr/SockMsg_GateComm.cpp` SHA `3c46eec7ac51ca2f863e1ecccc36e2fa2b0dfb8b`。
+- `GameSvr/GateInfo.cpp` SHA `b03512a96b5e6e0f41c02bb3a561a2993d06689e`。
+- `GameSvr/UserInfo.cpp` SHA `47a1558ae6454acf102d57ade63b22b457fce7d6`。
+- `GameSvr/ProcessLogin.cpp` SHA `48460959b4948773e3a59564ca1fc00519392bcf`。
+- `GameGate/ClientSockMsg.cpp` SHA `909963c13bf33fe41c1b3ef7dc8c04fe29f825d2`。
+
+1. GameGate负责把内部`_TMSGHEADER`协议与客户端的`#...!`文本包互相转换：`ProcReceiveBuffer`按内部header的`nLength`拆包并保留不完整尾部；`ProcMakeSocketStr`将GM_DATA负载中的默认消息重新编码为客户端文本协议。
+2. GameSvr的IOCP入口按内部header的`nLength`拆包，GM_DATA在玩家已经处于USERMODE_PLAYGAME时调用`CUserInfo::ProcessUserMessage`；该函数处理移动/转向/攻击/拾取/施法等游戏态命令。尚未进入游戏的用户则进入`DoClientCertification`，解析客户端`**user/character/certification/version/...`认证串并切换USERMODE_LOGIN。
+3. `ProcessLogin.cpp`随后根据用户ID+角色名匹配已从DB返回的ReadyUserInfo并创建在线PlayerObject。它是已选定角色后的档案载入阶段，不是角色列表查询和选角命令处理器。
+4. 因而目前已经证实客户端CM_QUERYCHR/CM_SELCHR负载、客户端与GameGate协议转换、GameSvr认证和已选角色载入阶段的边界；但还没有定位谁真正生成SM_QUERYCHR角色列表、验证CM_SELCHR并返回SM_STARTPLAY。不能把GameSvr的ProcessLogin或Gate层误标成这两个命令的业务实现。
+
+### TCP帧边界风险的限定
+
+- 客户端选角阶段把接收缓冲交给`OnMessageReceive`，并通过返回尾部保留未消费数据；GameGate和GameSvr内部IOCP链路则显式按长度字段拆分并保留不完整帧。
+- 当前未读到`OnMessageReceive`具体实现和选角命令最终业务处理模块，因此仍不能对客户端选角阶段所有拆包/粘包情形给出完整结论。下一步优先追踪`OnMessageReceive`实现、客户端处理器基类，以及LoginSvr/DBSvr/角色选择相关服务的实际命令分派。
