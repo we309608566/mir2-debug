@@ -8,7 +8,7 @@
 - 常规线理解完成：358 / 495（72.32%）
 - 已完整阅读但理解未完成：67
 - 尚未完整阅读：70
-- 大文件专项：WHDXGraphic.cpp（6,295行）全行覆盖；Actor.cpp（6,163行）全行覆盖、理解待交叉验证；D3DTextr.cpp（1,031行）本轮完成分段全行阅读并形成设备重置/恢复结论。
+- 大文件专项：WHDXGraphic.cpp（6,295行）全行覆盖；Actor.cpp（6,163行）全行覆盖、理解待交叉验证；D3DTextr.cpp（1,031行）全行阅读；本轮继续交叉核验ResetDXG后普通纹理消费者与WIL缓存持有者。
 - Android 独立复刻可执行度：0%（本轮没有Android实现、APK运行截图或移动验收证据）。
 
 ## 统计口径与校验
@@ -29,3 +29,9 @@
 1. 继续交叉核验ResetDXG前后普通D3DTextr资源的创建、失效、恢复及Surface消费者；重点追查调用者是否保存裸Surface指针。
 2. 继续检查未完整阅读的70条记录，只把真正可读的源码/配置列入阅读，不将二进制、缓存、日志计为源码阅读。
 3. 角色移动、地图遮挡、WIL/WIX、UI输入分发继续按模块建立跨文件证据链。
+
+## 本轮补充（2026-12-10）
+
+- 重新统计剩余70条未完整阅读记录的扩展名：cur 1、ico 10、ncb 10、opt 10、plg 11、positions 5、suo 1、aps 11、scc 1、bmp 6、exe 2、obj 2。剩余集合均为IDE元数据/日志、图标位图、光标、可执行文件或目标文件；本轮未发现可直接计入源码阅读的新增项。495是仓库树文件总数，不应误称为495份源码文件。
+- 普通D3DTextr消费者核验：Particle.cpp和Water.cpp在绘制时通过纹理名称调用D3DTextr_GetSurface，而不是长期保存Surface裸指针；其纹理容器在Invalidate后仍保留，可由RestoreAllTextures重建，消费者下一次绘制重新查表。因此目前没有证据表明这两处因ResetDXG而持有旧Surface地址。
+- WIL缓存消费者核验：Magic.cpp在创建魔法动画时把ImageHandler::GetTextrImg返回的Surface指针写入m_lpddsMagicTextr数组，后续绘制直接使用该数组；Actor.cpp效果绘制则每次通过ImageHandler::GetTextrImg取Surface。结合Alt+Enter中DestroyAllTextures只清理全局WIL容器、不清理ImageHandler二级列表，前者会保留旧裸指针，后者会命中旧列表节点。这进一步强化WIL二级缓存失效结论；仍属于静态代码推导，未在Windows运行环境复现。
