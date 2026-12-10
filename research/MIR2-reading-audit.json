@@ -6198,10 +6198,15 @@
       "path": "LegendOfMir2_Server/VirtualClient/ReadMe.txt",
       "blob_sha": "1984158e9b8d5e5c25af75c83a21c5bbd3609206",
       "size_bytes": 1251,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 36
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1-36行。内容为VC AppWizard生成的项目说明，指出VirtualClient.cpp为主程序入口、DSP为项目构建定义、StdAfx文件用于生成PCH。主要是模板说明，无额外业务逻辑；与实际DSP文件交叉核对后确认项目结构。"
     },
     {
       "path": "LegendOfMir2_Server/VirtualClient/RESOURCE.H",
@@ -6272,10 +6277,15 @@
       "path": "LegendOfMir2_Server/VirtualClient/VirtualClient.dsp",
       "blob_sha": "cda798bfc5e418f9e6bb66f0564c66dce9eafcc7",
       "size_bytes": 4853,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 152
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1-152行。理解这是VC6 Win32 x86 GUI Application，Release/Debug均关闭MFC，使用MBCS、stdafx预编译头、资源编译语言0x412；Debug启用运行时检查并输出到Server/Debug/VirtualClient.exe。编译单元包括DlgFunc.cpp、EnDecode.cpp、InitClient.cpp、Misc.cpp、StdAfx.cpp、VirtualClient.cpp及RC；协议头、编码头等来自共享Def目录。重要边界：该VirtualClient是Win32测试客户端而非游戏客户端渲染器；其项目配置不能直接作为Android构建蓝图，但能确认登录/注册测试工具复用共享协议和编码实现。"
     },
     {
       "path": "LegendOfMir2_Server/VirtualClient/VirtualClient.dsw",
@@ -6326,10 +6336,15 @@
       "path": "LegendOfMir2_Server/VirtualClient/VirtualClient.rc",
       "blob_sha": "deaed396c43e64a6f8e0c330ae1206c51bc77d81",
       "size_bytes": 4552,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 162
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1-162行。资源脚本定义韩文资源区域（LANG_KOREAN、代码页949）、菜单命令IDR_MAINMENU（改密/添加用户/压力测试）、登录对话框和新用户注册对话框。注册表单含账号、密码、用户名、居民登记号、生日、安全问题/答案、电话、手机和邮箱。需与RESOURCE.H的符号ID及DlgFunc.cpp事件路由保持一致。注意界面字符串为韩文，资源编译语言与ANSI/MBCS工程配置相互关联；Android复刻应将资源布局和文本抽离为独立UI定义，不能依赖旧Win32对话框资源。"
     },
     {
       "path": "README.md",
