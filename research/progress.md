@@ -340,3 +340,12 @@
 - 风险：残留SetFocusBefore仍有lstrcpy无边界拷贝；不能把注释中的旧注册流程纳入Android复刻验收。
 - 大文件专项新增：`GameProcess/Actor.cpp` 2451–2750，共300行；涵盖NPC消息处理、NPC动作帧推进、CHero初始化/创建和武器/受击音效映射。
 - Android独立复刻可执行度仍为0%，本轮无Android实现、APK构建或设备验收证据。
+
+
+## 本轮追加（2026-12-10 UTC）
+
+- 常规逐文件完整阅读新增：`Select Srv/SelectSrv.cpp`（246行）与 `Select Srv/SelectSrv.h`（44行），共290行；均完成职责理解。
+- 选区窗口按服务器链表构建按钮，8个一列；鼠标抬起命中后调用 `OnSelectServer(serverName)`。按钮文字/背景颜色表达普通、焦点和按下状态。
+- 风险：服务器名称/标题使用strcpy；列表计数额外加1的哨兵语义需核对；选区窗口边框高度计算疑似错误；D3D绘制恢复WORLD矩阵但未完整恢复VIEW/PROJECTION及全部渲染状态。
+- 大文件专项新增：`GameProcess/Actor.cpp` 2751–3050及3051–3350，共600行。覆盖玩家角色移动帧推进、护盾特效、角色描述/外观同步、冲刺/后退、死亡、走跑、转向、受击、攻击和魔法投射物处理。
+- Android独立复刻可执行度仍为0%；本轮无Android实现、APK构建或设备验收证据。
