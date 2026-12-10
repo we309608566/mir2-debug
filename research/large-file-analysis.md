@@ -1724,3 +1724,14 @@ Android复刻提示：此模块的职责是窗口/图形设备生命周期与资
 分析：Die续接经验结算；当最后击杀者为怪物且其有玩家主人时，给主人计算并发放经验，随后散落物品、清空Master并调用基类Die。ScatterBagItems遍历怪物携带物品，调用DropItemDown(item,3,FALSE)后移除节点。Initialize从种族配置复制名称、亡灵属性、能力、经验、速度、攻击间隔、逃跑阈值、视野及外观。MakeGenItem生成普通物品索引字符串；MonGetRandomItems遍历怪物掉落表，生成金币、装备及其他物品。
 
 风险：dynamic_cast得到pPlayerObject后未检查空指针即访问；DropItemDown返回值被忽略，节点仍被移除，失败时可能造成掉落丢失；Initialize反复直接索引全局种族表无范围检查；MakeGenItem使用sprintf写固定字段；装备掉落new后未判空；m_wCount为0时rand()%m_wCount除零；物品索引未验证即访问全局标准物品数组；AddNewNode返回值未检查。后续还需继续追踪掉落节点的数据所有权和DropItemDown失败语义。
+
+
+## 本轮大文件专项复读（2026-12-10 UTC）
+
+### GameSvr/ObjectMonster.cpp（请求601–900）
+
+源SHA `a4ad2a88c8ecfd65dce09d5bcb0e3a7cf785f874`。请求1-based inclusive 601–900，实际返回300行，新增专项覆盖300行；ObjectMonster.cpp累计专项覆盖1–900行，尚未完成全文件常规阅读。
+
+分析：SearchViewRange先清零已有可见对象标志，再按搜索表遍历地图格，发现移动对象后更新可见对象，最后删除未重新出现的可见对象；SetLastHiter记录最后攻击者和经验归属者；Wondering随机转向或移动；GotoTargetXY依据目标坐标计算方向，必要时重新选择目标并尝试绕行；Struck选择合法攻击者并调整攻击间隔；Operate开始处理延迟消息队列。
+
+风险：SearchViewRange依赖m_pMap、g_SearchTable长度及m_nViewRange/坐标有效；pOSObject->pObject的C风格转换依赖btType数据契约；删除不可见对象前delete，必须核验列表节点和对象的所有权；目标追踪仅优先检查可见列表首项，可能受插入顺序影响；攻击者与经验归属者均保存裸指针，生命周期需验证；Operate队列处理后续仍待阅读。
