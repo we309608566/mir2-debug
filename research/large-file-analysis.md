@@ -1372,3 +1372,24 @@ WHDXGraphic（Surface、纹理绘制与合成）
 - NewSetIndex成功后直接解引用帧信息，需确认接口成功语义。
 - DrawActor图层叠放、阴影、颜色染色及状态恢复尚未读完；下一轮应从函数中断位置续读并先补齐本轮未覆盖部分。
 
+
+
+## 本轮专项复读（2026-12-10 UTC）
+
+### Actor.cpp：DrawActor绘制顺序与CMyHero生命周期（3900–4199）
+
+参考文件SHA `c48e1469fca7c528b8d6a12bd1f35d32610c01d8`。请求1-based inclusive 3900–4199，实际返回300行；首行延续武器阴影绘制参数，末行位于DestroyActor的队列清理循环中。
+
+分析：
+1. DrawActor绘制坐骑和角色阴影；按`m_wABlendDelay`与反向标记计算透明度；再绘制坐骑、按帧序标记决定前后层的武器、角色、头发、技能效果和护盾。
+2. 角色主体使用`wDressColor/wHairColor`染色，装备/头发通过`DrawWithEffected`统一处理透明混合和状态效果。
+3. 根据`m_bLightSize`和屏幕坐标更新LightFog圆形光源；非屏幕坐标时使用固定中心(400,242)。
+4. CMyHero初始化先调用CHero::InitActor，再初始化输入锁、动作锁、战斗模式、地图指针、能力数据和多个计时器；DestroyActor先销毁父类Actor，再清理优先消息队列。
+
+明确风险：
+- `BYTE bOpaRate`的判断`bOpaRate < 0 && bOpaRate > 100`永远不成立；前面的减20/加20可能无符号回绕。Android应使用有符号中间值并clamp到0..100。
+- 上一段坐骑矩形SetRect的bottom参数使用`m_shScrnPosX + shPY + height`，应与其他图层一致性核对，极可能应为Y坐标基准。
+- 帧序数组`m_bWOrder`使用当前动作帧偏移作为索引，需确认动作帧永远处于数组范围。
+- 淡入淡出计算除数有非零保护，但输出范围缺少可靠钳制。
+- 消息队列销毁依赖GetCount与PopQ稳定一致，需核验队列同步策略。
+
