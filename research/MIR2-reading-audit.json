@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T18:02:00Z",
+  "generated_at_utc": "2026-12-10T15:01:00Z",
   "file_count": 495,
   "files": [
     {
@@ -4567,10 +4567,15 @@
       "path": "LegendOfMir2_Server/GameSvr/ProcessNPC.cpp",
       "blob_sha": "e24a52ada2fe0b02ff212a46dc7ed2d21708537f",
       "size_bytes": 2928,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 119
+        }
+      ],
+      "understood": true,
+      "notes": "本轮完整阅读并分析全部119行。ProcessNPC为独立NPC/脚本调度线程：每轮先检查终止标志，再按运行间隔调用脚本对象Operate，随后执行商人和事件处理；遍历NPC对象时按RunNextTick节流，并按SearchTick调用SearchViewRange；NPC赛跑逻辑已注释。线程还按本地小时更新全局昼夜状态，测量线程CPU时间写入状态栏，最后SleepEx(1, TRUE)。风险：g_fTerminated与全局对象链表缺少本文件内同步；遍历期间Operate/SearchViewRange可能改变链表或销毁对象，需核验对象锁/线程约束；全局昼夜变量多线程读写需同步；状态栏SendMessage从工作线程同步调用UI线程，可能形成退出/停止时死锁；GetThreadTimes及状态栏句柄有效性未检查。"
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/ProcessUserHuman.cpp",
