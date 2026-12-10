@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T15:33:39.482Z",
+  "generated_at_utc": "2026-12-10T15:34:42.123Z",
   "file_count": 495,
   "files": [
     {
@@ -2385,11 +2385,11 @@
       "read_ranges": [
         {
           "start_line": 1,
-          "end_line": 4940
+          "end_line": 5720
         }
       ],
       "understood": false,
-      "notes": "固定参考commit 23a64e435468ccbb198eff9c31d6dfcbc0c236ad，源SHA 4e5c144e0f6e4723ff04b7af0a52777b4799f38e。累计连续覆盖1–4940行，尚未确认EOF。新增4421–4940：继续读取DrawWithImageForCompClipRgnColor的颜色选择染色路径，并进入DrawWithImageForCompClipRgnGray。灰度路径按源像素通道计算亮度，再重组为灰度像素（绿色通道按2倍扩展）；C2/C3段分别应用两种指定颜色并根据源像素比例着色。发现右边界裁剪分支中多个循环条件使用i < sizeof(WORD)*(rc.right-nLastWidth)，但i是像素/WORD索引，乘以2后疑似多读源数据并越界写目标；左边界/整段分支的循环界限则显式除以2或直接按像素数，形成明显不一致，需核对原始数据格式与边界样例。其他风险：颜色通道移位/临时变量疑似错误复用；BYTE截断；mask除零；Lock与解锁路径；压缩流行长度和pitch边界。下一段4941行。"
+      "notes": "固定参考commit 23a64e435468ccbb198eff9c31d6dfcbc0c236ad，源SHA 4e5c144e0f6e4723ff04b7af0a52777b4799f38e。累计连续覆盖1–5720行，尚未确认EOF。新增4941–5720：完成DrawWithImageForCompClipRgnGray后半段并阅读DrawWithGrayBackBuffer、DrawWithImageForCompColorToMem和DrawWithImageForCompToMem的主体。确认灰度压缩图的右边界分支循环已按像素数计数，之前发现的sizeof(WORD)乘2问题出现在前面另一绘制函数的多个边界分支，需要单独追踪。新发现DrawWithGrayBackBuffer固定处理800x500，未核对surface实际尺寸/锁定pitch高度；Lock成功但lpSurface空时直接返回，未Unlock。ToMem函数把压缩流解码为目标矩形，C0写零、C1复制像素、C2/C3按颜色比率染色；需继续检查输出偏移nNewCurrWidth在跨run和行边界时是否与目标宽一致、rcWanted边界与源流尺寸是否匹配。代码中存在调试残留if(nCheck==17) int b=0。比例计算仍可能除零，压缩流长度与指针缺少显式边界。下一段5721行。"
     },
     {
       "path": "LegendOfMir2_Client/WindHorn/WHDXGraphic.h",
@@ -4758,10 +4758,15 @@
       "path": "LegendOfMir2_Server/GameSvr/Tables.h",
       "blob_sha": "395e09acd3c3ace2ccb34079da95d6ac68fc4d67",
       "size_bytes": 1877,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 138
+        }
+      ],
+      "understood": true,
+      "notes": "完整覆盖1–138行并确认EOF。定义怪物掉落项CMonItem、怪物属性CMonRaceInfo、地图刷新点CMonsterGenInfo、怪物静态数据_TM0NSTER、地图CMapInfo、地图传送事件CMoveMapEventInfo和商人外观/坐标CMerchantInfo。字段关系：怪物刷新配置含地图名、中心坐标、怪物索引、刷新区域、数量、刷新/启动时间、活动怪物链表和小刷新概率；怪物静态属性含种族/外观/等级/生命/防御/攻击/速度/经验等。风险：多个char[14]固定名字段依赖外部长度约束；原始结构未见显式pack/序列化版本约束，若直接读写二进制需核对对齐；BYTE/WORD字段范围可能截断上游配置；CWHList原始指针元素的所有权/清理需追踪；CMonsterGenInfo持有怪物对象列表，生命周期和线程访问需核对。"
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/ThreadFuncForComm.cpp",
