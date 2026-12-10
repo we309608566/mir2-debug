@@ -271,3 +271,13 @@
 - `ProcessNPC`循环中直接串行调用 `ProcessMerchants` 与 `ProcessEvents`，再调度NPC和Scripter；这两个函数本身不是独立线程入口，而是NPC循环中的子处理步骤。
 - 当前仍未定位 `ProcessUserHuman`、`ProcessMonster`、`AcceptThread`、`ServerWorkerThread` 的实际创建点/线程池初始化位置。已确认函数定义和调度职责，但不可据此断言世界循环一定在运行或一定未启动。下一轮要继续从工程入口、IOCP初始化/线程池配置及跨项目调用位置反查。
 - 统计未变化：常规完整阅读425/495、理解372/495、待理解53、未完整阅读70；本轮属于已读文件交叉理解，不新增常规完整阅读计数。Android独立复刻可执行度仍为0%。
+
+
+## 本轮补充（2026-12-10：DB连接成功后的线程启动与IOCP监听链）
+
+- 新核对固定源提交中的 SockMsg_DBSrv.cpp（SHA 4620b39f686b840d3dc2b2699454b556471de7b6）、ServerSockHandler.cpp（SHA 877461768c7f6c2ae1e554f1529f657b9e0152b0）、GameSvr.dsp（SHA cb3361588bf51159ee47dcdd1f13df39f68119f7）、Global.cpp（SHA 9243d4080a89eda83695944b173e6a761935ee94）及 Global.h（SHA c81a2afa5beb627ee6ee1c01a63315ac58206f40）。
+- 线程创建点已闭合：OnClientSockMsg(FD_CONNECT)在DB连接成功后，先启动ProcessLogin；只有该线程创建成功才继续依次启动ProcessUserHuman、ProcessMonster、ProcessNPC，随后读取LocalPort并调用InitServerSocket。因此此前“尚未定位玩家/怪物/NPC循环创建点”的结论已更新：它们由DB连接成功回调启动，而非由UI的IDM_STARTSERVICE直接创建。
+- InitServerSocket在非_SOCKET_ASYNC_IO路径中执行CreateIOCPWorkerThread(1)并启动AcceptThread。IOCP worker数量为GetSystemInfo().dwNumberOfProcessors * 1；随后每个worker线程句柄立即关闭。InitThread对AcceptThread也在创建成功后立即关闭线程句柄。句柄关闭不终止线程，但意味着调用方不能通过这些句柄等待对应线程结束。
+- ProcessLogin创建成功是后三个世界循环启动的门槛；后三个_beginthreadex返回值连续写回同一个局部变量，未逐项判错/保留句柄。InitServerSocket返回值在该调用点未检查。若某一线程创建失败，服务仍可能继续显示Ready并记录启动服务，实际后台组件可能不完整。
+- 停止路径仍未找到对世界循环、AcceptThread和IOCP worker的join/wait；g_fTerminated由各循环检查，但AcceptThread阻塞在WSAAccept、worker阻塞在GetQueuedCompletionStatus(INFINITE)。仅设置终止标志不能保证阻塞线程及时醒来。还需检查监听socket关闭、IOCP关闭/投递退出包等是否在其他路径执行；当前已读WM_CLOSE只显示ClearSocket(g_ssock)、WSACleanup和CoUninitialize，尚未看到显式关闭IOCP句柄或等待线程退出。
+- 该发现更新了线程启动证据，不改变常规线计数：425/495完整阅读、372/495理解完成、53待理解、70未完整阅读；本轮主要是已读文件跨模块调用链分析。Android可执行度仍为0%。
