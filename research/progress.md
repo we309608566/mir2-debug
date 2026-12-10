@@ -453,3 +453,35 @@
 - 本轮常规新增：1个文件、127行。
 - 本轮大文件专项复读：Actor.cpp 1800–2099，实际300行。
 - Android独立复刻可执行度：0%；本轮无Android实现、构建或设备验收证据。
+
+## 本轮新增（2026-12-10 UTC）
+
+### 常规逐文件阅读
+
+新增完整阅读 LegendOfMir2_Client/Resource.rc，实际72行，源SHA 2ec472223b4cb0a5b4e83a4ef7e62f3059991bcc。它只是VC资源脚本：定义韩文资源区域、代码页949、afxres.h/AppStudio编辑器TEXTINCLUDE，并将IDI_ICON映射到Mir2Ex.ico；没有游戏UI素材编号或场景资源映射。Android无需移植RC资源系统，图标应使用Android资源和manifest配置；韩文代码页需与客户端其他文本编码一起核对。
+
+### 大文件专项复读
+
+读取 LegendOfMir2_Client/GameProcess/Actor.cpp 请求2100–2399，实际300行，源SHA c48e1469fca7c528b8d6a12bd1f35d32610c01d8。该文件常规线此前已完整阅读，本段只计专项复读。
+
+- DrawHPBar读取角色HP百分比并绘制血条底图与填充区域。
+- DrawName根据角色矩形和文字尺寸居中绘制名称，采用偏移描边/阴影色。
+- ChatMsgAdd按聊天框宽度拆行，将分段写入固定数组；ShowMessage累计显示时长，超过3秒清除消息，并使用Direct3D绘制半透明底板、再将分行文本绘制到BackBuffer。
+- CNPC::DrawActor计算NPC屏幕位置、WIL帧锚点、角色矩形和目标命中矩形，绘制阴影及透明混合NPC图像。NPC路径与普通Actor路径相似，但阴影绘制和帧获取路径存在差异。
+
+风险/待核验：
+1. ChatMsgAdd使用sscanf格式串写入多个固定长度数组，缺少字段宽度限制，输入过长可能溢出；StringDivide输出容量及分行数量需核验。
+2. ShowMessage的m_nDividedChatLine作为循环上限并索引固定的m_szChatMsgArg，需确保其值不超过数组容量。
+3. 聊天底板绘制修改大量D3D材质、混合和纹理阶段状态，恢复过程应与其他绘制路径统一核验；BeginScene成功后EndScene正常配对。
+4. CNPC::DrawActor调用NewSetIndex后未检查返回值，直接访问当前WIL帧信息；空帧/越界时可能访问无效数据。
+5. NPC与Actor的目标矩形逻辑相似但代码重复，Android应抽取一致的屏幕包围盒/命中区域规则，同时保留不同阴影策略。
+
+### 当前累计（495个审计文件）
+
+- 常规完整阅读：197/495（39.80%）。
+- 源码理解完成：125/495（25.25%）。
+- 已完整阅读但理解未完成：72。
+- 尚未完整阅读：298；partial：0。
+- 本轮常规新增：1个文件、72行。
+- 本轮大文件专项复读：Actor.cpp 2100–2399，实际300行。
+- Android独立复刻可执行度：0%；本轮无Android实现、构建或设备验收证据。
