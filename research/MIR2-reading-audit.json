@@ -6047,46 +6047,71 @@
       "path": "LegendOfMir2_Server/SQL_Scripts/create_tbl_mapinfo.sql",
       "blob_sha": "7620d02075a8285f0920a8d03255e7478434033d",
       "size_bytes": 729,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 33
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1-33行。地图信息表以地图文件名CHAR(14)为主键，另存显示名称、服务器索引、属性位、召回地图文件名和描述。文件名字段是资源地图与服务端地图元数据的连接键；需继续核对地图装载代码对14字符定长字段的截断、空格填充及大小写处理。CREATE TABLE末尾多余逗号可能使DDL执行失败。"
     },
     {
       "path": "LegendOfMir2_Server/SQL_Scripts/create_tbl_merchant.sql",
       "blob_sha": "4048984d5b352bca5e09f38e9ecf06e2746c5339",
       "size_bytes": 789,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 36
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1-36行。商人/NPC静态记录以IDENTITY(1,1)生成整数ID为主键，保存地图名、坐标、NPC名称、脸部/身体外观索引、性别和描述。外观ID字段是INT，服务端/客户端使用时仍需校验素材索引边界；尾部字段多余逗号。"
     },
     {
       "path": "LegendOfMir2_Server/SQL_Scripts/create_tbl_mongen.sql",
       "blob_sha": "db81b14b3feadbe90e4bb3d6ea39889e2da4e3c9",
       "size_bytes": 805,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 37
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1-37行。怪物刷新表以FLD_INDEX为主键，包含地图、刷新点X/Y、怪物名、区域半径/面积、数量、生成时间和小怪生成率。FLD_Y及多个刷新参数允许NULL，服务端装载时必须定义NULL到默认值的转换规则；尾部字段多余逗号。"
     },
     {
       "path": "LegendOfMir2_Server/SQL_Scripts/create_tbl_monster.sql",
       "blob_sha": "090da584f2d6507889e2191eda604ce34c58cdee",
       "size_bytes": 970,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 43
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1-43行。怪物静态属性表字段含Race/RaceImg/Appr、等级、不死标志、经验、HP/MP、AC/MAC/DC上下限、速度、命中、行走速度和攻击速度；字段均为SMALLINT或可空，脚本未见主键定义，最后攻击速度字段后有多余逗号。需结合怪物表加载代码核对名称作为查找键及属性缺省值。"
     },
     {
       "path": "LegendOfMir2_Server/SQL_Scripts/create_tbl_movemapevnt.sql",
       "blob_sha": "f95f4c34e45bc9177a00151d02c1af379d4b6ecc",
       "size_bytes": 789,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 35
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1-35行。跨地图移动事件表以FLD_INDEX为主键，记录源地图文件名/坐标和目标地图文件名/坐标，描述可空。该表定义了服务端地图传送点的数据形状，需与地图事件位、传送触发逻辑和客户端地图加载流程逐字段关联；尾部字段多余逗号。"
     },
     {
       "path": "LegendOfMir2_Server/SQL_Scripts/create_tbl_npc.sql",
