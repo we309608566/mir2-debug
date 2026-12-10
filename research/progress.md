@@ -408,3 +408,25 @@ Android可执行度仍为0%，本轮没有Android实现、APK或设备验收证�
 调用点核验：Actor.cpp特效绘制每帧通过GetTextrImg取得Surface并SetTexture；Magic.cpp初始化时AddTextr后保存GetTextrImg结果到动画纹理数组；Actor.cpp护盾绘制也执行AddTextr/GetTextrImg。若切换模式后对象继续使用旧缓存，存在向D3D设备传入已释放Surface指针的风险。需要在Windows运行时复现确认具体表现；代码级结论是旧缓存指针没有在全局容器销毁时同步失效。
 
 此外，`D3DWILTextr_RestoreAllTextures` 的循环条件确实要求当前节点Surface非空；但本轮确认Alt+Enter路径根本没有调用这个WIL恢复函数，而是销毁WIL容器后调用普通D3D纹理恢复。故本轮将重点从“RestoreAllTextures是否被Alt+Enter触发”调整为“ImageHandler缓存悬空/失效”，不宣称已证实全局WIL恢复函数存在运行时调用。
+
+
+## 本轮补充（2026-12-10，WIL旧缓存阻断重新登记的二次验证）
+
+常规审计仍为495条/495唯一路径，完整阅读425项，理解完成352项；本轮未新增常规线完整阅读项。
+
+新增核验源码：
+- `LegendOfMir2_Client/Common/DblList.h` SHA `[待记录]`，读取完整文件；确认CPDLList::AddNode将新节点追加到尾部，MoveCurrentToTop从头节点开始，MoveNextNode顺序向后遍历；GetTextrImg因此会先遇到旧缓存节点。
+- `LegendOfMir2_Client/Common/ImageHandler.h` SHA `[待记录]`，确认ImageHandler持有 `CPDLList<TEXTUREFILE> m_xTextrFileList[]`。
+- `LegendOfMir2_Client/Common/ImageHandler.cpp` SHA `71239961b0fd58afacdee6306c820eb315986d72`，读取1–125、155–230、230–315行。
+
+二次确认Alt+Enter后不仅存在旧指针残留，还存在重建无法覆盖旧记录的路径：
+1. Alt+Enter删除全局WIL TextureContainer，但不清空ImageHandler的m_xTextrFileList。
+2. 之后AddTextr可因全局容器已不存在而成功创建新容器，并将新的TEXTUREFILE追加到链表尾部。
+3. GetTextrImg每次MoveCurrentToTop，从链表头开始按文件/图像索引匹配；旧记录仍在头部，故会先返回旧的lpddsTextr，不会到达尾部新记录。
+4. 只有DelTextr删除匹配节点，或DelAllTextrFileList/InitAllImage/DeleteAllImage清空整个列表，才能清除旧记录。Alt+Enter路径没有执行这些操作。
+
+因此“重新AddTextr后即可修复旧指针”的假设不成立；若对象在切换后重新AddTextr，旧节点仍可能遮蔽新节点。此为静态代码路径推导，实际运行时表象仍待原版环境复现。
+
+地图资源采用另一条路径：MapHandler::LoadMapImage保存指向CImageHandler::m_xImageList各个CWHWilImageData对象的指针；LoadNewMapBuffer/DrawBaseTile调用NewSetIndex后将CPU图像数据解码/合成到m_wSavedMapBuffer，再由主窗口内存绘制函数绘出。该地图路径没有使用ImageHandler的TEXTUREFILE Surface缓存，因此Alt+Enter销毁WIL TextureContainer不会直接使MapHandler的CWHWilImageData对象指针失效；前提是没有并发DeleteAllImage/重载资源。
+
+Particle.cpp与Water.cpp的已抽查3D特效使用普通D3DTextr_GetSurface，而非D3DWILTextr_GetSurface；这类纹理属于普通D3D纹理管理路径，应与WIL ImageHandler二级Surface缓存分开审计。
