@@ -2104,3 +2104,32 @@ Android网络模块不应复刻Win32窗口消息驱动的WSAAsyncSelect或IOCP�
 ### Android/服务端复刻意义
 
 不要把GM命令直接混入普通玩家聊天命令处理。应采用权限检查、命令注册表、类型化参数解析、范围校验和审计日志；GM功能由服务端授权后执行。客户端仅显示允许的提示，不能成为权限判定主体。资源字符串由本地化资源表加载，避免依赖Windows DLL资源。
+
+
+## 2026-12-10 专项阅读：GameGate/ClientSockMsg.cpp 全文件（1–343）
+
+- 固定参考提交：`23a64e435468ccbb198eff9c31d6dfcbc0c236ad`
+- 源SHA：`909963c13bf33fe41c1b3ef7dc8c04fe29f825d2`
+- 请求1–500，实际返回343行，确认EOF为343行。
+- 专项唯一覆盖1–343，共343行，无重复。
+
+### 职责与数据路径
+
+1. `ProcMakeSocketStr`将内部GM_DATA消息转换为`#...!`格式，写入目标会话的SendBuffer。
+2. `ProcReceiveBuffer`把网络收到的数据与全局残包拼接，扫描内部消息头`0xAA55AA55`，按GM标识分派心跳、用户索引、确认和数据包。
+3. `OnClientSockMsg`处理FD_CONNECT，启动消息处理线程和基于WSA事件的客户端接收线程。
+4. `ClientWorkerThread`提交重叠WSARecv，等待事件完成后把字节流交给ProcReceiveBuffer，再提交下一次接收。
+
+### 风险与待核验
+
+- `g_szRemainBuff`与`g_nRemainBuffLen`是全局单份缓存，不按socket/连接隔离；多连接或重连残留会串包。
+- `ProcReceiveBuffer`使用`szBuff[DATA_BUFSIZE]`，但拼接前没有验证`g_nRemainBuffLen+nRecv+1`上限，可能越界。
+- 读取消息头后先用有符号`nLength`判断完整性，后续推进却使用`abs(nLength)`；负长度包的判定不一致，`INT_MIN`取绝对值还可能溢出。
+- 无效消息头采用逐字节滑动，缺少扫描上限和错误帧策略，恶意输入可造成高CPU消耗。
+- `ProcMakeSocketStr`未在所有路径验证SendBuffer剩余容量；编码返回值、负长度取绝对值和最终终止符位置均需边界校验。
+- `ClientWorkerThread`没有完整检查等待与重叠结果函数的返回值；接收缓冲区写终止符要求接收长度严格小于缓冲容量。
+- WSA事件、线程句柄、断线事件和socket重连清理路径不完整；旧FD_CLOSE/FD_READ路径被注释，需确认实际断线处理位置。
+
+### Android移植意义
+
+以每个连接独立的FrameDecoder维护残包，先验证消息头、长度符号、最大帧长和消息类型，再解码业务包。发送侧使用有界队列和明确的部分写状态机；连接断开时统一取消任务、清理缓存和释放资源。不能将WinSock事件/IOCP结构直接搬入Android。
