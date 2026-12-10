@@ -4618,3 +4618,31 @@ Gate循环使用g_xGateList.GetHead/GetData，推进却写g_xUserInfoList.GetNex
 
 ### Android设计对应
 使用线程安全队列或显式Actor线程拥有列表；所有Gate/会话集合变更通过同一事件循环，避免迭代时删除；发送队列使用单发送协程/单飞行写入，Buffer必须在完成回调后才可复用。
+
+
+## Gate/UserInfo列表跨线程生命周期与活跃发送路径
+新增核验源码SHA：SockMsg_GateComm.cpp 3c46eec7ac51ca2f863e1ecccc36e2fa2b0dfb8b；ProcessLogin.cpp 48460959b4948773e3a59564ca1fc00519392bcf；ProcessUserHuman.cpp 9fc896a8d16b56caf85c913d4971c69667b1e46a；GateInfo.cpp b03512a96b5e6e0f41c02bb3a561a2993d06689e；MainWndProc.cpp 15b96bfb9f8f5eee6b8a8e7a8677d44304b43042；ThreadFuncForComm.cpp 667520ee9586d177922d42f536e508470a7b7da8。
+
+### Gate对象生命周期
+- AcceptThread负责new CGateInfo、g_xGateList.AddNewNode、CreateIoCompletionPort、Recv。
+- ServerWorkerThread在dwBytesTransferred==0分支扫描g_xUserInfoList，清理该Gate关联用户并摘除用户节点；之后closesocket、g_xGateList.RemoveNodeByData(pGateInfo)、delete pGateInfo。
+- ProcessUserHuman独立线程遍历g_xGateList并调用CGateInfo::xSend。
+- CWHList没有内部锁。上述Gate添加、删除、遍历没有共享互斥保护，也没有引用计数/延迟释放。Gate删除线程可以在ProcessUserHuman刚取到Gate数据指针后释放对象，形成明确的并发释放/UAF候选；链表节点本身也可能在遍历时释放。尚未动态复现。
+
+### UserInfo列表生命周期
+- ProcessLogin::LoadPlayer成功后把静态数组中的CUserInfo指针加入g_xUserInfoList。
+- ServerWorkerThread的Gate断线分支直接遍历g_xUserInfoList，按m_pGateInfo匹配后RemoveNode，UserInfo静态数组对象不被delete，但链表节点释放。
+- ProcessUserHuman同时遍历g_xUserInfoList并调用Operate；由于列表无锁，可能与断线线程删除当前节点或next节点竞争。
+- UserInfo对象自身的Lock只能保护明确包围的字段操作，不能自动保护CWHList的head/next/count或节点生命周期。
+
+### Gate发送OVERLAPPED复用
+- 活跃发送入口是ProcessUserHuman每轮对每个Gate调用xSend。
+- xSend把多个队列缓冲聚合到OverlappedEx[1].Buffer，清零OverlappedEx[1].Overlapped，随后WSASend；此函数不检查m_fDoSending，也不检查WSASend返回值。
+- ServerWorkerThread的OVERLAPPED_SEND完成分支中，清m_fDoSending并续发的代码整体注释掉。即使该标志被其他Send路径设置，当前xSend也不读取它。
+- 因而前一次WSASend尚未完成时，ProcessUserHuman下一轮可能重写Buffer并复用同一个OVERLAPPED结构。若WSASend返回WSAEWOULDBLOCK/其他立即错误，也没有在xSend中处理队列恢复或发送状态。具体时序需要模拟/压力测试，但代码层缺少单飞行发送门闩是确定的。
+
+### 纠正记录
+上一轮对Gate循环GetNext使用另一个CWHList实例的判断已撤回：GetNext只解引用传入节点的next字段，不访问*this。当前真正的并发问题是CWHList整体无锁与Gate对象跨线程释放。
+
+### Android设计对应
+Gate连接和会话对象由单一网络事件循环拥有；跨线程只传不可变事件或稳定ID；列表修改与遍历串行化。每个Gate发送器限制单个在途写入，缓冲区直到完成回调才可复用；关闭Gate时先停止新发送、等待/取消在途I/O完成，再释放对象。
