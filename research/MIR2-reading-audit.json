@@ -2536,19 +2536,29 @@
       "path": "LegendOfMir2_Server/DBSvr/GateCommSockMsg.cpp",
       "blob_sha": "0dabff3b560ee9ee3fc4cdac237b80092cb2cc0e",
       "size_bytes": 2998,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 137
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读137行。DBSvr监听Gate连接，FD_ACCEPT创建CGateInfo并注册FD_READ/FD_CLOSE；FD_READ定位会话、接收并累积缓冲、循环抽取完整帧，按帧类型分发：'-'保活、'A'转发用户数据、'O'开用户、'X'关用户。状态栏通过InterlockedIncrement/Decrement统计会话数。风险：未检查pGateInfo查找结果即解引用；FD_CLOSE只更新计数未见移除/释放会话；accept/socket/WSAAsyncSelect失败路径检查不足；Recv分帧与bufLen容量边界需追CGateInfo实现。"
     },
     {
       "path": "LegendOfMir2_Server/DBSvr/GateInfo.cpp",
       "blob_sha": "e73ba2eae8c2c7dc6e8e287d3825e5e6ed81458c",
       "size_bytes": 12001,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 409
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读409行。负责DBSvr侧Gate会话消息接收/转发、角色查询/创建/删除、选择角色并加载角色记录。QueryCharacter按账号查询角色，最多填充3个角色槽；MakeNewCharacter检查名字重复/角色数并写角色表、初始物品及装备；GetSelectCharacter按在线游戏服务器连接数选择负载最低服务器，增加connCnt，读取角色记录后回传SM_STARTPLAY及服务器IP。风险：g_xGameServerList为空时pBestServer空指针；g_xServerList为空时pServerInfo未初始化；查询/删除/创建SQL均sprintf拼接用户字段；角色数量查询条件按角色名而非账号；GetSelectCharacter对连接计数的锁被注释，存在并发竞态；角色查询nCnt==3进入失败分支，需核对客户端协议是否允许三角色。"
     },
     {
       "path": "LegendOfMir2_Server/DBSvr/GlobalUserList.cpp",
