@@ -2548,3 +2548,12 @@ Android网络模块不应复刻Win32窗口消息驱动的WSAAsyncSelect或IOCP�
 - 新增4941–5720行，累计连续覆盖1–5720行，未确认EOF；下一段从5721行继续。
 - 分析灰度压缩图后段、`DrawWithGrayBackBuffer`、`DrawWithImageForCompColorToMem`、`DrawWithImageForCompToMem`。ToMem按C0透明run、C1复制run、C2/C3颜色染色run，将解码结果写入目标矩形。
 - 新风险：灰度背景函数固定800x500，未核验surface尺寸；Lock成功但lpSurface为空时直接返回，未Unlock；ToMem输出游标跨run/行边界需要核验；发现`nCheck==17`调试残留；压缩流边界和颜色通道除零仍需核验。
+
+
+## 本轮大文件专项续读及完整覆盖（2026-12-10）
+
+### Client/WindHorn/WHDXGraphic.cpp
+- 源SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`，固定参考commit `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+- 新增5721–6295行；额外请求6296–6400为空，确认EOF为6295行。专项阅读连续覆盖1–6295行，文件已完整阅读；理解状态仍待跨函数复核。
+- 阅读`DrawWithABlendForIntersectCompData`、`Present`、`RestoreSurfaces`和DirectDraw/Direct3D枚举回调。混合函数先裁剪求交，将压缩图像解码至临时WORD缓冲，再对非透明像素按opacity混合；Present执行FrontBuffer Blt，surface lost时尝试恢复；设备枚举收集显示模式、设备能力和Z-buffer格式。
+- 风险：临时new[]分配失败未检查；源/目标交集宽高与临时缓冲索引需验证；Lock后lpSurface为空直接返回可能漏Unlock；Present Restore结果未检查；设备枚举动态数组分配未检查，g_stDXGEnumDeviceInfo数组索引缺容量检查。
