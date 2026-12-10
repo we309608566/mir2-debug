@@ -2036,3 +2036,38 @@ Android客户端/单机模拟层不能照搬把指针塞入消息字段的进程
 ### Android复刻意义
 
 这些命令不是客户端UI逻辑，而是服务端管理功能。Android单机模拟若保留GM功能，应把命令参数解析、权限、范围验证与游戏状态变更分层；所有生成对象/物品操作应走统一状态事务，并同步地图对象列表、角色属性与持久化快照。普通玩家控制界面不应直接暴露这些接口。
+
+
+## 2026-12-10 专项阅读：ServerSockHandler.cpp 全文件（1–283）
+
+- 文件：`LegendOfMir2_Server/Def/ServerSockHandler.cpp`
+- 固定参考提交：`23a64e435468ccbb198eff9c31d6dfcbc0c236ad`
+- 源SHA：`877461768c7f6c2ae1e554f1529f657b9e0152b0`
+- 请求与实际返回：1–300（实际284行）；301–600、601–900均为空，确认EOF为283行。
+- 专项唯一覆盖：1–283，共283行，无重复。
+
+### 职责与结构
+
+1. `InitThread`通过_beginthreadex启动线程并立即关闭线程句柄，线程继续运行但调用方不再持有等待/取消句柄。
+2. `InitServerSocket`创建TCP监听socket，绑定INADDR_ANY和端口，listen后根据编译宏选择WSAAsyncSelect或IOCP路径，并启动AcceptThread。
+3. `ClearSocket`设置SO_LINGER为立即关闭，再closesocket并置INVALID_SOCKET。
+4. `ConnectToServer`关闭旧socket、创建新socket、转换IP地址、注册异步事件并调用connect。
+5. `CheckSocketError`将Winsock错误映射为日志文本或资源提示。
+6. IOCP路径通过CreateIoCompletionPort建立完成端口，并按CPU数量乘线程系数启动ServerWorkerThread。
+
+### 风险与待核验
+
+- InitServerSocket在socket/bind/listen/WSAAsyncSelect或线程创建失败时，多条路径直接返回，没有统一关闭已创建socket/IOCP资源；调用方重试可能遗留句柄。
+- ConnectToServer的返回语义值得重点核对：connect立即成功后函数仍落到FALSE；仅WSAEWOULDBLOCK返回TRUE；其他失败也返回FALSE。调用者必须依赖异步FD_CONNECT才能区分状态，否则容易误判。
+- ConnectToServer在WideCharToMultiByte和inet_addr处未检查转换失败；szIP固定24字节，IPv4文本尚可但输入异常/IPv6不支持。
+- lpServerIP为空时，dwIP字节重排依赖调用者提供的DWORD字节序约定，必须用测试向量核验。
+- CreateIOCPWorkerThread对g_hIOCP的状态判断使用INVALID_HANDLE_VALUE，但初始值是NULL；创建失败和部分worker创建失败时没有完整回滚，已创建worker继续运行。
+- worker线程数量按处理器数量乘nThread，缺少资源上限；线程句柄立即关闭，后续无法join或检查退出码。
+- InitThread将函数指针强转为_beginthreadex签名，要求回调调用约定与返回类型完全一致；错误签名可能导致ABI问题。
+- ClearSocket采用linger=0，属于abortive close，可能丢弃未发送数据；是否符合各Gate/Server协议关闭语义需调用点核验。
+- CheckSocketError只根据WSAGETSELECTERROR取错误，返回TRUE代表未命中列举错误，不等于socket操作成功；调用者必须结合事件类型处理。
+- 多种编译宏分支(_SOCKET_ASYNC_IO/_SOCKET_OVERLAPPED_IO/IOCP)并存，必须确认正式工程实际定义哪一条，不能将未编译路径当作实际运行架构。
+
+### Android移植意义
+
+Android网络模块不应复刻Win32窗口消息驱动的WSAAsyncSelect或IOCP接口表面。应抽象监听/连接/读写/关闭状态机，统一异步成功与进行中语义，按连接隔离接收缓存，并用有界执行器处理业务消息。网络传输层只交付字节流，帧解码层处理边界，业务层不持有socket平台对象。
