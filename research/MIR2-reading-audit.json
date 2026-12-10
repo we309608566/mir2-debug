@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T01:57:25.035693+00:00",
+  "generated_at_utc": "2026-12-10T03:41:00+00:00",
   "file_count": 495,
   "files": [
     {
@@ -162,10 +162,15 @@
       "path": "LegendOfMir2_Client/CharSelectProcess/SelectChr/SelectChr.h",
       "blob_sha": "20a947b7cb3fdb12bf4487bca1a1a3f503f87df1",
       "size_bytes": 1561,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 55
+        }
+      ],
+      "understood": true,
+      "notes": "本轮逐行完整阅读 1-55。接口声明与 SelectChr.cpp 对照理解：CSelectChr 继承 CBMWnd；Create 接收角色数据链表、角色点击区域链表、WIL图像数据及角色数；输入回调覆盖按钮按下/抬起、鼠标移动和键盘；Render/ShowChrInfo负责角色展示；状态字段包含选中角色、动画/淡入淡出、按钮按压及光雾效果。与实现文件共同构成选角窗口的视图、输入和渲染契约。"
     },
     {
       "path": "LegendOfMir2_Client/Common/Button.cpp",
