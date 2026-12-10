@@ -2915,3 +2915,14 @@ Android复刻建议将RLE命令解码与绘制分离：先进行有长度约束�
 - `FindDriverAndDevice` 以 `g_bNumDevices` 遍历数组；次级设备路径使用有符号 `CHAR bCnt` 逆序计数。由于数组容量常量为10，当前计数上限范围内CHAR可表达；主要风险仍在枚举写入前缺少容量保护。
 - `DrawWithABlendForIntersectCompData` 的源/目标交集矩形分别通过相同屏幕坐标偏移映射得到。对正常矩形平移映射，两者宽高理论上相同，因此不把此前“交集尺寸可能不一致”直接定为缺陷；更合适的是添加调试断言验证映射不变量。已确认的风险仍是临时数组分配/解码返回值未检查，以及BackBuffer锁定后的异常清理缺少RAII保障。
 - 类头文件声明 `DrawWithImageForCompToMem` 与 `DrawWithImageForCompColorToMem` 均只接收 `WORD* pwSrc/pwDst` 和矩形，没有缓冲容量或stride参数，确认源/目标内存边界无法由函数接口自证，调用方必须额外承担约束。
+
+
+## DirectDraw/Direct3D枚举与创建链跨函数核验（2026-12-10）
+
+- 固定参考源码 WHDXGraphic.cpp SHA 4e5c144e0f6e4723ff04b7af0a52777b4799f38e，并读取同目录 WHDXGraphic.h（SHA 58a7a82d7c7a2ef74091d5e8018f3bba55f95f6a）及 WHEngine.h（SHA c7caa5f9bad12f3e09fec8a6918f034d54ea3401）。
+- 新发现：DXG3DDeviceEnumCallback 在写入全局设备数组前没有检查 g_bNumDevices < _MAX_DEVICES；此外，设备经像素深度筛选后若 dwNumModes==0，回调直接返回，但此时已分配 pDeviceInfo->pddsdModes。全局计数未增加，FreeDXGEnumModeResources 仅遍历已计数条目；后续同一槽位被 ZeroMemory 覆盖，故该分支会泄漏该模式数组。需确认Direct3D枚举是否可能给出不支持任何模式的设备；代码路径本身确定存在未释放分配。
+- DXGEnumDisplayModeCallback 每个模式重新分配 dwNumModes+1 数组、复制旧数组并释放旧数组，且未检查new失败；当模式数量较多时是O(n²)复制并有空指针写入风险。
+- 新发现高优先级HRESULT判断错误：CreateDXG 中写成 if ( FAILED(hr == CreatePrimarySurface()) )，比较运算先把HRESULT转换为BOOL，FAILED再作用于0/1，结果恒为FALSE。因此Primary Surface创建失败不会进入错误处理，后续仍会继续使用可能为空的Surface指针。正确形式应为 if (FAILED(hr = CreatePrimarySurface()))。
+- ResetDXG 中 if ( hr = FAILED(CreateDXG()) ) 虽可用BOOL判断失败，但把BOOL存入HRESULT变量，丢失原始HRESULT错误码；建议改为 if (FAILED(hr = CreateDXG()))，保留诊断信息。
+- 设备枚举链：DXGDriverEnumCallbackEx 为每个驱动构造临时 DXG_ENUM_DEVICEINFO，枚举显示模式后调用 EnumDevices；设备回调复制驱动信息、筛选32/24/16位支持模式并将有效设备放入全局数组；FindDriverAndDevice 选择设备；CreateDXG 依据设备GUID创建设备。发现 CreateDXG 未在使用选择索引前验证 g_bNumDevices>0 或选中项是否有效，空枚举时可能使用默认槽位中的空GUID指针。
+- Android复刻含义：设备枚举应在资源收集阶段先构造临时对象，验证有效后再加入有界容器；失败路径统一释放模式数组；Surface创建失败必须立即中止后续D3D初始化；错误码沿调用链保留。
