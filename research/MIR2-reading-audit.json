@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T15:39:06.238Z",
+  "generated_at_utc": "2026-12-10T15:40:32.943Z",
   "file_count": 495,
   "files": [
     {
@@ -5098,19 +5098,29 @@
       "path": "LegendOfMir2_Server/LoginSvr/AddSvrListFunc.cpp",
       "blob_sha": "f177e62450f3d2851f73a183d69ecf6e634033fc",
       "size_bytes": 3317,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 102
+        }
+      ],
+      "understood": true,
+      "notes": "完整覆盖1–102行并确认EOF。AddSvrListProc负责服务器/网关条目对话框，删除ListBox选中项，IDOK读取标题、内外网IP及可选网关IP/端口并写注册表。新增按钮处理为空。风险：wParam直接与控件ID比较而非LOWORD；IDOK未break导致贯穿IDCANCEL并以IDCANCEL结束；标题与注册表路径lstrcpy/lstrcat无界；GetWindowText长度传sizeof字节而非TCHAR字符数；szGateList仅32 TCHAR但格式化IP:port可能截断；注册表写入和控件句柄/API结果未检查；端口未验证数值和范围；NumberOfGate记录ListBox条数但仅保存一个Gate值，列表持久化关系需核验。"
     },
     {
       "path": "LegendOfMir2_Server/LoginSvr/ConfigDlgFunc.cpp",
       "blob_sha": "d29720645efa8ea1c4fa2ce80e664505d255716d",
       "size_bytes": 1650,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 64
+        }
+      ],
+      "understood": true,
+      "notes": "完整覆盖1–64行并确认EOF。登录服务器配置对话框WM_INITDIALOG居中窗口、创建服务器信息ListView五列并加载资源标题；Tab控件代码被注释；IDOK与IDCANCEL均直接EndDialog(IDCANCEL)，没有配置保存逻辑。风险：GetWindowRect/MoveWindow/LoadString/ListView_InsertColumn结果未检查；LoadString容量用sizeof(szText)字节传入而非字符数；命令wParam未用LOWORD；确认按钮与取消按钮语义相同，界面配置目前未实现。"
     },
     {
       "path": "LegendOfMir2_Server/LoginSvr/GateCommSockMsg.cpp",
