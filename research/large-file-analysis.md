@@ -1393,3 +1393,25 @@ WHDXGraphic（Surface、纹理绘制与合成）
 - 淡入淡出计算除数有非零保护，但输出范围缺少可靠钳制。
 - 消息队列销毁依赖GetCount与PopQ稳定一致，需核验队列同步策略。
 
+
+
+## 本轮专项复读（2026-12-10 UTC）
+
+### Actor.cpp：CMyHero创建、网络状态队列与移动输入入口（请求4200–4499）
+
+源SHA `c48e1469fca7c528b8d6a12bd1f35d32610c01d8`。请求1-based inclusive 4200–4499，工具实际返回299行（不足请求300行）；首行是DestroyActor清理逻辑尾部，末行位于SetMotionState步行分支更新旧坐标/方向处。保留实际返回数，不将其标记为完整300行覆盖。
+
+本段确认：
+1. CMyHero::Create先清空能力数据，再调用CHero::Create；SetMapHandler仅保存地图指针。
+2. OnHealthSpellChanged从协议字段更新HP/MaxHP/MP并计算HP百分比；最大HP为0时存在除零风险。
+3. UpdatePacketState先处理优先队列中的死亡消息；普通队列只在站立、攻击模式、骑马站立或施法动作特定帧窗口消费。队列积压不少于3条时设置加速标记。
+4. Rush/BackStep保存旧位置和方向，处理服务器移动消息，必要时调整地图视口并滚动地图。
+5. SetOldPosition用于回滚到旧坐标/方向并恢复站立动作，成功后清除动作锁和输入锁。
+6. SetMotionState步行/骑马步行分支会检查路径下一格是否有未开启的门，先发开门请求，再发送CM_WALK并锁定输入/动作。
+
+风险：
+- `wMaxHP`为0时OnHealthSpellChanged除零。
+- `m_pxMap`由外部设置，移动消息处理直接解引用，需在进入移动状态前确保有效。
+- 普通消息队列的动作窗口和死亡优先队列顺序是客户端行为语义，Android需要保留。
+- Rush/BackStep对动作帧差和地图滚动参数有隐式范围假设。
+- 本次工具实际返回299行，区间精确覆盖需结合后续行号读取继续核验，不声称请求区间完整。
