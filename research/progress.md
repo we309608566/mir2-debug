@@ -743,3 +743,27 @@ Android迁移判断：必须把纯像素算法与DirectDraw设备/Surface、Win3
 - 已读但理解未完成：72。
 - 尚未完整阅读：288；partial：0。
 - Android独立复刻可执行度：0%；没有新增Android实现、构建或设备验收证据。
+
+
+## 本轮新增（2026-12-10 UTC）
+
+### 常规逐文件完整阅读
+新增 `LegendOfMir2_Server/DBSvr/ProcessDBMsg.h`：完整读取6行（包含空行），源SHA `b9e8c9791bdbf2e558109069cb4d042529306ca2`。文件仅包含`#pragma once`和`MakeNewItem(CServerInfo*, _LPTLOADHUMAN, _LPTMAKEITEMRCD, int)`声明；并非ProcessDBMsg线程实现，也没有定义消息结构。函数名和参数表明其接口涉及服务端连接、角色加载记录、物品记录及识别值，但业务细节必须由实现文件确认。
+
+### 大文件专项复读
+继续 `Actor.cpp` 请求5100–5399，实际返回300行，源SHA `c48e1469fca7c528b8d6a12bd1f35d32610c01d8`。本段深入`CMyHero::UpdateMove`：移动动作在移动时间片推进帧；到达`m_dwEndFrame-m_bMoveNextFrmCnt`时调用SetMoved改变逻辑位置；移动动画未结束时按方向、帧差和速度ScrollMap；动作结束时提交地图移动缓冲、清零像素/瓦片偏移、检查服务器位置并必要时调整位置。PushBack、MOODEPO、玩家步行/跑步和怪物步行有不同结束处理。
+
+重点发现：
+- RUN/HORSERUN结束时调用`SetMovedTileBuffer(m_shShiftTileX, m_shShiftTileX)`，第二个参数重复使用X偏移，疑似应为Y偏移；这是明确需要对照原始地图缓冲接口核验的潜在坐标错误。
+- 多个移动分支直接解引用`m_pxMap`，依赖外部保证地图对象存在。
+- `m_dwEndFrame-m_bMoveNextFrmCnt`可能在帧数不足或计数过大时无符号下溢。
+- `SetMoved`与地图像素滚动分属逻辑瓦片和视觉偏移两条更新路径，Android必须同步它们，避免人物滑步、地图滞后或重复移动。
+- 移动结束后会执行CheckMyPostion并在不匹配时AdjustMyPostion；这是服务器位置校正的重要闭环。
+- 旧鼠标按键轮询会在移动结束后触发下一次点击动作，Android需用触摸输入状态替代，但保留动作衔接语义。
+
+### 本轮统计
+- 常规完整阅读：208/495（42.02%）。
+- 源码理解完成：136/495（27.47%）。
+- 已读但理解未完成：72。
+- 尚未完整阅读：287；partial：0。
+- Android独立复刻可执行度：0%；没有新增Android实现、构建或设备验收证据。
