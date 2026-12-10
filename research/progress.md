@@ -560,3 +560,29 @@ Android迁移判断：必须把纯像素算法与DirectDraw设备/Surface、Win3
 ### 大文件专项累计覆盖复核（2026-12-10 UTC）
 
 重新解析 `large-file-analysis.md` 中全部 Actor.cpp 区间并按行号去重，排除已被记录明确纠正的越过EOF区间6051–6350，采用实际尾段6051–6162。当前已登记且可核验的区间并集为 **1–6162，共6162个唯一行号**，覆盖Actor.cpp全文件6162行；重复区间不重复计数。该结果仅表示专项分段复读记录覆盖，不替代常规完整文件阅读或跨模块理解验收。
+
+
+## 本轮新增（2026-12-10 UTC）
+
+### 常规逐文件完整阅读
+新增 `LegendOfMir2_Server/DBSvr/ProcessGateMsg.cpp`：完整读取75行，源SHA `5d519db59014797f5215ab251085753c58d6f591`。该线程遍历全局Gate列表，逐Gate从发送队列取消息，按#...!协议帧解析消息标识，并分发角色查询、创建、删除、选择请求到CGateInfo业务方法。理解了它在Gate与DBSvr角色业务之间的消息分发职责。
+
+风险：消息长度/终止符、#与!位置关系、6-bit解码输出容量在本函数未充分校验；全局Gate列表和队列并发访问的同步契约需继续追踪；SleepEx(1)轮询存在空转成本；消息缓冲区delete所有权需与入队分配点核对。
+
+### 大文件专项复读
+`LegendOfMir2_Client/GameProcess/Actor.cpp`：实际读取3000–3299，300行，源SHA `c48e1469fca7c528b8d6a12bd1f35d32610c01d8`。本文件此前常规完整阅读，本次只计专项复读。
+
+- 角色状态/外观变更消息：解码CHARDESC与FEATURE，更新生命显示状态，并调用ChangeFeature。
+- OnRush/OnBackStep/OnDeath/OnWalk/OnRun/OnTurn：更新方向、坐标、移动速度与动作帧；走跑消息中的FEATUREEX解码代码被注释，而OnTurn会解码FEATUREEX。
+- OnStruck更新HP、最大HP、百分比和受击动作，并按特定怪物外观创建专属魔法效果。
+- OnHit根据服务器消息标识选择不同挥砍动作及剑气效果。
+
+风险：OnStruck以wTag作为最大HP分母，未见零值保护；HP百分比转换为BYTE需验证溢出/截断；多个消息解码函数未在本段验证缓冲区长度；Walk/Run注释了FEATUREEX解码，外观变化依赖ChangeFeature与既有状态；怪物受击特效new后未检查CreateMagic结果及AddNode所有权。
+
+### 本轮统计
+- 常规完整阅读：201/495（40.61%）。
+- 源码理解完成：129/495（26.06%）。
+- 已读但理解未完成：72。
+- 尚未完整阅读：294；partial：0。
+- 大文件专项本轮：Actor.cpp 3000–3299，实际300行。
+- Android独立复刻可执行度：0%；无新增Android实现、构建或设备验收证据。
