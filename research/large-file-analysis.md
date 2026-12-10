@@ -1654,3 +1654,19 @@ Android复刻提示：此模块的职责是窗口/图形设备生命周期与资
 4. RLE宽度表、命令字、长度字和像素数据均没有总源缓冲区长度参数，无法在函数内证明读取不越界。
 5. 非blend路径按`nCntCopyWord`执行`memcpy`，但函数签名没有表达`pwShadowClrSrc`可读容量，调用端必须保证至少对应数量的WORD。
 6. 混合路径仍沿用`bOpa`百分比通道公式，未见范围约束；目标像素地址依赖裁剪判断和`lPitch`，需用边界样本验证。
+
+
+## 本轮专项复读（2026-12-10 UTC）
+
+### WindHorn/WHDXGraphic.cpp：窗口与DirectDraw初始化（请求1–300）
+
+源SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`。请求1-based inclusive 1–300，实际返回300行。与已记录的601–3300区间及3151–6295区间不重叠，本次新增唯一覆盖300行。
+
+分析要点：文件开头声明DirectDraw设备枚举回调和静态设备信息数组；`CWHDXGraphicWindow::m_pxDXGWnd`为全局静态窗口指针，`GetDXGWindowPtr`直接返回。构造函数初始化DirectDraw/Direct3D设备、Z/前后缓冲、clipper、显示参数、掩码、窗口活动/ready状态、显存计数和默认进程指针，并把this写入全局指针。析构调用FreeDXGEnumModeResources和DestroyDXGObjects，随后清空默认进程及全局窗口指针。`Create`先建基类Win32窗口，调整窗口样式，调用DirectDrawEnumerateEx枚举设备，再调用CreateDXG，成功后设ready并创建默认字体。MainWndProcDXG处理系统键、窗口移动/尺寸/销毁、光标消息，其余交给基类。
+
+风险：
+1. `hr = SUCCEEDED(DirectDrawEnumerateEx(...))`以及内层对CreateDXG的相同写法，把布尔值写入HRESULT而非保留实际HRESULT，错误诊断信息丢失；分支虽可按0/1判断成功，但类型表达误导。
+2. 基类窗口创建成功后若DirectDraw枚举或CreateDXG失败，当前片段未见销毁窗口/回滚已创建资源；需继续跟踪调用者与后续清理。
+3. 静态单例指针在构造时无条件覆盖、析构时无条件置空；若意外创建多个实例，先构造实例可能被覆盖，任一实例析构又会清空另一个仍存活实例的入口。
+4. `UsedAndFreeMemoryCheck`直接解引用m_pDD且忽略GetAvailableVidMem结果，设备未初始化或丢失时存在崩溃/旧计数风险。
+5. 窗口样式修改、DirectDraw设备枚举回调及默认字体创建仍需结合后续实现核查错误处理与资源所有权。
