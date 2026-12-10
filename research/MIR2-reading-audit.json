@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T11:44:47.993Z",
+  "generated_at_utc": "2026-12-10T11:51:16.052Z",
   "file_count": 495,
   "files": [
     {
@@ -2268,19 +2268,29 @@
       "path": "LegendOfMir2_Client/WindHorn/WHDefProcess.cpp",
       "blob_sha": "fecae75552594090d2688d317fae628514e8f29c",
       "size_bytes": 1665,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 73
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读73行并理解。构造时从全局GetDXGWindowPtr取得图形窗口；Clear通过DirectDraw backbuffer Blt颜色填充；ShowStatus以timeGetTime统计FPS并调用PutsHan绘制；DefMainWndProc对ESC不执行关闭动作，最终委托MainWndProcDXG。风险：构造函数仅assert窗口非空，Release下Clear/ShowStatus/DefMainWndProc均可能空指针；ShowStatus使用sprintf写MAX_PATH的TCHAR数组，UNICODE构建存在窄/宽字符类型不匹配风险；FPS计数器是静态共享状态。"
     },
     {
       "path": "LegendOfMir2_Client/WindHorn/WHDefProcess.h",
       "blob_sha": "5ca76f7b93e4ccbc68f5c18a9f1ee178a4b074f5",
       "size_bytes": 782,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 31
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读31行并理解。CWHDefProcess是WindHorn渲染/场景过程基类，持有CWHDXGraphicWindow指针，要求派生类实现OnConnectToServer与OnMessageReceive，提供状态显示和默认窗口消息分派。"
     },
     {
       "path": "LegendOfMir2_Client/WindHorn/WHDXGraphic.cpp",
