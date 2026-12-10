@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T08:05:00+00:00",
+  "generated_at_utc": "2026-12-10T08:35:00+00:00",
   "file_count": 495,
   "files": [
     {
@@ -1016,19 +1016,29 @@
       "path": "LegendOfMir2_Client/GameProcess/Item.cpp",
       "blob_sha": "e45c9c9470f91977ca5f4c207bd12b31e5eb6a84",
       "size_bytes": 21745,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 584
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "完整阅读584行。CItem::SetItem复制CLIENTITEMRCD并按STANDARDITEM.bStdMode映射装备槽；DrawItem按背包/装备类型选择WIL资源与wLooks帧，计算居中或装备偏移后调用压缩图裁剪绘制；ShowItemStatus按bStdMode显示名称、重量、耐久、攻魔道、防御、准确/攻速/幸运/诅咒、职业和等级需求，以及药水、技能书、毒粉、火把、矿石等描述。发现：SetItem未先重置m_bAttr，重复设置到未覆盖的bStdMode会残留旧装备槽；ShowItemStatus多处访问szName[20]，而Item.h定义szName[15]，形成越界读；多组分类条件写成同一字段同时等于两个不同常量（如19&&20、22&&23、24&&26），分支逻辑不可达；if(szName)对数组退化指针恒真；多个sprintf/strcpy向固定缓冲追加，未验证累计长度；DrawItem即使未绘制也返回TRUE。装备槽映射中部分mode归属需与服务端标准物品表核对。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/Item.h",
       "blob_sha": "4659b9646ba1b2c99a8d55a90ee2cbba68b28c2f",
       "size_bytes": 1253,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 76
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "完整阅读76行。定义#pragma pack(1)的STANDARDITEM（名称15字节、模式/形状/重量/动画、特殊属性、外观、耐久上限、AC/MAC/DC/MC/SC、需求和价格）、CLIENTITEMRCD（标准物品+makeIndex+当前/最大耐久）、GROUNDITEM（识别码、地图格坐标、外观、40字节名称）；随后恢复#pragma pack(8)。CItem持有装备属性m_bAttr、格位m_shCellNum和CLIENTITEMRCD。该打包结构直接影响旧客户端物品文件/协议二进制兼容，Android需明确字段宽度、端序和对齐，不能直接依赖平台原生结构布局。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/LightFog.cpp",
