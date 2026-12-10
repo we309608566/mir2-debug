@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T17:10:00Z",
+  "generated_at_utc": "2026-12-10T17:25:00Z",
   "file_count": 495,
   "files": [
     {
@@ -6559,6 +6559,76 @@
       "read_ranges": [],
       "understood": false,
       "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/LoginGate/ReadMe.txt",
+      "blob_sha": "bff76fc45f2c6956d8404fa52925ad46a4d06317",
+      "size_bytes": 2557,
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 75
+        }
+      ],
+      "understood": true,
+      "notes": "LoginGate说明文档已完整阅读。列明客户端消息队列、通信/消息线程、客户端与服务器socket、按SOCKET索引的用户map及临界区；记录Gate到LoginSvr协议由字符串改为TGateToSvrHeader。属于模块索引，需与实现代码交叉核对。"
+    },
+    {
+      "path": "LegendOfMir2_Server/LoginSvr/ReadMe.txt",
+      "blob_sha": "52d79287ee7c73fa1eaff8367e5468a8f08da11d",
+      "size_bytes": 873,
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 39
+        }
+      ],
+      "understood": true,
+      "notes": "LoginSvr说明文档已完整阅读。确认GateCommSockMsg经ThreadFuncForMsg解码Gate协议并进入DecodeUserData的处理线索；协议细节仍须以实现为准。"
+    },
+    {
+      "path": "LegendOfMir2_Server/ManConsole/ManConsole.dsw",
+      "blob_sha": "29f84c2020b5cab66c82826a823d634eb33393f1",
+      "size_bytes": 543,
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 29
+        }
+      ],
+      "understood": true,
+      "notes": "VC6工作区已完整阅读，仅包含ManConsole单一工程。"
+    },
+    {
+      "path": "LegendOfMir2_Server/ManConsole/ReadMe.txt",
+      "blob_sha": "0799e0981820f51becd80a3e349e2155201164d3",
+      "size_bytes": 3651,
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 88
+        }
+      ],
+      "understood": true,
+      "notes": "MFC AppWizard说明已完整阅读。确认ManConsole为MFC对话框式管理控制台模板，列出主应用、对话框、资源脚本、PCH和资源头文件；不能据此推断实际管理命令。"
+    },
+    {
+      "path": "LegendOfMir2_Server/SelGate/ReadMe.txt",
+      "blob_sha": "3223e0488c1a867f9dbeff821088ff2f1da0302d",
+      "size_bytes": 1215,
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 35
+        }
+      ],
+      "understood": true,
+      "notes": "SelGate说明文档已完整阅读。确认其为Win32应用，入口在SelGate.cpp，使用StdAfx预编译头；未描述具体选区协议。"
     }
   ]
 }
