@@ -830,3 +830,15 @@ WHDXGraphic（Surface、纹理绘制与合成）
 - `CMyHero::DestroyActor`先销毁基类Actor，再逐个弹出并释放优先消息队列中的残留包，最后重新初始化；`Create`先清空能力数据，再委托`CHero::Create`创建角色资源。
 - `SetMapHandler`保存地图处理器指针；`OnHealthSpellChanged`开始更新HP、最大HP、MP及HP百分比，本段末尾尚未完整覆盖后续逻辑。
 - 风险：DrawActor透明度边界条件`bOpaRate < 0 && bOpaRate > 100`永远不成立；能力/状态清零顺序需确保重入时无遗留；消息队列清理只释放弹出成功的对象；HP百分比计算必须处理最大HP为0。
+
+
+## 本轮专项复读（2026-12-10 UTC）
+
+### GameProcess/Actor.cpp：4251–4550（300行）
+
+- `CMyHero::UpdatePacketState`先检查优先消息队列，死亡消息可绕过普通动作门控立即处理；普通消息队列仅在站立、攻击待机、骑马站立或特定SPELL1末段消费，每帧最多处理一条。队列积压达到3条时启用消息加速标志。
+- `SM_STRUCK`更新HP/最大HP并触发受击；`SM_RUSH`、`SM_BACKSTEP`保存旧坐标/方向，执行动作后检查角色是否仍处于地图视口中心，不在中心则调整地图起点并加载新地图缓冲。
+- `SetOldPosition`回滚位置和方向，并根据是否骑马恢复站立帧，成功后解除输入锁和动作锁。
+- `CheckMyPostion`将主角逻辑坐标与视口中心格比较；`AdjustMyPostion`通过`SetStartViewTile`和`LoadNewMapBuffer`移动地图视口。
+- `SetMotionState`处理玩家走/跑：先检测下一步路径上的门，必要时发送开门请求；随后发送CM_WALK/CM_RUN，锁定输入与动作，保存旧位置/方向，设置动作帧和移动速度并滚动地图。由此可见本地移动是服务器请求驱动，动作和地图滚动在请求发出后立即开始，失败/回滚另走旧坐标恢复路径。
+- 风险：优先队列只特殊处理死亡包，其他优先包在本段路径需确认是否会丢弃；走跑门检测循环与最终发送目标`lpptPos`之间的关系需要核验；`m_pxMap`空指针保护未见；滚屏距离依赖当前帧差与速度，Android应保留逻辑格移动与像素插值分离。
