@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T15:18:00Z",
+  "generated_at_utc": "2026-12-10T15:33:00Z",
   "file_count": 495,
   "files": [
     {
@@ -3391,19 +3391,29 @@
       "path": "LegendOfMir2_Server/Def/_OrzEx/stringex.cpp",
       "blob_sha": "c6881c9179e60a6dc9f811126ff2a674802c3c76",
       "size_bytes": 5409,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 375
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取375行，源SHA c6881c9179e60a6dc9f811126ff2a674802c3c76。实现bstr生命周期/分配/扩容/赋值/拼接、内存子串搜索、空白裁剪、行复制和分隔字段提取。关键风险：alloc使用new[]，expand却对该指针调用realloc，cleanup再delete[]，分配器混用未定义行为；expand先改size再覆盖ptr，realloc失败会丢失旧指针且状态失真；bstr复制构造和赋值可能自赋值/异常安全不足；+=在扩容后strcat，若输入指针指向自身缓冲区可能失效；_memstr/_memistr的简单回退算法可能漏掉重叠前缀匹配，且边界/空模式需测试；_ltrim/_rtrim/_trim及比较操作均假设非空、NUL终止输入；_linecopy不接收目标容量，存在溢出风险；_pickstring在负index、buf_len及分隔符边界上依赖调用者。此组件在Android重写应采用std::string或明确容量的字节缓冲，不保留混合分配器。"
     },
     {
       "path": "LegendOfMir2_Server/Def/_OrzEx/stringex.h",
       "blob_sha": "eb055c4501fdf442bea77116cca72a2d7effe5e8",
       "size_bytes": 1439,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 71
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取71行，源SHA eb055c4501fdf442bea77116cca72a2d7effe5e8。声明二进制字符串类bstr（公开ptr/size、构造/赋值/拼接、分配扩容、清理）及内存子串搜索、trim、行复制、分隔字段提取接口。风险/契约：bstr公开状态且拷贝构造参数非const引用；没有显式移动语义/拷贝赋值的强异常安全保证；char*接口不表达只读输入；_linecopy无目标容量参数，调用者必须保证空间；_pickstring有buf_len但仍需验证index与容量边界；二进制字符串类却大量以C字符串操作，二进制数据与NUL终止语义容易混淆。"
     },
     {
       "path": "LegendOfMir2_Server/Def/_OrzEx/syncobj.cpp",
@@ -3437,19 +3447,29 @@
       "path": "LegendOfMir2_Server/Def/_OrzEx/util.cpp",
       "blob_sha": "d7de6f762ebd330d9dddade89bc56a2e43a6d568",
       "size_bytes": 1009,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 65
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取65行，源SHA d7de6f762ebd330d9dddade89bc56a2e43a6d568。实现十六进制字符串转整数与整数转十六进制字符。_hextodec只识别0-9及大写A-F，非法字符仍按字符差值计算，且int乘法累加可能溢出；_dectohex未检查len/输出容量、负数和字符终止符，零值路径可能写出两个'0'，十六进制转换逻辑对边界值需要测试。依赖_util.h中的_swap宏，宏参数表达式多次求值且异或交换要求左右操作数为可修改整数左值。"
     },
     {
       "path": "LegendOfMir2_Server/Def/_OrzEx/util.h",
       "blob_sha": "462b33c3ad95ce5af8524f0848689103af79e9b3",
       "size_bytes": 719,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 44
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取44行，源SHA 462b33c3ad95ce5af8524f0848689103af79e9b3。定义_abs、_swap宏和_rounddown/_roundup模板。明确缺陷：_abs宏真分支使用-a、假分支返回未定义标识符b，调用后可能编译失败或错误；_swap异或宏对相同对象及副作用表达式不安全；rounddown/roundup未检查multiple为零，负数的%语义与向上/向下取整预期可能不一致，整数乘法溢出风险。"
     },
     {
       "path": "LegendOfMir2_Server/Def/dbmgr.cpp",
