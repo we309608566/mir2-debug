@@ -233,3 +233,11 @@
 - 风险/待核验：SetWeaponOrder读取固定长度但未检查ReadFile实际读长；m_bWOrder未在InitSpriteInfo清零；头文件声明的怪物专用效果数组在本cpp未见初始化/赋值，需查全仓引用。SetMonFrameInfo部分switch存在fall-through，需确认是否仅重复写同值。
 - 常规阅读累计109/495（22.02%）；理解完成56/495（11.31%）；已读未理解53；未完整阅读386；partial 0。
 - Android独立复刻可执行度仍为0%，本轮没有Android实现、APK构建或模拟器/真机验收证据。
+
+
+## 本轮新增（2026-12-10 11:20 UTC）
+- 常规线完整阅读SpriteInfo.cpp 166行、SpriteInfo.h 169行，共2个文件335行；登记完整1–EOF、源SHA，understood=false。
+- CSpriteInfo集中配置人物3类×33动作、怪物5类×9动作的图像组/帧范围/帧数/跳帧/延迟/反向参数。SetMotionInfo仅赋值；SetHumanSpriteInfo按每种人物2640帧段配置动作；SetMonSpriteInfo硬编码5种怪物帧段和动作。
+- 发现可证实的初始化长度不匹配：m_stMon长度为_MAX_MON_RACE=5，但Init用_MAX_HUMAN_RACE=3作为ZeroMemory数量，后2个MONRACEINFO未被清零；需结合调用时序确认是否可观察到未初始化状态。头文件Init()未写返回类型，旧式语法需现代化。
+- 常规阅读累计111/495（22.42%）；理解完成56/495（11.31%）；已读未理解55；未完整阅读384；partial 0。
+- Android独立复刻可执行度仍为0%，本轮无Android实现、APK构建或模拟器/真机验收证据。
