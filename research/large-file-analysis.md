@@ -1267,3 +1267,22 @@ WHDXGraphic（Surface、纹理绘制与合成）
 3. 聊天底板绘制修改多项D3D状态，需确认状态恢复及BeginScene/EndScene配对。
 4. CNPC::DrawActor未检查NewSetIndex返回值即访问当前WIL帧数据，空帧/越界可能访问无效数据。
 5. NPC和Actor命中矩形代码重复，Android可抽取统一包围盒/命中区域规则，但保留阴影策略差异。
+
+## 本轮专项复读（2026-12-10 UTC）
+
+### LegendOfMir2_Client/GameProcess/Actor.cpp：2400–2699（300行）
+
+参考仓库固定提交 legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad，源SHA c48e1469fca7c528b8d6a12bd1f35d32610c01d8。实际读取2400–2699共300行；该文件常规线此前已完整阅读，本段仅计大文件专项复读。
+
+- 补完CNPC::DrawActor的角色本体绘制，使用DrawWithEffected按焦点/透明度/状态参数绘制当前WIL帧。
+- CNPC::OnTurn提取坐标、方向、灯光大小，更新描述并设置站立动作；OnHit更新坐标并切换攻击动作。
+- CNPC::UpdatePacketState每次从队列取一条消息，处理血条开关、灯光、名字、名字颜色、生命/魔法状态、转向和攻击，然后释放消息；未按当前动作状态限制消费。
+- CNPC::UpdateMotionState按延迟推进帧、循环回起始帧，并每次调用UpdatePacketState。
+- CHero初始化/销毁头发、武器、坐骑图像引用和附加动作状态。Create按性别、头发、武器编号选择对应图集，但强制将FEATUREEX坐骑和服装/头发颜色设为默认值，没有复制传入pstFeatureEx；PlayActSound开始按武器编号与动作帧选择音效。
+
+风险：
+1. NPC队列消息在动作中也会消费，快速连续转向/攻击是否覆盖动画需验证协议预期。
+2. CHero::Create忽略pstFeatureEx并强制默认外观字段，可能禁用坐骑和颜色表现，需查找其他写入路径。
+3. 武器编号到图集索引的换算需验证编号范围及资源列表边界。
+4. 性别非法时基类Create已执行后直接失败，需确认是否正确清理。
+5. NPC队列每次只消费一条消息，未见Actor的积压加速机制，需对比消息积压行为。
