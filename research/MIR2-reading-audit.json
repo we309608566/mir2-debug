@@ -3820,10 +3820,15 @@
       "path": "LegendOfMir2_Server/GameGate/GameGate.dsw",
       "blob_sha": "f613a639b5afc31009e653956929996bce786db4",
       "size_bytes": 539,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 30
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1-30行（VC6单项目工作区）。仅包含GameGate.dsp；不能据此推断GameGate与GameSvr的连接/启动顺序。"
     },
     {
       "path": "LegendOfMir2_Server/GameGate/GameGate.h",
@@ -4107,10 +4112,15 @@
       "path": "LegendOfMir2_Server/GameSvr/GameSvr.dsw",
       "blob_sha": "6fc04afdf04586b87aeaf4c8bdabfe7d4ff3dc6f",
       "size_bytes": 537,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 30
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1-30行（VC6单项目工作区）。仅包含GameSvr.dsp，无额外工作区级项目依赖、构建顺序或启动配置。"
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/GameSvr.h",
@@ -4822,10 +4832,15 @@
       "path": "LegendOfMir2_Server/LegendOfMir2_Server.dsw",
       "blob_sha": "1de37da9a1fa988cb08944abbb32ef7001c37687",
       "size_bytes": 1736,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 102
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1-102行（VC6总工作区）。顶层工作区聚合AdminCmd、DBSvr、GameGate、GameSvr、LoginGate、LoginSvr、SelGate七个独立工程；工作区文件只建立IDE工程集合关系，没有显式项目依赖或启动顺序。不能把列举顺序解释为服务器启动顺序。"
     },
     {
       "path": "LegendOfMir2_Server/LegendOfMir2_Server.ncb",
@@ -4951,10 +4966,15 @@
       "path": "LegendOfMir2_Server/LoginGate/LoginGate.dsw",
       "blob_sha": "75bcdb904735091a6f0796879c699ad63f50672e",
       "size_bytes": 541,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 30
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1-30行（VC6单项目工作区）。仅包含LoginGate.dsp，无额外项目依赖描述。"
     },
     {
       "path": "LegendOfMir2_Server/LoginGate/LoginGate.h",
@@ -5251,10 +5271,15 @@
       "path": "LegendOfMir2_Server/LoginSvr/LoginSvr.dsw",
       "blob_sha": "e48b1b3db638b3cf73fff0b72e3569d7a10249b4",
       "size_bytes": 539,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 30
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1-30行（VC6单项目工作区）。仅包含LoginSvr.dsp，无额外项目依赖描述。"
     },
     {
       "path": "LegendOfMir2_Server/LoginSvr/LoginSvr.h",
