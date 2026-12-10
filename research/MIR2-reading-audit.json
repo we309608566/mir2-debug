@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-09T23:22:29.370269+00:00",
+  "generated_at_utc": "2026-12-10T01:17:25.848Z",
   "file_count": 495,
   "files": [
     {
@@ -283,19 +283,29 @@
       "path": "LegendOfMir2_Client/Common/DLinkedList.cpp",
       "blob_sha": "d463172518fc500202ed0789c31955d0ec5cfe17",
       "size_bytes": 531,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 20
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "本轮从首行至末行完整阅读；模板复制构造函数存在明显标识符错误：形参为DLList却引用DDList，分配变量为tempT却写入tempt，并调用未见于本类接口的Current()；循环内未见源链表游标前移。该实现还位于.cpp，模板定义可见性/实例化链接需核验。已读但不标记理解完成。"
     },
     {
       "path": "LegendOfMir2_Client/Common/DLinkedList.h",
       "blob_sha": "34b45762b415f76dce5a341deadd09aa874af509",
       "size_bytes": 4967,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 246
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "本轮从首行至末行完整阅读；CDLList为循环双向链表，含head/tail/current、位置与计数，提供添加、删除、移动、清空和取当前数据。发现AddNode追加时将新节点pNextNode设为自身而非head，且未更新head->pPrevNode，破坏多节点循环双向链；MovePreviousNode与GetCurrentData对空表无保护；MoveCurrentToTop位置设0而Tail设count-1，位置基准需核实；复制构造函数在.cpp的模板可见性与调用者待查。已读但不标记理解完成。"
     },
     {
       "path": "LegendOfMir2_Client/Common/EnDecode.cpp",
