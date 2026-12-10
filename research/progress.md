@@ -409,3 +409,12 @@
 - 新发现风险：空游戏服务器列表会使pBestServer空指针解引用；空DB游戏服务器列表可能导致pServerInfo未初始化；DBSvr的多条SQL仍直接sprintf拼接用户字段；角色选择时connCnt锁被注释，负载均衡存在竞态；Gate FD_READ查找不到会话时未保护空指针，FD_CLOSE仅减计数未见释放/摘链。
 - 大文件专项新增：`LegendOfMir2_Client/GameProcess/Actor.cpp` 4851–5450，共600行（连续两个300行区间）。补齐UpdateMove：移动到末帧时提交地图移动缓冲、清除像素/瓦片偏移、校验视口中心并调整地图；连续按键时在动作完成处再次派发鼠标输入；跑步分支调用SetMovedTileBuffer时第二个参数疑似误传m_shShiftTileX而非Y。随后确认CMyHero::DrawActor将主角固定在屏幕中心，再委托普通怪物/英雄绘制路径。
 - Android独立复刻可执行度仍为0%；本轮无Android代码、APK或设备验收证据。
+
+
+## 本轮进度补充（2026-12-10 UTC）
+
+- 常规完整阅读新增2个客户端文件：`LegendOfMir2_Client/Mir2Ex.cpp`（153行）和`LegendOfMir2_Client/Sound/BMMP3.cpp`（283行），均完整阅读并理解，共436行。
+- Mir2Ex.cpp证据：WinMain创建窗口/声音/精灵/Winsock，先后Load登录、角色选择、游戏三个过程，最终直接设置游戏过程；主循环仅按全局过程状态RenderScene并Present。此处存在明显调试残留/流程绕过疑点，需核查原版流程真实切换点。
+- BMMP3.cpp证据：DirectShow初始化核心代码被注释，InitBMMp3恒返回FALSE；LoadMp3因此不能正常初始化，且函数返回值仍恒TRUE。m_hWnd赋值也处于注释块中。Android需以平台音频服务替代DirectShow。
+- 大文件专项新增：`LegendOfMir2_Client/GameProcess/Actor.cpp` 5451–5750，共300行。复读确认方向计算将目标相对位置分成8方向；鼠标坐标映射为地图瓦片；CanNextHit按等级、攻击速度、手部负重计算攻击间隔；CanWalk/CanRun受技能延迟、HP与受击时间限制；OnLButtonDown先交互界面，再检查动作锁/输入锁/消息队列，按Shift强制攻击、Alt切割、目标距离、地图可通行性选择攻击/走路/站立，障碍时搜索可走方向。
+- Android独立复刻可执行度仍为0%；本轮无Android实现、APK或设备验收证据。
