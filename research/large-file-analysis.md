@@ -560,3 +560,13 @@ WHDXGraphic（Surface、纹理绘制与合成）
 - 带两个选择色参数的重载将C2/C3映射到wChooseColor1/2，再执行通道比例着色；灰阶重载固定RGB565风格的通道范围（蓝/红5位、绿6位），通过加权亮度转灰。
 - 风险：多个函数对Lock返回值不作显式HRESULT判断，只看lpSurface；空Surface直接return，若Lock已成功但指针异常可能没有Unlock。裁剪分支中for循环有WORD计数器与sizeof(WORD)混合，部分地方虽化简后等价于像素数，仍需逐分支核对。多个重载重复手写裁剪逻辑，左/右边界坐标、源偏移和目标偏移可能出现分支不一致；灰阶及指定颜色算法依赖RGB565通道假设，与通用mask字段混用，需检查实际像素格式是否固定。
 - 本轮专项实际新增1049行；本轮专项复读总量包括上轮3151–3850的700行，累计1749行（不同轮次分别记录，不重复计数）。
+
+
+## 本轮超大文件专项复读（2026-12-10，4900–6295，文件尾）
+- 源文件：LegendOfMir2_Client/WindHorn/WHDXGraphic.cpp，SHA 4e5c144e0f6e4723ff04b7af0a52777b4799f38e；本轮实际读取4900–6295，共1396行，确认6295为文件末行。
+- 继续分析压缩图像到内存的解码：DrawWithImageForCompColorToMem将透明C0段写零，将C1/C2/C3段按颜色/灰阶逻辑展开；DrawWithImageForCompToMem复制普通C1像素并将C2/C3按两种选择色染色。输出为rcWanted宽高的连续WORD缓冲，行间按目标宽度寻址。
+- DrawWithABlendForIntersectCompData先分别计算源/目标裁剪矩形，再用IntersectRect求交集；把两张压缩图像分别解码到临时缓冲后逐像素混合，支持两侧独立染色或单色化、焦点提亮和bOpa背景混合。此处需要重点核验源/目标交集宽高是否必然相等，以及pwSrcSave/pwDstSave分配失败、解码函数失败时是否有可靠回滚；当前代码没有检查new结果和解码返回值。
+- DrawWithGrayBackBuffer直接锁定BackBuffer并原位灰阶化；Lock后只检查lpSurface，空指针直接return，未Unlock。其循环固定处理800x500，需要确认实际BackBuffer尺寸和pitch是否总满足。
+- Present将BackBuffer Blt到FrontBuffer，遇SURFACELOST时Restore两个Surface，WASSTILLDRAWING时循环重试；Restore结果未检查，SetClipper与Blt结果之外的设备丢失恢复策略较简化。
+- DXGDriverEnumCallbackEx枚举DirectDraw驱动、显示模式和D3D设备；DXGEnumDisplayModeCallback逐次扩容模式数组；DXG3DDeviceEnumCallback按设备支持的16/24/32位深过滤模式。需核验设备数组g_stDXGEnumDeviceInfo容量、设备数边界，以及无可用模式时分配的pddsdModes是否释放；当前看到无模式分支直接返回，疑似留下该数组。
+- 至此WHDXGraphic.cpp专项阅读覆盖到EOF（6295行）；本轮新增1396行，前两轮专项连续覆盖3151–4899，三轮累计3151–6295共3145行。专项线到此文件尾，后续转为跨函数/调用链和像素验证，不再虚报该文件有后续行。
