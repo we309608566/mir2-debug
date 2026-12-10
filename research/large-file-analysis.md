@@ -2951,3 +2951,10 @@ Android复刻建议将RLE命令解码与绘制分离：先进行有长度约束�
 - `Destroy()` 负责解除内存映射或释放整块文件缓冲，并释放两个索引数组；纹理容器的 `m_pwData` 则由 `D3DWILTextr_CreateEmptyTexture` 外部传入。当前已读代码只能确认它是外部借用/传入指针，不能确认具体调用者与所有权，因此不判定泄漏。纹理容器析构不释放该指针；这意味着Android移植必须明确区分借用视图和拥有型解码缓存，避免悬空引用或双重释放。
 - `D3DWILTextr_RestoreAllTextures` 的错误遍历条件和WIL/WIX加载边界问题共同说明：纹理缓存恢复不能依赖GPU Surface句柄；CPU端图像数据/映射文件的生命周期必须由独立资源对象管理，并在失效后仍可重建纹理。
 - 本轮尚未定位 `D3DWILTextr_CreateEmptyTexture` 的真实调用者，故 `m_pwData` 的具体来源/持有者仍是未决项；WindHorn目录三个候选初始化/窗口文件中未发现直接调用，后续需从全客户端调用关系继续检索。
+
+
+## WIL纹理管理器调用点检索与恢复遍历复核（2026-12-10）
+
+- 重新读取 WHWilTexture.cpp 末段（固定SHA 5f09fc611de63fe70805662e5449fcc02be6c196），确认 `D3DWILTextr_InvalidateAllTextures()` 无条件遍历链表并逐项 `SAFE_RELEASE(m_pddsSurface)`；`D3DWILTextr_RestoreAllTextures()` 却以 `ptcWILTexture && ptcWILTexture->m_pddsSurface` 作为循环条件。二者组合后，只要链表头Surface已失效，恢复函数便完全不遍历链表。`D3DWILTextr_RestoreAllTextures()` 内部也不检查每次恢复的HRESULT，最后固定返回S_OK。该控制流问题可由同一文件内的两个函数直接证明。
+- `D3DWILTextr_DestroyAllTextures()` 在删除当前节点前先保存 `m_pNext`，随后析构函数从全局链表摘链；该遍历方式避免删除当前节点后丢失后继指针。当前没有发现需要将该销毁循环列为缺陷的证据。
+- 尝试用GitHub代码搜索API检索 `D3DWILTextr_CreateEmptyTexture`、`D3DWILTextr_RestoreEx`、`D3DWILTextr_InvalidateAllTextures` 等精确符号，API均返回0条。该结果只能说明代码搜索服务未返回匹配，不能据此证明仓库中不存在调用点；`m_pwData` 实际调用者及所有权仍保持未决，不将搜索零结果写成“没有调用者”。后续需通过逐文件检索/可用源码镜像继续核对。
