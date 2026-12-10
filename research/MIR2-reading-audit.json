@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T15:33:00Z",
+  "generated_at_utc": "2026-12-10T15:52:00Z",
   "file_count": 495,
   "files": [
     {
@@ -3128,10 +3128,15 @@
       "path": "LegendOfMir2_Server/DBSvr/StdAfx.h",
       "blob_sha": "3adde74b6e83cb3deb29f3ece96742b994ca02db",
       "size_bytes": 1859,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 65
+        }
+      ],
+      "understood": true,
+      "notes": "DBSvr预编译头，完整读取65行。统一定义UNICODE/_UNICODE，纳入Winsock2、Win32、TCHAR、通用控件、线程、资源及Def协议/队列/链表/套接字头，并设置窗口类、注册表路径和WM_USER消息ID。风险/移植点：Windows UI、Winsock、注册表与TCHAR宏强耦合；同时包含winsock2.h和windows.h的顺序正确但项目其他翻译单元必须一致；全局UNICODE宏会影响字符类型和结构布局，协议字节不能依赖TCHAR；Android应拆分平台头和纯协议头。 源SHA 3adde74b6e83cb3deb29f3ece96742b994ca02db。"
     },
     {
       "path": "LegendOfMir2_Server/DBSvr/TableList.cpp",
@@ -3484,28 +3489,43 @@
       "path": "LegendOfMir2_Server/Def/dbmgr.h",
       "blob_sha": "06eb16c99939dc16e5d71ea1d43d5c4f1e500a31",
       "size_bytes": 1498,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 71
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取70行。CDBManager继承CIntLock，持有CDatabase及连接指针，提供初始化、记录集创建/销毁与日志回调；CQueryManager以固定4096查询缓冲、表/条件缓冲及ITEM链表组装更新/插入SQL。风险：查询、表名、条件、字段名/值均为固定数组且接口不带完整容量契约；SQL字符串拼接可能溢出或产生注入；TCHAR/char混用；DB连接指针生命周期和锁粒度需结合实现核对；记录集创建失败和销毁配对必须检查。 源SHA 06eb16c99939dc16e5d71ea1d43d5c4f1e500a31。"
     },
     {
       "path": "LegendOfMir2_Server/Def/DynamicArray.cpp",
       "blob_sha": "6d55063fd0d50643f3fe4ba774e62c107657b0e1",
       "size_bytes": 1238,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 76
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取76行。实现旧版非模板CWHDynamicArray，内部使用Win32临界区及SEH，维护void*槽位。关键缺陷：AttachData循环判断和写入都误用m_Elements[nIndex]而不是m_Elements[i]，扫描空槽逻辑错误；nIndex可能仍为-1，后续索引越界；DetachData无边界检查；构造/析构和头文件当前模板版本不匹配，cpp访问m_cs等未在当前DynamicArray.h声明的成员，属于疑似陈旧或无法与现头文件同时编译的遗留实现；Android不能照搬Win32临界区/SEH。 源SHA 6d55063fd0d50643f3fe4ba774e62c107657b0e1。"
     },
     {
       "path": "LegendOfMir2_Server/Def/DynamicArray.h",
       "blob_sha": "c2979daabecdcedda67a1876cbba3eb572293a12",
       "size_bytes": 3149,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 158
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取158行。模板CWHDynamicArray固定5000槽，分离m_Elements指针数组与m_IsAvElements占用标记，复用最近删除/插入索引，支持AttachData、DettachData、GetEmptyElement、SetEmptyElement。关键缺陷：GetData/DettachData允许nIndex==5000，越界；GetEmptyElement/SetEmptyElement完全不校验索引；AttachData满表时缺少return，行为未定义；GetAvailablePosition读取m_nLastRemoveIndex前未验证范围；Detach仅清空指针而不释放对象，所有权与析构delete语义不一致，可能泄漏或误删；无同步保护。需与同目录旧版DynamicArray.cpp区分，它实现另一套非模板接口，疑似过期/冲突实现。 源SHA c2979daabecdcedda67a1876cbba3eb572293a12。"
     },
     {
       "path": "LegendOfMir2_Server/Def/EnDecode.cpp",
@@ -3525,10 +3545,15 @@
       "path": "LegendOfMir2_Server/Def/EnDecode.h",
       "blob_sha": "4b09d4e1f1cc86c66951e0a393e0e01bfc8e735c",
       "size_bytes": 2755,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 71
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取70行。定义默认消息结构（int nRecog+4个WORD）与消息头结构（状态/socket/索引/长度），按UNICODE切换A/W版6-bit编码解码函数，并用inline将解码字节直接写入_TDEFAULTMESSAGE。风险：结构含int，跨架构/编译器布局不固定；nRecog在别处被当进程内指针，不能作为跨设备协议字段；inline解码函数忽略返回长度/失败状态且无输入长度参数；A/W分支改变字符指针类型；消息打包依赖结构原始内存布局和sizeof，需明确字节序、字段宽度与对齐。 源SHA 4b09d4e1f1cc86c66951e0a393e0e01bfc8e735c。"
     },
     {
       "path": "LegendOfMir2_Server/Def/List.cpp",
@@ -3552,19 +3577,29 @@
       "path": "LegendOfMir2_Server/Def/Misc.cpp",
       "blob_sha": "5811496c713bbb2843c377ca6804dfedf49a89b0",
       "size_bytes": 3061,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 134
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取134行。实现Win32对话框定位、FILETIME拼接拆分、memlen（返回含NUL长度）、纯数字前缀解析AnsiStrToVal、无容量参数的ValToAnsiStr、空格截断、localtime日期/小时。风险：memlen/AnsiStrToVal不检查NULL；AnsiStrToVal遇非数字即停止且无符号/溢出/错误反馈；ValToAnsiStr不接收输出容量且返回指向终止符位置而非起始buf，调用契约不直观；GetDate使用sprintf无容量参数并假设年份2000起点；localtime为共享静态缓冲且线程不安全；FileTime转换依赖Win32时间纪元。 源SHA 5811496c713bbb2843c377ca6804dfedf49a89b0。"
     },
     {
       "path": "LegendOfMir2_Server/Def/Misc.h",
       "blob_sha": "b49663a77e986defb9c9337f5ba01daae5ffb9e9",
       "size_bytes": 458,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 18
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取18行。声明对话框居中、FILETIME与64位值互转、字符串长度/数值转换、空格转NUL、日期和小时函数。平台相关声明包括HWND/PFILETIME/__int64；字符串API均为裸指针，未表达容量、编码和空值契约。Android应把时间转换、字符串解析等纯逻辑与窗口API分离。 源SHA b49663a77e986defb9c9337f5ba01daae5ffb9e9。"
     },
     {
       "path": "LegendOfMir2_Server/Def/Protocol.h",
@@ -3584,19 +3619,29 @@
       "path": "LegendOfMir2_Server/Def/Queue.cpp",
       "blob_sha": "f8eaa6ae65c5d701dda3252e34258ece628ccd0e",
       "size_bytes": 1536,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 86
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取86行。文件实现另一套旧版环形队列，使用m_lpCircularQ/QUEUE_MAX及push/pop/count字段，且锁代码注释掉；与当前Queue.h中继承CQueue<BYTE>的CWHQueue接口不匹配，构造函数、字段和方法声明在现头文件中不存在，疑似未参与当前工程或遗留文件。旧逻辑还存在队列满判断、push/pop索引、count同步和无锁并发风险；不可把该cpp误当作当前Queue.h的实现。 源SHA f8eaa6ae65c5d701dda3252e34258ece628ccd0e。"
     },
     {
       "path": "LegendOfMir2_Server/Def/Queue.h",
       "blob_sha": "bfaeba74c3e6903312b8b3730527319302050da3",
       "size_bytes": 910,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 64
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取63行。当前CWHQueue继承CQueue<BYTE>和CIntLock，PushQ/PopQ用Lock/Unlock包围Enqueue/Dequeue，析构ClearAll。风险：Lock/Unlock非RAII，异常/早退可能遗留锁；PushQ输入指针所有权由底层CQueue语义决定；ClearAll释放策略必须与BYTE*分配方式一致；锁保护是否覆盖ClearAll/其他继承接口需确认。头文件反映当前包装版本。 源SHA bfaeba74c3e6903312b8b3730527319302050da3。"
     },
     {
       "path": "LegendOfMir2_Server/Def/RegstryHandler.cpp",
