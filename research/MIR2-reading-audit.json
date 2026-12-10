@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T13:20:00+00:00",
+  "generated_at_utc": "2026-12-10T13:40:00+00:00",
   "file_count": 495,
   "files": [
     {
@@ -1473,19 +1473,29 @@
       "path": "LegendOfMir2_Client/LoginProcess/Change Pwd/ChgPwd.cpp",
       "blob_sha": "08d070de85095250bf416cb3cd04e1986afb0885",
       "size_bytes": 7214,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 256
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "完整读取1–256行；CLogin::Create初始化2个输入框、3个按钮和4个图像；键盘Enter/Tab切换账号密码并可触发登录；鼠标按下更新输入焦点/按钮状态，释放按钮处理新账号、退出和登录；Render绘制WIL图像、按钮及账号/密码文本；SetFocusBefore/After在自绘输入状态与Win32编辑控件之间同步。文件名为ChgPwd.cpp但实际类为CLogin，需核验目录/类命名历史。"
     },
     {
       "path": "LegendOfMir2_Client/LoginProcess/Change Pwd/ChgPwd.h",
       "blob_sha": "f02b16142f8a6b7e1d59d6364620d3f7fdc1ab2c",
       "size_bytes": 1320,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 47
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "完整读取1–47行；CLogin继承CBMWnd，持有2个INPUTSTATE、4个登录图像信息、3个CMirButton、用户输入状态和WIL图像指针；声明输入焦点切换及鼠标/键盘/渲染覆盖。头文件名为ChgPwd.h但类实际为CLogin，且未见修改密码专用状态/逻辑。"
     },
     {
       "path": "LegendOfMir2_Client/LoginProcess/Common/BMWnd.cpp",
