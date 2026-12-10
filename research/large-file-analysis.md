@@ -4496,3 +4496,38 @@ ProcessUserHuman每轮（末尾SleepEx(1)）都会再次调用xSend；WSASend是
 调用者核验把风险从“函数缺少边界检查”推进到“角色移动、自动追击和鼠标移动均可将边缘目标交给无边界保护的GetNextTileCanMove；绘制调试与光照绘制调用有外围保护”。同时新增门索引步长不一致的非正方形地图风险。
 
 本轮仍为既有审计文件的跨函数深入理解，不新增常规文件完整阅读数或理解完成文件数。
+
+
+## 2026-12-10 追加专项：客户端移动输入锁、GOOD/FAIL反馈与断线行为
+
+### 核验文件与SHA
+- `LegendOfMir2_Client/GameProcess/Actor.cpp`：`c48e1469fca7c528b8d6a12bd1f35d32610c01d8`，复核4135–4420、4470–4775、4780–5065、5065–5425行。
+- `LegendOfMir2_Client/GameProcess/GameProc.cpp`：`08160d7c150f58b2a0b597f02b4b21c5fb6c43e7`，复核1680–1785、2779–2875、3850–3960行。
+- `LegendOfMir2_Client/Common/ClientSocket.cpp`：`cef64015f3f15c76f1b54c187dd000cdffea0148`，复核1–115、145–225、250–360行。
+- `LegendOfMir2_Client/GameProcess/Actor.cpp::CActor::SetMotionFrame`：同上SHA，524–620行。
+
+### 锁的实际职责与释放点
+- `SetMotionState(_MT_WALK/_MT_HORSEWALK/_MT_RUN/_MT_HORSERUN)`先调用SendActMsg(CM_WALK/CM_RUN)，随后设置`m_bMotionLock=m_bInputLock=TRUE`，保存旧坐标/方向，切换预测动作帧并立即ScrollMap。发送结果未被检查。
+- `+GOOD`由`OnProcPacketNotEncode`处理，只清`m_bMotionLock`，不清`m_bInputLock`；`+FAIL`调用`SetOldPosition()`，恢复旧坐标/方向、切站立帧、AdjustMyPostion，并在SetMotionFrame成功时同时清两个锁。
+- 正常动作完成后，`UpdateMove()`在Walk/Run动画结束、且`!m_bMotionLock && m_bInputLock`时清InputLock并提交地图缓冲；`UpdateMotionState()`的动作超时只清MotionLock，注释掉的SetOldPosition不执行。之后动作自然结束仍可清InputLock。因此超时不是回滚。
+- `SetOldPosition()`若站立帧设置失败会返回FALSE，且不会清锁；需关注异常资源/帧定义缺失时的失败分支。
+- `SM_CHANGEMAP`处理会直接SetMotionFrame(STAND)、改坐标、改视口并LoadMapChanged，但该分支未显式清两个锁。随后锁能否释放依赖后续UpdateMotionState/动作结束流程；切图期间或动作状态异常时没有单独的切图锁重置。
+- 死亡分支在`UpdateMotionState()`中持续设置`m_bInputLock=TRUE`并return，这是禁止死亡角色输入的预期行为，不应当算作普通移动锁泄漏。
+
+### 断线与发送失败的边界
+- `FD_CLOSE`只调用`DisconnectToServer()`关闭socket并置INVALID_SOCKET；没有通知CMyHero清锁、回滚预测坐标或清理移动请求。
+- `CheckSocketError`失败时OnSocketMessage发PostQuitMessage；同样没有显式角色移动状态复位。
+- `SendPacket()`最后直接调用send()，不检查返回值、部分发送或错误；移动请求在本地已开始预测且设置锁，即使send失败也没有即时回滚/重试路径。
+- 但不能据此断言断线后InputLock必然永久卡死：若游戏主循环继续推进，MotionLock计时超时可解除MotionLock，移动动画走到结束后UpdateMove可解除InputLock。更准确的风险是**断线/发送失败没有网络层主动收敛路径，状态只能依赖本地动画与计时器继续运行**；若游戏循环停止、动作帧不再推进或SetOldPosition设帧失败，则无法依赖这条兜底。
+- `+GOOD`/`+FAIL`没有携带本地请求序号与当前预测动作关联；任一GOOD清当前MotionLock，任一FAIL回滚最近保存的OldPosition。若反馈延迟/乱序或旧反馈跨动作到达，可能作用于较新的本地动作。是否实际乱序需服务端发送时序验证。
+- 服务器移动结果的精确生成点与GOOD/FAIL发送顺序尚未核验，本轮仅确认客户端消费路径。
+
+### Android复刻建议
+- 移动命令建立递增requestId，维护PendingMove状态：方向、目标格、旧坐标、预测坐标、发包状态、确认截止时间。
+- 网络发送必须区分成功/部分发送/失败；失败立即回滚或进入明确离线状态，不仅靠动画超时。
+- GOOD/FAIL应关联请求ID；GOOD确认当前请求，FAIL只回滚对应预测；旧反馈不得修改新动作。
+- 将动画播放状态、服务器确认状态、触摸输入门控、切图状态拆开；断线/重连/死亡/切图都有明确状态迁移和统一清理入口。
+- 本轮为跨函数深入分析，未新增常规文件完整阅读数或理解完成数。
+
+### 本轮统计基线
+常规审计仍为425/495完整阅读、372/495理解完成、53已读待理解、70未完整阅读、495条唯一路径。本轮没有新增完整阅读文件。
