@@ -2980,10 +2980,17 @@
       "path": "LegendOfMir2_Server/DBSvr/ServerCommSockMsg.cpp",
       "blob_sha": "54c831e23ddd369d663fbedc228f0bc5119a2875",
       "size_bytes": 7336,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start": 1,
+          "end": 266,
+          "lines": 266,
+          "sha": "54c831e23ddd369d663fbedc228f0bc5119a2875"
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取266行。该文件实现DBSvr服务端监听/接受游戏网关连接、IOCP工作线程、接收缓冲拼接与#...!协议帧解析。AcceptThread分配CServerInfo、关联IOCP、初始化WSARecv；ServerWorkerThread按OVERLAPPED标志处理接收完成，拆帧、验证6bit编码校验值、解码消息，按消息ID 100..200投递g_DBMsgQ，其余投递g_ServerMsgQ；DB_MAKEITEMRCD/DB_MAKEITEMRCD2/DB_SAVEHUMANRCD附加解码结构体或扩展数据。明确风险：1) memmove追加时复制dwBytesTransferred+1字节，超出本次实际接收长度1字节，可能引入未初始化/陈旧字节；2) 对pszFirst搜索'!'时memchr长度仍使用整个nBuffLen而非从pszFirst起的剩余长度，存在越界读取风险；3) DB_SAVEHUMANRCD的nRemainLen未经非负与最大长度校验即new[]和memcpy；4)解码函数返回长度未统一验证，附加数据new[]未检查分配结果；5)连接接受失败/IOCP关联失败/AddNewNode失败等路径清理不足；6)零字节完成时先解引用pServerInfo再判空；7)IOCP completion key显式DWORD存放指针只适用于32位；8)WSARecv重投递失败后仅continue且未可靠关闭会话；9)队列PushQ结果未检查，可能丢失数据或泄漏附加缓冲。"
     },
     {
       "path": "LegendOfMir2_Server/DBSvr/StdAfx.cpp",
