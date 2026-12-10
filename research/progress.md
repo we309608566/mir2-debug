@@ -391,3 +391,12 @@
 - 客户端`OnSelectServer`传入服务器名称但发送端构造DefaultMsg时参数均为0并附带固定`ktest`，服务端当前已见调用仅取`DefaultMsg.wParam`。这两端存在明确的参数契约疑点；尚未足够证据解释`ktest`的协议含义。
 - `ServerListProc.cpp`是服务端管理UI注册表配置列表，不是选服业务逻辑；PublicIP显示写入了与PrivateIP相同的ListView子项，疑似覆盖。
 - Android独立复刻可执行度仍为0%；本轮没有Android实现、APK或模拟器/真机验收证据。
+
+
+## 本轮进度补充（2026-12-10 UTC）
+
+- 常规完整阅读新增：`LegendOfMir2_Server/LoginSvr/GateInfo.cpp`（593行），已完整阅读并完成理解；累计完整阅读147/495（29.70%），理解完成75/495（15.15%），已读未理解72，待完整阅读348。
+- 选区协议关键结论已由业务实现证实：`CGateInfo::ProcSelectServer(SOCKET s, WORD wServerIndex)`按`GAMESERVERINFO.index == wServerIndex`查找区服，取其IP并编码回传；因此LoginSvr分发器传入的`DefaultMsg.wParam`确实是区服索引。客户端固定发送`ktest`且构造消息字段为0，与服务端索引契约不匹配，当前链路不能据此完成正确选区。
+- `GateInfo.cpp`风险：`pServerIP`未初始化即用于判空；区服索引未命中时路径不健壮；`ParseUserEntry`的switch各case缺少break，导致每个token落入后续case并反复覆盖字段；账号SQL仍由sprintf拼接用户输入。
+- 大文件专项新增：`LegendOfMir2_Client/GameProcess/Actor.cpp` 4551–4850，共300行。覆盖主角攻击/技能/动作状态分支与UpdateMotionState后续：普通攻击锁定旧坐标并发送CM_HIT；ERGUM/FIREHIT/POWERHIT/BANWOL分别发送对应协议并加载效果；SPELL1/SPELL2发施法包、保存旧位置、锁定输入并推进技能效果帧；坐下/转向也会发送动作包。需继续核对技能状态清理和服务端确认/回滚路径。
+- Android独立复刻可执行度仍为0%；本轮无Android实现、APK构建或模拟器/真机验收证据。
