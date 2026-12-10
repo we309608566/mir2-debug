@@ -2732,3 +2732,13 @@ Android端应把网络动作队列准入、动作时钟、积压追帧、技能�
 - 显示模式枚举回调每发现一个模式就分配N+1数组、复制旧数组并释放旧数组，复杂度近似O(n²)，且未检查new失败；设备枚举又按驱动模式数预分配并过滤色深，需验证零模式和分配失败路径。
 
 设备恢复专项仍有待完成的关键问题：本轮尚未从调用点证实 `D3DWILTextr_InvalidateAllTextures` 与 `D3DWILTextr_RestoreAllTextures` 的完整调用次序，不能将推断写成已验证调用链。已确认的恢复循环空指针提前终止缺陷仍然成立，后续继续定位调用者。
+
+
+## DirectDraw初始化、模式枚举与裁剪缓冲区专项复核（2026-12-10续）
+
+本轮专项读取 `WHDXGraphic.cpp` 的850–1050、5700–5900、6100–6295行，均属于此前已覆盖的6295行范围，本轮只增加理解证据，不增加覆盖行数。
+
+- `Init3DDeviceObjects`：设备空指针检查位于首次 `SetMaterial` 之后，检查顺序存在确定的空指针解引用风险；后续Transform/RenderState/TextureStageState调用也未检查HRESULT。
+- 图像交叠混合/裁剪路径：BackBuffer Lock未检查HRESULT，只检查lpSurface；锁定后临时数组分配失败未处理；裁剪交集宽高乘积可能在分配尺寸计算时溢出；逐行目标地址应考虑surface pitch，不能假设宽度紧密排列。
+- DirectDraw显示模式枚举：每新增一个模式都分配N+1数组并复制旧内容，呈O(n²)扩容；未检查分配失败。设备枚举按色深过滤并将结果写入全局设备数组，需进一步核实全局数组容量和零模式/异常返回处理。
+- 本轮用代码搜索尝试定位 `D3DWILTextr_InvalidateAllTextures` 与 `D3DWILTextr_RestoreAllTextures` 调用者，但仓库搜索未返回匹配项；因此没有新增调用链结论，后续应从纹理容器接口的实际引用文件逐个追踪。
