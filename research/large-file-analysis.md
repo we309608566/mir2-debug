@@ -2458,3 +2458,13 @@ Android网络模块不应复刻Win32窗口消息驱动的WSAAsyncSelect或IOCP�
 ### GameSvr/ObjectPlayerAdminSaid.cpp（常规线）
 - 源SHA：`7e587812410bbe1dc108c5742bf4bcd084ddbc4f`，完整覆盖1–347行。
 - 理解管理员命令从DLL资源表加载、@命令参数拆分、命令匹配和功能分派；识别参数边界、前缀误匹配、capture文件句柄及脚本对象创建风险。
+
+
+## 2026-12-10 大文件专项新增
+
+### LoginSvr/LoginSvr.cpp
+- 固定参考提交：`23a64e435468ccbb198eff9c31d6dfcbc0c236ad`
+- 源SHA：`9e227fa370471b113b09c9ac29eb4485d6819eba`
+- 完整覆盖1–285行，分段1–150（150行）、151–285（134行），确认文件EOF。
+- 专项理解：登录服务进程入口、Win32窗口生命周期入口、控件与日志UI建立、Winsock 2.2启动、DBManager初始化及日志格式化路径。
+- 重点风险：数据库凭据硬编码；OLE/Winsock初始化缺少本文件内对称清理；窗口/控件创建错误检查不足；GetMessage错误分支缺失；日志格式串与参数类型依赖资源定义，存在缓冲区风险。窗口消息分发和注册表配置函数需结合MainWndProc.cpp/配置实现核验。
