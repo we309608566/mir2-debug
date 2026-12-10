@@ -4441,3 +4441,29 @@ ProcessUserHuman每轮（末尾SleepEx(1)）都会再次调用xSend；WSASend是
 
 ### 本轮结论
 实际主路径没有证据支持先前提出的LoadMapHandler空指针/错误出生视口风险；已撤回对实际路径的过度推断。新增的是实际加载时序闭环与风险分级修正，不增加常规文件阅读/理解计数。
+
+
+## 2026-12-10 追加分析：地图加载失败传播与出生视口初始化
+
+### 新核验源码
+- `LegendOfMir2_Client/GameProcess/MapHandler.cpp` SHA `8f8f7ca6f7e1f15251139ba480eb82f882bc6838`，重点复读100–290、809–940行。
+- `LegendOfMir2_Client/GameProcess/GameProc.cpp` SHA `08160d7c150f58b2a0b597f02b4b21c5fb6c43e7`，重点复读275–315、860–900、1155–1210、3880–3950、4060–4145行。
+- `LegendOfMir2_Client/GameProcess/MapHandler.h` SHA `def62b22cc33f092a03b9e2e9be2d1be6469a902`。
+- `LegendOfMir2_Client/Define.h` SHA `a8a7def820c178b098689dc4d71782d735de4c80`。
+
+### 地图初始视口
+- `SetStartViewTile(INT nX, INT nY)`只把参数赋给两个SHORT视口起点并清零像素偏移；它本身不构建缓冲。
+- 初始地图消息`OnSvrMsgNewMap()`的X参数写成`m_wPosX - _GAPY_TILE_CHAR_MAP`，普通切图`SM_CHANGEMAP`分支则用`m_wPosX - _GAPX_TILE_CHAR_MAP`。复核`Define.h`发现当前`_GAPX_TILE_CHAR_MAP`和`_GAPY_TILE_CHAR_MAP`都定义为12，因此当前构建配置下两条路径数值相同，不构成当前可观察的坐标差异；但初始路径的宏名疑似复制错误，后续若横纵间距独立调整会产生不一致。
+- 两个真实入口均在`LoadMapData()`之前调用SetStartViewTile；`LoadMapData()`内的LoadNewMapBuffer因此使用正确出生视口。它不需要再在SetStartViewTile后调用一次缓冲重建。
+
+### 新发现：地图加载失败未向场景状态传播
+- `LoadMapData()`在CreateFile失败时返回FALSE；成功打开后才FreeMapData并读文件。
+- `CGameProcess::OnSvrMsgNewMap()`和`LoadMapChanged()`调用`LoadMapData()`时均未检查返回值。初始地图消息随后无条件设置`m_bRender=TRUE`；切图分支也会继续更新光照、输入延迟等切图状态。
+- 因而缺图/路径错误时，初次加载可能在没有有效MAP数据的状态下开放渲染；切图加载失败时，因FreeMapData只在文件成功打开后执行，旧地图数据仍可能保留，却已经采用新角色坐标/视口，形成“新位置+旧地图数据”的不一致状态。这里确认的是错误返回未处理和状态不一致路径，不断言一定崩溃；具体画面结果取决于初始/旧数据状态。
+- 即使文件成功打开，MAP头、TileInfo、CellInfo三次ReadFile均未核对BOOL返回值和实际字节数；随后按文件头宽高分配数组并调用LoadNewMapBuffer。短文件可能留下未完整初始化的数组内容。文件尺寸乘法、分配失败和头部合理性也未见校验。
+- Android加载器应采用事务式加载：先读取到临时MapData对象，逐段验证文件长度、宽高上限、数组元素数和索引引用；所有验证成功后才原子替换当前地图并启用渲染；失败时保留旧地图且明确显示加载错误，不把新坐标与旧地图混用。
+
+### 当前地图加载链结论
+真实主路径已核实：资源加载并绑定14组Tile图→服务器地图消息更新主角坐标→设置视口起点→LoadMapData读MAP并构建基础Tile缓冲→初始入口开放渲染→主循环先绘制基础缓冲再绘制动态对象层。LoadMapHandler仍有内部顺序缺陷，但未证实在GameProc实际路径被调用。
+
+本轮仍是对已审计大文件和常规文件的跨函数深入分析，不增加常规完整阅读数或理解完成文件数。
