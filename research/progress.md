@@ -767,3 +767,19 @@ Android迁移判断：必须把纯像素算法与DirectDraw设备/Surface、Win3
 - 已读但理解未完成：72。
 - 尚未完整阅读：287；partial：0。
 - Android独立复刻可执行度：0%；没有新增Android实现、构建或设备验收证据。
+
+
+## 本轮新增（2026-12-10 UTC）
+
+### 常规逐文件完整阅读
+新增 `LegendOfMir2_Server/DBSvr/GameGateSockMsg.cpp`：完整读取2行，源SHA `716dda68f14b9fc4e8bd4c6fee02e9a21374ee46`。文件只有`#include "stdafx.h"`和空行，没有函数、类型或消息处理实现，是空实现/占位文件。不能按文件名推断其承担网关Socket消息处理；真实逻辑需在其他源文件及回调注册处追踪。
+
+### 大文件专项复读
+补齐 `LegendOfMir2_Client/GameProcess/Actor.cpp` 中UpdateMove与DrawActor之间的剩余区间：请求5400–5450，实际返回50行，源SHA `c48e1469fca7c528b8d6a12bd1f35d32610c01d8`，实际覆盖5400–5449。该段收束UpdateMove的WarMode计时、返回值和函数结束，并进入`CMyHero::DrawActor`。DrawActor将主角屏幕位置固定在角色中心偏移处，再按是否为怪物分别委托`CActor::DrawActor`或`CHero::DrawActor`；底层绘制返回TRUE时直接短路返回。此段与此前已覆盖的5451起始区间相接，不重复计数。
+
+### 本轮统计
+- 常规完整阅读：209/495（42.22%）。
+- 源码理解完成：137/495（27.68%）。
+- 已读但理解未完成：72。
+- 尚未完整阅读：286；partial：0。
+- Android独立复刻可执行度：0%；没有新增Android实现、构建或设备验收证据。
