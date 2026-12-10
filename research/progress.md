@@ -90,3 +90,17 @@
 - 理解完成：230/495（46.46%）。
 - 已读但理解未完成：72；尚未完整阅读：193；partial：0。
 - Android独立复刻可执行度：0%（本轮无Android实现、构建及模拟器/设备验收证据）。
+
+
+## 2026-12-10 本轮源码阅读进度（16:25 UTC）
+
+### 常规完整阅读新增
+- `LegendOfMir2_Server/GameSvr/ObjectPlayerSaid.cpp`：完整阅读，源SHA `520cd0e3e33fd987eaabc8d14765beb3e2a1d9f0`。理解命令列表生命周期、6-bit聊天解码、管理员命令/喊话/私聊/普通聊天分流。重点风险：解码长度边界、固定聊天缓冲区越界、AddRefMsg是否复制栈缓冲区。
+- `LegendOfMir2_Server/GameSvr/ObjectScripter.h`：完整阅读，源SHA `9f1690e7963734eda8daab0a94bf223183c0a2a3`。明确脚本角色继承、FILE句柄及运行时字段；具体行为需结合实现文件。
+- `LegendOfMir2_Server/GameSvr/StdAfx.cpp`：完整阅读，源SHA `bf3b856feb6fcd40141b50b0fe7aa2fd700cb22d`。确认其仅承担预编译头编译单元职责，无业务逻辑。
+
+### 最新审计统计
+- 常规完整阅读：305/495（61.62%）。
+- 理解完成：233/495（47.07%）。
+- 已读但理解未完成：72；尚未完整阅读：190；partial：0。
+- Android独立复刻可执行度：0%（本轮没有新增Android实现、构建或模拟器/设备验收证据）。
