@@ -921,3 +921,19 @@ Android迁移判断：必须把纯像素算法与DirectDraw设备/Surface、Win3
 - 已读但理解未完成：72。
 - 尚未完整阅读：279；partial：0。
 - Android独立复刻可执行度：0%；本轮无Android实现、构建或设备/模拟器验收证据。
+
+
+## 本轮新增（2026-12-10 UTC）
+
+### 常规逐文件完整阅读
+新增 `LegendOfMir2_Server/Def/_OrzEx/database.cpp`：完整读取469行，源SHA `405b92b9137b4f11b548777da51d2c8d24d068d3`。梳理ODBC环境/连接/语句句柄生命周期、DSN枚举、SQL执行、列元数据读取、列绑定和Fetch。风险：环境属性初始化失败泄漏ENV；析构不自动清理；诊断回调是无上下文的全局函数指针，线程安全不足；Execute重复执行可能覆盖旧列数组而泄漏；Fetch将SQL_NO_DATA与错误统一返回false；列数据指针生命周期未在接口表达；ODBC只按SQL_C_CHAR绑定。
+
+### 大文件专项复读
+`LegendOfMir2_Client/WindHorn/WHDXGraphic.cpp` 请求2701–3000，实际300行，源SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`。研究DrawWithABlendCompDataWithBackBuffer：按bOpa百分比将压缩源像素与backbuffer目标像素混合，处理RLE透明/原像素/两种染色段并裁剪。观察到公式为(dst-src)*bOpa/100+src，因此bOpa=0趋向源图、100趋向背景，命名与直觉alpha含义相反，需查调用方。风险包括bOpa范围未限制、BYTE参与减法的算术转换、Lock HRESULT未检查、RLE源长度缺乏边界约束及目标地址裁剪验证。
+
+### 本轮统计
+- 常规完整阅读：217/495（43.84%）。
+- 源码理解完成：145/495（29.29%）。
+- 已读但理解未完成：72。
+- 尚未完整阅读：278；partial：0。
+- Android独立复刻可执行度：0%；本轮没有Android实现、构建或设备/模拟器验收证据。
