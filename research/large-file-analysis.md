@@ -1050,3 +1050,22 @@ WHDXGraphic（Surface、纹理绘制与合成）
 3. 多个技能的射程、方向与目标格依赖GetNextPosition/GetAvailablePosition和地图状态，需与地图碰撞/阻挡实现交叉验证。
 4. 驯服术分支为空，不能据技能枚举存在就认定服务端实现完整。
 5. 伤害计算使用MC/SC高低字节拆分和随机区间，Android客户端只应展示服务端权威结果，不自行推演伤害数值。
+
+
+## 2026-12-10 UTC 专项复读：GameSvr/ObjectPlayer.cpp 2051–2350
+
+参考仓库 `legend176/LegendOfMir2_VC` 固定提交 `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。本轮读取 `LegendOfMir2_Server/GameSvr/ObjectPlayer.cpp` 2051–2350，源SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`，实际返回300行。该文件已完成常规线完整阅读，本段只计大文件专项复读。
+
+本段分析：
+- DoSpell尾部发送RM_MAGICFIRE引用消息；技能训练按等级门槛推进，TrainSkill在快速训练状态下将训练增量乘3。
+- MakeSlave从怪物种族表创建召唤物，设置主人指针并加入玩家召唤物列表。
+- Operate先处理火剑技能超时（20秒）、移动地图事件，再调用Run。
+- 延迟消息队列按当前队列数量处理；未到投递时间的消息重新入队。RM_MAGHEALING累积持续治疗，RM_DELAYMAGIC读取目标指针、计算受击结果并校验目标与指定坐标的距离，再向目标排入RM_MAGSTRUCK。
+- 随后处理普通消息队列，已读到CM_TURN、CM_WALK、CM_RUN等移动请求：检查角色死亡状态，调用TurnXY/WalkTo/RunTo，并向客户端返回成功/失败短码及GetTickCount值。本段末尾进入攻击消息分支，后续需继续读以补全命令队列分派。
+
+专项风险：
+1. 延迟队列中的pCharObject及lParam3目标指针被直接解引用；需追踪对象销毁时是否同步清除队列引用，避免悬空指针。
+2. 未到期消息通过PopQ后PushQ回队，需核对队列容量与并发生产者/消费者语义。
+3. 普通消息队列PopQ周围的EnterCriticalSection/LeaveCriticalSection被注释；若其他线程同时入队，需确认队列自身是否线程安全。
+4. 到期判断采用`GetTickCount() < dwDeliveryTime`，需核对32位计时器回绕时的时间比较正确性。
+5. RM_DELAYMAGIC使用坐标差与半径参数判断命中范围，需与施法端参数编码保持一致；客户端只应表现最终服务端结果。
