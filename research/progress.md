@@ -1001,3 +1001,19 @@ Android迁移判断：必须把纯像素算法与DirectDraw设备/Surface、Win3
 - 已读但理解未完成：72。
 - 尚未完整阅读：274；partial：0。
 - Android独立复刻可执行度：0%；本轮没有Android实现、构建或设备/模拟器验收证据。
+
+
+## 本轮新增（2026-12-10 UTC）
+
+### 常规逐文件完整阅读
+新增 `LegendOfMir2_Server/Def/_OrzEx/fsa.h`：完整读取103行，源SHA `4e8a23816bd57e95725394149d34a5160089e3c2`。分析CFixedSizeAllocator<T>固定槽位分配器：预分配CMemBlock数组，空闲单链表由ConstructFreeList构造，Alloc弹出槽位，Free回收槽位。发现容量未校验，零容量仍访问并写入`m_pMemory[0]`；普通new失败抛异常，空指针判断不起作用；Free不验证池归属和重复释放；T对象生命周期/析构语义不明确；强制类型转换依赖块与首成员地址布局；无并发保护。
+
+### 大文件专项重复复核
+`WHDXGraphic.cpp`请求3601–3900，实际299行，源SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`。此段落在已有3151–6295专项覆盖范围内，故是重复复核，不增加唯一覆盖行数。检查`DrawWithABlendCompDataWithLightedColor`的RLE亮度增强路径，发现右边界裁剪分支中蓝通道使用红色shift、红通道使用蓝色shift，与其他分支不一致，疑似红蓝通道交换；另有mask归一化分母为零风险、RLE边界缺失及Lock失败后未Unlock风险。该疑点需用真实RGB565/其他像素格式样本验证。
+
+### 本轮统计（以审计JSON为准）
+- 常规完整阅读：${counts.read}/${counts.total}（${(counts.read/counts.total*100).toFixed(2)}%）。
+- 源码理解完成：${counts.understood}/${counts.total}（${(counts.understood/counts.total*100).toFixed(2)}%）。
+- 已读但理解未完成：${counts.ununderstood}。
+- 尚未完整阅读：${counts.pending}；partial：${counts.partial}。
+- Android独立复刻可执行度：0%；本轮没有Android实现、构建或设备/模拟器验收证据。
