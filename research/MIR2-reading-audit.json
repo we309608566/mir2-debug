@@ -554,19 +554,29 @@
       "path": "LegendOfMir2_Client/Common/Queue.cpp",
       "blob_sha": "827103454d4f351ea14b39f46c714d3b22ba32c6",
       "size_bytes": 1491,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start": 1,
+          "end": 87
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取1-87行。CWHQueue构造时初始化CRITICAL_SECTION并清零push/pop/count；PushQ在临界区内执行环形队列满判断、保存BYTE*指针、推进写位置并维护计数，使用__try/__finally确保LeaveCriticalSection；PopQ在临界区内处理读位置回绕，空队列返回NULL，否则推进读位置、减计数并取出对应指针。容量数组为100但通过预留一个槽位区分满/空，理论可用容量99。队列只保存指针、不复制/释放负载，所有权由调用方约定。风险：GetCount/GetCurPushPos/GetCurPopPos内联读取无锁，和PushQ/PopQ并发时存在数据竞争/不一致快照；析构必须确保无并发访问；未检查lpbtQ是否为NULL，NULL也与空队列返回值混淆；m_btCount依赖所有路径正确维护。"
     },
     {
       "path": "LegendOfMir2_Client/Common/Queue.h",
       "blob_sha": "f0b78fa71c5e598c3058f88858a31c63944066de",
       "size_bytes": 452,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start": 1,
+          "end": 26
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取1-26行。定义QUEUE_MAX=100；CWHQueue内部包含计数、写/读索引、BYTE*循环数组和Windows CRITICAL_SECTION；公开构造/析构、PushQ/PopQ及三个直接读取索引/计数的内联访问器。与cpp逐项对应，明确该结构是指针队列而非字节缓冲区/线程安全负载对象。"
     },
     {
       "path": "LegendOfMir2_Client/Common/Typedeftxt.h",
