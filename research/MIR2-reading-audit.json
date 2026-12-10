@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T15:22:03.167Z",
+  "generated_at_utc": "2026-12-10T15:23:22.883Z",
   "file_count": 495,
   "files": [
     {
@@ -4911,10 +4911,15 @@
       "path": "LegendOfMir2_Server/LoginGate/LoginGate.cpp",
       "blob_sha": "7292d962876ff272359eb76d9c7e8a8abf7f5dd2",
       "size_bytes": 7785,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 258
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读并理解登录网关Windows GUI程序入口和服务配置初始化。WinMain先检查IOCP可用性，失败则显示系统要求提示；InitApplication注册窗口类；InitInstance创建工具栏/状态栏/日志列表，启动Winsock 2.2，检查注册表Installed标记并在未安装时弹出配置对话框。日志列表限制最多50条。风险：控件/窗口创建结果和WSA失败后的回滚有限；配置对话框返回值未处理；LoadString长度参数在不同函数中按字节/字符数混用；日志插入未统一检查资源字符串/指针长度；Winsock/OLE生命周期清理需在窗口退出路径核验。服务网络监听、IOCP线程及协议行为不在此入口文件，需继续读MainWndProc和服务模块。"
     },
     {
       "path": "LegendOfMir2_Server/LoginGate/LoginGate.dsp",
@@ -5156,10 +5161,15 @@
       "path": "LegendOfMir2_Server/LoginSvr/LoginSvr.cpp",
       "blob_sha": "9e227fa370471b113b09c9ac29eb4485d6819eba",
       "size_bytes": 8141,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 285
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读并理解登录服务器Windows GUI程序入口与初始化。WinMain注册窗口类/创建实例并运行消息循环；InitInstance初始化OLE和通用控件、创建主窗口/工具栏/状态栏/日志ListView、启动Winsock 2.2并初始化DBManager，当前硬编码连接参数为Mir2_Account/sa/prg；日志函数维护最多50条并格式化资源字符串/参数。风险：DB账号口令硬编码；OleInitialize与WSAStartup无对应清理路径（本文件片段未见退出处理）；窗口/控件创建和InitCommonControlsEx返回值检查不足；GetMessage未处理-1错误；InsertLogMsgParam的格式串/参数类型依赖资源文件且szMsg可能被格式化溢出；LoadString后lstrlen<=256的判断不能替代容量和终止符检查；主窗口创建失败后继续对空句柄操作。注册表配置函数与主窗口消息分发在其他文件实现，需跨文件核验。"
     },
     {
       "path": "LegendOfMir2_Server/LoginSvr/LoginSvr.dsp",
