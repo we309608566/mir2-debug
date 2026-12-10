@@ -1882,10 +1882,15 @@
       "path": "LegendOfMir2_Client/ServerSelectProcess/SvrSelProc.h",
       "blob_sha": "d7043d856006a953b4be6422ee4fad1feee3c924",
       "size_bytes": 1180,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 34
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读34行并结合SvrSelProc.cpp理解。该过程类继承CWHDefProcess，提供Load/DeleteProc/SetNextProc/RenderScene及消息处理；cpp中Load与DeleteProc为空，RenderScene仅清黑屏，Enter键直接切换到g_xChrSelProc并调用Load。它是一个空壳/调试过渡过程，不包含真正的服务器列表展示或选服请求。"
     },
     {
       "path": "LegendOfMir2_Client/Sound/BMMP3.cpp",
