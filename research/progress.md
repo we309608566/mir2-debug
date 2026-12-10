@@ -320,3 +320,12 @@
 - 大文件专项：继续沿DirectDraw设备创建后的纹理恢复链，阅读WHWilTexture.cpp、WHWilTexture.h、WHSurface.cpp/头文件，核验纹理Surface创建、RLE上传、失效与恢复入口。
 - 新确认问题：Restore未检查RenderTarget/DD接口获取结果且忽略上传返回值；纹理上传锁定失败路径不完整；RestoreAllTextures在Surface已失效为空时会直接跳过全部纹理；上传结果可能错误地报告S_OK；CWHSurface连续拷贝未按Surface pitch逐行处理。pwData所有权尚无充分证据，暂列待核验。
 - Android独立复刻可执行度仍为0%，无Android实现、APK或设备验收证据。
+
+
+## 本轮进度（2026-12-10，WIL/WIX索引与数据生命周期）
+
+- 常规线：审计仍为495条唯一记录；完整阅读425/495（85.86%），理解完成352/495（71.11%），已读待理解73，未完整阅读70。本轮无新增常规线文件。
+- 大文件专项：从纹理上传层继续追到WIL/WIX文件映射与索引定位层，实际读取WHWilImage.cpp/.h、WHWilTexture.cpp/.h，并抽查WHImage.cpp的BMP读取逻辑。
+- 新确认问题：WIX句柄使用错误的失败值判断；WIX头/索引表及WIL文件读取不检查实际读取长度；索引计数未验证即分配；旧SetIndex缺索引边界检查；NewSetIndex先访问索引数组后检查范围，存在确定的越界读顺序问题；WIL偏移、图像头和数据长度均未验证文件边界。
+- 数据所有权：纹理容器接收外部m_pwData指针但析构不释放；真实调用者尚未定位，暂定所有权契约待查，不认定泄漏。
+- Android独立复刻可执行度仍为0%，无Android实现、APK、模拟器或真机验收证据。
