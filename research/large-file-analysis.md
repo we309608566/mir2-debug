@@ -3972,3 +3972,28 @@ OnClientSockMsg的FD_CONNECT成功分支给出了之前缺失的真实启动链�
 ### Android移植约束
 
 Android端不应照搬多个线程无锁修改地图格链表。网络收包线程只负责帧解码和命令投递；玩家输入、怪物AI、NPC事件可由单一世界模拟线程按tick调度，或使用严格的地图/Actor锁与事务提交。停止服务/切换场景必须有明确的线程取消、唤醒、join和资源析构顺序。
+
+
+## 2026-12-10追加：服务停止与程序退出的Socket/IOCP唤醒边界
+
+### 两种停止路径并不等价
+
+核验文件：MainWndProc.cpp（SHA 15b96bfb9f8f5eee6b8a8e7a8677d44304b43042）、ServerSockHandler.cpp（SHA 877461768c7f6c2ae1e554f1529f657b9e0152b0）、SockMsg_GateComm.cpp（SHA 3c46eec7ac51ca2f863e1ecccc36e2fa2b0dfb8b）。
+
+菜单IDM_STOPSERVICE路径只设置g_fTerminated并释放服务配置，没有调用ClearSocket(g_ssock)。AcceptThread在WSAAccept返回之后才检查g_fTerminated，所以仅点击停止服务并不能保证阻塞中的AcceptThread退出。相反，WM_CLOSE路径在停止服务之后调用ClearSocket(g_ssock)。ClearSocket把SO_LINGER设置为{on=1, linger=0}，执行closesocket并重置socket；监听socket关闭预计会使WSAAccept返回，随后AcceptThread看到g_fTerminated而退出。该结论是由API调用顺序推导，尚未进行运行时线程跟踪。
+
+### IOCP worker仍缺少可见的退出唤醒
+
+ServerWorkerThread在GetQueuedCompletionStatus上使用INFINITE等待，返回后才检查g_fTerminated。ClearSocket只关闭监听socket；在当前已核验文件中没有找到CloseHandle(g_hIOCP)、PostQueuedCompletionStatus退出包或保存worker线程句柄并等待退出的实现。因此监听Socket关闭不能证明IOCP worker退出。已确认worker句柄创建后立即CloseHandle，进一步削弱了显式join/wait的可能性，但仍应继续核验全仓库退出/全局析构路径。
+
+### AcceptThread停止前检查顺序
+
+AcceptThread每轮先调用WSAAccept，再检查g_fTerminated，然后才分配CGateInfo和把Accept socket关联IOCP。因此WM_CLOSE按先置g_fTerminated、再关闭监听socket的顺序执行时，若关闭导致WSAAccept返回，线程会在处理返回socket前退出。仅执行IDM_STOPSERVICE时，因监听socket未关闭，线程可能一直阻塞。
+
+### 世界循环清理责任
+
+ProcessUserHuman检测终止标志后遍历用户列表，对每个用户调用CloseUserHuman并移除列表节点；ProcessNPC检测标志后直接返回。ProcessMonster退出分支和怪物列表清理责任仍需进一步读取。三个循环线程句柄均未保存，停止路径没有等待其完成清理。停止服务时UnInitializingServer却立即释放多组配置数组，因此仍需按线程具体访问点验证并发释放风险。
+
+### Android架构约束
+
+停止场景必须是显式生命周期协议：停止接收新连接、取消或关闭监听、唤醒阻塞I/O、向工作队列发送退出信号、等待所有线程join，再释放Actor/地图/配置资源。不能把一个共享终止布尔值当作完整的线程退出机制。
