@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T23:05:00+00:00",
+  "generated_at_utc": "2026-12-10T23:32:00+00:00",
   "file_count": 495,
   "files": [
     {
@@ -1135,8 +1135,8 @@
           "end_line": 775
         }
       ],
-      "understood": false,
-      "notes": "完整阅读775行（1–775）。文件在全局ScriptList中用CScriptLine表示普通文本、换行、按钮和标签四种节点；DevideScript扫描反斜杠、<按钮>和{标签}，AddScriptLine切分按钮显示文本/命令；ShowNPCChatWnd按窗口坐标绘制文本和按钮，支持按宽度折行、FCOLOR标签和NPCIMG头像标签，最多显示约6行；鼠标移动设置按钮Focused，按下设置Selected，抬起命中后通过CM_MERCHANTDLGSELECT发送NPC命令；滚动通过m_nStartLine控制可视行；ResetDialog清空全局脚本链表。SendCommandToSrv发送NPC消息，OnEnterKeyDown处理公会创建/公会战输入状态。风险：AddScriptLine为文本分配nLineLen字节却写入终止符[nLineLen]，存在越界；按钮/标签命令和文本分配长度疑似少1；CScriptLine析构中释放文本/命令代码被注释，ResetDialog逐节点delete会泄漏字符串；全局ScriptList使多个NPC窗口共享状态；DevideScript遇到未闭合标签时AddScriptLine返回NULL并令pszText为空，后续while解引用风险；FCOLOR的atoi结果未限制在ScriptTxtColor范围；临时1024字节文本缓冲没有完整边界保护；NPCIMG资源加载路径硬编码；OnLButtonUp存在硬编码公会名称；构造函数只初始化滚动行，NPC ID、消息状态和点击按钮指针需核验初始化调用方。"
+      "understood": true,
+      "notes": "完整阅读775行（1–775）。文件在全局ScriptList中用CScriptLine表示普通文本、换行、按钮和标签四种节点；DevideScript扫描反斜杠、<按钮>和{标签}，AddScriptLine切分按钮显示文本/命令；ShowNPCChatWnd按窗口坐标绘制文本和按钮，支持按宽度折行、FCOLOR标签和NPCIMG头像标签，最多显示约6行；鼠标移动设置按钮Focused，按下设置Selected，抬起命中后通过CM_MERCHANTDLGSELECT发送NPC命令；滚动通过m_nStartLine控制可视行；ResetDialog清空全局脚本链表。SendCommandToSrv发送NPC消息，OnEnterKeyDown处理公会创建/公会战输入状态。风险：AddScriptLine为文本分配nLineLen字节却写入终止符[nLineLen]，存在越界；按钮/标签命令和文本分配长度疑似少1；CScriptLine析构中释放文本/命令代码被注释，ResetDialog逐节点delete会泄漏字符串；全局ScriptList使多个NPC窗口共享状态；DevideScript遇到未闭合标签时AddScriptLine返回NULL并令pszText为空，后续while解引用风险；FCOLOR的atoi结果未限制在ScriptTxtColor范围；临时1024字节文本缓冲没有完整边界保护；NPCIMG资源加载路径硬编码；OnLButtonUp存在硬编码公会名称；构造函数只初始化滚动行，NPC ID、消息状态和点击按钮指针需核验初始化调用方。\n2026-12-10理解闭环：完成全文件理解并与NPCWnd.h、Interface事件路由及客户端消息发送点对照。全局ScriptList由DevideScript拆分普通文本、换行、按钮和标签；ShowNPCChatWnd负责折行、颜色标签、NPCIMG头像和按钮矩形；鼠标抬起直接将脚本命令通过CM_MERCHANTDLGSELECT发送。旧ClickCommandProcess主体整段块注释，故其公会/城堡编辑框流程不是当前按钮主路径；当前特殊@@buildguildnow分支却直接拼接硬编码公会名后发送。确定缺陷：SCRIPT_GENTEXT分配nLineLen字节却写[nLineLen]终止符；按钮/标签字符串分配长度与strcpy终止符未留足空间；CScriptLine析构释放文本/命令代码被注释，ResetDialog逐项delete仍泄漏字符串；未闭合标签令AddScriptLine返回NULL，DevideScript下一轮可能解引用空pszText；FCOLOR的atoi索引无范围检查；折行临时缓冲1024字节缺少边界检查。脚本列表和NPC名缓冲为cpp全局状态，多窗口实例共享。已理解当前执行路径与旧注释路径的区别。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/NPCWnd.h",
@@ -1149,8 +1149,8 @@
           "end_line": 56
         }
       ],
-      "understood": false,
-      "notes": "完整阅读56行（1–56）。CNPCWnd继承CGameWnd，公开NPC ID、NPC头像资源、对话起始行/最大行；提供创建/绘制NPC聊天窗口、设置NPC ID、重置对话、鼠标按下/抬起/移动、输入提交、滚动、回车处理；私有成员包括NPC消息状态、当前点击文本按钮、CMirMsgBox和发送NPC命令接口。头文件未提供脚本节点结构或解析接口，脚本解析器及ScriptList实际定义在NPCWnd.cpp全局作用域。"
+      "understood": true,
+      "notes": "完整阅读56行（1–56）。CNPCWnd继承CGameWnd，公开NPC ID、NPC头像资源、对话起始行/最大行；提供创建/绘制NPC聊天窗口、设置NPC ID、重置对话、鼠标按下/抬起/移动、输入提交、滚动、回车处理；私有成员包括NPC消息状态、当前点击文本按钮、CMirMsgBox和发送NPC命令接口。头文件未提供脚本节点结构或解析接口，脚本解析器及ScriptList实际定义在NPCWnd.cpp全局作用域。\n2026-12-10理解闭环：完成全文件理解并与NPCWnd.cpp、Interface路由核验：CNPCWnd只保存NPC ID/头像资源/对话滚动位置/消息框及少量交互状态；脚本AST/节点和ScriptList并不在类内，而是cpp全局变量。公开鼠标、滚轮、输入接口由Interface转发；NPC命令通过SendNPCMessage发送。头文件自身未定义脚本数据所有权，实际CScriptLine析构未释放动态字符串。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/OptionWnd.cpp",
@@ -1359,8 +1359,8 @@
           "end_line": 621
         }
       ],
-      "understood": false,
-      "notes": "CStoreWnd是NPC商店窗口。构造函数初始化分类/商品文本按钮、列表滚动位置和点击矩形；ShowStoreWnd绘制分类、商品、选中商品预览，并从包队列更新数据。SetBuyKinds解析斜线分隔的分类名/子菜单数/价格/库存，按是否有子菜单设置颜色；SetBuyItemLst把6bit编码的CLIENTITEMRCD解码到m_xItems并构建价格文本。OnLButtonUp分类点击时有子菜单就SendGetDetailItem；商品点击调用SendButThisITme。OnUpdateQueue只处理当前NPC的SM_SENDGOODSLIST、SM_SENDDETAILGOODSLIST、SM_BUYITEM_FAIL，NPC ID不匹配则把包放回队列。销售路径不完整：SetSellKinds空实现并返回FALSE；SetSellItemLst有构建库存列表的残缺代码且返回FALSE；SendButThisITme的实际购买发送代码被注释，循环内直接return，未发送购买请求。重要风险：SetBuyKinds把Msg无界strcpy到20KB缓冲，Count未校验；多个new[]缓冲区未检查分配；szTemp仅15字节但sprintf可能截断/溢出，szGName等MAX_PATH长度解析依赖GetValidStr；SetBuyItemLst计算memcpy长度使用strlen(Msg)-strlen(szLastMsg)，每轮未清零szDetailitem，需核验偏移/剩余长度，且解码长度/记录边界未检查；m_xItems中存放new CLIENTITEMRCD但本函数未见释放；ShowStoreWnd直接解引用NewSetIndex后图像元数据；OnScrollUp在最大行数为0时将top置为-1；OnLButtonUp对第二次ClickCheck结果直接解引用tBtn，存在空指针可能。"
+      "understood": true,
+      "notes": "CStoreWnd是NPC商店窗口。构造函数初始化分类/商品文本按钮、列表滚动位置和点击矩形；ShowStoreWnd绘制分类、商品、选中商品预览，并从包队列更新数据。SetBuyKinds解析斜线分隔的分类名/子菜单数/价格/库存，按是否有子菜单设置颜色；SetBuyItemLst把6bit编码的CLIENTITEMRCD解码到m_xItems并构建价格文本。OnLButtonUp分类点击时有子菜单就SendGetDetailItem；商品点击调用SendButThisITme。OnUpdateQueue只处理当前NPC的SM_SENDGOODSLIST、SM_SENDDETAILGOODSLIST、SM_BUYITEM_FAIL，NPC ID不匹配则把包放回队列。销售路径不完整：SetSellKinds空实现并返回FALSE；SetSellItemLst有构建库存列表的残缺代码且返回FALSE；SendButThisITme的实际购买发送代码被注释，循环内直接return，未发送购买请求。重要风险：SetBuyKinds把Msg无界strcpy到20KB缓冲，Count未校验；多个new[]缓冲区未检查分配；szTemp仅15字节但sprintf可能截断/溢出，szGName等MAX_PATH长度解析依赖GetValidStr；SetBuyItemLst计算memcpy长度使用strlen(Msg)-strlen(szLastMsg)，每轮未清零szDetailitem，需核验偏移/剩余长度，且解码长度/记录边界未检查；m_xItems中存放new CLIENTITEMRCD但本函数未见释放；ShowStoreWnd直接解引用NewSetIndex后图像元数据；OnScrollUp在最大行数为0时将top置为-1；OnLButtonUp对第二次ClickCheck结果直接解引用tBtn，存在空指针可能。\n2026-12-10理解闭环：完成全文件理解并与StoreWnd.h、CLIENTITEMRCD结构和消息队列路径对照。窗口显示分类和商品两级列表；SM_SENDGOODSLIST解码分类，SM_SENDDETAILGOODSLIST解码商品结构；点击分类请求详情。当前购买/出售业务并未闭环：SendButThisITme中真正SendBuyItem调用被注释，循环第一次迭代就return；SetSellKinds恒FALSE，SetSellItemLst虽有临时代码但恒FALSE。确定问题：SetBuyItemLst逐项解析时szLastMsg相对当前Msg+nCurrLen定位，但nCurrLen更新累加(szLastMsg-Msg)+1这一绝对偏移，第二项起偏移会过量增长；memcpy长度strlen(Msg)-strlen(szLastMsg)同样按绝对位置取长度而非当前项长度，后续记录解析错位/越界风险。SetBuyKinds用无界strcpy拷贝服务端Msg到20KB缓冲；子字符串/按钮参数缓冲使用固定容量且sprintf/strcpy未检查长度；SetBuyItemLst为每件商品new CLIENTITEMRCD，ClearAllNodes的节点释放策略需确认是否释放数据对象，当前StoreWnd析构为空；滚动上限在Count=0时可变成-1。OnLButtonUp对第二次ClickCheck返回值未判空即读nColor。OnUpdateQueue只处理当前NPC的三个消息ID，其他NPC包重新入队；每帧ShowStoreWnd最多消费一个包。商品预览固定名称和图像索引1，尚非真实选中物品预览。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/StoreWnd.h",
