@@ -138,3 +138,26 @@
 - 本轮常规新增：2个文件、26行。
 - 本轮大文件专项复读：`GameSvr/ObjectPlayer.cpp` 2051–2350，实际300行，单独统计。
 - Android独立复刻可执行度：0%，本轮没有Android实现、构建或设备验收证据。
+
+
+## 本轮新增（2026-12-10 UTC）
+
+### 常规逐文件阅读
+
+完整读取并分析 `LegendOfMir2_Client/Mir2Ei.ini`，共18行，源SHA `5c3935c75a831c15fd94e53b665668fd1865634b`。文件包含[Initial]启动参数及[Server]服务器列表：ServerAddr为空、Param1为7001、Param2/Param3分别指向注册与修改密码页面、ServerCount为4并定义四组服务器caption/name。部分本地化字段当前显示为乱码/字符集异常，未对其内容作猜测。
+
+### 大文件专项复读
+
+读取 `LegendOfMir2_Server/GameSvr/ObjectPlayer.cpp` 2351–2650，实际返回300行，源SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`。该文件已完成常规线全文件阅读，本段只计专项复读。补全Operate普通消息队列的命令分派：CM_RIDE调用DoRideHorse并回传成功/失败及tick；CM_SAY转入聊天处理；CM_SPELL调用SpellXY并回传结果；CM_SITDOWN按死亡状态返回；装备穿脱、查询用户名/背包、吃物品、快捷键变更、丢弃、拾取、剥取等命令进入对应处理函数。RM_LOGON发送地图、角色Feature/FeatureEx及地图名；聊天类RM消息统一编码文本；RM_TURN/RM_WALK广播其他角色的位置、方向、外观与附加外观数据。
+
+专项风险：多个6-bit解码路径直接以返回值写入固定数组终止符，未见对负值/容量上限的统一校验；多处编码后直接写 `szEncodeMsg[nPos]`，需要证明编码器返回值始终不超过缓冲区；RM_LOGON、RM_TURN等直接解引用消息中的角色对象指针，依赖消息生命周期与对象销毁同步；CM_PICKUP只在玩家当前坐标与消息坐标相等时执行拾取；CM_RIDE虽有命令分派，但此前已确认DoRideHorse恒返回FALSE，当前版本服务端骑马请求实际失败。
+
+### 当前累计（以本轮更新后的审计文件为准）
+
+- 常规完整阅读：184/495（37.17%）。
+- 源码理解完成：112/495（22.63%）。
+- 已完整阅读但理解未完成：72。
+- 尚未完整阅读：311；partial：0。
+- 本轮常规新增：1个文件、18行。
+- 本轮大文件专项新增：ObjectPlayer.cpp 2351–2650，300行（独立统计，不计入常规线）。
+- Android独立复刻可执行度：0%；本轮没有Android实现、构建或设备验收证据。
