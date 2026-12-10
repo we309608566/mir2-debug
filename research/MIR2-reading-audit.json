@@ -5811,28 +5811,43 @@
       "path": "LegendOfMir2_Server/SelGate/StdAfx.cpp",
       "blob_sha": "9a7374fc1135be8f2d79e602eeffd935ae18ed98",
       "size_bytes": 296,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 9
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1-9行。仅包含stdafx.h作为预编译头翻译单元，未实现业务逻辑；编译行为依赖项目预编译头设置与包含路径。"
     },
     {
       "path": "LegendOfMir2_Server/SelGate/StdAfx.h",
       "blob_sha": "c387720b4c0929de6d888981b835220c75f5e921",
       "size_bytes": 1994,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 69
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1-69行。理解UNICODE宏、Winsock/Win32/通用控件头、项目Def头与SelGate.h依赖、链接ws2_32/comctl32，以及窗口类名、注册表路径、socket消息和定时器ID定义。风险：UNICODE宏在公共头内定义可能与工程编译配置不一致；winsock2.h必须先于windows.h；消息ID宏采用未括号化加法，复用时需注意运算优先级/冲突；包含SelGate.h形成的依赖关系需核对头文件保护。"
     },
     {
       "path": "LegendOfMir2_Server/SelGate/ThreadFuncForComm.cpp",
       "blob_sha": "da8262650d408e5f4d137cc07d34a8909604a3db",
       "size_bytes": 1130,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 50
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1-50行。理解两个定时器：保活定时器在socket有效时发送%--$并更新状态栏；重连定时器在socket无效时读取RemoteIP/RemotePort注册表配置，端口缺失时默认5000，再调用ConnectToServer订阅FD_CONNECT/FD_READ/FD_CLOSE。风险：保活发送结果未检查；RemoteIP读取结果未检查，dwIP初始0可能被当作地址；注册表DWORD/端口类型与大小需核对；重连调用结果未处理，需结合ConnectToServer和socket事件回调确认失败/重复连接语义；SendMessage状态栏句柄可能无效。"
     },
     {
       "path": "LegendOfMir2_Server/SelGate/ThreadFuncForMsg.cpp",
@@ -6077,10 +6092,15 @@
       "path": "LegendOfMir2_Server/Tools/EncodeSize.cpp",
       "blob_sha": "6e2a89b3e9b116ea2f7e4af8b5de93e7d4f0adc3",
       "size_bytes": 1277,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 60
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1-60行。理解6-bit编码器按每输入字节累计2bit余量，输出字符偏移0x3c；每3字节形成4个6-bit字符，末尾按余量输出。风险：仅在循环前/每轮有限检查容量，尾部余量写入可能越界；负长度、空指针、目标容量负值未验证；缓冲区不足时会截断输入但没有错误状态；不写NUL终止符；测试main中的结构体t未初始化，输出内容不确定。"
     },
     {
       "path": "LegendOfMir2_Server/Tools/encodesize.exe",
