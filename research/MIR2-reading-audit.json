@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T11:05:00+00:00",
+  "generated_at_utc": "2026-12-10T11:20:00+00:00",
   "file_count": 495,
   "files": [
     {
@@ -1296,19 +1296,29 @@
       "path": "LegendOfMir2_Client/GameProcess/SpriteInfo.cpp",
       "blob_sha": "a5230e92a4c6e326f7dbd834d757bb709a4e8da2",
       "size_bytes": 9448,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 166
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "CSpriteInfo构造调用Init；Init清零m_stHuman数组，并以sizeof(MONRACEINFO)*_MAX_HUMAN_RACE清零m_stMon，但m_stMon实际长度为_MAX_MON_RACE(5)，_MAX_HUMAN_RACE为3，故只清零前3项。SetSpriteInfo依次配置人物和怪物。人物有3种race，每种2640帧，33种动作，每动作配置起始帧、帧数、跳帧、延迟、反向标志；SetMonSpriteInfo为5种怪物分别配置400/480帧段及站立、行走、攻击、受击、死亡、尸体、出现/消失/暴击动作。SetMotionInfo只是字段赋值。潜在问题：m_stMon后两项在Init后、SetSpriteInfo前保持未初始化；需检查对象何时暴露使用。人物/怪物配置硬编码在代码中，不能直接假定与10周年资源版本完全一致。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/SpriteInfo.h",
       "blob_sha": "247a1881dda6c74f4b08d0e2cc41ef3250121b97",
       "size_bytes": 4450,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 169
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "定义动作元数据MTNFRMINFO（起始帧、帧数、跳帧、延迟、反向）；人物race含图像组、帧范围及33动作表；怪物race含图像组、帧范围及9动作表。人物类型数组为3，怪物数组为5；定义了人物动作常量（站立、攻击、施法、走跑、骑马等）和5类怪物动作。类公开数组和初始化/配置接口。头文件声明Init()未显式写返回类型，属于旧式/编译器扩展风格，现代C++需修正为void。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/StatusWnd.cpp",
