@@ -889,3 +889,19 @@ Android迁移判断：必须把纯像素算法与DirectDraw设备/Surface、Win3
 - 已读但理解未完成：72。
 - 尚未完整阅读：281；partial：0。
 - Android独立复刻可执行度：0%；本轮无Android实现、构建或设备/模拟器验收证据。
+
+
+## 本轮新增（2026-12-10 UTC）
+
+### 常规逐文件完整阅读
+新增 `LegendOfMir2_Server/Def/_OrzEx/bstree.h`：完整读取478行，源SHA `90577d32afd069bd73c2b4b382963d778af4ff33`。理解其模板二叉搜索树节点/父子链接、比较回调注入、插入/删除/查找、字符串键查找与三种遍历。发现SearchKeyString传错比较回调上下文；未初始化比较函数会空指针调用；ClearAll递归可能栈溢出且未清计数；析构为空导致未显式ClearAll时泄漏；Remove根节点单子替换时父指针未清零；Postorder为右-左-根顺序。
+
+### 大文件专项复读
+`LegendOfMir2_Client/WindHorn/WHDXGraphic.cpp`：请求1801–2100与2101–2400，均实际300行，SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`。进一步确认RLE命令：0xC0透明跳过、0xC1原像素复制、0xC2/0xC3使用两种选择色对源像素RGB分量按比例着色。裁剪处理分左边界、右边界及完整落入区域。风险仍包括输入RLE长度缺乏显式边界校验、RGB mask分母可能为零、DirectDraw Lock HRESULT检查不足和重复绘制实现维护不一致。
+
+### 本轮统计
+- 常规完整阅读：215/495（43.43%）。
+- 源码理解完成：143/495（28.89%）。
+- 已读但理解未完成：72。
+- 尚未完整阅读：280；partial：0。
+- Android独立复刻可执行度：0%；本轮没有Android实现、构建或设备/模拟器验收证据。
