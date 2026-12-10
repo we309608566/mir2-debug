@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T23:00:00+00:00",
+  "generated_at_utc": "2026-12-10T23:12:00+00:00",
   "file_count": 495,
   "files": [
     {
@@ -1205,8 +1205,8 @@
           "end_line": 377
         }
       ],
-      "understood": false,
-      "notes": "定义基础粒子状态和粒子系统抽象，以及CSnow、CRain、CFly、CBoom、CFlyingTail、CSmoke等派生系统；CParticle含寿命、位置/旧位置、速度、加速度、局部力、质量、尺寸、死亡标记、颜色/透明度和帧延迟状态；CParticleSystem管理粒子数组、边界、环境力、空气阻力和delta time，提供UpdateAirFiction/UpdateMove/UpdateCrash及虚接口；派生系统分别声明纹理加载、初始化、销毁、配置、渲染、更新和粒子重置。CElec独立管理2x10网格电弧顶点、索引和位置端点。宏_RAND_FLOAT依赖rand()%1000，随机分辨率千分之一且有模偏差；m_wCurrLife等寿命状态需在cpp确认；默认边界为零向量可能影响碰撞；WORD粒子数/寿命存在范围上限；渲染接口绑定D3D7，Android需抽离粒子模拟与GPU后端。"
+      "understood": true,
+      "notes": "定义基础粒子状态和粒子系统抽象，以及CSnow、CRain、CFly、CBoom、CFlyingTail、CSmoke等派生系统；CParticle含寿命、位置/旧位置、速度、加速度、局部力、质量、尺寸、死亡标记、颜色/透明度和帧延迟状态；CParticleSystem管理粒子数组、边界、环境力、空气阻力和delta time，提供UpdateAirFiction/UpdateMove/UpdateCrash及虚接口；派生系统分别声明纹理加载、初始化、销毁、配置、渲染、更新和粒子重置。CElec独立管理2x10网格电弧顶点、索引和位置端点。宏_RAND_FLOAT依赖rand()%1000，随机分辨率千分之一且有模偏差；m_wCurrLife等寿命状态需在cpp确认；默认边界为零向量可能影响碰撞；WORD粒子数/寿命存在范围上限；渲染接口绑定D3D7，Android需抽离粒子模拟与GPU后端。 本轮完成与Particle.cpp（1912行，SHA 304f17bb8fa30daeffa458fea38df812e1db92d8）及GameProc调用链交叉核验：57个类成员函数定义均已定位，头文件虚接口与实现对应；GameProc按开关更新/绘制雪雨，飞行尾迹和烟雾由各自路径更新绘制，CElec当前主循环调用被注释。CParticleSystem::UpdateMove以质量作除数但不防质量为0；UpdateCrash的z上界误用m_vecBounding[1].y而非.z，y碰撞分段只按上边界计算且分母可能为0；默认边界为零向量时粒子可能被立即判定碰撞。CElec::UpdateElec用m_fSize作除数，起终点重合时有除零风险；InitElec中ZeroMemory长度表达式缺括号，实际字节数小于顶点数组完整大小（随后SetupElec会重建网格，但初始化阶段清零不完整）。这些是静态代码路径风险，未作运行时复现。Android移植应保留粒子生命周期/积分/发射/颜色帧曲线，独立替换D3D7渲染后端。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/PlayerChar.cpp",
