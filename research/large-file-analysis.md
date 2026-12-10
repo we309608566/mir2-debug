@@ -4801,3 +4801,60 @@ ServerWorkerThread直接调用`GetQueuedCompletionStatus`，没有保存/判断B
 ### 5. Android架构约束
 
 连接关闭采用显式状态机：停止新投递→标记Closing→取消/关闭连接→分别等待Recv/Send操作完成或失败回调→完成计数归零→从连接集合摘除→释放资源。IOCP/协程网络循环停止时必须先停止accept，再向事件循环发停止事件，等待所有worker/actor退出后释放共享状态。发送端每连接单飞行写入，WSASend/Socket写失败时保留或明确丢弃消息并记录原因，不复用仍在途的Buffer。
+
+
+## 异常断线槽位提前开放与正常登出锁泄漏的停机影响（2026-12-10）
+
+固定参考提交：legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad。
+
+### 新核验文件与SHA
+
+- ProcessLogin.cpp：48460959b4948773e3a59564ca1fc00519392bcf，298行。
+- UserInfo.cpp：47a1558ae6454acf102d57ade63b22b457fce7d6，1150行。
+- ProcessUserHuman.cpp：9fc896a8d16b56caf85c913c4971c69667b1e46a，123行。
+- SockMsg_GateComm.cpp：3c46eec7ac51ca2f863e1ecccc36e2fa2b0dfb8b，246行。
+- GateInfo.cpp：b03512a96b5e6e0f41c02bb3a561a2993d06689e，257行。
+
+### 1. 异常断线先开放槽位、后清理地图对象
+
+Gate worker在零字节断线分支对每个匹配用户执行：
+
+1. pUserInfo->Lock()；
+2. m_bEmpty=true；
+3. pUserInfo->Unlock()；
+4. 之后才读取m_pxPlayerObject并调用其地图RemoveObject；
+5. 最后从g_xUserInfoList移除该用户节点。
+
+CStaticArray::GetFreeKey通过IsEmpty()扫描空槽，因而在步骤3之后、步骤5之前，该静态UserInfo槽已经可能被新Gate连接选中。CGateInfo::OpenNewUser()拿到槽位后会Lock并覆盖Socket、PlayerObject指针、账号、Gate指针和模式等字段。旧worker随后读取m_pxPlayerObject，可能读到新会话的值，或在旧指针/新字段交错时对错误会话执行地图清理。该窗口由两个函数的顺序直接支持，但具体线程交错和后果尚未动态复现，定性为高优先级条件性跨会话复用风险。
+
+这条路径还在用户锁释放后继续访问用户字段，因此仅靠CUserInfo字段锁并不能保护后续清理；必须把“标记Closing、从分配器撤出、等待当前清理完成、最后归还槽位”作为一个原子生命周期协议。
+
+### 2. 异常断线绕过正常持久化/资源清理
+
+对照CUserInfo::CloseUserHuman()：
+
+- 保存当前坐标、方向、地图、等级、经验并调用SaveHumanToDB()；
+- 清理角色可见对象并从地图移除；
+- 删除用户物品、通用物品、魔法记录链表节点；
+- 调用CloseAccount()；
+- 设置m_bEmpty=true并Unlock。
+
+Gate异常断线分支没有调用该函数，也没有调用SaveHumanToDB或CloseAccount。它直接标空闲、地图RemoveObject并摘除在线列表节点。因此异常断线会跳过正常登出的一组持久化和资源清理步骤。准确说法是“清理流程被跳过”；最后位置/数据可能不保存、资源节点可能残留，实际数据库状态及资源泄漏规模尚未动态检查，不能泛化成每次断线都损坏角色数据。
+
+### 3. 正常登出锁泄漏如何影响服务停止
+
+ProcessLogin的USERMODE_LOGOFF分支：
+- 外层先pUserInfo->Lock()；
+- 调用CloseUserHuman()，函数内部再次Lock并在结束时Unlock；
+- ProcessLogin随后移除登出队列节点并continue；
+- continue跳过循环尾部统一的外层pUserInfo->Unlock()。
+
+因为临界区递归进入两次、函数内部只退出一次，外层锁层次遗留。ProcessUserHuman停止分支会遍历g_xUserInfoList，对每个用户调用CloseUserHuman()，而CloseUserHuman开头还要Lock。正常登出并未从在线列表摘除该用户节点，所以停止线程可能再次遇到它并阻塞在遗留锁上。ProcessLogin下一轮检测到g_fTerminated后直接return，没有补偿Unlock。由此形成服务停止阶段的阻塞候选；需在Windows环境通过登出后立即停止服务进行动态确认。
+
+### 4. Android生命周期设计要求
+
+- UserSession状态必须经过ACTIVE→CLOSING→PERSISTING→RELEASED；CLOSING后不再接收新命令。
+- 异常断线和正常登出必须共享同一资源清理/持久化入口，只在持久化策略上明确区分。
+- 会话槽位在清理和所有在途Operate/网络回调退出前不能重新分配。
+- 会话对象从活动集合摘除、角色地图占位移除、存档完成和槽位回收必须有明确顺序。
+- 服务停止先阻止新连接/新命令，再等待登出和持久化任务结束，最后释放会话集合；不得依赖遗留临界区或进程结束清理。
