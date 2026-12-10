@@ -2393,10 +2393,18 @@
         {
           "start_line": 1501,
           "end_line": 1800
+        },
+        {
+          "start_line": 1801,
+          "end_line": 2100
+        },
+        {
+          "start_line": 2101,
+          "end_line": 2400
         }
       ],
       "understood": false,
-      "notes": "大文件专项复读新增1501–1800行，实际300行，SHA与blob_sha一致；status仍为pending。1501行起结束DrawWithGDI并进入DrawWithImage、DrawWithImagePerLineClipRgn、DrawWithSurface、DrawWithImageForCompMemToMem等绘图函数。前三类函数进行目标矩形裁剪后写入DirectDraw backbuffer或Blt表面；CompMemToMem按源图行宽表和0xC0/0xC1等RLE标记进行内存绘制/颜色替换。风险：DrawWithImage/PerLineClipRgn忽略Lock HRESULT，只以lpSurface判定；早退路径不Unlock（需结合Lock失败语义确认）；DrawWithSurface忽略Blt返回值；这些绘图函数缺少源指针和源尺寸/stride容量校验。CompMemToMem对RLE行宽表和0xC0分支后续读取缺少明显的源缓冲区边界参数，可能越界，需继续追踪完整解码循环及编码格式约束。"
+      "notes": "专项复读新增1801–2100及2101–2400两个区间，均实际返回300行，源SHA与blob_sha一致；status仍为pending。两段继续完成DrawWithImageForCompMemToMem、DrawWithImageForCompMemToMem后续/DrawWithImageForComp及DrawWithImageForComp的同类绘制实现。可确认RLE标记：0xC0读取长度并跳过透明像素；0xC1读取长度并复制原始像素；0xC2/0xC3读取长度和像素数据，按wChooseColor1/2对源像素RGB分量做比例着色。裁剪分支分别处理左边界、右边界和完整落入区域，并在每行末尾跳到下一行宽度记录。风险：多个函数对RGB mask移位后分母未检查零；RLE命令/长度/源像素均无输入缓冲区总长度校验；目标指针索引依赖nX/nY/stride与clip计算正确；Lock HRESULT未直接校验，lpSurface空时直接返回而未Unlock（Lock失败时通常无需解锁，但应依据HRESULT明确分支）；大量重复实现易造成边界修复不一致。"
     },
     {
       "path": "LegendOfMir2_Client/WindHorn/WHDXGraphic.h",
@@ -3104,10 +3112,15 @@
       "path": "LegendOfMir2_Server/Def/_OrzEx/bstree.h",
       "blob_sha": "90577d32afd069bd73c2b4b382963d778af4ff33",
       "size_bytes": 9355,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 478
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取478行。实现模板二叉搜索树CBsTree及节点CBsTreeNode：节点持有T*数据、父/左右子指针；支持递归ClearAll、最大/最小节点、前/中/后序遍历；树支持注入比较回调和字符串比较回调、Insert/Remove/Search/SearchKeyString/SearchNode、遍历、计数与空判定。Insert按比较回调定位并拒绝重复键；Remove分叶/单子/双子三种情况，双子时以左子树最大节点替换；SearchKeyString通过字符串比较回调查找。风险：未设置比较回调时Insert/Search/Remove等调用空函数指针；SearchKeyString错误地把m_pArgCmpFunc传给m_pfnCmpStr而非m_pArgCmpStrFunc；ClearAll递归深度在退化树上可达O(n)导致栈溢出，且清理后未将m_nCount置0；ClearAll依赖调用者显式调用，析构函数为空会泄漏节点；Insert中new失败检查对默认抛异常new无效；Remove单子节点替换根节点时未显式清理新根m_pParent（应为NULL），可能留下悬挂父指针；Postorder遍历顺序为右、左、根，非通常左、右、根但可能是有意约定；回调指针未校验。此为通用数据结构，不是游戏协议逻辑。"
     },
     {
       "path": "LegendOfMir2_Server/Def/_OrzEx/database.cpp",
