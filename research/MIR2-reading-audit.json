@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T15:23:22.883Z",
+  "generated_at_utc": "2026-12-10T15:24:25.565Z",
   "file_count": 495,
   "files": [
     {
@@ -5238,10 +5238,15 @@
       "path": "LegendOfMir2_Server/LoginSvr/MainWndProc.cpp",
       "blob_sha": "c191ecb554ea12cf6c7bac7a02bb7b102628a68b",
       "size_bytes": 8007,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 292
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读并理解登录服务器主窗口消息处理与启动服务控制。SwitchMenuItem切换服务菜单/工具栏状态；LoadAccountRecords清理认证计数、从TBL_SERVERINFO加载游戏区列表并拼接g_szServerList、启动消息线程及5500端口网关通信socket；OnCommand通过_beginthreadex启动加载线程，停止时ClearSocket；WM_CLOSE询问后停止服务、CoUninitialize和WSACleanup。风险：pRec创建失败未检查；SQL字段通过strcpy写固定数组；g_szServerList strcat无容量检查；AddNewNode失败处理缺失；服务启动线程句柄局部变量遮蔽全局句柄且未检查创建结果；LoadAccountRecords与UI日志/菜单更新跨线程直接操作窗口控件；停止时线程退出和socket关闭竞态；WM_CLOSE仍有ClearServerSocket/Disconnect注释掉；注册表配置和Gate通信消息处理在其他源文件，需跨文件核验。"
     },
     {
       "path": "LegendOfMir2_Server/LoginSvr/ReadMe.txt",
@@ -5560,10 +5565,15 @@
       "path": "LegendOfMir2_Server/SelGate/LoginGate.cpp",
       "blob_sha": "67d07002b6e8592385394dcbf2083216182165f1",
       "size_bytes": 7696,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 257
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读并理解选区网关Win32程序入口与初始化。WinMain根据_SOCKET_ASYNC_IO宏决定是否执行IOCP能力检查；初始化窗口、工具栏、状态栏、日志ListView，启动Winsock 2.2，并在注册表Installed缺失时显示配置对话框；日志最多保留50条。与LoginGate同名但属于SelGate工程，不能混淆登录网关。风险：异步IO宏改变IOCP检查路径；窗口/控件创建返回值未检查；WSAStartup失败后清理不完整；注册表Installed未初始化后只依赖jRegGetKey返回；LoadString长度参数字节/字符混用；日志函数不检查输入指针和字符串长度；配置对话框返回值忽略。实际选区网关连接、协议和服务线程需查看其MainWndProc及网络模块。"
     },
     {
       "path": "LegendOfMir2_Server/SelGate/MainWndProc.cpp",
