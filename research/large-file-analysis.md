@@ -3021,3 +3021,28 @@ Android复刻建议将RLE命令解码与绘制分离：先进行有长度约束�
 ### Android启示
 
 全局资源管理器必须有明确的、幂等的全链表清理入口；析构函数不能假设头节点析构会递归清理链表。设备恢复必须遍历所有缓存记录，而不能以旧GPU句柄是否仍有效作为遍历条件。
+
+
+## CGameProcess退出清理调用链核验（2026-12-10）
+
+原始源码固定基准提交 `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`：
+
+- `LegendOfMir2_Client/GameProcess/GameProc.cpp` SHA `08160d7c150f58b2a0b597f02b4b21c5fb6c43e7`，读取1–125、120–190、1680–1735行。
+- `LegendOfMir2_Client/GameProcess/GameProc.h` SHA `03ad8dbf494469e093a777f8387b528aa4e19f67`。
+- `LegendOfMir2_Client/Mir2Ex.cpp` SHA `d6feaa3ef96874415e414d7126d3e1663e5d3df7`。
+
+### 真实调用关系
+
+1. `Mir2Ex.cpp` 定义全局对象 `CGameProcess g_xGameProc`。
+2. `CGameProcess::~CGameProcess()` 直接调用 `DeleteProc()`。
+3. `DeleteProc()` 先清空两个等待包队列，然后依次调用 `D3DWILTextr_InvalidateAllTextures()` 和 `D3DWILTextr_DestroyAllTextures()`。
+4. 纹理容器全链表销毁后，才调用 `m_xImage.DeleteAllImage()` 释放WIL图像数据；随后清理地图、界面、角色、雾/雨雪等对象并断开连接。
+5. `CGameProcess::OnDestroy()` 只保存背包位置，没有调用DeleteProc或纹理清理函数。因此WM_DESTROY消息处理本身不是资源释放入口，析构函数才是当前源码中明确的清理入口。
+
+### 对静态析构疑点的修正
+
+`CD3DWILTextureManager` 静态析构只delete链表头节点的实现仍然存在；但全局 `g_xGameProc` 的析构路径会调用 `DeleteProc`，其中显式执行逐节点的 `D3DWILTextr_DestroyAllTextures`。所以不能再将“静态析构只删头节点”直接描述为正常退出时必然泄漏。正常CGameProcess析构清理路径的顺序是先销毁全局纹理容器，再释放WIL图像数据，所有权时序合理。异常终止、析构未执行或清理中途异常的路径尚未核验。
+
+### 设备丢失恢复问题仍成立
+
+退出清理先Invalidate再Destroy是有意的资源销毁流程；它不能修复此前指出的RestoreAllTextures循环条件缺陷。若运行时设备丢失后调用InvalidateAllTextures，RestoreAllTextures仍会因链表头Surface为空而无法进入循环。退出路径DestroyAllTextures与运行时恢复路径必须分开分析。
