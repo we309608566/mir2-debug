@@ -226,3 +226,17 @@
 - Gate发送另有独立缺陷：ProcessUserHuman调用的xSend不检查m_fDoSending；它每轮都可能重置同一OverlappedEx[1]并再次WSASend。完成分支原本清m_fDoSending并续发的代码被注释。故发送在途期间可重写同一Buffer/OVERLAPPED；需压力测试确认损坏表现。
 - Android复刻：Gate会话进入Closing后停止新投递，取消或关闭socket，等待接收/发送所有在途操作完成，再释放Gate对象；每个方向独立操作令牌/缓冲，发送队列只允许一个在途写入，完成回调驱动下一包。
 - 本轮未新增常规完整阅读或理解文件数；属于既有文件跨文件IOCP生命周期专项。
+
+
+## 本轮补充（2026-12-10：IOCP停止路径与活动xSend复核）
+
+固定参考源码提交：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+- `LegendOfMir2_Server/GameSvr/GateInfo.cpp` SHA `b03512a96b5e6e0f41c02bb3a561a2993d06689e`：本轮区分了两个发送函数。主循环调用的`xSend()`没有读取或设置`m_fDoSending`，每次有队列数据就重置`OverlappedEx[1].Overlapped`并复用同一Buffer提交WSASend；另一个`Send()`虽有`m_fDoSending`检查并在提交后置TRUE，但当前发送链路并不调用它（`SendGateCheck`和`CloseOpenedUser`均只入队，ObjectEngine中的直接Send调用注释）。因此活动路径的核心问题是缺少单飞行门闩，不是“Send标志卡住导致队列停止”。
+- `SockMsg_GateComm.cpp` SHA `3c46eec7ac51ca2f863e1ecccc36e2fa2b0dfb8b`：`xSend()`忽略WSASend返回值。发送数据已从队列Pop并delete后，即使WSASend立即失败，也没有恢复该批数据的路径；如果异步挂起，下一轮xSend仍可能复用在途Buffer/OVERLAPPED。该风险有静态调用链证据，未做网络压力复现。
+- `ServerSockHandler.cpp` SHA `877461768c7f6c2ae1e554f1529f657b9e0152b0`：IOCP worker阻塞于`GetQueuedCompletionStatus(..., INFINITE)`。线程启动后句柄立即CloseHandle，没有保留句柄供join；没有发现`PostQueuedCompletionStatus`退出包调用。
+- `MainWndProc.cpp` SHA `15b96bfb9f8f5eee6b8a8e7a8677d44304b43042`：菜单停止服务只置`g_fTerminated=TRUE`并释放服务数据，不关闭监听socket；worker只在GetQueuedCompletionStatus返回后检查终止标志，所以无新的完成包时仍可能无限阻塞。窗口关闭路径随后调用`ClearSocket(g_ssock)`，这能关闭监听socket并促使AcceptThread的阻塞accept返回，但没有证据表明它会唤醒所有已阻塞的IOCP worker；没有显式关闭IOCP句柄、投递退出包或join worker。
+- `ServerWorkerThread`没有检查`GetQueuedCompletionStatus`的BOOL返回值。失败且`lpOverlapped==NULL`时，当前代码仍先检查`dwBytesTransferred==0`并进入连接关闭分支，随后可能解引用空的完成键指针；这是由错误处理缺失形成的失败路径风险，具体触发依赖API返回状态。
+- 断线回收仍然在零字节分支立即delete GateInfo，没有等待Recv/Send两个方向的完成包全部归零。结合上轮证据，Gate对象提前释放风险保持为条件性UAF候选，尚未动态复现。
+- 本轮不增加常规完整阅读/理解计数；当前审计仍为495条唯一记录、425项完整阅读、372项理解完成、53项已读待理解、70项未完整阅读。Android独立复刻可执行度仍为0%：没有新增Android实现、APK、模拟器或真机验收证据。
+- 详细证据与边界见`research/large-file-analysis.md`的“IOCP停止路径、完成失败分支与Gate发送函数分流”。
