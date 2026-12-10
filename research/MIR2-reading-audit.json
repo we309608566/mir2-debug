@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T06:20:00+00:00",
+  "generated_at_utc": "2026-12-10T07:34:00+00:00",
   "file_count": 495,
   "files": [
     {
@@ -2148,19 +2148,29 @@
       "path": "LegendOfMir2_Client/WindHorn/D3DCommon/ddutil.cpp",
       "blob_sha": "f3c4f494fde5a5a9b9c6dd1941bc9b541e1a7780",
       "size_bytes": 17912,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 560
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读560行并理解。实现DDLoadBitmap/DDReLoadBitmap/DDCopyBitmap、DDLoadPalette/DDColorMatch/DDSetColorKey，以及SurfaceDataToFile/FileToSurfaceData、LoadBitmap8BitsInSurface、LoadWilIntoSurface。前一组为BMP/GDI到DirectDraw表面及调色板/颜色键辅助；后一组是自定义裸surface文件、8位BMP和旧式WIL读取。风险：大量CreateSurface/Lock/ReadFile未检查；CreateFile句柄错误判断使用if(handle)而非INVALID_HANDLE_VALUE；LoadBitmap8BitsInSurface行复制循环遗漏最后一行且未按BMP DWORD行对齐处理，成功路径未释放BITMAPINFO并遗漏CloseHandle；SurfaceDataToFile使用new[]后free；LoadWilIntoSurface也new[]后free，且重复CloseHandle、尺寸/短读/创建surface失败均未检查。SurfaceDataToFile直接按width*height复制忽略lPitch，可能错读带行跨度的surface。"
     },
     {
       "path": "LegendOfMir2_Client/WindHorn/D3DCommon/ddutil.h",
       "blob_sha": "1f7735948824326995d87cd14ff80fc8608d761a",
       "size_bytes": 1480,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 29
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读29行并理解。该头文件声明DirectDraw辅助接口：BMP资源/文件加载、surface恢复与复制、调色板与颜色键、颜色匹配，以及自定义SurfaceData文件、8位BMP和WIL文件载入。接口集中于Windows HBITMAP/HDC/DirectDraw surface，属于旧式GDI/DirectDraw资源路径；需与WIL/WIX映射加载器分开看待。"
     },
     {
       "path": "LegendOfMir2_Client/WindHorn/Readme.txt",
@@ -2337,19 +2347,29 @@
       "path": "LegendOfMir2_Client/WindHorn/WHWilTexture.cpp",
       "blob_sha": "5f09fc611de63fe70805662e5449fcc02be6c196",
       "size_bytes": 17905,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 694
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读694行并理解。WILTextureContainer以文件名+索引作为缓存键，保存图像尺寸、外部WORD*压缩像素数据和DirectDraw texture surface；Restore按设备caps选择16bpp格式、POT/最大尺寸/正方形限制，创建纹理surface，再调用CopyDataToSurface或CopyDataToSurfaceToSurface。两种复制函数解释WIL压缩行数据：0xC0跳过透明像素段，0xC1复制不透明WORD像素段，并按surface lPitch写入；尺寸不匹配时先建临时surface再Blt。风险：文件名lstrcpy溢出；m_pwData是外部借用指针且容器析构不释放，调用方所有权未明确；Restore未检查GetRenderTarget/GetDDInterface结果，且忽略复制与SetColorKey失败；RestoreAllTextures循环条件要求当前节点surface非空，遇到第一个失效节点即停止，批量失效后可能一个都不恢复；复制循环缺少压缩流长度和输出宽度边界校验，Lock失败处理不完整；管理器析构只delete链表头，节点析构不递归释放后继；头文件声明D3DWILTextr_SetTexturePath，本文件未见定义，需继续全仓库核对实现位置。"
     },
     {
       "path": "LegendOfMir2_Client/WindHorn/WHWilTexture.h",
       "blob_sha": "c6e239b0b90c6d63170f19ad5ccc2c1025c9dc0e",
       "size_bytes": 2462,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 54
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读54行并理解。声明按WIL文件名+图像索引管理纹理的接口：创建空纹理、取surface、失效/恢复、批量销毁/恢复、存在性查询和纹理路径设置；注释明确图像数据由CMappedWilFile通过WIL/WIX文件映射提供，再传入纹理容器创建surface。说明此路径不是ddutil.cpp中顺序读取旧式WIL文件的LoadWilIntoSurface。"
     },
     {
       "path": "LegendOfMir2_Client/WindHorn/WHWindow.cpp",
