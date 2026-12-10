@@ -91,3 +91,13 @@
 - 保留风险：GetTileAttribute/GetNextTileCanMove缺少本地边界检查，条件性越界待审调用方；Run/HorseRun仍重复传X作为Y偏移，静态疑点待动态验证。
 - 常规审计统计：425/495完整阅读，372/495理解完成，53待理解，70未完整阅读，唯一记录路径495。本轮为已审计文件跨函数链路理解，不重复增加常规阅读数。
 - Android独立复刻可执行度仍0%，无新Android实现/APK/设备验收证据。
+
+
+## 2026-12-10 追加：地图加载失败路径和初始视口复核
+
+- SetStartViewTile只设置SHORT视口起点并清零像素偏移，不触发缓冲重建；真实地图入口先设置出生视口，再调用LoadMapData，而LoadMapData内部构建缓冲，因此顺序正确。
+- 初始OnSvrMsgNewMap用_GAPY宏计算X，切图用_GAPX；当前Define.h两宏均为12，现配置下没有坐标偏差，但初始路径宏名可疑，宏将来分离时可能出错。
+- 新确认地图加载失败传播缺失：LoadMapData失败返回FALSE，但OnSvrMsgNewMap和LoadMapChanged均忽略；初次入口仍无条件m_bRender=TRUE，切图时失败可能保留旧地图数据并配上新坐标/视口。结论是状态不一致风险，不宣称必然崩溃。
+- MAP头、TileInfo、CellInfo ReadFile均不核验BOOL/实际字节数；尺寸和分配也缺少充分验证。Android应采用临时对象验证、成功后原子替换的事务式加载。
+- 常规审计：425/495完整阅读，372/495理解完成，53待理解，70未完整阅读，唯一记录路径495。本轮无新增常规文件计数。
+- Android独立复刻可执行度仍0%，没有新APK或设备验收证据。
