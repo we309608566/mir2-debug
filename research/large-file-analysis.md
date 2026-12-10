@@ -2958,3 +2958,33 @@ Android复刻建议将RLE命令解码与绘制分离：先进行有长度约束�
 - 重新读取 WHWilTexture.cpp 末段（固定SHA 5f09fc611de63fe70805662e5449fcc02be6c196），确认 `D3DWILTextr_InvalidateAllTextures()` 无条件遍历链表并逐项 `SAFE_RELEASE(m_pddsSurface)`；`D3DWILTextr_RestoreAllTextures()` 却以 `ptcWILTexture && ptcWILTexture->m_pddsSurface` 作为循环条件。二者组合后，只要链表头Surface已失效，恢复函数便完全不遍历链表。`D3DWILTextr_RestoreAllTextures()` 内部也不检查每次恢复的HRESULT，最后固定返回S_OK。该控制流问题可由同一文件内的两个函数直接证明。
 - `D3DWILTextr_DestroyAllTextures()` 在删除当前节点前先保存 `m_pNext`，随后析构函数从全局链表摘链；该遍历方式避免删除当前节点后丢失后继指针。当前没有发现需要将该销毁循环列为缺陷的证据。
 - 尝试用GitHub代码搜索API检索 `D3DWILTextr_CreateEmptyTexture`、`D3DWILTextr_RestoreEx`、`D3DWILTextr_InvalidateAllTextures` 等精确符号，API均返回0条。该结果只能说明代码搜索服务未返回匹配，不能据此证明仓库中不存在调用点；`m_pwData` 实际调用者及所有权仍保持未决，不将搜索零结果写成“没有调用者”。后续需通过逐文件检索/可用源码镜像继续核对。
+
+
+## WIL图像到纹理缓存：调用链与销毁顺序复核（2026-12-10）
+
+### 原始源码证据
+
+- `LegendOfMir2_Client/Common/ImageHandler.cpp`：SHA `71239961b0fd58afacdee6306c820eb315986d72`，360行；本轮复核200–330行。
+- `LegendOfMir2_Client/WindHorn/WHWilTexture.cpp`：SHA `5f09fc611de63fe70805662e5449fcc02be6c196`，695行；本轮复核520–635行。
+- `LegendOfMir2_Client/WindHorn/WHWilImage.cpp`：SHA `3046ecefd9a88bfe16c1d796d71161838e0e82b8`，251行；本轮复核125–185行。
+
+### 已核实的调用关系
+
+1. `CImageHandler::AddTextr(wFileType,wFileIdx,wImgIdx)` 检查文件类型后调用 `m_xImageList[wFileIdx].NewSetIndex(wImgIdx)`。成功后将WIL图像宽高及 `(WORD*)m_pbCurrImage` 传给 `D3DWILTextr_CreateEmptyTexture`。
+2. 创建纹理容器成功后，立即调用 `D3DWILTextr_RestoreEx`，再创建 `TEXTUREFILE` 节点保存文件索引、图像索引和返回的Surface，加入 `m_xTextrFileList[wFileType]`。源码没有检查 `new TEXTUREFILE` 是否成功，也没有在RestoreEx返回NULL时阻止节点入链。
+3. `D3DWILTextr_CreateEmptyTexture` 将传入的 `pwData` 直接赋给纹理容器 `m_pwData`，是借用指针而非复制像素数据。数据有效期因此依赖对应WIL图像数据对象。
+4. `CImageHandler::DelTextr` 先调用全局纹理容器的Invalidate/Destroy，再从ImageHandler侧链表删除对应TEXTUREFILE节点。
+5. `CImageHandler::DeleteAllImage` 的实际顺序是：先对所有 `m_xImageList` 调用 `Destroy()`，再清空魔法计数，最后清理所有 `m_xTextrFileList` 节点。此处存在需要继续验证的生命周期风险：WIL图像映射/缓冲先销毁，而全局WILTextureContainer是否仍保留并可能引用 `m_pwData`，必须检查其析构与调用顺序，不能仅凭此处认定一定发生UAF。
+6. `DelAllTextrFileList` 只清空ImageHandler侧的TEXTUREFILE链表；它本身没有调用全局 `D3DWILTextr_DestroyAllTextures`，不能视为全局纹理容器销毁。
+
+### 设备丢失恢复缺陷（再次确认）
+
+- `D3DWILTextr_InvalidateAllTextures` 遍历所有容器节点并释放Surface。
+- `D3DWILTextr_RestoreAllTextures` 的循环条件是 `ptcWILTexture && ptcWILTexture->m_pddsSurface`。若失效后链表头Surface为空，循环立即终止，后续节点也不会恢复。
+- 单项 `D3DWILTextr_Restore` 的HRESULT未被检查，批量函数最终固定返回 `S_OK`，因此调用者得不到恢复失败信息。
+
+### 进一步核验项
+
+- 检查 `WILTextureContainer` 析构、`DestroyAllTextures`、`D3DWILTextr_DestroyTexture` 是否访问 `m_pwData`，确定 `DeleteAllImage` 的释放顺序是否构成实际悬空引用。
+- 从全局源文件列表中逐项核对 `D3DWILTextr_RestoreAllTextures`、`InvalidateAllTextures`、`DeleteAllImage` 的调用者和设备丢失事件顺序。代码搜索服务本轮对这些符号均无结果，不能将无搜索结果解释为不存在调用点。
+- Android实现应让WIL解码数据和GPU纹理句柄具有独立、显式的所有权与状态；设备丢失时保留CPU数据，遍历全部纹理条目重建GPU资源，并传播逐项错误。
