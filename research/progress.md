@@ -371,3 +371,20 @@
 - `GM_CLOSE`是另一条消息路径：IOCP解析消息后将UserInfo设为LOGOFF并加入`g_xLoginOutUserInfo`，再发送CloseOpenedUser回Gate；当前已读范围尚未追踪`g_xLoginOutUserInfo`的完整消费者。因此需要区分Gate TCP断开零字节路径与协议级GM_CLOSE路径，二者不能混为一谈。
 - 另一个待核风险：零字节路径立即delete GateInfo，而CGateInfo内嵌OVERLAPPED接收/发送结构，可能仍有另一个方向的异步I/O完成包待处理。需要检查WSASend outstanding状态、取消完成包和IOCP关联键的后续消费后才能定性；当前只记录为待证，不报告为已确认UAF。
 - 常规统计保持：495条记录、495唯一路径；425完整阅读、372理解完成、53待理解、70未完整阅读。本轮为既有大文件/跨文件专项分析，不增加常规完整阅读数。Android可执行度仍0%。
+
+
+## 本轮补充（2026-12-10：Gate断线清理队列消费者闭环核验）
+
+- 本轮继续读取并交叉核验固定源码提交 `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`：
+  - `SockMsg_GateComm.cpp` SHA `3c46eec7ac51ca2f863e1ecccc36e2fa2b0dfb8b`，重点第88–128行；
+  - `ProcessLogin.cpp` SHA `48460959b4948773e3a59564ca1fc00519392bcf`，第223–289行；
+  - `ProcessUserHuman.cpp` SHA `9fc896a8d16b56caf85c913d4971c69667b1e46a`，第65–118行；
+  - `UserInfo.cpp` SHA `47a1558ae6454acf102d57ade63b22b457fce7d6`，第910–1025行。
+- 重要修正：协议级 `GM_CLOSE` 并非没有正常清理消费者。IOCP消息分派在 `SockMsg_GateComm.cpp` 的GM_CLOSE分支将UserInfo模式设为 `USERMODE_LOGOFF` 并加入 `g_xLoginOutUserInfo`；`ProcessLogin.cpp::ProcessLogin` 的第223–289行消费该队列，在 `USERMODE_LOGOFF` 分支调用 `CloseUserHuman()` 并从队列摘除。因此协议级GM_CLOSE确实会进入正常下线清理。
+- Gate TCP断开零字节路径则不同：`ServerWorkerThread` 第92行进入断开分支，第105行仅将 `m_bEmpty=true`，第115行从 `g_xUserInfoList`摘除；未将该会话加入 `g_xLoginOutUserInfo`，也没有调用 `CloseUserHuman()`。所以“GM_CLOSE清理路径存在”不能用来否定“异常TCP断线绕过清理”的结论。
+- `ProcessUserHuman.cpp` 第65–77行的服务停止兜底只遍历当时仍在 `g_xUserInfoList` 的会话并调用 `CloseUserHuman()`。异常断线分支已先摘除会话，因此该停止兜底无法再处理它。
+- `CloseUserHuman()` 第910–1025行实际保存角色数据（第935行）、清理可见对象/地图状态/物品/通用物品/魔法记录、关闭账号（第1021行），最后将UserInfo槽标空（第1023行）。零字节断线分支跳过这些步骤。静态代码足以确认清理流程差异；角色数据最终是否丢失仍取决于断线前是否已另有保存/DB请求，不能仅凭该分支断言每次必然丢档。
+- 新增并列出的并发窗口：零字节分支在第105行设置 `m_bEmpty=true` 后立即Unlock（第106行），但直到第115行才从用户运行列表摘除，且没有执行CloseUserHuman的数据清理。由于 `OpenNewUser()`通过UserInfo静态数组的GetFreeKey复用空槽，另一Gate可能在该时间窗分配并重置同一UserInfo槽；旧断线处理仍持有该对象指针并继续读取其PlayerObject/列表状态。是否发生实际交错取决于线程时序，当前定性为可达的并发复用风险，尚未动态复现。
+- `ProcessUserHuman.cpp` 第103–114行遍历 `g_xGateList` 时，推进语句却调用 `g_xUserInfoList.GetNext(pListNode)`。由于两个列表节点实现是否完全同构、GetNext是否只依赖节点本身仍需检查列表模板，暂列为可疑的跨列表游标调用，不提升为确定缺陷。
+- GateInfo删除与另一方向未完成WSASend/IOCP完成包之间的生命周期关系仍未闭合；本轮没有足够证据认定UAF。
+- 本轮为已读文件的深入交叉核验，常规审计计数不变：495条记录/495唯一路径；425完整阅读、372理解完成、53已读待理解、70未完整阅读。Android独立复刻可执行度仍为0%。
