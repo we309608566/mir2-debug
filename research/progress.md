@@ -198,3 +198,12 @@
 这些工程和资源文件帮助厘清LoginGate、SelGate、LoginSvr、ManConsole的职责边界；不能仅凭工程清单推断协议内容或运行时调用顺序。资源中韩文代码页949属于服务器管理端，不应与玩家客户端登录/选区UI混为一谈。
 
 常规线最新统计：完整阅读409/495，理解完成336/495，已读待理解73，尚未完整阅读86。
+
+
+## 本轮新增（2026-12-10，服务端VC6工作区文件）
+
+常规线新增完整阅读并理解5个工作区文件：
+- `LegendOfMir2_Server/LegendOfMir2_Server.dsw`（102行）：总工作区聚合AdminCmd、DBSvr、GameGate、GameSvr、LoginGate、LoginSvr、SelGate七个独立工程。
+- `GameSvr/GameSvr.dsw`（30行）、`GameGate/GameGate.dsw`（30行）、`LoginGate/LoginGate.dsw`（30行）、`LoginSvr/LoginSvr.dsw`（30行）：各自只包含对应单个DSP项目。
+
+结论边界：DSW证明IDE工作区组织结构，不提供运行时依赖、服务器启动顺序或网络拓扑证据。常规线最新统计：完整阅读414/495，理解完成341/495，已读待理解73，尚未完整阅读81。
