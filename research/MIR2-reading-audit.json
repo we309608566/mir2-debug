@@ -348,11 +348,11 @@
       "read_ranges": [
         {
           "start_line": 1,
-          "end_line": 359
+          "end_line": 360
         }
       ],
       "understood": true,
-      "notes": "完整阅读359行并理解。LoadAllImage以固定Data目录WIL清单逐项NewLoad，覆盖地图瓦片/建筑/物件、UI、男女角色/头发/武器、魔法、物品、坐骑、怪物/阴影、NPC和怪物魔法等资源组；AddTextr用CWHWilImageData::NewSetIndex取图像元数据/压缩像素，调用D3DWILTextr_CreateEmptyTexture，再RestoreEx建立DirectDraw纹理并登记TEXTUREFILE；GetTextrImg从按wFileType分类的列表取surface；DelTextr失效并销毁纹理后移除节点。DrawBillBoard构造四顶点矩形，设置变换/混合/材质/纹理后DrawPrimitive。风险：AddTextr/DelTextr/GetTextrImg只检查wFileType，wFileIdx未验证就访问m_xImageList；LoadAllImage忽略NewLoad失败且固定路径；LoadAllImage数组的注释编号出现重复/错位，需对照资源常量表核对；AddTextr没有检查RestoreEx返回的surface是否为空；DrawBillBoard即使BeginScene失败也无条件EndScene并返回S_OK，且多项设备调用HRESULT未检查；构造函数对对象数组ZeroMemory后又调用Init流程，需关注C++对象初始化语义。"
+      "notes": "本轮完整阅读 1-360 行。CImageHandler集中管理全部WIL图像集、特效/魔法/爆炸加载标记、纹理文件链表和billboard顶点。LoadAllImage按固定数组映射Data目录资源并逐项NewLoad；Init/Delete负责图像与纹理节点生命周期；Add/Del/GetTextr管理按文件类型分组的纹理对象，DrawBillBoard设置变换/材质/混合/纹理并提交triangle strip。Android复刻应拆分资源清单、WIL加载、纹理缓存及渲染提交，避免照搬同步全量加载和每次billboard独立BeginScene。"
     },
     {
       "path": "LegendOfMir2_Client/Common/ImageHandler.h",
@@ -366,7 +366,7 @@
         }
       ],
       "understood": true,
-      "notes": "完整阅读114行并理解。CImageHandler聚合_MAX_IMAGE个CWHWilImageData、按纹理文件类别维护的TEXTUREFILE链表，以及技能/特效加载槽；暴露全资源加载/销毁、纹理Add/Get/Del和Billboard绘制接口。技能加载槽通过CheckList/SetLoad管理编号占用。注意FreeLoadedMagic循环实际写m_nLoadedEffect，成员名与意图不一致；SetLoad也硬编码写m_nLoadedEffect，Magic/Explode接口可能误操作Effect数组，需后续确认是否原代码缺陷。"
+      "notes": "本轮完整阅读 1-114 行，并与ImageHandler.cpp交叉分析。头文件确认三个加载标记数组、图像集数组、纹理链表及加载/释放/查询内联接口。发现SetLoad无论传入哪个列表指针，最终都读写m_nLoadedEffect，导致Magic/Explode标记接口可能操作错误数组；FreeLoadedMagic遍历的是m_nLoadedEffect而非m_nLoadedMagic；构造函数只清零m_nLoadedMagic，未显式初始化Effect/Explode数组（需核查对象存储期及初始化调用）。这些属于明确代码风险，仍需调用点核验影响范围。"
     },
     {
       "path": "LegendOfMir2_Client/Common/MirButton.cpp",
