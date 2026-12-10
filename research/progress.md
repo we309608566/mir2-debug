@@ -964,8 +964,8 @@ Android迁移判断：必须把纯像素算法与DirectDraw设备/Surface、Win3
 `LegendOfMir2_Client/WindHorn/WHDXGraphic.cpp`请求3301–3600，实际300行，源SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`。该区间与此前专项记录的3151–6295重叠，本轮仅做重复复核，不增加唯一覆盖行数。复核DrawWithShadowABlend：读取`pwShadowClrSrc[0]`早于空指针检查；Lock后若`ddsd.lpSurface`为空直接return，未Unlock；blend分支对横向跨界片段的左右边界判断分支为空，可能整段丢弃而非裁剪；RLE源无总长度参数；非blend路径memcpy长度依赖解码计数，需核对源缓冲区容量。该函数后接DrawWithABlendCompDataWithLightedColor。
 
 ### 本轮统计（以审计JSON为准）
-- 常规完整阅读：${counts.read}/${counts.total}（${(counts.read/counts.total*100).toFixed(2)}%）。
-- 源码理解完成：${counts.understood}/${counts.total}（${(counts.understood/counts.total*100).toFixed(2)}%）。
-- 已读但理解未完成：${counts.ununderstood}。
-- 尚未完整阅读：${counts.pending}；partial：${counts.partial}。
+- 常规完整阅读：219/495（44.24%）。
+- 源码理解完成：147/495（29.70%）。
+- 已读但理解未完成：72。
+- 尚未完整阅读：276；partial：0。
 - Android独立复刻可执行度：0%；本轮没有Android实现、构建或设备/模拟器验收证据。
