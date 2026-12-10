@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T15:19:29.134Z",
+  "generated_at_utc": "2026-12-10T15:20:51.993Z",
   "file_count": 495,
   "files": [
     {
@@ -4416,10 +4416,15 @@
       "path": "LegendOfMir2_Server/GameSvr/ObjectMonster.h",
       "blob_sha": "4a03a5aeb32d2c6b7c2ae4b60a0a235eaaa90c9c",
       "size_bytes": 6116,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 334
+        }
+      ],
+      "understood": true,
+      "notes": "完整逐行阅读并理解怪物类型与行为声明。定义具体怪物种族ID；CMonsterObject统一持有AI计时、目标坐标/方向、逃跑/任务/仇恨经验、神圣封印、掉落物品列表及Think/Attack/Walk/SearchViewRange/Run等虚函数接口；派生类覆盖鸡、祖玛雕像/祖玛王、蜂后及子蜂、双斧/飞斧、闪电僵尸、Ron、努玛、欧玛、食人花、沙怪、石人、白骨、喷吐蜘蛛和神兽变身前后行为。与ObjectMonster.cpp形成声明-实现对应。风险：多处类成员生命周期由外部管理；派生对象状态字段需与构造/Initialize/Run一致；怪物种族常量与数据表映射需要配置证据核验；CElfWarriorMonster继承CSpitSpiderMonster而非普通基类，意味着喷吐攻击能力与状态可能复用，需核对构造和覆盖方法。"
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/ObjectNPC.cpp",
@@ -4481,10 +4486,15 @@
       "path": "LegendOfMir2_Server/GameSvr/ObjectPlayerAdmin.cpp",
       "blob_sha": "a0672969cdc802d5e29310ea6bb66f0180575e84",
       "size_bytes": 8838,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 303
+        }
+      ],
+      "understood": true,
+      "notes": "完整逐行阅读并理解管理员命令实现。包括装备前缀修改、随机/指定地图传送、召唤普通怪物/指定坐标怪物/宝宝怪物、生成物品、修改职业、技能等级设置、附近怪物属性输出、染发/染衣及外观更新。风险：装备前缀strcpy无长度限制；随机传送坐标计算可能出现模数为零或负数；召唤数量部分命令无上限；怪物生成位置约束依赖下游；职业/技能名称使用前缀memcmp匹配可能误匹配；技能等级仅限制上界，负数转BYTE可能回绕；外观颜色/发型参数缺少范围验证；DB更新失败时本地修改与持久化状态一致性需进一步检查。"
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/ObjectPlayerAdminSaid.cpp",
