@@ -3115,3 +3115,31 @@ Particle.cpp SHA `304f17bb8fa30daeffa458fea38df812e1db92d8` 与Water.cpp SHA `0b
 ### Android架构启示
 
 地图底图适合保留CPU解码缓存并通过CPU tile buffer/GPU upload管线更新；角色/魔法WIL纹理需要稳定资源键和可重建GPU对象，缓存表不能保存无法验证的裸GPU指针。普通特效纹理与WIL纹理应共用生命周期状态机接口，但保留各自的源资源解码器。
+
+
+## 2026-12-10 大文件专项续读：WHDXGraphic.cpp 601–1200行（本轮）
+
+- 固定源码：`legend176/LegendOfMir2_VC` @ `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+- 文件SHA：`4e5c144e0f6e4723ff04b7af0a52777b4799f38e`。
+- 本轮实际复读区间：601–900、901–1200；专项复读，不增加常规完整阅读率，也不表示整份WHDXGraphic.cpp已理解。
+
+### 设备重置与表面建立
+1. `ResetDXG`先调用`DestroyDXGObjects`，再更新分辨率/色深/窗口模式和设备模式，重建`CreateDXG`，最后重建默认字体。若请求参数与当前配置完全一致则返回E_FAIL；调用者必须把“无变化”与真正重置失败区分开。
+2. 窗口模式创建独立PrimarySurface与Offscreen BackBuffer；全屏模式创建带FLIP/COMPLEX的主表面并取得附属BackBuffer。两种模式的Present路径和窗口裁剪语义不同。
+3. `CreatePrimarySurface`还创建Clipper并绑定窗口句柄，再将Clipper附加到FrontBuffer。创建失败分支存在资源清理不完全风险：例如SetHWnd/SetClipper失败只释放Clipper，但成员指针是否归零需核验。
+4. `CreateZBuffer`读取设备能力，支持ZBUFFERLESSHSR时跳过；否则枚举Z格式、创建ZSurface、附加BackBuffer并重设RenderTarget。
+5. `Init3DDeviceObjects`设置世界/视图/投影矩阵、材质、RenderState和Point采样纹理阶段。函数先通过`m_pd3dDevice`调用GetCaps/SetMaterial，后检查指针是否为空，空指针检查顺序不安全；多个Direct3D调用返回值未逐一检查。
+
+### GDI文字辅助路径
+1. `CreateGameFont`从BackBuffer的DC读取DPI并换算字体高度；当BackBuffer为空时局部变量`nYsize`没有赋值便传入CreateFont，存在未初始化值风险。
+2. `PutsHan`两种重载均在Surface上GetDC、设背景模式/颜色、选择字体、TextOut或DrawText、恢复字体并ReleaseDC；GetDC HRESULT未检查，失败时仍继续使用HDC。
+3. `GetStrLength`使用固定1024字节缓冲区执行无界`vsprintf`，存在栈缓冲区溢出风险；GetDC同样缺少错误检查。
+4. `StringPlus`以`strcpy`把可变参数逐段追加到结果缓冲区，调用者必须预先清空并保证足够容量，但函数接口没有容量参数，无法自我防护。
+
+### 对Android移植的含义
+- DirectDraw表面、Clipper、GDI字体和Direct3D设备重置属于平台实现，不应原样搬入Android；但窗口/全屏尺寸变更、设备丢失后的GPU资源重建、CPU图像数据保留、纹理/字体重新上传等生命周期语义必须由Android渲染层明确承接。
+- 旧版像素算法和设备初始化错误不能混为一谈；后续需继续阅读1201行之后的CPU像素合成函数，区分必须兼容的色键/裁剪/混合语义与应替换的DirectX调用。
+
+### 同轮常规线交叉核验
+- `CharacterProcess.cpp`仍保持“已完整阅读、理解待完成”：已与`SelectChr.cpp`、`ClientSocket.cpp`和角色选择`define.h`交叉核验客户端流程，但服务端响应字段和TCP文本帧边界仍待核验。
+- 发现`SM_QUERYCHR`路径清空角色矩形列表却没有同步清空角色数据列表，重复查询可能残留旧角色；`CSelectChr`为每个按钮单独分配对象但析构只释放指针数组，按钮对象可能泄漏。均为静态源码风险，尚未运行时复现。
