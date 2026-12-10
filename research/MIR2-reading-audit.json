@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T16:37:00Z",
+  "generated_at_utc": "2026-12-10T17:05:00Z",
   "file_count": 495,
   "files": [
     {
@@ -5046,15 +5046,6 @@
       "notes": "完整覆盖1–240行。理解登录网关主窗口服务启停、监听socket初始化、连接登录服务器、菜单/工具栏状态、停止服务清理、颜色设置、配置对话框、窗口布局与退出流程。风险：启动时未检查InitServerSocket/ConnectToServer结果却立即切换服务为运行态；停止时TerminateThread/Wait/Close线程代码被注释，直接关闭socket和IOCP可能与工作线程竞态；CloseHandle未检查且可能关闭无效IOCP；退出时仅凭工具栏状态推断服务状态；WM_SIZE未检查日志窗口句柄和API结果；LoadString长度传sizeof字节而非字符数；全局socket/地址并发访问无同步。"
     },
     {
-      "path": "LegendOfMir2_Server/LoginGate/ReadMe.txt",
-      "blob_sha": "bff76fc45f2c6956d8404fa52925ad46a4d06317",
-      "size_bytes": 2557,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
-    },
-    {
       "path": "LegendOfMir2_Server/LoginGate/Res/CONNECT.ICO",
       "blob_sha": "57416f9a64b929f1c686a100b0dcda7b5fbb4e26",
       "size_bytes": 766,
@@ -5351,15 +5342,6 @@
       "notes": "完整阅读并理解登录服务器主窗口消息处理与启动服务控制。SwitchMenuItem切换服务菜单/工具栏状态；LoadAccountRecords清理认证计数、从TBL_SERVERINFO加载游戏区列表并拼接g_szServerList、启动消息线程及5500端口网关通信socket；OnCommand通过_beginthreadex启动加载线程，停止时ClearSocket；WM_CLOSE询问后停止服务、CoUninitialize和WSACleanup。风险：pRec创建失败未检查；SQL字段通过strcpy写固定数组；g_szServerList strcat无容量检查；AddNewNode失败处理缺失；服务启动线程句柄局部变量遮蔽全局句柄且未检查创建结果；LoadAccountRecords与UI日志/菜单更新跨线程直接操作窗口控件；停止时线程退出和socket关闭竞态；WM_CLOSE仍有ClearServerSocket/Disconnect注释掉；注册表配置和Gate通信消息处理在其他源文件，需跨文件核验。"
     },
     {
-      "path": "LegendOfMir2_Server/LoginSvr/ReadMe.txt",
-      "blob_sha": "52d79287ee7c73fa1eaff8367e5468a8f08da11d",
-      "size_bytes": 873,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
-    },
-    {
       "path": "LegendOfMir2_Server/LoginSvr/Res/MIR2.ICO",
       "blob_sha": "ac92ef562a97ab706a36c3c218841f2246ec39be",
       "size_bytes": 766,
@@ -5522,15 +5504,6 @@
       "notes": "完整阅读1-155行（VC6工程配置）。ManConsole是MFC 6 GUI程序，包含ConsoleSocket、ManConsole主窗口、ManConsoleDlg及资源文件；Release/Debug均使用MFC DLL、MBCS。该工程确认管理员控制台通过独立ConsoleSocket模块通信，具体命令帧、认证和发送机制必须继续阅读对应cpp/h文件。"
     },
     {
-      "path": "LegendOfMir2_Server/ManConsole/ManConsole.dsw",
-      "blob_sha": "29f84c2020b5cab66c82826a823d634eb33393f1",
-      "size_bytes": 543,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
-    },
-    {
       "path": "LegendOfMir2_Server/ManConsole/ManConsole.h",
       "blob_sha": "91fd92e58f6e83ca29562b3ef4c817912f7e9b8a",
       "size_bytes": 1368,
@@ -5612,15 +5585,6 @@
       ],
       "understood": true,
       "notes": "完整覆盖1–48行。声明对话框IDD_MANCONSOLE_DIALOG、图标句柄及OnInitDialog/OnSysCommand/OnPaint/OnQueryDragIcon消息处理；没有列表/编辑框成员和命令接口。"
-    },
-    {
-      "path": "LegendOfMir2_Server/ManConsole/ReadMe.txt",
-      "blob_sha": "0799e0981820f51becd80a3e349e2155201164d3",
-      "size_bytes": 3651,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
     },
     {
       "path": "LegendOfMir2_Server/ManConsole/res/ManConsole.ico",
@@ -5767,15 +5731,6 @@
       "notes": "完整覆盖1–245行并确认EOF。理解选区网关服务启动/停止、监听本地端口默认7100、连接上游默认5100、日志颜色配置、定时/Socket消息分发、窗口尺寸和关闭清理。风险：InitServerSocket/ConnectToServer结果未检查即切换UI到运行态；RemoteIP读取失败后dwIP可能为0；停止服务时终止线程/等待代码被注释，直接ClearSocket并CloseHandle IOCP可能与线程并发使用；_SOCKET_ASYNC_IO宏下g_hIOCP引用条件编译不一致需核对；窗口退出仅根据工具栏状态推断服务状态；LoadString长度单位和窗口控件句柄检查问题。"
     },
     {
-      "path": "LegendOfMir2_Server/SelGate/ReadMe.txt",
-      "blob_sha": "3223e0488c1a867f9dbeff821088ff2f1da0302d",
-      "size_bytes": 1215,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
-    },
-    {
       "path": "LegendOfMir2_Server/SelGate/Res/MIR2.ICO",
       "blob_sha": "ac92ef562a97ab706a36c3c218841f2246ec39be",
       "size_bytes": 766,
@@ -5848,10 +5803,15 @@
       "path": "LegendOfMir2_Server/SelGate/SelGate.dsw",
       "blob_sha": "061ee1a6bfe59518584ce7ea7a26de441fe1d3ad",
       "size_bytes": 537,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 29
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读30行VC6工作区文件，确认工作区仅包含SelGate工程；不包含运行时协议或启动顺序信息。"
     },
     {
       "path": "LegendOfMir2_Server/SelGate/SelGate.h",
@@ -6531,10 +6491,15 @@
       "path": "LegendOfMir2_Server/VirtualClient/VirtualClient.dsw",
       "blob_sha": "589a16f5e1cc8cec7396edb91f04b2b026397f05",
       "size_bytes": 549,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 29
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读30行VC6工作区文件，确认工作区仅包含VirtualClient工程；客户端构建入口需结合VirtualClient.cpp及工程配置核对。"
     },
     {
       "path": "LegendOfMir2_Server/VirtualClient/VirtualClient.ncb",
@@ -6594,71 +6559,6 @@
       "read_ranges": [],
       "understood": false,
       "notes": ""
-    },
-    {
-      "path": "LegendOfMir2_Server/LoginGate/ReadMe.txt",
-      "blob_sha": "bff76fc45f2c6956d8404fa52925ad46a4d06317",
-      "status": "read",
-      "read_ranges": [
-        {
-          "start_line": 1,
-          "end_line": 75
-        }
-      ],
-      "understood": true,
-      "notes": "完整阅读LoginGate说明文档。确认模块包含客户端消息接收队列、通信/消息线程、客户端与服务器socket、按SOCKET索引的用户信息map及临界区；文档记录2001-09-25网关到登录服务器协议由字符串改为TGateToSvrHeader。该文档是作者维护的模块索引，不能替代实现代码。"
-    },
-    {
-      "path": "LegendOfMir2_Server/LoginSvr/ReadMe.txt",
-      "blob_sha": "52d79287ee7c73fa1eaff8367e5468a8f08da11d",
-      "status": "read",
-      "read_ranges": [
-        {
-          "start_line": 1,
-          "end_line": 39
-        }
-      ],
-      "understood": true,
-      "notes": "完整阅读LoginSvr说明文档。确认GateCommSockMsg经ThreadFuncForMsg解码Gate协议并进入DecodeUserData的处理链；列出服务端配置、区服列表、消息线程等源文件。文档本身未说明完整消息格式和错误处理，需以实现为准。"
-    },
-    {
-      "path": "LegendOfMir2_Server/ManConsole/ManConsole.dsw",
-      "blob_sha": "29f84c2020b5cab66c82826a823d634eb33393f1",
-      "status": "read",
-      "read_ranges": [
-        {
-          "start_line": 1,
-          "end_line": 29
-        }
-      ],
-      "understood": true,
-      "notes": "完整阅读30行VC6工作区文件。工作区仅包含ManConsole一个工程，没有额外项目依赖或构建顺序声明。"
-    },
-    {
-      "path": "LegendOfMir2_Server/ManConsole/ReadMe.txt",
-      "blob_sha": "0799e0981820f51becd80a3e349e2155201164d3",
-      "status": "read",
-      "read_ranges": [
-        {
-          "start_line": 1,
-          "end_line": 88
-        }
-      ],
-      "understood": true,
-      "notes": "完整阅读MFC AppWizard说明。确认ManConsole为MFC对话框式管理控制台工程模板，列出主应用类、对话框类、资源脚本、PCH及资源头文件；内容主要是模板说明，不能据此推断实际管理员命令或服务端协议。"
-    },
-    {
-      "path": "LegendOfMir2_Server/SelGate/ReadMe.txt",
-      "blob_sha": "3223e0488c1a867f9dbeff821088ff2f1da0302d",
-      "status": "read",
-      "read_ranges": [
-        {
-          "start_line": 1,
-          "end_line": 35
-        }
-      ],
-      "understood": true,
-      "notes": "完整阅读SelGate工程说明。确认SelGate为Win32应用程序，入口实现位于SelGate.cpp，使用StdAfx预编译头；说明未描述具体网络协议或选区业务状态机。"
     }
   ]
 }
