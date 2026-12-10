@@ -649,3 +649,35 @@ Android迁移判断：必须把纯像素算法与DirectDraw设备/Surface、Win3
 - 已读但理解未完成：72。
 - 尚未完整阅读：291；partial：0。
 - Android独立复刻可执行度：0%；无Android实现、构建或设备验收证据。
+
+
+## 本轮新增（2026-12-10 UTC）
+
+### 常规逐文件完整阅读
+新增 `LegendOfMir2_Server/DBSvr/ServerCommSockMsg.cpp`：完整读取266行，源SHA `54c831e23ddd369d663fbedc228f0bc5119a2875`。该文件负责DBSvr网关连接接受、IOCP接收完成处理、`#...!`帧切分、6bit校验与解码，以及按消息ID投递数据库/服务器消息队列。
+
+重点风险：
+- 接收拼接的memmove复制`dwBytesTransferred+1`，比实际接收长度多1字节。
+- 从`pszFirst`查找终止符时仍传入完整`nBuffLen`，长度基准可能越过接收缓冲区尾部。
+- `DB_SAVEHUMANRCD`扩展长度未经非负/上限验证就分配和复制。
+- 解码返回长度、附加缓冲分配结果、队列PushQ结果检查不足。
+- IOCP零字节完成路径先解引用`pServerInfo`再判空；32位DWORD completion key不适合直接承载64位指针。
+- 接受/关联IOCP/加入链表失败及WSARecv重投递失败的资源回收和断线处理不完整。
+
+### 大文件专项复读
+继续请求 `Actor.cpp` 4200–4499，实际取得299行（请求300行），源SHA `c48e1469fca7c528b8d6a12bd1f35d32610c01d8`。返回内容从DestroyActor收尾/创建角色逻辑进入CMyHero网络状态处理，包含Create、SetMapHandler、OnHealthSpellChanged、UpdatePacketState、SetOldPosition、CheckMyPostion、AdjustMyPostion及SetMotionState开头。因实际返回299行，记录实际返回量，不把请求长度当作已读行数。
+
+分析要点：
+- UpdatePacketState优先消费死亡消息；常规消息只在站立、攻击模式、骑马站立或施法特定帧窗口消费。
+- 队列积压达到3条设置消息加速标记；Rush/BackStep更新旧坐标、触发地图滚动并在位置不符合视口中心时调整地图缓冲。
+- SetMotionState的步行分支会检查下一格门状态，必要时先发开门消息，再发送CM_WALK，并锁定输入/动作。
+- OnHealthSpellChanged以最大HP为分母计算百分比，需防止wMaxHP为0；SetMapHandler未保证后续m_pxMap非空，多个移动处理路径直接解引用地图指针。
+- UpdatePacketState死亡消息来自优先队列，其余消息来自普通队列；需要保留原有优先级和动作窗口语义，不能把网络消息一律即时执行。
+- Rush/BackStep调用ScrollMap时使用当前帧差，要求动作帧单调且不越界；位置回滚和锁释放要在后续代码中继续核验。
+
+### 本轮统计
+- 常规完整阅读：205/495（41.41%）。
+- 源码理解完成：133/495（26.87%）。
+- 已读但理解未完成：72。
+- 尚未完整阅读：290；partial：0。
+- Android独立复刻可执行度：0%；没有新增Android实现、构建或设备验收证据。
