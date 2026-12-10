@@ -3488,3 +3488,28 @@ WHDXGraphic.cpp已完成1–6295行分段覆盖，但不等于全部函数已完
 - `WHDXGraphic.cpp` SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`，复读5769–5971行。函数分别裁剪源、目标矩形并构建`rcSrcIntersect`和`rcDstIntersect`，分别解码到临时缓冲。
 - 混合循环行列范围按源交集宽高，目标临时缓冲索引却按目标交集宽度；若两交集尺寸不相同，可能错读/越界。写回BackBuffer仍使用源坐标`nSrcX/nSrcY`及源交集，而不是目标坐标，源/目标偏移不同的调用可能写错位置。
 - Lock HRESULT未检查；仅凭`ddsd.lpSurface`非空继续。临时缓冲分配未检查返回值。当前未获得有效调用点，故坐标偏移问题仍保留为待调用方验证的高风险，而非宣称已在实际画面复现。
+
+
+## 2026-12-10 追加核验：对象生命周期与绘制文本路径
+
+### 常规源码线：ObjectEngine.cpp 1–430、1060–1260
+
+固定源SHA `528852b610026b1a718c7427f510c9d2015885a8`。
+
+- `CCharObject`析构函数显式遍历并释放`m_xVisibleObjectList`中的`CVisibleObject`，但析构函数体内没有显式清空`m_ProcessQ`和`m_DelayProcessQ`；队列成员自身析构是否负责释放节点/消息仍需核对队列实现，不能直接认定队列泄漏。
+- `AddProcess`先`new _TPROCESSMSG`，之后才判断`!m_fIsGhost`。当对象已是ghost时，分配的消息既不入队也不释放，构成源码可确认的泄漏分支。
+- `AddDelayProcess`没有ghost过滤，仍然创建并加入延迟队列；这与普通队列行为不对称，需核对幽灵状态下调用者是否仍会提交延迟消息。
+- `AddRefMsg`把消息广播给周围玩家对象的普通队列，并维护500ms复用的`m_xCacheObjectList`裸指针缓存。缓存复用时直接解引用缓存对象指针检查幽灵状态、地图与距离；本段未显示引用计数或同步锁。若对象销毁与缓存复用可并发，存在悬空指针风险，但需结合服务器线程模型确认可达性。
+- `CCharObject`析构函数显式释放可见对象列表；消息队列成员的最终清理仍不能仅凭析构函数体断言，`CWHQueue`实现文件在当前仓库路径尝试中未成功定位。
+
+### 大文件专项线：WHDXGraphic.cpp 900–1350
+
+固定源SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`。
+
+- `GetStrLength`使用固定1024字节栈缓冲区并调用无界`vsprintf`，长格式化文本可覆盖栈内存；调用`GetDC`后没有检查HRESULT或`hDC`是否有效。
+- `PutsHan`两个重载同样不检查`GetDC`结果便调用GDI函数；调用者若传入临时字体，函数会在绘制后删除该字体，调用约定需要明确其所有权。
+- `CreateGameFont`仅在BackBuffer存在时给局部变量`nYsize`赋值，随后无条件传入`CreateFont`；若BackBuffer为空，`nYsize`未初始化。其`GetDC`也未检查失败。
+- `StringPlus`对结果缓冲区执行连续`strcpy`，没有容量参数或边界检查，且依赖调用者预先提供空终止缓冲区和以空字符串结尾的可变参数序列。
+- `StringDivide`按旧版有符号char的负值识别双字节字符，并逐字符前缀反复调用`GetStrLength`；在长文本下会重复扫描和GDI度量，存在明显的高阶重复开销。Android实现应先按编码解码，再按字素/字形宽度做一次或缓存式布局。
+
+以上仍是静态源码风险；尚未做原版运行环境复现或真实资源样本验证。
