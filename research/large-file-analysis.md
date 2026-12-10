@@ -1212,3 +1212,23 @@ WHDXGraphic（Surface、纹理绘制与合成）
 3. StruckMsgReassign用一次GetCount作为循环上限并同时Pop/Push，需核对并发访问和队列线程安全。
 4. UpdatePacketState只在站立状态消费消息，需继续追踪动作结束后重新调度、积压队列和急速处理机制。
 5. SM_SKELETON复用OnWalk处理，需结合服务端消息结构确认字段兼容。
+
+
+## 本轮专项复读（2026-12-10 UTC）
+
+### LegendOfMir2_Client/GameProcess/Actor.cpp：1500–1799（300行）
+
+参考仓库固定提交 `legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`，源SHA `c48e1469fca7c528b8d6a12bd1f35d32610c01d8`。实际读取1500–1799共300行；该文件常规线此前已完整阅读，本段仅计大文件专项复读。
+
+- UpdatePacketState后半段继续分派消息、释放已处理消息；对当前动作不允许处理的消息则重新入队，维护动作状态与网络消息的时序约束。
+- LoadEffect从SpriteInfo取得图集索引、首末帧、方向偏移和灯光参数，并逐帧AddTextr预加载效果纹理。
+- DrawEffect通过D3D场景、世界矩阵、纹理、材质和混合状态绘制效果，并更新环形动态灯光；普通效果和剑光效果有不同帧/光照计算路径。
+- UpdateMotionState按nLoopTime累加延迟，处理动作混合、死亡、移动更新、动画帧推进、动作音效和消息消费；消息积压标志会将m_wDelay减半。本段结束于该函数重置效果状态的中段，未读完函数。
+
+风险：
+1. LoadEffect只对_MAGIC和_MONMAGIC设置wFileType，其他图集索引可能令其未初始化即被使用。
+2. 方向帧偏移bDir*10需与SpriteInfo实际帧布局核对，防止越界。
+3. DrawEffect未逐个检查D3D调用结果，纹理Surface为空时仍继续设置纹理。
+4. DrawEffect材质/混合/世界矩阵恢复路径需验证失败分支是否污染后续绘制状态。
+5. m_wDelay减半需检查最小值，防止变成0导致异常帧推进。
+6. 消息队列消费与动作帧更新耦合，需结合GameProc主循环确认单帧消息消费上限和队列饥饿可能。
