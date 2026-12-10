@@ -1308,3 +1308,24 @@ WHDXGraphic（Surface、纹理绘制与合成）
 ## Actor.cpp 专项覆盖累计复核（2026-12-10 UTC）
 
 本次重新解析本文件所有专项区间记录，按行号去重。已登记区间的并集为 **1–6162，共6162个唯一行号**，连续覆盖整个Actor.cpp（总6162行）。计算时排除历史上错误登记的越界区间6051–6350，使用实际核验的6051–6162（112行）；重叠区间只计一次。此统计只代表专项分段复读覆盖，不代表新的常规阅读文件数，也不等同于Android功能实现。
+
+
+## 本轮专项复读（2026-12-10 UTC）
+
+### LegendOfMir2_Client/GameProcess/Actor.cpp：3000–3299（300行）
+
+参考仓库固定提交 `legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`，源SHA `c48e1469fca7c528b8d6a12bd1f35d32610c01d8`。请求1-based inclusive区间3000–3299，实际返回300行，首行 `CHARDESC stCharDesc;`，末行进入 `CHero::OnMagicFire` 函数体。
+
+- 角色状态/外观变化消息解码CHARDESC、FEATURE，更新血条显示状态并调用ChangeFeature。
+- OnFeatureChanged从wParam/wTag组合恢复FEATURE；OnCharStatusChanged更新攻击速度与状态位。
+- OnRush/OnBackStep/OnDeath/OnWalk/OnRun/OnTurn设置角色坐标、方向、移动速度和动作帧；Walk/Run中FEATUREEX解码代码被注释，Turn则会解码FEATUREEX及名称/颜色。
+- OnStruck更新HP与最大HP、受击动画，并按怪物外观创建专属魔法效果。
+- OnHit根据SM_WIDEHIT/SM_POWERHIT/SM_FIREHIT/SM_LONGHIT等消息选择挥砍动作与剑气效果。
+
+风险：
+1. OnStruck将wTag作为最大HP分母计算浮点HP比率，未见零值保护；结果转换BYTE前需验证范围。
+2. 多处fnDecode6BitBuf依赖szEncodeData长度，需追踪协议包长度验证是否在上游统一完成。
+3. Walk/Run注释FEATUREEX解码，可能保留旧外观扩展字段，需核对ChangeFeature与服务器包版本。
+4. OnStruck创建CMagic后未检查CreateMagic返回状态；AddNode的失败与所有权约定需核对。
+5. OnDeath使用m_dwEndFrame-1，需保证死亡动作帧区间非空。
+
