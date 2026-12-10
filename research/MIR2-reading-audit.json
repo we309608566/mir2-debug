@@ -743,8 +743,8 @@
           "end_line": 283
         }
       ],
-      "understood": false,
-      "notes": "完整逐行阅读283行。CGameBtn以WIL图像索引切换普通/焦点/按下帧，创建时根据焦点帧尺寸建立命中矩形；鼠标按下命中则进入CLICK，抬起时无论是否仍在按钮内都会先复位NORMAL，再返回命中结果。按钮只保存CWHWilImageData裸指针，不拥有图像资源；CreateGameBtn/ShowGameBtn/ChangeRect等直接解引用，调用方必须保证资源已加载且生命周期覆盖按钮。CMsgBoxBtn重写绘制，非按下状态始终绘制焦点图。CScrlBar维护0..1滚动比例、页比例、轨道/滑块矩形；拖动改变比例，轨道点击按页增减，Show时根据首项和总数计算位置。ShowScrlBar以(nCounter-1)作分母，nCounter<=1会出现除零或无效比例；拖动更新比例后需由下一次Show刷新滑块矩形。"
+      "understood": true,
+      "notes": "完整阅读284行并与GameBtn.h交叉核验。CGameBtn实现三态按钮状态机：Normal/Focus/Click；OnMouseMove按PtInRect改变Focus，OnLButtonDown命中后置Click，OnLButtonUp先恢复Normal再返回是否在按钮矩形内，由上层窗口据TRUE触发业务动作；绘制按Focus/Click状态选择不同WIL帧，Normal状态不绘制。CMsgBoxBtn改变为非Click时总绘焦点帧。CScrlBar使用0..1滚动比例计算滑块位置，拖动时根据鼠标Y更新比例，点击轨道按页比例跳转。风险：CGameBtn::OnMouseMove未检查m_bBtnType，故_NOFOCUS按钮也可能直接进入FOCUS状态，ShowGameBtn随后可能绘制焦点帧，与SetBtnState中的防护不一致；CreateGameBtn未检查图像指针/NewSetIndex成功；CScrlBar::ShowScrlBar直接除以(nCounter-1)和nCounter，nCounter为0/1时会除零；滚动条的m_fScrlRate在ShowScrlBar每帧又由nFstPos重算，需核验调用方是否以GetScrlRate回写数据源，否则拖动反馈可能被下一帧覆盖。Android侧应把按钮状态和滚动比例纳入UI控件状态，输入按下/抬起分离，且防止除零。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/GameBtn.h",
@@ -757,8 +757,8 @@
           "end_line": 131
         }
       ],
-      "understood": false,
-      "notes": "完整逐行阅读131行。头文件定义CGameBtn按钮状态/类型/图像索引/命中矩形与虚函数接口；内联构造调用Init，析构调用Destroy，Destroy仅清空状态并置图像指针NULL，不释放图像资源。CMsgBoxBtn仅重写绘制。CScrlBar持有图像指针、图像索引、滚动/页比例、页行数、拖动标记、轨道/滑块尺寸与矩形；Init把状态归零。需结合窗口鼠标分发确认按下-移动-抬起的捕获顺序及滚动位置到列表首行的换算。"
+      "understood": true,
+      "notes": "完整阅读131行并结合GameBtn.cpp理解。CGameBtn为非资源拥有型按钮控件，借用CWHWilImageData，持有两种帧索引、命中矩形和按钮类型/状态；CMsgBoxBtn继承并覆写绘制；CScrlBar独立保存滑块比例、页比例、拖动标志、尺寸和两个命中矩形。Init为滚动条设置安全初始值，但ShowScrlBar对计数器边界没有保护。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/GameProc.cpp",
@@ -799,8 +799,8 @@
           "end_line": 209
         }
       ],
-      "understood": false,
-      "notes": "完整阅读。CreateGameWnd以WIL帧尺寸和可选宽高建立图像矩形/窗口矩形；ShowGameWnd在Active时重设帧索引并走DrawWithImageForCompClipRgn，3D绘制路径整体注释。SetGameWndActive除改状态外调用ImageHandler.AddTextr；ResetWndImg更新帧索引、图像尺寸和窗口矩形；窗口拖动要求Active、Focused、CanMove，并以按下点相对窗口左上角的偏移保持抓取位置。风险：CreateGameWnd/ShowGameWnd/ResetWndImg未见空指针与NewSetIndex失败后的稳健处理；ResetWndImg更新宽高表达式使用图像矩形right减窗口left等混合坐标，需核验。"
+      "understood": true,
+      "notes": "完整阅读210行并与GameWnd.h交叉核验。CGameWnd是界面窗口基类：CreateGameWnd绑定WIL图像数据/帧号、可移动标志和窗口矩形；ShowGameWnd在Active时通过NewSetIndex取帧并走DrawWithImageForCompClipRgn绘制；SetGameWndActive会登记纹理；鼠标拖动以SetReadyMove记录按下点相对窗口左上角的偏移，MoveGameWnd按同一偏移更新窗口位置，Focused/Active/CanMove三条件共同约束移动。m_rcImgWnd描述图像矩形，m_rcWnd描述窗口命中/拖动矩形，两者并非天然相同。风险：CreateGameWnd仅在NewSetIndex成功时初始化m_rcImgWnd，失败后仍用它计算默认宽高，可能读取未初始化/旧矩形；CreateGameWnd直接解引用m_pxWndImage而无空指针保护；ResetWndImg成功后把m_rcWnd整体重置为新帧图像尺寸，可能改变窗口命中范围；头文件声明DestroyGameWnd但当前cpp没有实现，需确认是否在其他翻译单元定义或未使用。原3D绘制路径整段注释，实际界面绘制是CPU/WIL图像合成。Android应保留窗口矩形、图像矩形、拖动偏移和焦点状态语义，并由场景UI树统一分发事件。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/GameWnd.h",
@@ -813,8 +813,8 @@
           "end_line": 62
         }
       ],
-      "understood": false,
-      "notes": "完整阅读。CGameWnd持有窗口ID、图像/窗口RECT、WIL资源指针、活动/焦点/移动标志、尺寸、抓取偏移及四顶点；构造函数调用Init，析构调用Destroy；ShowGameWnd等为虚函数，窗口移动/重置/激活/聚焦接口非虚。DestroyGameWnd声明在头文件但本次实现片段未见，需查定义与调用方。"
+      "understood": true,
+      "notes": "完整阅读62行并结合GameWnd.cpp理解。CGameWnd保存ID、图像帧索引、图像指针、图像矩形/窗口矩形、Active/Focused/Moving/CanMove状态、尺寸和鼠标抓取偏移；构造函数Init，析构Destroy，Init/Destroy只重置状态而不拥有/释放外部CWHWilImageData。声明DestroyGameWnd但实现位置待查。已理解其为借用图像资源的窗口控件基类，不是独立资源所有者。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/GroupPopWnd.cpp",
