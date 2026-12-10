@@ -2917,10 +2917,17 @@
       "path": "LegendOfMir2_Server/DBSvr/ProcessDBMsg.h",
       "blob_sha": "b9e8c9791bdbf2e558109069cb4d042529306ca2",
       "size_bytes": 135,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start": 1,
+          "end": 6,
+          "lines": 6,
+          "sha": "b9e8c9791bdbf2e558109069cb4d042529306ca2"
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取6行（含空行）。仅包含#pragma once和MakeNewItem(CServerInfo*, _LPTLOADHUMAN, _LPTMAKEITEMRCD, int)函数声明；没有ProcessDBMsg线程函数或数据库消息结构定义。声明显示MakeNewItem负责依据服务端连接信息、角色加载记录、物品记录及识别值创建/处理新物品；具体行为必须追踪实现文件，不能由头文件推断。"
     },
     {
       "path": "LegendOfMir2_Server/DBSvr/ProcessGateMsg.cpp",
