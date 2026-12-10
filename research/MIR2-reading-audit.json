@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T15:52:00Z",
+  "generated_at_utc": "2026-12-10T16:08:00Z",
   "file_count": 495,
   "files": [
     {
@@ -3480,10 +3480,15 @@
       "path": "LegendOfMir2_Server/Def/dbmgr.cpp",
       "blob_sha": "63c93809594f783f9ad5e56598d6d793360bb3c9",
       "size_bytes": 5298,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 273
+        }
+      ],
+      "understood": true,
+      "notes": "实现全局静态CDBManager、ODBC连接生命周期、记录集锁及SQL拼接。Init设置日志并创建连接；CreateRecordset Lock后直接返回，DestroyRecordset释放记录集再Unlock；CQueryManager拼接UPDATE/INSERT并通过InsertItem积累字段。重大风险：m_pConn构造时未初始化，析构/Init前后可能读取垃圾指针；CreateRecordset在m_pConn为空时解引用；创建记录集失败仍持锁；回调使用静态TCHAR缓冲区且GetDBManager日志回调可能为空；CQueryManager对表名/字段名/条件和值使用strcpy/strcat/sprintf固定缓冲，存在溢出和SQL注入；InsertItem(name,value,len)将nValueLen直接作为终止符索引，超255越界且负值异常；BYTE重载把字节当字符而不是数值；查询拼接无参数化和转义；WideCharToMultiByte返回值未核验。 源SHA 63c93809594f783f9ad5e56598d6d793360bb3c9。"
     },
     {
       "path": "LegendOfMir2_Server/Def/dbmgr.h",
@@ -3559,19 +3564,29 @@
       "path": "LegendOfMir2_Server/Def/List.cpp",
       "blob_sha": "3ae90eeaa8a4ae6ad391fd27cf59ed152ae236ef",
       "size_bytes": 3727,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 237
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取236行。文件实现另一版CWHList模板，使用CRITICAL_SECTION/SEH包围部分方法，包含AddNewNode、Clear、RemoveNodeByKey、RemoveNodeByData及FindDataByKey；RemoveNode主体被注释，且多个方法与当前List.h声明不一致（头文件RemoveNodeByData返回PLISTNODE，cpp定义BOOL；头文件FindData，cpp定义FindDataByKey；头文件没有m_cs字段却cpp初始化/使用）。模板实现放在cpp也不利于跨翻译单元实例化。RemoveNodeByData的finally未释放锁（加锁代码注释但将来启用会死锁）；GlobalAlloc失败未检查；返回/所有权语义不一致。应核对工程是否编译该遗留cpp。 源SHA 3ae90eeaa8a4ae6ad391fd27cf59ed152ae236ef。"
     },
     {
       "path": "LegendOfMir2_Server/Def/List.h",
       "blob_sha": "5612e85c2e3af8b58cd9383a1c4271e7337b2f1c",
       "size_bytes": 4653,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 257
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取256行。模板双向链表CWHList，节点存T及prev/next，使用GlobalAlloc/GlobalFree管理节点，提供添加、清空、按socket或数据删除、查找和迭代。风险：AddNewNode不检查GlobalAlloc失败即解引用；GetData对泛型T却失败时返回NULL，类型约束不清；RemoveNode对空节点不校验；RemoveNodeByData中next在未命中/空表时未初始化却返回；RemoveNodeByKey强转CSessionInfo依赖T实际类型；同步临界区代码全部注释，多个线程访问会竞态；节点删除不释放lpData，所有权为借用但接口未明确；GlobalAlloc平台依赖。 源SHA 5612e85c2e3af8b58cd9383a1c4271e7337b2f1c。"
     },
     {
       "path": "LegendOfMir2_Server/Def/Misc.cpp",
@@ -3665,28 +3680,43 @@
       "path": "LegendOfMir2_Server/Def/ServerSockHandler.h",
       "blob_sha": "859ef3f2702f1ac83ffa283b46fa368f0057d529",
       "size_bytes": 1111,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 43
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取42行。定义8192字节IOCP缓冲结构、收发标志、WSABUF/OVERLAPPED/SOCKET字段及初始化/连接/清理/错误检查接口。风险：结构直接嵌入Win32 OVERLAPPED与SOCKET，不能作为跨平台公共层；8192固定缓冲区要核对最大帧长与拆包策略；WSABUF指针需始终指向结构内Buffer并保证对象生命周期覆盖异步完成；BytesSEND/BytesRECV状态机需要处理部分发送/接收；头文件声明CreateIOCPWorkerThread签名与ServerSockHandler.cpp内部定义签名明显不同，进一步证明宏/旧接口分支可能不一致。 源SHA 859ef3f2702f1ac83ffa283b46fa368f0057d529。"
     },
     {
       "path": "LegendOfMir2_Server/Def/StaticArray.h",
       "blob_sha": "0f6a9f65aae58a7ba95e9c9edeee1a268e72cfd4",
       "size_bytes": 1145,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 81
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取80行。模板CStaticArray动态分配T数组，GetFreeKey从游标开始两段扫描IsEmpty槽，operator[]直接访问。风险：构造参数nSize不校验负数/零，分配失败处理不足；GetFreeKey找到槽后只做m_nCursor++，未按数组大小取模，游标可能持续增长，后续首段扫描空缺；operator[]无边界检查；声明的interface IArrayData不是C++标准接口类写法且没有被真正用于约束T；复制构造/赋值未定义，默认浅拷贝会double delete。 源SHA 0f6a9f65aae58a7ba95e9c9edeee1a268e72cfd4。"
     },
     {
       "path": "LegendOfMir2_Server/Def/TableColumn.h",
       "blob_sha": "32d652367dd4030d4dda1790c15699193867d1b0",
       "size_bytes": 608,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 15
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取14行。仅定义数据库用户资料字段名宏，均通过_TEXT包装，涉及地址、问答、生日、邮箱、登录ID、电话、密码、SSN、用户名等。无运行逻辑；字段名作为SQL标识符时仍需白名单，不应把用户输入直接拼接进查询；_TEXT依赖全局UNICODE构建设置。 源SHA 32d652367dd4030d4dda1790c15699193867d1b0。"
     },
     {
       "path": "LegendOfMir2_Server/GameGate/Abusive.cpp",
