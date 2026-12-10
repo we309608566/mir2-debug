@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T08:35:00+00:00",
+  "generated_at_utc": "2026-12-10T09:05:00+00:00",
   "file_count": 495,
   "files": [
     {
@@ -1044,19 +1044,29 @@
       "path": "LegendOfMir2_Client/GameProcess/LightFog.cpp",
       "blob_sha": "e90ad86ce439cd7eb83401a0f14fffdcb30add1c",
       "size_bytes": 17387,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 466
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "完整阅读466行。CLightFog::Init创建(行列+1)网格顶点、保存基准光色并生成每个tile的两个三角形索引；ChangeLightColor更新全部顶点并刷新备份，ClearSavedLightColor恢复备份；GetScreenPosToLightTile把屏幕坐标换算到光照格；SetLightRadiusWithRing/Circle/Elipse遍历裁剪后的格子范围，按与光源距离计算RGB衰减，并在不同象限调整三角形索引顺序；ShowLightFog通过D3D BeginScene、世界矩阵平移、SRCBLEND=ZERO/DESTBLEND=SRCCOLOR绘制索引三角形，随后恢复部分渲染状态和世界矩阵。风险：三个半径算法都可能在半径为0时除零；Ellipse在任一轴半径为0时有rXRadius/rYRadius除零；GetScreenPosToLightTile未验证输出指针且坐标可落在负格；输入颜色/半径未做范围约束；ShowLightFog未检查GetTransform/SetRenderState/DrawIndexedPrimitive结果，设备调用失败时状态恢复保证不足；颜色通道累加使用RGB_GETBLUE映射到Red等通道需核验是否有意交换。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/LightFog.h",
       "blob_sha": "c4d4d6dcb64c4a92d29f5ebe4aab928138970628",
       "size_bytes": 1992,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 48
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "完整阅读48行。CLightFog持有当前与保存的D3DLVERTEX二维网格、WORD索引数组和默认光色；公开初始化、绘制、整体颜色变更/恢复、屏幕坐标转光照格，以及Ring/Circle/Ellipse三种局部光照API。网格尺寸由NUM_CNTX_LIGHTTILE/NUM_CNTY_LIGHTTILE决定，索引数量由NUM_LIGHTTILE_INDICES决定。接口声明的ShowLightFog参数名为wScrnWidth/Height，定义参数名为wHalfScrnWidth/Height，调用方语义需要交叉确认。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/Magic.cpp",
