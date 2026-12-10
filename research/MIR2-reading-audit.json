@@ -1641,19 +1641,29 @@
       "path": "LegendOfMir2_Client/LoginProcess/New Account/NewAccount.cpp",
       "blob_sha": "4f2c1534902442bacd586344d2c1907b25c23a60",
       "size_bytes": 7304,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 254
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读254行。CNewAccount继承CBMWnd，但Create、键盘、鼠标按钮、Render中的主要实现均被块注释；实际有效代码只保留OnButtonDown(POINT)设置按下标志、OnButtonUp(POINT)空返回，以及SetFocusBefore/After输入框同步。注释中的旧实现包含账号/密码两输入框和新用户/改密/退出/OK按钮，但不应当作当前可执行功能。SetFocusBefore仍有lstrcpy无界拷贝；SetFocusAfter设置输入长度与密码掩码。结论：该类当前不是可用注册流程，更多是未启用/残留实现。"
     },
     {
       "path": "LegendOfMir2_Client/LoginProcess/New Account/NewAccount.h",
       "blob_sha": "b4e29829f7c1b5444eb080451ddcccaa61d9e868",
       "size_bytes": 1358,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 47
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读47行。声明CNewAccount子窗口，含2个INPUTSTATE、4个登录图像信息、3个按钮、用户输入状态、按钮按下标志及WIL资源指针；公开Create、鼠标/键盘和Render接口，私有SetFocusBefore/After。与cpp核对后发现声明保留的功能接口大多对应被注释实现；不可据接口声明推断注册窗口已实现。"
     },
     {
       "path": "LegendOfMir2_Client/LoginProcess/Patch.cpp",
