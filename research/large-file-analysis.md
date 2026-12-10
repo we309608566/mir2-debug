@@ -994,3 +994,22 @@ WHDXGraphic（Surface、纹理绘制与合成）
 - 本段末尾进入`RecalcAbilitys`，后续属性重算细节位于下一段。
 
 风险：`Whisper`将发送者名和消息拼接进512字节栈缓冲区，未见长度上限；目标不存在分支的memmove长度依赖输入字符串；`WinExp`只用if处理升级一次，跨级经验可能不完整；`RecalcHitSpeed`中的攻击技能计数由技能等级计算后用于rand取模，需确认技能等级范围保证计数非零。
+
+
+## 2026-12-10 UTC 专项复读：GameSvr/ObjectPlayer.cpp 251–550
+
+参考仓库：`legend176/LegendOfMir2_VC`，固定提交 `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。本轮实际读取 `LegendOfMir2_Server/GameSvr/ObjectPlayer.cpp` 251–550，共300行，源SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`。该文件常规线此前已完整阅读，本段只计大型文件专项复读。
+
+- 前段补全消耗物品后的技能状态开放：若角色拥有ERGUM或Banwol技能记录且对应开关未启用，则开放远程/范围攻击并向客户端发送`+LNG`/`+WID`控制短码；随后发送`SM_EAT_OK`或`SM_EAT_FAIL`。
+- `SendAddItem`根据MakeIndex首字符区分普通装备与通用物品，分别从标准物品表生成客户端结构，复制MakeIndex、耐久和前缀名，再进行6-bit编码并发送`SM_ADDITEM`。
+- `PickUp`从当前地图格取地面物品。金币路径先从地图移除，再增加金币；增加失败时重新放回地图。普通物品路径检查背包空间、移除地图对象、调用`UpdateItemToDB(_ITEM_ACTION_PICKUP)`，成功后发送隐藏地面物品消息并将物品记录加入背包。
+- `UpdateItemToDB`根据MakeIndex判断临时/未编号物品并走DB消息通道；已编号物品按CREATE/THROW/PICKUP/UPDATE拼装SQL更新语句。当前CREATE SQL主体被注释，其他更新语句使用`sprintf`拼接字符字段和物品属性。
+
+专项风险：
+1. `SendAddItem`把6-bit编码返回值直接作为`szEncodeMsg[nPos]`终止符位置，需确认编码器在输出不足时如何报告，且是否保证nPos小于256。
+2. `PickUp`在数据库更新失败时，普通物品分支没有看到将已移除的地面物品重新放回地图的恢复路径；需核对UpdateItemToDB的返回语义及失败处理是否由外层承担。
+3. `UpdateItemToDB`多处使用固定1024字节SQL缓冲区和`sprintf`，且UPDATE分支直接拼接角色名/前缀名等字符串；需验证字段长度、转义与数据库执行接口的边界。
+4. 6-bit编码后追加用户ID、角色名和斜杠时，未见对`szEncodeMsg2`剩余容量进行显式校验；复制/拼接长度依赖输入字段上限。
+5. MakeIndex和标准物品索引直接参与数组访问/记录更新，依赖上游数据完整性。
+
+本段补齐了玩家拾取的“地图对象移除→数据库归属更新→客户端隐藏/背包新增”主链，但数据库更新失败时的物品回滚语义仍需追踪，不能据此认定拾取事务已完全理解。
