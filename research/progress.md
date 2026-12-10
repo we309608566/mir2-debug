@@ -363,3 +363,12 @@
 同时确认 `CD3DWILTextureManager` 是静态全局对象，其析构函数在全局纹理链表非空时执行 `delete g_ptcWILTextureList`。但当前 `WILTextureContainer` 析构函数没有递归删除后继节点；全局链表的最终清理是否完整，需继续结合 `DestroyAllTextures` 与静态析构行为核对，不能把单节点析构误认为整链表释放。
 
 Android可执行度仍为0%，本轮没有Android实现、APK或设备验收证据。
+
+
+## 本轮补充（2026-12-10，全局纹理链表最终销毁路径）
+
+常规审计JSON重新核验：495条/495唯一路径，完整阅读425项，理解完成352项；本轮无新增常规线完整阅读项。
+
+原始源码 `LegendOfMir2_Client/WindHorn/WHWilTexture.cpp` SHA `5f09fc611de63fe70805662e5449fcc02be6c196`，复核1–130及570–640行。确认 `D3DWILTextr_DestroyAllTextures` 使用保存next指针的while循环逐个SAFE_DELETE，正常调用时可遍历清理全链表。相反，静态全局对象 `g_StaticWILTextureEngine` 的析构函数只执行一次 `delete g_ptcWILTextureList`；单节点析构只将链表头推进到m_pNext，不会递归删除后继节点。因此，若程序退出前仍有两个或更多纹理容器未被DestroyAllTextures清空，静态析构只删除头节点，剩余节点及其Surface会泄漏。若全局链表已为空则无问题。该结论为条件性退出泄漏，需继续查证程序退出前是否必然调用DestroyAllTextures。
+
+此外再次确认RestoreAllTextures的while条件依赖当前Surface非空，与InvalidateAllTextures先将所有Surface释放的行为冲突；RestoreAllTextures不能用于紧接InvalidateAllTextures后的恢复。单项恢复返回值也被忽略，批量函数固定S_OK。
