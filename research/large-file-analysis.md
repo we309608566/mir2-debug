@@ -3723,3 +3723,21 @@ Alt+Enter调用D3DWILTextr_InvalidateAllTextures并随后D3DWILTextr_DestroyAllT
 ### 运行时边界
 
 上述是静态代码与调用顺序结论。尚未在Windows DirectX 7运行环境验证COM释放后SetTexture的实际结果；不将潜在悬空指针直接等同于必然崩溃。
+
+
+## Alt+Enter上层处理函数的二级缓存清理与消费者差异（2026-12-10）
+
+### 对此前结论的修正
+
+此前只检查了`CWHDXGraphicWindow::OnSysKeyDown`，据此写成Alt+Enter流程不清理ImageHandler二级列表。继续追踪`CGameProcess::OnSysKeyDown`（GameProc.cpp 1797–1820行）后发现：图形窗口重建返回上层后，游戏进程会重建10帧物品闪光纹理并更新`m_lpddsShineTextr[10]`，随后调用`m_xImage.DelAllTextrFileList()`。因此应准确表述为：图形窗口子流程不清理；上层游戏流程在设备重建后清空二级列表。
+
+### 三类消费者的差异
+
+1. **物品闪光：有重建流程。** GameProc.h定义`m_lpddsShineTextr[10]`，GameProc.cpp绘制时使用该成员数组。Alt+Enter上层处理函数重新CreateEmptyTexture/RestoreEx并覆盖数组各帧指针，再清空ImageHandler二级列表。该资源有专门的设备恢复路径。
+2. **Actor常规角色效果：可能丢失缓存条目。** Actor.cpp 1533–1568行的效果初始化按帧调用AddTextr；1620–1644行绘制阶段只调用GetTextrImg并SetTexture，不重新AddTextr。Alt+Enter上层处理函数清空二级列表后，若活动效果对象仍存活且没有重新执行初始化，GetTextrImg将找不到节点并返回NULL。静态代码支持“恢复后效果纹理缺失”风险；并非旧TEXTUREFILE节点继续命中。
+3. **角色护盾：按需重建列表项。** Actor.cpp 2840–2855行的ShowShield每次绘制当前帧前调用AddTextr，再GetTextrImg。因此二级列表被清空后，该路径可按当前帧重新创建缓存节点。
+4. **CMagic魔法对象：仍保留对象级裸指针。** Magic.cpp在CreateMagic中保存Surface到`m_lpddsMagicTextr[60]`，DrawMagic直接使用。上层清空ImageHandler二级列表不会改写CMagic对象数组；也没有发现Alt+Enter遍历活动魔法对象重建数组的代码。其旧指针风险仍成立。
+
+### 修正后的总判断
+
+Alt+Enter的恢复行为不是“所有WIL缓存都不清理”，也不是“所有WIL资源都恢复”。它按消费者路径分别处理：闪光纹理重建、Actor常规效果二级列表被清空但未见重载、护盾按帧懒重建、CMagic对象级Surface数组未刷新。以上静态推导仍需DirectX 7运行时验证，尤其是SetTexture传入已释放COM接口指针时的实际表现。
