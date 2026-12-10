@@ -1133,3 +1133,22 @@ WHDXGraphic（Surface、纹理绘制与合成）
 5. DestroyActor清队列时只读取一次GetCount，需结合队列锁和并发生产者检查销毁期间是否仍可入队。
 
 本段在Create性别分支中间结束，不能视为Create函数完整分析；后续专项阅读从301行继续，避免重叠。
+
+
+## 本轮专项复读（2026-12-10 UTC）
+
+### LegendOfMir2_Client/GameProcess/Actor.cpp：301–600（300行）
+
+参考仓库固定提交 `legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`，源SHA `c48e1469fca7c528b8d6a12bd1f35d32610c01d8`。实际读取301–600共300行；该文件常规线此前已完整阅读，本段仅计大文件专项复读。
+
+- 补全Create的怪物/NPC路径：怪物按Dress选择图集组、子类帧、方向和动作延迟；特定怪物Dress值覆盖方向；NPC将方向先加1再除3映射到有限朝向。随后复制Feature、保存位置和动作帧，并取得对应图像列表指针。
+- CheckFeatureValidate对人物/怪物外观类别作判断，但Dress边界判断采用不可能成立的`<0 && >=上限`。
+- ChangeFeature重建图集索引、动作帧区间和延迟；人物分支再次把发型强制设为2；怪物分支调用SetMonFrameInfo。
+- SetMotionFrame按角色性别选择Hero/Monster/NPC动画表，设置动作帧范围、方向、当前帧、延迟和移动帧阈值；八方向列表中特定方向阈值为2，其余为5。
+
+风险：
+1. CheckFeatureValidate、ChangeFeature、SetMotionFrame中多个无符号字段的`<0 && >=上限`校验恒为假；SetMotionFrame的bMtn上限检查还被注释，数组访问缺少有效边界保护。
+2. Create/ChangeFeature按m_bActorImgIdx索引图像数组，需确认Dress→图集组映射与资源实际加载范围一致。
+3. 怪物特殊Dress的switch存在fall-through：31/67/73/104先进入一个标签，随后落入106标签把bDir改成1；104原本赋0也会被覆盖。需结合原始动画素材验证是否为有意行为。
+4. ChangeFeature与Create都覆盖人物Feature.bHair=2，可能改变调用方传来的外观信息。
+5. 本段只读到PlayActSound函数开头，音效触发时机与动作帧同步仍待后续区间分析。
