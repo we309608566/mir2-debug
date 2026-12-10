@@ -2489,3 +2489,13 @@ Android网络模块不应复刻Win32窗口消息驱动的WSAAsyncSelect或IOCP�
 - 当前已理解：DirectDraw窗口对象初始化；创建窗口及枚举驱动；窗口/全屏样式调整；窗口消息转发、最小尺寸、活动状态和边界更新；Enter切换显示模式前失效纹理、重建设备并恢复纹理；设备选择；DirectDraw/D3D对象销毁；CreateDXG创建协作级别、显示模式、主/后台surface、D3D设备与ZBuffer；ResetDXG及窗口模式主surface初始化。
 - 当前识别的高优先级缺陷：`Create`将`SUCCEEDED(DirectDrawEnumerateEx(...))`的BOOL写入HRESULT；`CreateDXG`对`CreatePrimarySurface()`使用`FAILED(hr == ...)`，表达式错误；`ResetDXG`将`FAILED(CreateDXG())`布尔值赋给hr；`DestroyDXGObjects`在判空m_pDD之前可能调用RestoreDisplayMode；多处失败返回前没有统一释放已创建的DirectDraw/D3D资源；clipper设置失败分支释放对象但未清空成员指针。后续需继续核验设备枚举数组边界、COM引用计数、surface丢失恢复、ZBuffer及D3D状态对象创建/释放。
 - 本专项与常规逐文件线同步记录，但两条统计仍独立：当前该文件均为部分覆盖，不能将780行等同于全文件完成。
+
+
+## 本轮大文件专项续读（2026-12-10 15:31 UTC）
+
+### Client/WindHorn/WHDXGraphic.cpp（续读）
+- 固定参考提交：`23a64e435468ccbb198eff9c31d6dfcbc0c236ad`
+- 源SHA：`4e5c144e0f6e4723ff04b7af0a52777b4799f38e`
+- 本轮实际新增覆盖781–2340行；按260行分段读取。累计专项连续覆盖1–2340行；尚未确认EOF，下一段从2341行继续。
+- 新增理解：DirectDraw surface与clipper初始化收尾；窗口显示区域更新；ZBuffer格式枚举/创建/附加；D3D视图、材质、渲染状态和纹理状态初始化；字体创建与默认字体替换；GDI文本输出/测量；字符串拼接和数字转换；RGB像素mask提取与24→16位颜色转换；GDI线框/矩形绘制；普通像素图、逐行裁剪、surface Blt；压缩像素流的透明/复制/染色段处理（0xC0/0xC1/0xC2/0xC3）。
+- 新增风险：CreateZBuffer和Init3DDeviceObjects未检查多项COM调用结果；Init3DDeviceObjects在判空m_pd3dDevice前已调用SetMaterial；CreateGameFont在backbuffer为空时nYsize未赋值；StringPlus的strcpy无目标容量参数；GetStrLength用vsprintf写固定1024字节数组；PutsHan/GetStrLength未可靠检查GetDC结果；绘图Lock未检查HRESULT，lpSurface为空时可能直接返回而不Unlock；Unlock结果未检查；压缩像素流缺少源长度、每行宽度和命令长度校验，染色通道分母依赖RGB mask非零；DirectDraw pitch、裁剪坐标、源/目标缓冲容量之间需要建立统一边界约束。
