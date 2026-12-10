@@ -427,3 +427,12 @@
 - Sound.cpp确认DirectSound底层负责PCM设备/主缓冲、3D Listener及MIDI/Wave/AUX音量控制；发现Enable3d查询接口失败时临时缓冲未释放、Create部分失败路径保留设备接口等资源管理风险。
 - 大文件专项新增：`LegendOfMir2_Client/GameProcess/Actor.cpp` 5751–6050，共300行。OnRButtonDown依据鼠标目标方向决定转向、走路或跑步；步行/奔跑根据地图通行性尝试1/2格（骑马可3格），受阻时枚举八方向选距离目标最近的可走瓦片。SetMagic按技能ID分组为突进、SPELL1、SPELL2等动作，更新施法时间与延迟；部分剑技则直接发送网络施法消息。
 - Android独立复刻可执行度仍为0%；本轮没有Android实现、APK或设备验收证据。
+
+
+## 本轮进度补充（2026-12-10 UTC）
+
+- 常规完整阅读新增 `LegendOfMir2_Client/Sound/SBuffer.h`（81行）与`LegendOfMir2_Client/Sound/SBuffer.cpp`（722行），合计803行，均完整阅读并理解。
+- SBuffer负责WAV文件/内存/资源加载、RIFF/WAVE解析、DirectSound缓冲创建与复制、Pan/音量/频率、3D空间音效及流式块播放；与CSound设备层、BMMP3背景音乐封装分工不同。
+- 发现风险：WAV块解析缺少长度边界校验、文件路径拼接无边界保护、fread返回值未充分检查、缓冲创建失败路径资源清理不完整、部分按索引操作缺少范围校验。
+- 大文件专项新增：`LegendOfMir2_Client/GameProcess/Actor.cpp` 6051–6350，共300行。SetMagic尾部按技能设置防止攻击施法期间断线的时间戳，并对攻击玩家施加随机PK延迟；OnKeyDown把F1–F8映射为技能快捷键，检查施法冷却和MP，再按目标位置计算方向并调用SetMagic；空格键轮换近战攻击动作类型。
+- Android独立复刻可执行度仍为0%；本轮无Android代码、构建或设备验收证据。
