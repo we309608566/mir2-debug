@@ -1670,3 +1670,19 @@ Android复刻提示：此模块的职责是窗口/图形设备生命周期与资
 3. 静态单例指针在构造时无条件覆盖、析构时无条件置空；若意外创建多个实例，先构造实例可能被覆盖，任一实例析构又会清空另一个仍存活实例的入口。
 4. `UsedAndFreeMemoryCheck`直接解引用m_pDD且忽略GetAvailableVidMem结果，设备未初始化或丢失时存在崩溃/旧计数风险。
 5. 窗口样式修改、DirectDraw设备枚举回调及默认字体创建仍需结合后续实现核查错误处理与资源所有权。
+
+
+## 本轮专项复读（2026-12-10 UTC）
+
+### WindHorn/WHDXGraphic.cpp：窗口状态与DirectDraw对象生命周期（请求301–600）
+
+源SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`。请求1-based inclusive 301–600，实际返回300行。该段填补此前1–300与601–900之间的空档，新增唯一覆盖300行。
+
+分析要点：本段包含OnMove/OnDestroy、系统键处理（Enter触发窗口/全屏模式切换）、FindDriverAndDevice、DestroyDXGObjects、FreeDXGEnumModeResources和CreateDXG。全屏切换前先使窗口not-ready并失效/销毁纹理，ResetDXG后调用D3DTextr_RestoreAllTextures；设备选择按primary标志、GUID及硬件3D能力遍历枚举数组；DestroyDXGObjects恢复显示模式、释放D3D设备、前后/Z缓冲、clipper、D3D及DD对象和字体；CreateDXG创建DirectDraw对象、协作级别/显示模式、主表面、D3D接口/设备和viewport。
+
+风险：
+1. `OnSysKeyDown`在ResetDXG失败后只弹出错误框，仍继续RestoreAllTextures并将m_bIsWindowReady设TRUE，可能把失效设备状态重新暴露给渲染循环。
+2. `FindDriverAndDevice`使用CHAR作为递减索引，正确性依赖设备数量小于CHAR可表示范围以及枚举数组计数有效；设备数为0时返回默认索引0，CreateDXG未验证索引是否有效。
+3. `DestroyDXGObjects`在fullscreen分支中先调用`m_pDD->RestoreDisplayMode()`，之后才检查m_pDD是否为空；空指针时会崩溃。多个FAILED分支直接return，可能跳过其余COM对象释放。
+4. `CreateDXG`中的`FAILED(hr == CreatePrimarySurface())`把HRESULT相等比较的布尔结果传给FAILED宏，比较结果为0/1，FAILED判断永远为false，主表面创建失败检测失效。
+5. CreateDXG后续QueryInterface/CreateDevice/SetViewport失败时直接return，未在当前函数中回滚此前创建的DirectDraw、surface和D3D对象；需检查外层失败清理是否覆盖。
