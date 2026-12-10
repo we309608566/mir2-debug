@@ -2175,3 +2175,28 @@ Android网络模块不应复刻Win32窗口消息驱动的WSAAsyncSelect或IOCP�
 - `bufLen`累加缺少可见的容量上限检查；`ExtractPacket`也没有目标缓冲区容量参数。
 - CloseSession没有在本函数中取消/排空挂起I/O；会话槽被立即复用时，旧IOCP完成包可能引用已重置的会话结构。
 - Worker只处理接收完成标志；发送队列的实际发送线程/完成路径需继续从ThreadFuncForMsg及ServerSockHandler追踪。
+
+
+## 2026-12-10 专项阅读：Server/Def/ServerSockHandler.cpp（1–284，EOF）
+
+- 固定参考提交：`23a64e435468ccbb198eff9c31d6dfcbc0c236ad`
+- 源SHA：`877461768c7f6c2ae1e554f1529f657b9e0152b0`
+- 请求1–400，实际返回284行，确认EOF为284行；本轮唯一覆盖1–284，共284行，无重复。
+
+### 实现结构
+
+- `InitThread`用_beginthreadex创建线程并立即关闭句柄。
+- `InitServerSocket`创建监听socket、bind/listen，并按编译宏选择异步消息或IOCP工作模式。
+- `ClearSocket`设置SO_LINGER后关闭socket。
+- `ConnectToServer`创建客户端socket、转换IP地址并注册WSAAsyncSelect后发起连接。
+- `CheckSocketError`将Winsock错误码映射为日志消息。
+- `CreateIOCPWorkerThread`创建IOCP并按处理器数乘线程参数启动Worker。
+
+### 关键风险与交叉核验
+
+- InitThread丢弃线程句柄，调用方不能等待线程结束或检查退出码。
+- InitServerSocket失败时缺少统一回滚，socket可能在bind/listen/线程创建失败后泄漏。
+- IOCP创建成功但中途线程创建失败时，既有线程和IOCP缺少回收路径。
+- ConnectToServer的socket创建、异步注册及connect失败处理不一致；部分失败路径未关闭socket。
+- CheckSocketError未列举的错误码默认返回TRUE，调用方可能把未知错误当成功。
+- GameGate的ServerSockMsg线程入口由该模块创建；这里调用CreateIOCPWorkerThread(1)，意味着按每CPU一个worker创建，与ReadMe中“每CPU两倍worker”的说明存在差异，后续需核对其他宏分支/启动入口。
