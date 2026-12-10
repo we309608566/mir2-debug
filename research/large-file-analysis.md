@@ -1702,3 +1702,14 @@ Android复刻提示：此模块的职责是窗口/图形设备生命周期与资
 3. RLE源缓冲区仍没有显式总长度参数，宽度表、命令字、计数和像素段无法在函数内证明不越界。
 4. BackBuffer Lock后仅检查`ddsd.lpSurface`，空指针时直接return；没有看到对应Unlock，需结合DirectDraw锁失败语义和调用约束确认。
 5. 目标写入地址依赖裁剪坐标、nX/nY和lPitch，必须通过负坐标、边界贴合、窄裁剪和奇数pitch样本测试。
+
+
+## 本轮大文件专项复读（2026-12-10 UTC）
+
+### GameSvr/ObjectMonster.cpp（请求1–300）
+
+源SHA `a4ad2a88c8ecfd65dce09d5bcb0e3a7cf785f874`。请求1-based inclusive 1–300，实际返回300行，新增专项覆盖300行。
+
+分析：文件开头定义八方向5×5的g_SpitMap命中格模板；构造函数初始化怪物移动/搜索节拍、目标和经验归属指针、死亡/隐身/分身/逃跑/禁攻/任务/束缚等状态；MakeClone按种族信息调用AddCreatureSysop，复制主人、能力、状态、目标、最后击中者和方向，并登记召唤物列表；IsProperTarget按是否有主人判断可攻击目标；GetCharName拼接主人名字；WalkTo先检查束缚和逃跑怪物安全行走，再执行WalkXY；Die开头向最后击中者结算经验。
+
+风险：`g_pMonRaceInfo[nMonRace]`无索引范围验证，取地址后的非空判断不能防越界；克隆复制多个对象指针，可能形成悬挂引用；召唤物列表登记返回值未检查；GetCharName使用无容量参数的strcpy/strcat拼接，可能溢出；WalkTo依赖地图指针及路径辅助函数有效；Die仅覆盖经验结算起始部分，掉落、对象清理和消息广播仍待续读。
