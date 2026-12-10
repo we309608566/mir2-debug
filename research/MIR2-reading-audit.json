@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T09:35:00+00:00",
+  "generated_at_utc": "2026-12-10T10:05:00+00:00",
   "file_count": 495,
   "files": [
     {
@@ -1128,19 +1128,29 @@
       "path": "LegendOfMir2_Client/GameProcess/NPCWnd.cpp",
       "blob_sha": "6df0cf2d4fe9134558ee3655ac9f910a9ab841f6",
       "size_bytes": 19593,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 775
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "完整阅读775行（1–775）。文件在全局ScriptList中用CScriptLine表示普通文本、换行、按钮和标签四种节点；DevideScript扫描反斜杠、<按钮>和{标签}，AddScriptLine切分按钮显示文本/命令；ShowNPCChatWnd按窗口坐标绘制文本和按钮，支持按宽度折行、FCOLOR标签和NPCIMG头像标签，最多显示约6行；鼠标移动设置按钮Focused，按下设置Selected，抬起命中后通过CM_MERCHANTDLGSELECT发送NPC命令；滚动通过m_nStartLine控制可视行；ResetDialog清空全局脚本链表。SendCommandToSrv发送NPC消息，OnEnterKeyDown处理公会创建/公会战输入状态。风险：AddScriptLine为文本分配nLineLen字节却写入终止符[nLineLen]，存在越界；按钮/标签命令和文本分配长度疑似少1；CScriptLine析构中释放文本/命令代码被注释，ResetDialog逐节点delete会泄漏字符串；全局ScriptList使多个NPC窗口共享状态；DevideScript遇到未闭合标签时AddScriptLine返回NULL并令pszText为空，后续while解引用风险；FCOLOR的atoi结果未限制在ScriptTxtColor范围；临时1024字节文本缓冲没有完整边界保护；NPCIMG资源加载路径硬编码；OnLButtonUp存在硬编码公会名称；构造函数只初始化滚动行，NPC ID、消息状态和点击按钮指针需核验初始化调用方。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/NPCWnd.h",
       "blob_sha": "1f50c5f0ebc2fda86e5c372a7bdf533d232eb94f",
       "size_bytes": 1418,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 56
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "完整阅读56行（1–56）。CNPCWnd继承CGameWnd，公开NPC ID、NPC头像资源、对话起始行/最大行；提供创建/绘制NPC聊天窗口、设置NPC ID、重置对话、鼠标按下/抬起/移动、输入提交、滚动、回车处理；私有成员包括NPC消息状态、当前点击文本按钮、CMirMsgBox和发送NPC命令接口。头文件未提供脚本节点结构或解析接口，脚本解析器及ScriptList实际定义在NPCWnd.cpp全局作用域。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/OptionWnd.cpp",
