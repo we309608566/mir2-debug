@@ -4149,3 +4149,20 @@ ProcessNPC在本轮顶部检查终止标志后才调用ProcessEvents。若标志
 ### 线程时序限制
 
 ProcessNPC一轮的调用顺序为脚本、ProcessMerchants、ProcessEvents、NPC对象处理。Stop标志若在一轮执行中途设置，该轮可能继续完成部分处理；若在循环头已观察到标志则直接退出。当前停止代码没有join NPC线程，因而Stop→Start之间存在旧线程退出与新线程启动/共享列表访问的潜在竞态窗口。静态证据支持“无统一清理、旧对象可能跨重启保留”，但没有动态复现，不将竞态描述为已证实崩溃。
+
+
+## 2026-12-10追加：Gate断线零字节路径绕过正常会话清理
+
+### IOCP断线分支
+
+`SockMsg_GateComm.cpp::ServerWorkerThread`在`GetQueuedCompletionStatus`返回后检查`dwBytesTransferred==0`，将其作为Gate断开处理。分支遍历`g_xUserInfoList`，匹配`m_pGateInfo`，锁住UserInfo后直接设`m_bEmpty=true`；若有PlayerObject则从地图格移除；随后把UserInfo从全局玩家运行列表摘除。最后关闭socket、移除并delete GateInfo。
+
+### 与正常CloseUserHuman的差异
+
+`CUserInfo::CloseUserHuman`会保存角色记录、清除PlayerObject可见对象和地图占位、设置alive状态、删除用户物品/通用物品/魔法记录，并调用CloseAccount。Gate零字节分支没有调用该函数。`ProcessUserHuman`的停止分支只清理仍在`g_xUserInfoList`中的用户；由于断线分支已先摘链，这些会话也不会被停止清理再次处理。
+
+### 已确认结论与限制
+
+可以确认存在Gate TCP断开后绕过正常玩家清理、同时退出运行列表的路径。具体角色数据丢失、账号未关闭、物品/魔法节点残留等影响还需核验其他线程是否通过`g_xLoginOutUserInfo`、DB消息或Gate协议补做清理。协议级`GM_CLOSE`消息会将UserInfo加入`g_xLoginOutUserInfo`并调用`CloseOpenedUser`，但它与零字节断线分支不同；下一步要追踪登录登出队列消费者。
+
+GateInfo对象删除时是否仍有另一个异步WSASend完成包引用其内嵌OVERLAPPED，尚未闭合，不作UAF定论。
