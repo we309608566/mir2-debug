@@ -1373,8 +1373,8 @@
           "end_line": 106
         }
       ],
-      "understood": false,
-      "notes": "声明CStoreWnd继承CGameWnd。保存NPC ID、分类/商品滚动索引与总数、两个文本按钮集合、分类/商品点击矩形、CLIENTITEMRCD指针列表、选中状态、商店状态（出售/购买/修理/特殊修理）、5个按钮和商品目录/品质列表。对外接口包括买卖列表设置、鼠标/滚轮事件、NPC绑定和包队列；私有接口负责请求商品详情和购买。头文件声明的ARTICLEINFO/QUALITYINFO列表与当前cpp实际买卖逻辑未形成完整闭环。"
+      "understood": true,
+      "notes": "声明CStoreWnd继承CGameWnd。保存NPC ID、分类/商品滚动索引与总数、两个文本按钮集合、分类/商品点击矩形、CLIENTITEMRCD指针列表、选中状态、商店状态（出售/购买/修理/特殊修理）、5个按钮和商品目录/品质列表。对外接口包括买卖列表设置、鼠标/滚轮事件、NPC绑定和包队列；私有接口负责请求商品详情和购买。头文件声明的ARTICLEINFO/QUALITYINFO列表与当前cpp实际买卖逻辑未形成完整闭环。\n2026-12-10理解闭环：完成头文件与StoreWnd.cpp逐项对照。CStoreWnd保存NPC ID、分类/商品滚动位置、两个文本按钮集合、商品列表和包队列；ARTICLEINFO/QUALITYINFO虽声明了字符串及质量链表，但当前展示/买卖主路径未使用，说明修理/品质目录设计未接入。m_xItems是CPDLList<CLIENTITEMRCD>，SetBuyItemLst分配商品记录节点，析构函数为空；节点/数据对象释放责任需结合CPDLList实现核验，不能仅凭空析构断言泄漏。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/Water.cpp",
