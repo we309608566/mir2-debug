@@ -400,3 +400,12 @@
 - `GateInfo.cpp`风险：`pServerIP`未初始化即用于判空；区服索引未命中时路径不健壮；`ParseUserEntry`的switch各case缺少break，导致每个token落入后续case并反复覆盖字段；账号SQL仍由sprintf拼接用户输入。
 - 大文件专项新增：`LegendOfMir2_Client/GameProcess/Actor.cpp` 4551–4850，共300行。覆盖主角攻击/技能/动作状态分支与UpdateMotionState后续：普通攻击锁定旧坐标并发送CM_HIT；ERGUM/FIREHIT/POWERHIT/BANWOL分别发送对应协议并加载效果；SPELL1/SPELL2发施法包、保存旧位置、锁定输入并推进技能效果帧；坐下/转向也会发送动作包。需继续核对技能状态清理和服务端确认/回滚路径。
 - Android独立复刻可执行度仍为0%；本轮无Android实现、APK构建或模拟器/真机验收证据。
+
+
+## 本轮进度补充（2026-12-10 UTC）
+
+- 常规完整阅读新增2个文件：`LegendOfMir2_Server/DBSvr/GateInfo.cpp`（409行）和`LegendOfMir2_Server/DBSvr/GateCommSockMsg.cpp`（137行），均完整阅读并完成理解，共546行。
+- DBSvr职责结论：GateCommSockMsg是DBSvr的Gate TCP接入/帧分发入口；GateInfo负责用户会话帧、角色查询/创建/删除及角色进入游戏前的服务器分配。角色进入游戏时按游戏服务器connCnt选择最低负载节点，递增连接计数，加载角色记录并返回SM_STARTPLAY和服务器IP。
+- 新发现风险：空游戏服务器列表会使pBestServer空指针解引用；空DB游戏服务器列表可能导致pServerInfo未初始化；DBSvr的多条SQL仍直接sprintf拼接用户字段；角色选择时connCnt锁被注释，负载均衡存在竞态；Gate FD_READ查找不到会话时未保护空指针，FD_CLOSE仅减计数未见释放/摘链。
+- 大文件专项新增：`LegendOfMir2_Client/GameProcess/Actor.cpp` 5151–5450，共300行。补齐UpdateMove：移动到末帧时提交地图移动缓冲、清除像素/瓦片偏移、校验视口中心并调整地图；连续按键时在动作完成处再次派发鼠标输入；跑步分支调用SetMovedTileBuffer时第二个参数疑似误传m_shShiftTileX而非Y。随后确认CMyHero::DrawActor将主角固定在屏幕中心，再委托普通怪物/英雄绘制路径。
+- Android独立复刻可执行度仍为0%；本轮无Android代码、APK或设备验收证据。
