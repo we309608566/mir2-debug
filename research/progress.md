@@ -59,3 +59,14 @@
 - 重点风险：移动动作锁超时仅释放`m_bMotionLock`，不同时释放`m_bInputLock`；跑步结束缓存偏移调用重复X坐标，需运行时验证是否引发全量地图缓存重载。
 - 摇杆移植应保留离散移动请求、服务器确认/失败回滚、地图通行检测、队列背压和持续按压节奏；不可在触摸事件中直接每帧发包。
 - 常规统计未变：425/495完整阅读、372/495理解完成、53待理解、70未完整阅读；Android独立复刻可执行度0%。
+
+
+## 本轮补充（2026-12-10：MapHandler地图缓存与装载链路核验）
+
+- 新读并分析 `MapHandler.cpp`（SHA `8f8f7ca6f7e1f15251139ba480eb82f882bc6838`，1–1400行）和完整`MapHandler.h`（SHA `def62b22cc33f092a03b9e2e9be2d1be6469a902`）。
+- 证实Actor.cpp跑步结束分支传给SetMovedTileBuffer的第二参数重复X；MapHandler声明和实现均明确第二参数为Y，缓存平移会按两个轴分别计算。
+- 新发现LoadMapHandler先InitMapHandler、LoadMapData、LoadMapImage；而LoadMapData内部先调用LoadNewMapBuffer。InitMapHandler将m_pxTileImg置空，LoadNewMapBuffer在有效tile项上解引用该数组，形成高优先级空指针候选。真实调用和MAP复现尚待确认。
+- 新发现GetNextTileCanMove未在本函数边界检查目标坐标，GetTileAttribute也未检查X/Y范围；地图边缘移动存在条件性数组越界风险，需核对所有调用者是否先做边界判断。
+- 视口像素滚动与逻辑Tile起点/缓存平移是分离状态；Android需保留该分层，并在地图加载时先绑定素材组再构建图像缓存。
+- 常规审计统计按当前审计文件实测：425/495完整阅读，372/495理解完成，53已读待理解，70未完整阅读；唯一记录路径495。本轮新增MapHandler专项理解，不改变文件审计计数。
+- Android独立复刻可执行度仍0%，没有新增Android实现、APK或设备验收证据。
