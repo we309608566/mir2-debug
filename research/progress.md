@@ -2,12 +2,12 @@
 
 - 来源仓库：`legend176/LegendOfMir2_VC`
 - 固定参考提交：`23a64e435468ccbb198eff9c31d6dfcbc0c236ad`
-- 统计时间（UTC）：2026-12-10T16:21:00Z
+- 统计时间（UTC）：2026-12-10T16:34:00Z
 - 文件清点：495/495
-- 常规完整阅读：265/495（53.54%）
-- 源码理解完成：193/495（38.99%）
+- 常规完整阅读：271/495（54.75%）
+- 源码理解完成：199/495（40.20%）
 - 已读但理解未完成：72
-- 尚未完整阅读：230
+- 尚未完整阅读：224
 - partial：0
 - Android 独立复刻可执行度：0%（本轮无新增Android实现、构建或模拟器/设备验收证据）
 
@@ -15,32 +15,32 @@
 
 | 文件 | 完整行数 | SHA |
 |---|---:|---|
-| `GameGate/ClientSockMsg.cpp` | 343 | `909963c13bf33fe41c1b3ef7dc8c04fe29f825d2` |
-| `GameGate/ServerSockMsg.cpp` | 214 | `40b12227a32985dfb1724e506230c0dbdd49155e` |
-| `GameGate/ThreadFuncForComm.cpp` | 47 | `5df1cd8f8d50df7d0d816b50dd1b3c825b5adb54` |
-| `GameGate/ThreadFuncForMsg.cpp` | 146 | `d1a9f938b60ae08ebdf50be18f3880791058605b` |
-| `GameGate/Abusive.cpp` | 72 | `edbf94ceb1f68e3ea89967722871b56a1d5a3ba2` |
-| `GameGate/Abusive.h` | 14 | `b02dbb32815696e12e8d0f603fa9f1c0f19f3d4c` |
+| `GameGate/GameGate.cpp` | 266 | `ea026b4e5e1123ba4a301e714c08571c3e889953` |
+| `GameGate/MainWndProc.cpp` | 178 | `1d08205c97eaea560b0c73a30f3957a56cbd79f1` |
+| `GameGate/ConfigDlgFunc.cpp` | 75 | `bd4e813a7607de4c00f590c2ffb805f938c921cf` |
+| `GameGate/GameGate.h` | 100 | `8cf242ddaee8bc10e3e9e69314dc1f5a112d9b0e` |
+| `GameGate/StdAfx.h` | 67 | `f60a40f7b4a93923c6804e4ff90c86e3e9f69f63` |
+| `GameGate/StdAfx.cpp` | 8 | `4754f84e61ad05bd1f941114f22cc718e1213962` |
 
-### 本轮分析结论
+### 分析结论
 
-- GameGate客户端接收路径包含内部二进制消息头、残包缓存和`#...!`文本协议；残包缓存是全局共享，长度和帧头校验不足。
-- Gate服务端使用IOCP接入客户端并转发数据；发送函数把栈缓冲区交给异步WSASend，生命周期不成立，且未处理部分发送。
-- 消息线程负责队列转发、默认消息解码和CM_SAY敏感词处理；忙轮询、持锁发送、固定缓冲区和发送缓存清空策略均有风险。
-- 敏感词列表固定为100项、每项10字节，加载代码存在EOF、数组越界和字符串宽度问题；当前GameGate消息线程中加载调用被注释。
-- Android网络层应采用连接级帧解码器、显式长度验证、发送队列和部分发送状态机，不能照搬WinSock/IOCP接口。
+- GameGate是独立Windows服务进程，WinMain负责窗口、控件、Winsock初始化和消息循环；服务启动时同时建立客户端监听和到上游服务器的连接。
+- 主窗口的启动/停止流程没有充分核验socket、线程和IOCP初始化结果；停止服务的资源回收路径仍需追踪。
+- 配置对话框使用注册表保存远端地址和端口，端口输入只做字符长度限制，缺少数值与范围验证；UNICODE下GetWindowText容量参数单位疑似错误。
+- CSessionInfo的接收拆包只以`!`作为结束标志；ExtractPacket没有校验分隔符和输出容量，接收缓存/异步操作生命周期需要加强。
+- GameGate的预编译头直接绑定Win32/Winsock/注册表/消息循环；Android应将协议、会话和传输抽象分层。
 
 ## 本轮大文件专项阅读
 
-- 文件：`LegendOfMir2_Server/GameGate/ClientSockMsg.cpp`
-- 源SHA：`909963c13bf33fe41c1b3ef7dc8c04fe29f825d2`
-- 请求区间：1–500；实际返回343行，确认EOF为343行。
-- 唯一专项覆盖：1–343，共343行，无重复。
-- 专项重点：客户端到Gate的GM内部消息处理、`#...!`帧编码、残包拼接、登录连接事件、WSA事件接收线程。
-- 风险：残包缓存全局共享、长度负值与abs处理不一致、缓冲区容量未校验、坏帧扫描消耗CPU、异步线程和socket清理不完整。
+- 文件：`LegendOfMir2_Server/GameGate/ServerSockMsg.cpp`
+- 源SHA：`40b12227a32985dfb1724e506230c0dbdd49155e`
+- 请求区间：1–120；实际返回120行。
+- 唯一专项覆盖：1–120，共120行，无重复。
+- 本段重点：全局会话数组和上游发送队列、两个SendSocketMsgS重载、AcceptThread开始部分。
+- 主要风险：两个发送重载均使用1024字节栈缓冲且没有长度边界检查，并将其交给WSASend；Accept返回值未先检查；会话槽获取结果未检查；异步发送部分写和缓冲区生命周期均不成立。
 
 ## 下一步
 
-- 常规线：继续阅读GameGate的主窗口、配置、会话结构与项目文件，确认消息线程、接收线程和IOCP线程的真实启动/停止路径。
-- 大文件线：继续专项阅读GameGate/ServerSockMsg.cpp，逐段核对Accept、IOCP完成事件、会话关闭和队列转发。
-- 交叉核验：追踪GameGate敏感词过滤实际启用路径，并核对SendSocketMsgS的调用方与消息缓冲区生命周期。
+- 常规线：继续阅读GameGate的项目文件和服务器socket初始化/清理实现，确认实际线程模型、IOCP创建方式及宏分支。
+- 大文件线：继续专项阅读`ServerSockMsg.cpp`的121行至EOF，分析完成端口工作线程、断线关闭和队列转发。
+- 交叉核验：检查`CSessionInfo::Recv/ExtractPacket`与ServerWorkerThread的接收缓冲区容量、完成事件和会话回收关系。
