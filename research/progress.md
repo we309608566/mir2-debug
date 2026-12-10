@@ -190,3 +190,15 @@
 - 完整阅读：317/495（64.04%）；理解完成：245/495（49.49%）。
 - 已读待理解：72；未完整阅读：178；部分阅读：0。
 - Android独立复刻可执行度：0%（本轮无新增Android实现、构建或设备验收证据）。
+
+
+## 2026-12-10 本轮源码研究新增（15:27 UTC）
+
+### 常规逐文件阅读
+- `LegendOfMir2_Client/WindHorn/WHDXGraphic.cpp`：本轮新增分段覆盖1–780行（1–260、261–520、521–780），源SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`。该文件总字节数233,623，尚未读至EOF，因此仅计partial，不计完整阅读。已梳理DirectDraw图形窗口构造/创建、窗口消息与活动标志、显示设备选择、DirectDraw/Direct3D对象创建销毁、显示模式Reset、主/后台表面与clipper初始化。
+- 已识别关键错误：Create把`SUCCEEDED(...)`布尔值赋给HRESULT后再判断；CreateDXG使用`FAILED(hr == CreatePrimarySurface())`，把HRESULT比较结果传入FAILED；ResetDXG同样把`FAILED(CreateDXG())`结果赋给hr；DestroyDXGObjects在检查m_pDD之前调用RestoreDisplayMode。以上均需结合完整调用链复核，但属于明确的控制流/错误检查缺陷。
+
+### 审计统计（本轮写入JSON后复核）
+- 完整阅读：317/495（64.04%）；理解完成：245/495（49.49%）。
+- 已读待理解：72；部分阅读：1；尚未开始：177。
+- 本轮未新增Android实现、APK构建或模拟器/设备验收证据，可执行度仍为0%。
