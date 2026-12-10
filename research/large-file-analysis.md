@@ -3675,3 +3675,31 @@ WHDXGraphic.cpp已完成1–6295行分段覆盖，但不等于全部函数已完
 ### 本轮边界
 
 本轮没有改动逐文件审计JSON，因为没有新增常规源码完整阅读项；495项中剩余70项经扩展名分类均为资源、工程元数据、日志或构建产物。统计仍为425/495完整阅读、358/495理解完成。
+
+
+## CMagic 活动对象的Surface裸指针生命周期（2026-12-10）
+
+### 证据文件
+
+- Magic.cpp：SHA 24542eb7d73a3494119744ecdaa3cdf9e97c32f5，1,225行。
+- Magic.h：SHA 2397e47b62dd15371159d37c04aabe615acae598。
+- GameProc.cpp：SHA 08160d7c150f58b2a0b597f02b4b21c5fb6c43e7，4,208行。
+
+### 指针保存与使用
+
+1. Magic.h将`LPDIRECTDRAWSURFACE7 m_lpddsMagicTextr[60]`定义为CMagic对象的公开成员数组。
+2. CMagic构造函数将数组清零；CreateMagic按动画帧范围调用ImageHandler::AddTextr，然后把GetTextrImg返回的Surface指针写入数组下标`nCnt-m_dwFstFrame`。
+3. DrawMagic后续直接从`m_lpddsMagicTextr[m_dwCurrFrame-m_dwFstFrame]`取指针并SetTexture，不通过ImageHandler或WIL容器重新查询。
+4. CMagic::~CMagic为空；CMagic::DestoryMagic也为空，没有在对象生命周期结束前主动释放/刷新该数组（Surface本身由纹理容器管理，重点是成员指针未置空/重取）。
+5. GameProc.cpp更新循环在魔法结束时从m_xMagicList摘除节点并delete对象；但Alt+Enter重置图形设备不是通过删除全部活动魔法对象来实现。
+
+### 与Alt+Enter路径组合后的结论
+
+Alt+Enter调用D3DWILTextr_InvalidateAllTextures并随后D3DWILTextr_DestroyAllTextures，但不遍历活动CMagic对象刷新m_lpddsMagicTextr。故只要切换时存在仍活动的魔法对象，其数组就可能保留已经由WIL容器释放的Surface指针；后续DrawMagic直接SetTexture可能向设备提交失效对象。具体是否表现为黑图、HRESULT失败、驱动异常或崩溃取决于DirectX/COM运行时，尚未实测。
+
+### 修复设计方向（尚未修改原始源码）
+
+- 不应在设备Reset期间保留裸Surface缓存。可选方案是CMagic只缓存文件类型/图像索引/帧号，绘制时通过ImageHandler取得当前Surface；或提供统一OnDeviceLost/OnDeviceReset钩子，遍历活动魔法对象清空并重新填充数组。
+- 仅把数组置NULL还不够：必须在恢复后重建每帧纹理引用，并处理AddTextr重复添加及ImageHandler旧TEXTUREFILE节点优先命中的问题。
+- 更根本的方案是修复WIL容器与ImageHandler二级列表的一致性：销毁纹理容器前同步使二级缓存失效，恢复时按资源键重建，而不是在旧节点后追加新节点。
+- 上述是复刻/修复设计建议，尚未在mir2-debug提交代码实现。
