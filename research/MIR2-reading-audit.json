@@ -2095,10 +2095,17 @@
       "path": "LegendOfMir2_Client/StdAfx.h",
       "blob_sha": "7bb822ee32b9af5f037ebc197e46738f4289c218",
       "size_bytes": 3718,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 117,
+          "lines": 117,
+          "sha": "7bb822ee32b9af5f037ebc197e46738f4289c218"
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取117行。该客户端预编译头集中包含Win32/AVI/DirectShow/WS2_32依赖、WindHorn引擎、音频、协议/图像/队列、游戏窗口与角色/魔法/地图、登录/选区/角色创建等模块，并通过Extern.h集中导出全局声明；定义登录/选区/角色/游戏四类处理器编号和WM_USER+1005消息。Android移植应按职责拆分依赖，不应照搬该全局聚合头和Win32库链接。"
     },
     {
       "path": "LegendOfMir2_Client/vssver.scc",
