@@ -2895,3 +2895,14 @@ Android复刻建议将RLE命令解码与绘制分离：先进行有长度约束�
 - `DrawWithGrayBackBuffer`：直接对BackBuffer原位逐像素灰度化，但裁剪矩形硬编码为800x500，没有读取Surface真实宽高；若实际BackBuffer更小，会越界写入；若更大则只处理固定区域。Lock HRESULT不检查，仅以 `lpSurface`判定，失败路径没有Unlock配对。
 - `DrawWithImageForCompColorToMem`：开始将RLE压缩图像的选定矩形转换到目标内存；C0透明段以memset清零，C1/C2/C3进入统一像素路径。函数只验证矩形非负、右下界不小于左上界及目标指针非空，没有源缓冲长度、目标容量和图像总宽高参数；调用方必须保证目标内存大小及RLE数据完整性，否则存在读写越界风险。后续需继续核对各段对目标行偏移和裁剪长度的计算。
 - Android移植建议：所有RLE循环的计数统一使用像素单位，不把 `sizeof(WORD)` 混入像素索引上界；目标内存接口增加源/目标容量及显式stride；灰度BackBuffer操作使用实际Surface尺寸并先求交裁剪矩形。
+
+
+## WHDXGraphic.cpp专项补充（2026-12-10，5450–6295行）
+
+- 固定SHA仍为 `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`；本轮继续读取5450–6295行，覆盖 `DrawWithImageForCompColorToMem`、`DrawWithImageForCompToMem`、`DrawWithABlendForIntersectCompData` 及DirectDraw设备枚举回调。
+- 两个RLE解码到内存函数按C0透明段清零、C1原像素复制、C2/C3选色调制的方式输出紧密排列的矩形像素。它们以 `nNewCurrWidth` 作为每行写入游标，并在每行结束重置；目标行基址另乘目标矩形宽度。接口仍无源/目标容量参数，且对RLE行头、段类型、段长度及行累计宽度没有显式边界校验。C2/C3路径按当前显示像素格式通道掩码归一化，分母若掩码通道最大值为0会产生除零风险（依赖像素格式初始化约束）。
+- `DrawWithABlendForIntersectCompData`：先将源与BackBuffer目标的相交矩形分别解码到临时数组，再逐像素进行透明混合；Focused状态先将源颜色按自身通道比率增亮并把透明参数改为40。混合公式为 `(bOpa*(dst-src)+100*src)/100`。调用两个解码函数时没有检查返回值；临时数组分配后若解码失败，后续仍读取数组，可能使用未初始化数据。BackBuffer Lock HRESULT未检查；Lock后若临时数组分配抛出异常则没有Unlock/清理保护。源/目标交集尺寸在后续双数组索引中被假定完全相同，应加入断言/显式尺寸核对。
+- `DXGEnumDisplayModeCallback` 每发现一种显示模式就重新分配 `dwNumModes+1` 个元素、复制旧数组并释放旧数组，属于逐项扩容，枚举模式多时产生O(n²)复制开销；分配失败也未处理。
+- `DXG3DDeviceEnumCallback` 将设备写入全局 `g_stDXGEnumDeviceInfo[g_bNumDevices]`，本回调未见容量参数或上限检查；需追踪全局数组声明及调用初始化处，确认最大设备数约束。设备模式数组按驱动模式数分配，再仅写入支持的色深项。
+- 文件末尾DirectDraw枚举回调对DirectDraw/Direct3D创建和QueryInterface失败有释放处理；但GetCaps返回值未检查。设备枚举结束后释放模式数组和COM接口。
+- Android移植建议：RLE解码器改为显式输入长度、输出stride和输出容量；解码返回值必须检查；临时内存使用RAII并保证Surface锁的作用域配对；设备枚举改用几何增长容器而非逐项扩容。
