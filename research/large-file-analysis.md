@@ -1329,3 +1329,24 @@ WHDXGraphic（Surface、纹理绘制与合成）
 4. OnStruck创建CMagic后未检查CreateMagic返回状态；AddNode的失败与所有权约定需核对。
 5. OnDeath使用m_dwEndFrame-1，需保证死亡动作帧区间非空。
 
+
+
+## 本轮专项复读（2026-12-10 UTC）
+
+### LegendOfMir2_Client/GameProcess/Actor.cpp：3300–3599（300行）
+
+参考仓库固定提交 `legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`，源SHA `c48e1469fca7c528b8d6a12bd1f35d32610c01d8`。请求区间3300–3599，实际返回300行，首行 `POINT ptPos;`，末行位于CHero::UpdateMotionState函数中段。该文件此前常规线已完整阅读，本段仅计专项复读。
+
+- OnMagicFire解析目标格、魔法ID和目标身份；针对闪电/火焰等技能生成直线流动特效或普通魔法对象，骷髅技能直接返回。
+- OnSpell根据魔法ID计算施法方向、加载效果素材，设置部分技能的效果帧长度，并按技能类别选择施法动作。
+- OnButch切换切割动作。
+- CHero::UpdatePacketState仅在站立、攻击模式、骑马站立或特定施法帧窗口消费一条队列消息；队列积压达到3条时设置加速标志，再按消息ID分发到对应On*处理函数。
+- UpdateMotionState开始推进战斗状态计时、动作混合、死亡状态、移动更新、护盾帧与动作延迟；移动更新期间仍尝试消费允许的消息。
+
+风险：
+1. OnMagicFire创建多个魔法对象后未检查CreateMagic结果，AddNode所有权与失败路径需核验。
+2. OnSpell对szEncodeData直接atoi，需确认协议文本终止及合法魔法ID范围。
+3. OnMagicFire对解码目标身份返回长度nPos未在本段使用，需检查解码失败处理。
+4. UpdatePacketState对消息消费有动作窗口约束；Android需复刻此状态机而非简单立即处理全部网络消息。
+5. UpdateMotionState的死亡帧使用m_dwEndFrame-1，需确保动作帧区间非空；后续动作时间累加和队列处理尚待继续专项阅读。
+
