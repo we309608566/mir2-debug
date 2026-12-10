@@ -280,3 +280,11 @@
 - 风险：CHAT固定文本缓冲区需调用方限长；TEXTUREFILE的COM/DirectDraw指针不能直接移植Android；颜色映射需与协议色号、名字状态来源一起核验。
 - 常规阅读累计121/495（24.44%）；理解完成56/495（11.31%）；已读未理解65；未完整阅读374；partial 0。
 - Android独立复刻可执行度仍为0%，本轮无Android实现、APK构建或模拟器/真机验收证据。
+
+
+
+## 本轮新增（2026-12-10 13:20 UTC）
+- 常规线完整阅读BMWnd.cpp 71行、BMWnd.h 52行，共2个文件123行；登记完整1–EOF及源SHA，understood=false。
+- CBMWnd是登录流程窗口基类：维护active/focused/RECT状态，OpenWnd/CloseWnd切换激活状态；WPARAM/LPARAM鼠标消息拆为POINT并转发；默认鼠标、键盘处理及Render为空。IsInRect提供矩形命中检测。SetFocused仅在头文件声明，本轮未找到实现，需继续追焦点管理调用方。
+- 常规阅读累计123/495（24.85%）；理解完成56/495（11.31%）；已读未理解67；未完整阅读372；partial 0。
+- Android独立复刻可执行度仍为0%，本轮无Android实现、APK构建或模拟器/真机验收证据。
