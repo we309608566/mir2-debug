@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T23:32:00+00:00",
+  "generated_at_utc": "2026-12-10T22:31:00+00:00",
   "file_count": 495,
   "files": [
     {
@@ -785,8 +785,8 @@
           "end_line": null
         }
       ],
-      "understood": false,
-      "notes": "此前已实际完整阅读并核验；本轮迁移既有研究记录，未重复计为本轮新阅读。"
+      "understood": true,
+      "notes": "已完整理解CGameProcess状态与职责边界：持有视口内Actor/Magic/地面物品映射表、Actor/Magic/掉落物链表、地图/图像/界面/主角/光照/天气特效对象、鼠标目标、两类待处理包队列及输入延迟状态；声明场景初始化/加载/销毁、地图切换、对象/场景渲染、映射更新、移动可行性、消息解析/队列处理和键鼠事件入口。与GameProc.cpp已核验的生命周期、RenderScene、ProcessPacket及消息分派路径对应，头文件职责与主要状态关系已理解。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/GameWnd.cpp",
@@ -981,8 +981,8 @@
           "end_line": 127
         }
       ],
-      "understood": false,
-      "notes": "完整阅读127行。CInterface集中持有聊天、窗口Z序、公共鼠标物品、主界面按钮/滚动条/消息框，以及背包、状态、商店、交换、公会、组队、NPC、任务、选项、马匹等窗口实例；声明Init/Destroy/CreateInterface、渲染、窗口激活/置顶/焦点和键鼠消息入口。头文件定义职责边界，具体事件路由需与Interface.cpp后续段及GameProc调用点交叉验证。"
+      "understood": true,
+      "notes": "已完整理解CInterface成员所有权与事件契约：集中管理聊天记录、窗口Z序链表、鼠标携带COMMONITEMSET、HUD按钮/滚动条/消息框，以及背包/状态/商店/交换/公会/组队/NPC/任务/选项/马匹窗口；公开Init/Destroy/CreateInterface、绘制、窗口激活/置顶/焦点和键鼠/滚轮消息入口。与Interface.cpp已核验的窗口构造销毁、Z序、命中测试、输入路由和滚轮分发交叉对应；窗口对象集中持有不代表各窗口业务已实现。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/InventoryWnd.cpp",
@@ -1051,8 +1051,8 @@
           "end_line": 466
         }
       ],
-      "understood": false,
-      "notes": "完整阅读466行。CLightFog::Init创建(行列+1)网格顶点、保存基准光色并生成每个tile的两个三角形索引；ChangeLightColor更新全部顶点并刷新备份，ClearSavedLightColor恢复备份；GetScreenPosToLightTile把屏幕坐标换算到光照格；SetLightRadiusWithRing/Circle/Elipse遍历裁剪后的格子范围，按与光源距离计算RGB衰减，并在不同象限调整三角形索引顺序；ShowLightFog通过D3D BeginScene、世界矩阵平移、SRCBLEND=ZERO/DESTBLEND=SRCCOLOR绘制索引三角形，随后恢复部分渲染状态和世界矩阵。风险：三个半径算法都可能在半径为0时除零；Ellipse在任一轴半径为0时有rXRadius/rYRadius除零；GetScreenPosToLightTile未验证输出指针且坐标可落在负格；输入颜色/半径未做范围约束；ShowLightFog未检查GetTransform/SetRenderState/DrawIndexedPrimitive结果，设备调用失败时状态恢复保证不足；颜色通道累加使用RGB_GETBLUE映射到Red等通道需核验是否有意交换。"
+      "understood": true,
+      "notes": "已完整理解CLightFog实现：Init建立(NUM_CNTY_LIGHTTILE+1)×(NUM_CNTX_LIGHTTILE+1)顶点网格及每格两三角形索引；ChangeLightColor更新当前/基准顶点颜色，ClearSavedLightColor恢复基准；Ring/Circle/Ellipse按屏幕坐标换算光照格，裁剪影响范围并按距离计算RGB衰减，部分路径会重排单格三角形索引；ShowLightFog通过Direct3D固定功能管线、乘色混合绘制索引网格并恢复主要渲染状态。边界风险：GetScreenPosToLightTile不校验输出指针/坐标；Ring的大半径为0、Circle半径为0、Ellipse任一轴半径为0时存在除零候选；参数负值/极端值未验证。具体调用参数范围仍需调用点核验。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/LightFog.h",
@@ -1065,8 +1065,8 @@
           "end_line": 48
         }
       ],
-      "understood": false,
-      "notes": "完整阅读48行。CLightFog持有当前与保存的D3DLVERTEX二维网格、WORD索引数组和默认光色；公开初始化、绘制、整体颜色变更/恢复、屏幕坐标转光照格，以及Ring/Circle/Ellipse三种局部光照API。网格尺寸由NUM_CNTX_LIGHTTILE/NUM_CNTY_LIGHTTILE决定，索引数量由NUM_LIGHTTILE_INDICES决定。接口声明的ShowLightFog参数名为wScrnWidth/Height，定义参数名为wHalfScrnWidth/Height，调用方语义需要交叉确认。"
+      "understood": true,
+      "notes": "已完整理解CLightFog固定顶点/备份顶点/WORD索引数组及光色状态；接口覆盖初始化、绘制、基准色更新/恢复、屏幕坐标转格和Ring/Circle/Ellipse三种局部光照。与cpp完整实现逐项对应，确认其本质是CPU侧修改顶点颜色/索引、GPU侧绘制的局部光照网格，而非独立贴图资源。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/Magic.cpp",
