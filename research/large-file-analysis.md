@@ -942,3 +942,17 @@ WHDXGraphic（Surface、纹理绘制与合成）
 本段补全消息分派尾部：RM_HIDEEVENT发送SM_HIDEEVENT；RM_CHANGENAMECOLOR从角色对象读取名字颜色；RM_FLYAXE/RM_LIGHTING把目标坐标/标签编码到MsgBodyWL并发送；RM_ITEMUPDATE/RM_USERNAME编码pszData字符串；RM_CHANGEFACE组合角色Feature与Status发送SM_CHANGEFACE。switch结束后统一delete[] pszData并delete消息节点，确认此分派路径对pszData采用数组释放约定。
 
 风险：多处分支将编码返回位置nPos直接写入szEncodeMsg[nPos]，未见本段对负值或容量边界的防护；RM_CHANGENAMECOLOR、RM_CHANGEFACE等直接解引用pCharObject，部分仅检查lParam而未检查pCharObject；RM_FLYAXE/RM_LIGHTING将lParam3解释为角色指针，需核对消息生产者是否始终传入有效对象；pszData统一delete[]要求所有生产者均以new[]分配，必须追踪跨线程消息所有权。
+
+
+## 2026-12-10 06:20 UTC 专项复读：GameSvr/ObjectPlayer.cpp 1451–1750
+
+本轮从只读参考仓库 `legend176/LegendOfMir2_VC` 固定提交 `23a64e435468ccbb198eff9c31d6dfcbc0c236ad` 重新读取该区间，源SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`，实际返回300行。该文件已完成常规线全文件阅读，本次仅计专项复读。
+
+本段覆盖玩家装备卸下、地图描述/新地图发送、玩家周期Run与召唤物清理、剥取尸体、玩家技能施放：
+- ServerGetTakeOffItem按装备槽与物品索引清空装备记录，更新衣服/武器外观，重算属性并发送成功/失败响应，同时排入属性和外观同步消息。
+- SendMapName/SendNewMap仅在m_pMap有效时发送地图描述/地图名、玩家坐标、亮度与地图系列。
+- Run检查恢复治疗是否导致死亡，清理已死亡、幽灵或失去主人关系的召唤物，再调用基类Run。
+- ServerGetButch在范围与地图对象有效性检查通过后处理尸体肉质/皮革耐久，耗尽后转骷髅并广播RM_SKELETON。
+- SpellXY按快捷键取得技能记录与技能配置；部分技能切换远程/半月/火剑开关并发送命令，其余技能先扣MP、更新HP/MP，确定目标方向和Spell/Spell2动作，再调用DoSpell；DoSpell按技能ID分派治疗、探测等具体效果。
+
+专项关注：ServerGetTakeOffItem直接以wWhere索引装备数组，需核对调用方范围约束；ServerGetButch解引用m_pMap前仅在对象有效性调用处间接依赖地图存在，需确认生命周期；SpellXY将整数nTargetObj强转为CCharObject指针，协议/调用者必须保证指针来源与有效期；技能流程在执行具体DoSpell前已扣MP，失败分支是否返还资源需继续核对。
