@@ -1387,8 +1387,8 @@
           "end_line": 566
         }
       ],
-      "understood": false,
-      "notes": "CWater构造时Init(RGB(220,220,220))；Init生成规则光照顶点网格和三角形索引，备份顶点，创建并Restore 26张Water00.bmp–Water25.bmp纹理。ChangeLightColor重设顶点颜色并更新备份；ClearSavedLightColor恢复备份。GetScreenPosToLightTile将屏幕坐标换算成网格索引但始终返回TRUE，不检查输出指针和边界。SetLightRadiusWithRing/Circle/Elipse按影响半径裁剪网格范围，按距离计算RGB衰减并累加/合并顶点颜色；Ring/Circle/Elipse还会根据光源相对网格象限改写该格三角形索引。ShowLightFog在D3D设备BeginScene成功后设置世界矩阵、颜色混合状态，滚动UV并重写顶点、绑定当前水纹理、DrawIndexedPrimitive，随后恢复部分渲染状态和世界矩阵。风险：Init创建26张纹理但本文件没有推进m_bCurrTexIdx，纹理动画是否由外部更新需追；m_bShowFog与参数bShowFog在当前实现未用于条件控制，调用时无论参数都执行绘制；光照半径为0会除零，椭圆半径任一为0会产生比值除零；GetScreenPosToLightTile不校验坐标，负坐标C++整数除法截断导致边缘映射需核验；RGB_GET通道组合处蓝/红通道取值顺序疑似交叉，需核验宏定义；SetLightRadius*累加已有颜色但颜色备份/清除调用顺序由外部负责；D3D渲染状态只恢复若干项，纹理、光照、blend和BeginScene嵌套需检查调用约束。"
+      "understood": true,
+      "notes": "CWater构造时Init(RGB(220,220,220))；Init生成规则光照顶点网格和三角形索引，备份顶点，创建并Restore 26张Water00.bmp–Water25.bmp纹理。ChangeLightColor重设顶点颜色并更新备份；ClearSavedLightColor恢复备份。GetScreenPosToLightTile将屏幕坐标换算成网格索引但始终返回TRUE，不检查输出指针和边界。SetLightRadiusWithRing/Circle/Elipse按影响半径裁剪网格范围，按距离计算RGB衰减并累加/合并顶点颜色；Ring/Circle/Elipse还会根据光源相对网格象限改写该格三角形索引。ShowLightFog在D3D设备BeginScene成功后设置世界矩阵、颜色混合状态，滚动UV并重写顶点、绑定当前水纹理、DrawIndexedPrimitive，随后恢复部分渲染状态和世界矩阵。风险：Init创建26张纹理但本文件没有推进m_bCurrTexIdx，纹理动画是否由外部更新需追；m_bShowFog与参数bShowFog在当前实现未用于条件控制，调用时无论参数都执行绘制；光照半径为0会除零，椭圆半径任一为0会产生比值除零；GetScreenPosToLightTile不校验坐标，负坐标C++整数除法截断导致边缘映射需核验；RGB_GET通道组合处蓝/红通道取值顺序疑似交叉，需核验宏定义；SetLightRadius*累加已有颜色但颜色备份/清除调用顺序由外部负责；D3D渲染状态只恢复若干项，纹理、光照、blend和BeginScene嵌套需检查调用约束。 本轮完成实现级理解闭环：分段复读Water.cpp全体有效实现（1–约550行）并核对Water.h。确认26张水纹理只初始化路径/创建/Restore；ShowLightFog始终绑定m_szWater[m_bCurrTexIdx]，本文件没有推进索引，因此该函数自身只会持续使用当前索引（初始化为0），并不能单独证明动画帧切换。ShowLightFog参数bShowFog及成员m_bShowFog均未参与有效分支，函数每次设备可用且BeginScene成功都会执行绘制。顶点UV每帧以scrlcnt+=0.0006滚动；调用ChangeLightColor后基准颜色与备份同步，ClearSavedLightColor恢复备份；局部光照修改顶点颜色并在特定格重排三角形索引。风险核实：Ring/Circle/Elipse半径为0可导致除零，椭圆长短半径任一为0时比例计算除零；坐标输出指针不检查且坐标不做范围验证；设备渲染状态仅部分恢复，外部调用时序/状态契约仍需在完整场景链确认。此闭环只代表CWater声明与实现职责已理解，不代表确认其在游戏主渲染流程中的实际调用频率或纹理帧更新来源。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/Water.h",
@@ -1401,8 +1401,8 @@
           "end_line": 54
         }
       ],
-      "understood": false,
-      "notes": "CWater声明D3D顶点网格、保存顶点副本、WORD三角形索引、光照颜色；公开雾显示标志、26张纹理路径和当前纹理索引。接口包括初始化、雾/水面绘制、光照颜色重置、屏幕坐标转光照格、环形/圆形/椭圆光照衰减。结构表明该类不仅绘水纹理，也把动态局部光照编码进网格顶点颜色和索引。"
+      "understood": true,
+      "notes": "CWater声明D3D顶点网格、保存顶点副本、WORD三角形索引、光照颜色；公开雾显示标志、26张纹理路径和当前纹理索引。接口包括初始化、雾/水面绘制、光照颜色重置、屏幕坐标转光照格、环形/圆形/椭圆光照衰减。结构表明该类不仅绘水纹理，也把动态局部光照编码进网格顶点颜色和索引。 本轮完成实现级理解闭环：分段复读Water.cpp全体有效实现（1–约550行）并核对Water.h。确认26张水纹理只初始化路径/创建/Restore；ShowLightFog始终绑定m_szWater[m_bCurrTexIdx]，本文件没有推进索引，因此该函数自身只会持续使用当前索引（初始化为0），并不能单独证明动画帧切换。ShowLightFog参数bShowFog及成员m_bShowFog均未参与有效分支，函数每次设备可用且BeginScene成功都会执行绘制。顶点UV每帧以scrlcnt+=0.0006滚动；调用ChangeLightColor后基准颜色与备份同步，ClearSavedLightColor恢复备份；局部光照修改顶点颜色并在特定格重排三角形索引。风险核实：Ring/Circle/Elipse半径为0可导致除零，椭圆长短半径任一为0时比例计算除零；坐标输出指针不检查且坐标不做范围验证；设备渲染状态仅部分恢复，外部调用时序/状态契约仍需在完整场景链确认。此闭环只代表CWater声明与实现职责已理解，不代表确认其在游戏主渲染流程中的实际调用频率或纹理帧更新来源。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/WeatherEffect.cpp",
