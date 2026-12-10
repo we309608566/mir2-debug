@@ -3852,3 +3852,21 @@ Alt+Enter的恢复行为不是“所有WIL缓存都不清理”，也不是“�
 排除误判：`m_pxSavedTargetActor`在`CheckMappedData`中会与当前Actor列表逐项比对，目标不存在即清空，然后才调用`AutoTargeting`；`m_pxMouseTargetActor`每帧在CheckMappedData前重置并重新命中检测。当前不能把这两者也一并判为同等的悬空解引用风险。
 
 Android实现必须使用稳定Actor ID/弱句柄，Actor移除时通知魔法系统失效，并为目标消失后的特效指定确定行为；不能在特效对象中长期缓存Actor裸引用。
+
+ 
+## 2026-12-10 补充专项：SearchViewRange → RM_DISAPPEAR → 本地Actor释放
+
+### 服务端视野同步
+`ObjectEngine.cpp::SearchViewRange`维护每个玩家自己的`m_xVisibleObjectList`。每轮先把旧可见记录标记为0，再扫描当前视野格：已有对象标记1，新对象记录标记2。扫描结束后，未重新出现的旧对象会排入`RM_DISAPPEAR`，并从该玩家可见列表移除。该过程不从地图对象格移除目标实体，故该通知表示“离开当前玩家视野”，不是目标在世界中销毁。
+
+### 服务端消息投递
+`ProcessUserHuman`循环调用在线玩家的`CUserInfo::Operate`；后者按`m_dwSearchTick`触发`SearchViewRange`，之后立即调用`CPlayerObject::Operate`。玩家Operate将队列中的`RM_DISAPPEAR`序列化为`SM_DISAPPEAR`并发给客户端。切换地图的`RM_CLEAROBJECTS`被序列化为`SM_CLEAROBJECTS`。
+
+### 客户端行为及魔法引用后果
+客户端`ProcessDefaultPacket`收到`SM_DISAPPEAR`后从ActorList删除并delete本地Actor。目标重新进入视野时，`ProcessPacket`按同一身份ID创建新CHero/CNPC/CActor实例。活动`CMagic`的`m_pxTarget`仍指向旧对象，未发现解除或重绑路径。因此普通视野出入场即可形成条件性悬空指针风险；实际访问取决于魔法剩余生命周期和消息/渲染帧顺序，尚未动态复现。
+
+### 协议常量核验
+客户端`Define.h`使用`SM_CLEAROBJECT=633`，服务端`Def/Protocol.h`使用`SM_CLEAROBJECTS=633`。两边数值相同，属于命名差异而非协议不兼容。
+
+### 实现建议
+Android ActorRegistry应以稳定实体ID管理对象实例；视野退出事件使旧实例句柄失效并通知特效系统，重新入场生成新实例后允许魔法按ID重解析。不能让魔法对象直接长期持有Actor内存地址。
