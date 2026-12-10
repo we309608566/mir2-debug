@@ -35,3 +35,11 @@
 - 重新统计剩余70条未完整阅读记录的扩展名：cur 1、ico 10、ncb 10、opt 10、plg 11、positions 5、suo 1、aps 11、scc 1、bmp 6、exe 2、obj 2。剩余集合均为IDE元数据/日志、图标位图、光标、可执行文件或目标文件；本轮未发现可直接计入源码阅读的新增项。495是仓库树文件总数，不应误称为495份源码文件。
 - 普通D3DTextr消费者核验：Particle.cpp和Water.cpp在绘制时通过纹理名称调用D3DTextr_GetSurface，而不是长期保存Surface裸指针；其纹理容器在Invalidate后仍保留，可由RestoreAllTextures重建，消费者下一次绘制重新查表。因此目前没有证据表明这两处因ResetDXG而持有旧Surface地址。
 - WIL缓存消费者核验：Magic.cpp在创建魔法动画时把ImageHandler::GetTextrImg返回的Surface指针写入m_lpddsMagicTextr数组，后续绘制直接使用该数组；Actor.cpp效果绘制则每次通过ImageHandler::GetTextrImg取Surface。结合Alt+Enter中DestroyAllTextures只清理全局WIL容器、不清理ImageHandler二级列表，前者会保留旧裸指针，后者会命中旧列表节点。这进一步强化WIL二级缓存失效结论；仍属于静态代码推导，未在Windows运行环境复现。
+
+## 本轮补充（2026-12-10，魔法对象纹理指针生命周期）
+
+- 重新检查 Magic.cpp（SHA 24542eb7d73a3494119744ecdaa3cdf9e97c32f5，1,225行）、Magic.h（SHA 2397e47b62dd15371159d37c04aabe615acae598，约260行）及 GameProc.cpp（SHA 08160d7c150f58b2a0b597f02b4b21c5fb6c43e7，4,208行）相关范围。
+- CMagic::CreateMagic 在逐帧调用 ImageHandler::AddTextr/GetTextrImg 后，将Surface指针写入 m_lpddsMagicTextr[60]；CMagic::DrawMagic 后续直接从数组读取并SetTexture，不重新查表。
+- CMagic::~CMagic 与 CMagic::DestoryMagic 均为空实现，不刷新该数组。GameProc.cpp魔法更新循环在对象结束时从链表摘除并delete对象，但Alt+Enter显示模式切换路径不会因为设备重建而销毁所有活动魔法对象。
+- 因此设备切换期间若存在活动魔法对象，Magic对象成员数组可能继续持有被D3DWILTextr_DestroyAllTextures释放的Surface指针。此为静态生命周期推导，实际DirectX运行时表现未复现。
+- 常规线仍为425/495完整阅读、358/495理解完成；本轮属于专项交叉理解，不修改审计JSON计数。剩余70项分类仍为IDE元数据、资源和构建产物，未发现可计入新增源码阅读的文件。
