@@ -1746,3 +1746,14 @@ Android复刻提示：此模块的职责是窗口/图形设备生命周期与资
 分析：Operate先处理延迟队列，未到期消息重新入队，到期消息处理开血、物理受击和魔法受击；再处理普通消息队列，更新攻击者、伤害、生命魔法状态并解除圣光束缚，随后调用Run。MonsterNormalAttack按可见列表顺序选择目标；TargetInAttackRange判断周围八格；TargetInSpitRange使用5×5吐息模板；Attack广播命中；AttackTarget维护攻击节拍和目标地图一致性；Think开始处理分身模式。
 
 风险：消息内裸指针生命周期未验证；普通队列Pop后未检查空指针即解引用；RM_MAGSTRUCK把对象指针转换成int存入lParam3，32/64位ABI可能截断；TargetInSpitRange和Attack依赖调用者先检查m_pTargetObject；目标选择依赖可见列表顺序；延迟队列Pop/Push失败语义待核对。
+
+
+## 本轮大文件专项复读（2026-12-10 UTC）
+
+### GameSvr/ObjectMonster.cpp（请求1201–1500）
+
+源SHA `a4ad2a88c8ecfd65dce09d5bcb0e3a7cf785f874`。请求1-based inclusive 1201–1500，实际返回300行，新增专项覆盖300行；该文件专项累计覆盖1–1500行。
+
+分析：InheritedRun在恢复治疗法术返回成功时触发Die，随后调用基类Run。CMonsterObject::Run先检查并清理死亡、幽灵、超距离或过期目标；处理圣光束缚、Think、攻击节拍、任务点、主人跟随、逃跑计时和目标移动。主人距离过远时SpaceMove到主人地图。ComeOut/ComeDown处理显形隐藏；ComeDown清理可见对象。CheckComeOut判断附近是否存在合法可见目标。普通怪物定期重新搜索敌人；鸡没有Run行为；雕像初始石化，MeltStoneAll唤醒附近同类石像。
+
+风险：目标、主人、地图等裸指针依赖外部生命周期；SpaceMove/GetObject缺少本地空值/坐标保护；ComeDown删除可见对象后移除节点，所有权需确认；CheckComeOut未检查pVisibleObject->pObject；MeltStoneAll依赖_OBJECT_MONSTER标志与CMonsterObject类型一致；InheritedRun调用Die后仍调用基类Run，需验证死亡态安全性。
