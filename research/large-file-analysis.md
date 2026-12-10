@@ -619,3 +619,12 @@ WHDXGraphic（Surface、纹理绘制与合成）
 - 发现GuildMaster窗口OnLButtonUp返回TRUE时却调用WindowActivate(_WND_ID_EXCHANGE)，与其他窗口关闭自身的分派不一致，疑似复制粘贴错误，需追踪实际返回语义。
 - OnMouseMove开头先MoveTopWindow，再处理聊天滚动条，后续主界面按钮和窗口移动/悬停路由尚待下一段。
 - 本轮专项新增350行；Interface.cpp专项累计1–1750共1750行，常规完整阅读1960行的既有understood状态不变。
+
+
+## 本轮超大文件专项复读（2026-12-10，Interface.cpp 1751–1960）
+- 源文件SHA：a176e4f964187bb27afb3b0aa2764fe7ef14643d；实际读取1751–1960，共210行，完成Interface.cpp专项复读1–1960。
+- OnMouseMove在命中窗口时按窗口ID转发悬停事件；未命中窗口时重置状态、背包、聊天弹窗、公会主窗口、选项、任务、坐骑和交易按钮状态。
+- OnScrollDown/Up按顶层窗口优先分派给背包、状态、NPC对话；否则滚动主聊天或聊天弹窗。滚轮事件无论是否实际滚动均返回TRUE。
+- OnLButtonDoubleClick仅在背包为顶层窗口时转发双击，并始终返回TRUE；OnKeyUp只转发背包键盘事件。
+- OnKeyDown处理F9打开背包、F11打开状态窗口并切换技能页；随后根据鼠标位置命中状态窗口并转发按键。OnSysKeyDown切换状态窗口装备页（注释指向F10）。OnMsgInputted仅转发NPC输入完成事件。
+- Interface.cpp专项累计复读1–1960，共1960行，已到EOF；常规全文件既有理解状态不变。后续如需深化，转为跨函数事件链和子窗口实现核对，不再声称该文件有未读尾段。
