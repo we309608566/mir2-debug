@@ -312,3 +312,12 @@
 - 登录AVI职责：`CLoginAvi`负责Intro/Logo两路AVI生命周期与状态切换；Intro播放结束切到静态登录背景；Logo的DrawBlend播放检测目前被注释，需核验调用方状态切换及AVI资源缺失路径。
 - 大文件专项新增：`GameProcess/Actor.cpp` 1551–1850，共300行。读取覆盖DrawEffect、UpdateMotionState、UpdateMove开头；见专项记录。
 - 本轮无Android实现、APK或模拟器/真机验收证据；Android独立复刻可执行度仍为0%。
+
+
+## 本轮追加（2026-12-10 UTC）
+
+- 常规逐文件完整阅读新增：`LoginProcess.cpp`（1105行）、`LoginProcess.h`（120行）、`Login/Login.h`（46行），共1271行；三项均完成职责理解并记录审计。
+- 已还原登录总控状态机：INI读取服务器配置→加载登录资源/补丁器/AVI/登录窗/选区窗→Gate连接→开场动画→账号登录→服务器列表→选服响应解析目标游戏服务器→切换角色选择进程。角色选择切换由 `SetNextProc` 删除登录资源、替换全局过程指针并调用角色选择过程Load完成。
+- 风险发现：RenderIntro的静态计时累计值超过100后不归零；选服响应IP通过strcpy写入全局缓冲区；邮箱校验空指针判定顺序有问题；身份证/日期校验使用的局部字符串缓冲区缺少明确终止符。
+- 大文件专项新增：`GameProcess/Actor.cpp` 1851–2150，共300行；完成UpdateMove尾部和DrawActor/DrawHPBar/DrawName/ChatMsgAdd开头分析。
+- Android独立复刻可执行度仍为0%，本轮无Android实现、APK或设备验收证据。
