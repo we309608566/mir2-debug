@@ -1460,3 +1460,26 @@ WHDXGraphic（Surface、纹理绘制与合成）
 - 死亡分支优先级高并直接return；Android更新循环需保留这一控制流。
 - 鼠标轮询是Win32输入耦合点，Android可替换触摸输入，但应调用同一动作决策/命令层。
 - SetOldPosition当前为注释状态，不能把其回滚行为误当成原客户端现行逻辑。
+
+
+## 本轮专项复读（2026-12-10 UTC）
+
+### Actor.cpp：UpdateMove移动帧、逻辑坐标提交与地图缓冲同步（请求5100–5399）
+
+源SHA `c48e1469fca7c528b8d6a12bd1f35d32610c01d8`。请求1-based inclusive 5100–5399，实际返回300行。
+
+本段确认：
+1. 玩家步行/跑步、骑马移动、推退和MOODEPO分别推进动作帧；推退有独立的BackStep帧计数。
+2. 当动作帧到达`endFrame-m_bMoveNextFrmCnt`时调用SetMoved，只提交一次逻辑瓦片移动。
+3. 动作未结束时调用ScrollMap，以方向、当前帧差和移动速度推进地图视觉偏移；推退使用独立帧计数。
+4. 动作结束时清除输入锁、移动标志和移动偏移，将瓦片偏移提交到地图缓冲，调用CheckMyPostion核验坐标，不一致时AdjustMyPostion。
+5. 玩家步行/跑步结束后恢复站立或攻击模式，并可能依据鼠标按键立即触发下一动作；怪物步行结束后恢复怪物站立。
+6. MOODEPO/PUSHBACK有独立清理路径；移动锁超时会解除动作锁，但SetOldPosition仍是注释代码。
+
+风险与复刻提示：
+- RUN/HORSERUN结束路径使用`SetMovedTileBuffer(m_shShiftTileX, m_shShiftTileX)`，X偏移被传入两次，疑似Y参数错误，必须结合地图接口和历史行为进一步核实。
+- `m_pxMap`在移动结束和ScrollMap路径被直接解引用，调用前需保证地图实例有效。
+- `m_dwEndFrame-m_bMoveNextFrmCnt`在无符号类型下可能下溢。
+- SetMoved负责逻辑格提交，ScrollMap负责连续像素/视口滚动；两者时序不一致会导致移动跳格、滑步或画面抖动。
+- CheckMyPostion/AdjustMyPostion构成移动后的坐标校正闭环，不能在Android实现中省略。
+- 鼠标轮询是平台耦合层，替换为触摸后仍需保持移动结束时动作可衔接的语义。
