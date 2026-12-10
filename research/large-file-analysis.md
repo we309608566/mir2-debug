@@ -1938,3 +1938,35 @@ ObjectPlayer.cpp此前已专项覆盖251–3211；本轮补读开头1–300，�
 ### EOF核验补记（2026-12-10）
 
 再次请求`Handler_CommonDB.cpp`第601–900行，源码服务返回空内容；结合此前1–300返回300行、301–600返回253行，确认文件实际末行553。专项唯一覆盖为1–553行，已经到EOF；SHA仍为`579daf57c2173dc5c084684c9f8fe77fd88cfbe3`。该文件专项阅读现标记完成，但其常规逐文件审计状态仍需由audit独立决定。
+
+
+## 2026-12-10 专项阅读：Handler_Item.cpp 全文件（1–346）
+
+- 文件：`LegendOfMir2_Server/GameSvr/Handler_Item.cpp`
+- 固定参考提交：`23a64e435468ccbb198eff9c31d6dfcbc0c236ad`
+- 源 SHA：`535128404c6e7c95ab5963425b03ad5d3feedfb1`
+- 请求与实际返回：1–300（300行）、301–600（实际46行）；601–900返回空，确认末行346。
+- 专项唯一覆盖：1–346，共346行，无重复，已到EOF。该专项覆盖不替代常规文件审计。
+
+### 职责与数据语义
+
+1. `CItem::GetUpgrade`：按连续成功的随机判定累加强化点，首次失败即停止；概率呈几何递减。
+2. `CStdItem::GetStandardItem`与`CStdItemSpecial::GetStandardItem`：将服务器标准物品字段转换为客户端物品记录，窄化模式、形状、重量、外观、耐久、来源、需求等级与价格等字段。
+3. `GetUpgradeStdItem`：依据btType=武器/防具/首饰，把用户物品btValue中的随机属性叠加到基础属性，组合为WORD高低字节；默认分支清零部分属性。
+4. `UpgradeRandomItem`：为武器、防具、首饰生成不同概率的DC/MC/SC/AC/MAC、命中/攻速、耐久和来源强化值；耐久上限限制到65000。
+5. `ApplyItemParameters`：将装备附加属性累加到角色能力。武器映射命中、攻速、幸运/诅咒；防具叠加AC/MAC；首饰依据wStdMode进一步映射抗毒、恢复、命中、敏捷等属性；最后统一叠加DC/MC/SC。
+
+### 风险与核验点
+
+- `GetUpgrade(nCount,nRandom)`未检查nRandom为0，存在模零；nCount为负则静默返回0。rand()%nRandom有模偏差且共享全局PRNG状态。
+- 客户端标准物品结构的szName容量未在本文件验证，CStdItem使用strcpy；特殊物品用memcpy(memlen(szName))，同样依赖源字符串终止与目标容量。
+- 多处DWORD/WORD/UINT/BYTE窄化可能截断；装备基础属性与强化增量通过MAKEWORD组合，需确认字段范围及高低字节协议约定。
+- `GetUpgradeStdItem`未检查lpClientItemRcd、lpUserItemRcd是否为空；btValue[0..7]的有效长度由结构定义约束，本函数未验证。
+- `UpgradeRandomItem`接收btValue裸指针并写入多个固定索引，没有长度参数；调用方必须保证至少8字节并明确初始化旧值，否则未命中的随机分支不会清零旧强化数据。
+- `ApplyItemParameters`未检查能力对象指针；MAKEWORD/累加可能发生BYTE/WORD回绕，负攻速或极端属性值的语义需要结合角色属性定义核验。
+- 注释掉的旧实现与当前btType分支不同，不能把注释代码当作运行逻辑；btType default分支只清零若干属性，其他字段保留调用前值。
+- 随机概率由每次调用消耗多次rand决定，调用顺序变化会改变后续随机序列；Android复刻若要求结果一致，需确定随机数算法、种子与调用顺序，而不能简单替换成平台默认随机源。
+
+### Android移植意义
+
+该文件属于服务端物品属性/强化逻辑，不是WIL/WIX图像资源解析。Android单机模拟服务端若要复刻强化显示和角色面板，必须明确服务器物品基础字段、用户btValue强化字节、客户端物品记录的字段映射，并在协议层固定字节宽度与符号/溢出规则。属性映射应由统一纯函数实现并配套边界测试，避免UI显示与角色计算采用两套不同规则。
