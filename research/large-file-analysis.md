@@ -663,3 +663,11 @@ WHDXGraphic（Surface、纹理绘制与合成）
 - ServerGetButch验证目标距离和地图对象，再对死亡动物扣减肉质/皮革耐久，耐久归零时设置骨骼状态并广播RM_SKELETON，最后广播RM_BUTCH。
 - SpellXY根据快捷键查找角色技能记录和CMagicInfo，处理长攻击/半月/烈火等切换技能，再检查MP、扣除法力、更新方向并广播RM_SPELL/RM_SPELL2，随后进入DoSpell效果分派。本段DoSpell跨越函数主体，需后续续读。
 - 本轮大文件专项新增350行；该数独立于常规线，不改变文件完整阅读或理解率。
+
+
+## ObjectPlayer.cpp 专项复读（2026-12-10，1751–2100）
+- 源文件SHA：b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162；本轮实际读取1751–2100，共350行。
+- 本段处于DoSpell技能分派主体中段，覆盖治疗、强击/雷电、火球、火风/火焰穿透、护盾、地炎/爆裂、符咒消耗类技能、召唤神兽、杀 undead 和电光暴风等分支。技能分支根据技能等级、SC/MC属性和魔法配置计算威力；调用MagBigHealing、AddDelayProcess、MagPassThroughMagic、MagBubbleDefenceUp、MagMakeFireCross、MagBigExplosion、MagMakeDefenceArea、MagMakePrivateTransparent、MagMakeGroupTransparent、MagMakeHolyCurtain、MakeSlave等效果接口。
+- 多个符咒技能先经CanUseBujuk校验，再扣除耐久并通过RM_DURACHANGE同步；召唤技能检查可用坐标或前方位置。DoSpell末尾发送RM_MAGICFIRE，并在技能等级未满时根据角色等级门槛增加训练值；TrainSkill支持快速训练倍率。
+- 观察到需后续核验的逻辑点：多个技能分支对pTargetObject/目标合法性的检查不一致；火球分支此处直接排入延迟魔法，目标有效性可能在延迟消息处理中二次校验；杀不死系技能调用MagTurnUndead后无条件设置fTrain；技能训练阈值访问sNeed[btLevel]依赖等级索引范围；召唤兽race 94/161为硬编码ID。
+- 本轮专项新增350行，独立于常规完整阅读统计；DoSpell函数及后续MakeSlave等函数尚未全部读完。
