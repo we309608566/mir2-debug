@@ -512,19 +512,29 @@
       "path": "LegendOfMir2_Client/Common/NPCTxtAnalysis.cpp",
       "blob_sha": "e7f0fcf9561fb68ddfaa050a1f6dc5fbc283c33f",
       "size_bytes": 24746,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start": 1,
+          "end": 1103
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取1-1103行。CNPCTxtAnalysis将NPC脚本/对话文本解析为CMText行和CTextButton交互项；InitAnalysis绑定按钮列表、文本列表和图形窗口；FreeAllMsg清文本节点、释放按钮并释放来源文本；GetValidStr多重重载按分隔符切出片段并把余串存入m_InnerResult；ArrestString解析尖括号标签和命令参数；AnalySisText两种重载分别处理文本链表/单条消息，解析颜色标签、按钮标签和0x01行分隔符，调用GetStrLength累计水平坐标；StringDivide按像素宽度和旧式双字节规则换行。风险：多个GetValidStr/ArrestString对输出缓冲区长度处理不严；AnalySisText(char*)用new[]却以delete释放；第一重载分配Fdata后若分支未进入普通文本路径可能释放分支需审计；FindChr返回值是匹配后计数而非零基索引；DrawCenter设置逻辑似乎被注释，标签语法与实际按钮命令需要调用方核验。理解到模块职责和主要数据流，具体标签语法和边界行为待用NPC脚本样本验证。"
     },
     {
       "path": "LegendOfMir2_Client/Common/NPCTxtAnalysis.h",
       "blob_sha": "f1a3810166afacf4c302680b12d44c6e6904ffe8",
       "size_bytes": 1731,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start": 1,
+          "end": 63
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取1-63行。接口声明初始化/清理、文本解析双重重载、按像素宽度拆行、大小写转换、分隔符提取及公开m_InnerResult；MAX_BUFFER_SIZE=7168。持有按钮管理器、CMText双向列表、源文本指针、Ready/Initialized状态和图形窗口指针。与实现逐项映射，理解类的输入输出和依赖。"
     },
     {
       "path": "LegendOfMir2_Client/Common/Protocol.h",
