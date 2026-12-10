@@ -4934,7 +4934,7 @@ Interface.cpp交叉证据SHA：`a176e4f964187bb27afb3b0aa2764fe7ef14643d`；本�
 
 ## NPC对话与商店窗口理解闭环（2026-12-10）
 
-固定源码版本：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。本轮完成NPCWnd.cpp/.h和StoreWnd.cpp/.h四项理解闭环，未增加大文件行覆盖。
+固定源码版本：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。本轮完成NPCWnd.cpp/.h和StoreWnd.cpp三个文件的理解闭环，未增加大文件行覆盖。
 
 NPCWnd：全局ScriptList解析文本/换行/按钮/标签，绘制时折行并处理FCOLOR/NPCIMG，按钮抬起直接SendNPCMessage(CM_MERCHANTDLGSELECT)。ClickCommandProcess的旧编辑框/公会战/城堡金库逻辑整段块注释，不能误认为当前按钮执行路径。确认CScriptLine析构释放文本和命令代码被注释；普通文本分配nLineLen却写入[nLineLen]终止符；按钮/标签分配容量没有包含终止符；未闭合标签可能令解析指针变NULL后再次解引用；FCOLOR索引未校验；折行临时缓冲无充分边界检查。NPC脚本链表是cpp全局状态。
 
