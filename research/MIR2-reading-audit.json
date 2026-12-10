@@ -2409,10 +2409,14 @@
         {
           "start_line": 2701,
           "end_line": 3000
+        },
+        {
+          "start_line": 3001,
+          "end_line": 3300
         }
       ],
       "understood": false,
-      "notes": "专项复读新增2701–3000行，实际300行，源SHA与blob_sha一致；status仍为pending。完成DrawWithABlendCompDataWithBackBuffer主要实现：将压缩源像素与backbuffer目标像素按bOpa百分比混合，分别处理RLE的0xC0透明跳过、0xC1原像素段及0xC2/0xC3着色段，并按clip边界裁剪。混合公式为(dst-src)*bOpa/100+src，意味着bOpa=0时结果接近源图，bOpa=100时结果接近目标背景，参数语义实际更像背景保留率/反向alpha，需核对调用方。风险：BYTE减法可能先按无符号提升规则产生负值后转换FLOAT，需确认编译器算术语义；bOpa未限制0..100；Lock HRESULT未检查；源RLE总长度无校验；裁剪x/y偏移和目标pitch寻址仍需边界验证；本区间在函数中段结束，下一段需继续读完并核对参数语义。"
+      "notes": "专项复读新增3001–3300行，实际300行，源SHA与blob_sha一致；status仍为pending。继续核对DrawWithABlendCompDataWithBackBuffer染色段：此处公式为(dst-wanted)*bOpa/100+wanted，bOpa=0得到wanted色，bOpa=100保留目标背景，证实bOpa更像背景保留权重。随后进入DrawWithShadowABlend：bShadowType==48直接不绘制；49生成斜向压缩投影（隔行跳过，y按nYCnt-nYCnt/2+nY，x额外加行偏移），50为矩形投影；影子颜色取pwShadowClrSrc[0]；bBlend决定是否绘制纯色或进入混合分支。风险：pwShadowClrSrc未检查空指针；bShadowType除48/49/50外未见默认处理，可能未初始化目标坐标；投影矩形计算和裁剪边界需继续读后续；Lock HRESULT未检查且失败分支可能未Unlock；RLE行长度/源总长度缺乏边界验证；混合参数bOpa未限幅。"
     },
     {
       "path": "LegendOfMir2_Client/WindHorn/WHDXGraphic.h",
