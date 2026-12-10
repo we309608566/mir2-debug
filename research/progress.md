@@ -353,3 +353,11 @@
 - 火墙Owner链进一步闭合但需按条件定性：ObjectEvent.cpp SHA `35b334a195b9fa00157231da8f0e816012f210b6`的`CFireBurnEvent::Create`保存`m_pOwnObject=pCharObject`；Run每隔约3秒扫描目标并调用Owner的`IsProperTarget`，然后将Owner作为消息来源传给目标的`AddProcess`。ObjectPlayer.cpp SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`的`CPlayerObject::IsProperTarget`直接解引用`m_pUserInfo->GetAttackMode()`。GateInfo::OpenNewUser会复用`CUserInfo`静态数组槽；旧PlayerObject不会被删除，且CloseUserHuman没有清空其`m_pUserInfo`。因此若玩家在火墙事件有效期间下线，且同一个UserInfo槽被新会话复用，旧事件Owner仍可能通过旧PlayerObject访问已被新会话重置/复用的UserInfo内容，构成会话身份串扰风险。是否能实际触发取决于火墙事件有效时间与会话复用时序；技能持续时间字段来自Magic配置表，本轮未取得真实配置值，故不声称已动态复现。
 - 已纠正先前过宽表述：没有证据证明怪物通过`MagMakeFireCross`创建火墙；当前找到的调用在`ObjectPlayer.cpp`的玩家技能分支。怪物ghost 3分钟后delete与该火墙Owner路径不能直接合并成悬空指针结论。
 - 常规统计仍为495条/495唯一路径、425完整阅读、372理解完成、53待理解、70未完整阅读；本轮为既有文件跨模块深入分析，不增加常规文件计数。Android可执行度仍0%。
+
+
+## 本轮补充（2026-12-10：商人对象列表与事件列表的Stop→Start生命周期扫描）
+
+- 对固定提交`23a64e435468ccbb198eff9c31d6dfcbc0c236ad`的GameSvr全部CPP/H扫描`g_xMerchantObjList`、`g_fInitMerchant`、`g_xEventCloseList`、`g_xHolySeizeList`引用。结果：`g_fInitMerchant`只在Global.cpp初始化FALSE、ProcessMerchants.cpp首次创建完商人后设TRUE；在GameSvr全文件扫描中未找到再次复位FALSE的位置。`UnInitializingServer()`释放`g_pMerchantInfo`，但不清空商人对象列表、不delete商人对象、不复位初始化标志。Stop→Start会重新加载MerchantInfo，但`g_fInitMerchant`仍为TRUE，ProcessMerchants不会重新创建商人；旧商人对象保留并继续在地图/列表中运行，可能引用旧配置索引。此为静态可证的重启状态残留路径，是否造成具体越界取决于新旧商人配置规模和索引内容。
+- `g_xEventCloseList`只在ProcessEvents.cpp将关闭事件入列、延迟5分钟delete后摘链；`g_xHolySeizeList`只在ObjectEngine.cpp创建结界信息入列、ProcessEvents.cpp检测结束条件后清理结界事件并delete结界对象。GameSvr其余文件扫描未发现Stop/UnInitializingServer统一清空这些列表的路径。`g_xEventList`活动事件也没有在UnInitializingServer中清理。ProcessNPC线程收到g_fTerminated后直接return，因此不会在停止后继续执行ProcessEvents做延迟清理。结论：停止服务并不等于这些动态事件对象被销毁；Start重新启动NPC线程后会继续处理旧列表内容。
+- 商人初始化的时序边界：ProcessNPC每轮先调用ProcessMerchants再调用ProcessEvents；其退出判断在循环最前面。若Stop标志在一轮执行期间设置，该轮可能已经进入ProcessMerchants/ProcessEvents，之后才退出；若在循环判断前观察到终止标志，则不再处理旧事件。未见Stop路径等待NPC线程join，因此重启线程与旧线程退出/列表读写可能存在竞态；尚未运行复现，不扩展成确定的数据竞争结论。
+- 常规统计未变化：495条记录、495唯一路径；425完整阅读、372理解完成、53待理解、70未完整阅读。本轮新增跨文件生命周期分析，不增加常规文件阅读计数。Android可执行度仍0%。
