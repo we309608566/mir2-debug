@@ -357,3 +357,12 @@
 - 重新核对已读的 `Common/ClientSocket.cpp` 选服实现：`OnSelectServer(char *pszServerName)`虽然接收服务器名参数，但实际发送固定字符串 `ktest`，完全忽略传入的服务器名称。这是客户端选区按钮与网络请求之间的明确逻辑缺陷/测试残留；不能按函数参数名推断已发送用户选中的区服。
 - 大文件专项新增：`GameProcess/Actor.cpp` 3351–3650，共300行，覆盖技能施放、角色消息队列、角色动作帧更新、技能效果帧保持及死亡状态锁帧。
 - Android独立复刻可执行度仍为0%；本轮无Android实现、APK构建或设备验收证据。
+
+
+## 本轮追加（2026-12-10 UTC）
+
+- 常规逐文件完整阅读新增：`LoginProcess/Patch.cpp`（693行）与 `Patch.h`（69行），共762行，均完成职责理解。
+- CPatch是旧客户端WinINet FTP增量补丁器：下载补丁日期列表、版本清单，比较注册表中的Last Patch Date，再按0/1/2/3状态逐个分块下载文件；不是本地资源完整性扫描器，也不是Android热更新实现。
+- 风险已记录：未初始化成员、Progress除零、版本数组越界、字符串/scanf无边界、fopen失败后fclose空指针、FTP句柄失败路径和下载校验不足等。
+- 大文件专项新增：`GameProcess/Actor.cpp` 3651–3950，共300行；分析技能效果收尾、角色外观切换和CHero::DrawActor的坐骑/武器/身体/头发图像索引、绘制矩形、目标命中区域与阴影绘制顺序。
+- Android独立复刻可执行度仍为0%；本轮无Android实现、APK构建或设备验收证据。
