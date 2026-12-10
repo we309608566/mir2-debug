@@ -6117,46 +6117,71 @@
       "path": "LegendOfMir2_Server/SQL_Scripts/create_tbl_npc.sql",
       "blob_sha": "16f6cbb008088a4968bc2fceba43d62d00154aa4",
       "size_bytes": 782,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 36
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1-36行。NPC表包含索引、名称、Race、地图名、坐标、脸部/身体外观索引及描述；FLD_INDEX未设置主键，脚本注释却错误引用TBL_MERCHANT/PK_MOVEMAPEVENT，疑似复制遗留；最后描述字段后多余逗号。NPC外观字段需映射到客户端角色/NPC素材索引并验证边界。"
     },
     {
       "path": "LegendOfMir2_Server/SQL_Scripts/create_tbl_serverinfo.sql",
       "blob_sha": "5950bd0d0ebfc20d679830743c76ded573619406",
       "size_bytes": 643,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 31
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1-31行。区服表用IDENTITY(0,1)生成FLD_SERVERIDX主键，存储NCHAR(40)区服名和NCHAR(20)服务器IP；字段为定长Unicode，网络配置读取时要注意尾部空格和编码转换。表结构与选区服务器列表相关，但实际读取/发送顺序仍需结合登录网关代码确认。"
     },
     {
       "path": "LegendOfMir2_Server/SQL_Scripts/create_tbl_startpnt.sql",
       "blob_sha": "2d29c87d5b5ae685b1a4f8605181daa33734a90f",
       "size_bytes": 587,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 29
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1-29行。出生点表记录索引、地图文件名、X/Y坐标和可空描述；索引没有显式主键约束，最后描述字段后多余逗号。需与角色创建/新角色初始地图坐标的服务端查询和地图有效坐标校验关联。"
     },
     {
       "path": "LegendOfMir2_Server/SQL_Scripts/create_tbl_stditem.sql",
       "blob_sha": "fae65309c9de239034506a6d10c8528554d5bb50",
       "size_bytes": 1183,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 50
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1-50行。注意文件名create_tbl_stditem.sql实际DROP/CREATE的是TBL_STDITEMWEAPON，并创建武器静态属性表；包含名称、标准模式、形状、重量、动画数、来源、外观、耐久、AC/MAC/DC/MC/SC上下限、需求等级、价格和库存，FLD_INDEX为主键。末尾字段后多余逗号。文件名与实际表名不一致，部署脚本批处理不能仅凭文件名推断目标表。"
     },
     {
       "path": "LegendOfMir2_Server/SQL_Scripts/create_tbl_stditem_Accessory.sql",
       "blob_sha": "de1644310dfcfac1800ade56dd7eb4313fe03a59",
       "size_bytes": 1199,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 50
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1-50行。饰品静态表TBL_STDITEM_ACCESSORY，字段布局几乎与武器表一致，包含名称、模式/形状、重量、外观、耐久、各职业属性上下限、需求、价格、库存，FLD_INDEX为主键。最后字段后多余逗号。与武器表相同的字段形状提示物品分类由表/标准模式共同区分，仍需核对服务端加载与客户端显示索引映射。"
     },
     {
       "path": "LegendOfMir2_Server/SQL_Scripts/create_tbl_stditem_etc.sql",
