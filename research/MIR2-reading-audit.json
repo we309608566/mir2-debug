@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T16:08:00Z",
+  "generated_at_utc": "2026-12-10T16:21:00Z",
   "file_count": 495,
   "files": [
     {
@@ -3722,28 +3722,43 @@
       "path": "LegendOfMir2_Server/GameGate/Abusive.cpp",
       "blob_sha": "edbf94ceb1f68e3ea89967722871b56a1d5a3ba2",
       "size_bytes": 1159,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 72
+        }
+      ],
+      "understood": true,
+      "notes": "敏感词列表加载与替换。LoadAbusiveList从Abusive.txt读取词条写入100×10固定二维数组，ChangeAbusiveText逐词扫描并以*覆盖命中区间。风险：m_nCount构造时未初始化；while(!feof)模式会在EOF多计一次；fscanf(\"%s\")没有宽度限制；词条数超过100或单词长度超过9会越界；文件编码与聊天编码未定义；匹配算法对重叠/重复子串处理不可靠，指针推进边界需测试；大小写和多字节字符处理未定义。应使用有界容器、明确编码、长度限制与可测试的匹配算法。 源SHA edbf94ceb1f68e3ea89967722871b56a1d5a3ba2。"
     },
     {
       "path": "LegendOfMir2_Server/GameGate/Abusive.h",
       "blob_sha": "b02dbb32815696e12e8d0f603fa9f1c0f19f3d4c",
       "size_bytes": 202,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 14
+        }
+      ],
+      "understood": true,
+      "notes": "敏感词过滤器头文件，定义CWHAbusive固定数组m_szAbusiveList[100][10]和计数m_nCount，以及加载/替换接口。与cpp实现共同确认容量风险；m_nCount未见成员初始化声明，构造函数必须显式置零；固定容量不适合扩展，应改为有界动态词表。 源SHA b02dbb32815696e12e8d0f603fa9f1c0f19f3d4c。"
     },
     {
       "path": "LegendOfMir2_Server/GameGate/ClientSockMsg.cpp",
       "blob_sha": "909963c13bf33fe41c1b3ef7dc8c04fe29f825d2",
       "size_bytes": 8428,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 343
+        }
+      ],
+      "understood": true,
+      "notes": "GameGate客户端消息入口、内部包编解码及客户端异步接收线程。ProcMakeSocketStr将GM_DATA封装为#...!协议并追加会话发送缓存；ProcReceiveBuffer在全局残包缓存中寻找0xAA55AA55消息头，处理心跳、用户索引、确认和数据消息；FD_CONNECT成功后启动消息线程与WSA事件接收线程。风险：全局残包缓存对所有连接共享；残包长度与szBuff容量无校验，nRecv+1复制可能越界；头部nLength为负值时完整包判断和abs长度使用不一致，INT_MIN取abs溢出；坏包逐字节扫描可能长期消耗CPU；ProcMakeSocketStr对负长度使用abs且未先核验会话发送缓存剩余空间，nPos可能越界；编码函数返回值未校验；WSA事件创建/线程启动失败和断线清理不完整；ClientWorkerThread未检查WSAWaitForMultipleEvents/WSAGetOverlappedResult结果，缓冲区末尾写NUL需确保接收字节数小于DATA_BUFSIZE。Android应采用连接级FrameDecoder与有界缓存，先校验长度/类型，再解码。 源SHA 909963c13bf33fe41c1b3ef7dc8c04fe29f825d2。"
     },
     {
       "path": "LegendOfMir2_Server/GameGate/ConfigDlgFunc.cpp",
@@ -3884,10 +3899,15 @@
       "path": "LegendOfMir2_Server/GameGate/ServerSockMsg.cpp",
       "blob_sha": "40b12227a32985dfb1724e506230c0dbdd49155e",
       "size_bytes": 5457,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 214
+        }
+      ],
+      "understood": true,
+      "notes": "GameGate服务端socket管理：维护用户动态数组、发送队列、会话数状态栏；两个SendSocketMsgS重载将内部消息头和可选数据拼入1024字节栈缓冲后WSASend；AcceptThread接收客户端、分配会话、关联IOCP、投递首次接收并向登录服务器发送GM_OPEN；ServerWorkerThread处理完成端口事件、拆出完整包入队，断开时通知并释放会话。风险：SendSocketMsgS没有检查1024容量，且WSASend异步引用函数栈缓冲，函数返回后内存失效；部分发送未处理；accept失败后仍可能使用无效socket；GetQueuedCompletionStatus返回值未检查，0字节事件可能伴随空会话指针；CreateIoCompletionPort结果未检查；会话分配失败时Accept socket未关闭；关闭/错误分支的会话释放与并发完成包竞态需核对；AcceptThread终止检查在accept之后，关闭监听socket策略不清。 源SHA 40b12227a32985dfb1724e506230c0dbdd49155e。"
     },
     {
       "path": "LegendOfMir2_Server/GameGate/StdAfx.cpp",
@@ -3911,19 +3931,29 @@
       "path": "LegendOfMir2_Server/GameGate/ThreadFuncForComm.cpp",
       "blob_sha": "5df1cd8f8d50df7d0d816b50dd1b3c825b5adb54",
       "size_bytes": 1099,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 47
+        }
+      ],
+      "understood": true,
+      "notes": "仅实现OnTimerProc：KEEPALIVE时对有效上游socket发送GM_CHECKCLIENT并更新状态栏；CONNECTSERVER时从注册表取RemoteIP/RemotePort，缺少端口则用5000，调用ConnectToServer重连。风险：RemoteIP读取返回值未检查，可能使用默认/未初始化地址；端口范围不验证；重连时序与连接事件、timer并发需要统一状态机；函数把注册表作为配置源，Android应换持久化配置抽象。 源SHA 5df1cd8f8d50df7d0d816b50dd1b3c825b5adb54。"
     },
     {
       "path": "LegendOfMir2_Server/GameGate/ThreadFuncForMsg.cpp",
       "blob_sha": "d1a9f938b60ae08ebdf50be18f3880791058605b",
       "size_bytes": 4137,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 146
+        }
+      ],
+      "understood": true,
+      "notes": "GameGate消息工作线程：轮询上游发送队列，将客户端包组装为GM_DATA；首包添加默认消息头，普通#...!包解码默认消息，CM_SAY内容经6-bit解码、敏感词替换再编码；随后遍历会话发送缓存并WSASend给客户端。风险：忙轮询SleepEx(1)造成无效CPU占用；队列锁持有期间执行编码和网络发送，阻塞生产者；固定256字节说话缓冲未充分核验解码返回长度；nPos可能越界写NUL；编码长度与nBodyLen未同步更新，过滤后包体长度可能错误；WSASend部分发送/错误被忽略却清空发送缓存；发送长度通过memlen而不是明确缓存长度推导；全局敏感词对象未加载（LoadAbusiveList调用被注释）；线程退出与资源清理缺失。 源SHA d1a9f938b60ae08ebdf50be18f3880791058605b。"
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/capture.txt",
