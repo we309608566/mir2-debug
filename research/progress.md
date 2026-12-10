@@ -60,3 +60,11 @@
 - Actor.cpp护盾ShowShield路径则每次绘制前调用AddTextr，再GetTextrImg，和普通角色效果路径不同；清空列表后它可以按帧重新建立条目。
 - CMagic对象仍是另一类：其CreateMagic阶段把Surface指针保存到m_lpddsMagicTextr数组，Alt+Enter没有清空或重建这些活动对象的数组。二级列表清空不能自动修复对象内部旧指针，仍存在旧Surface指针风险。
 - 因此需将恢复后表现拆分为三类：GameProc闪光纹理有显式重建；Actor常规效果缓存列表清空后缺少显式重载路径，可能取到NULL；CMagic活动对象数组保留旧裸指针。运行时表现均待Windows DirectX环境实测。
+
+
+## 2026-12-10 本轮复核
+
+- 重新读取固定提交中的 `GameProc.cpp`、`Magic.cpp`、`Magic.h`，确认魔法对象逐帧缓存Surface到 `m_lpddsMagicTextr[60]`，绘制时直接使用；析构及 `DestoryMagic` 为空。
+- 修正Alt+Enter清理链路描述：窗口层销毁WIL容器后，`CGameProcess::OnSysKeyDown` 会重建10张闪光纹理并调用 `DelAllTextrFileList` 清空二级列表；但活动魔法对象自己的Surface数组没有同步刷新证据。
+- 本轮未新增常规线完整阅读文件。当前审计统计：完整阅读 425/495（85.86%），理解完成 358/495（72.32%），已读待理解 67，未完整阅读 70。统计来自逐文件JSON，不以专项阅读替代常规线。
+- Android独立复刻可执行度仍为0%：本轮没有新增Android代码、APK构建或移动端运行验收证据。
