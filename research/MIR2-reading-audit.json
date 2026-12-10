@@ -2079,10 +2079,17 @@
       "path": "LegendOfMir2_Client/StdAfx.cpp",
       "blob_sha": "ca4b05ff0cb0bd85db57d68aeb10e6d253da93da",
       "size_bytes": 293,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 8,
+          "lines": 8,
+          "sha": "ca4b05ff0cb0bd85db57d68aeb10e6d253da93da"
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取8行。该翻译单元只包含StdAfx.h并生成预编译头Mir2Ex.pch/StdAfx.obj，没有额外运行时逻辑；工程配置中该文件使用/Yc创建预编译头，与其他CPP的/Yu消费设置对应。"
     },
     {
       "path": "LegendOfMir2_Client/StdAfx.h",
