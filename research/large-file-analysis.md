@@ -2601,3 +2601,15 @@ Android网络模块不应复刻Win32窗口消息驱动的WSAAsyncSelect或IOCP�
 - `CHero::InitActor`初始化头发/武器/坐骑图像指针、动作帧、特效计数和矩形；`DestroyActor`先销毁基类资源再调用InitActor清空派生状态。
 - `CHero::Create`先调用基类Create，但随后把`m_stFeatureEx.bHorse`强制设为0，服装色/头发色强制设为0xFF；从而忽略传入`pstFeatureEx`的外观扩展数据（原memcpy被注释）。性别只接受男/女，武器和头发索引有上限回退；图像处理器指针及资源列表索引仍依赖调用方有效性。
 - 本段末尾进入`CHero::PlayActSound`，按武器编号映射攻击音效；后续需继续追踪声音编号边界及动作帧触发时机。
+
+
+## Actor.cpp 专项交叉核验补充（3301–3900行，2026-12-10）
+
+固定源码commit `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`，文件SHA `c48e1469fca7c528b8d6a12bd1f35d32610c01d8`。本次读取3301–3900行，属于专项完整覆盖后的交叉核验，不增加覆盖总量。
+
+- `CHero::UpdatePacketState`允许在站立、攻击待机、骑马站立及部分Spell1末帧消费一条队列消息；队列计数达到3则设置`m_bMsgHurryCheck`，后续动作帧推进时缩短`m_wDelay`。因此消息消费门槛和移动状态机的额外帧推进共同构成网络动作追帧机制。
+- `CHero::UpdateMotionState`以`nLoopTime`推进延迟计时，按动作帧调用`PlayActSound`；Spell1/Spell2可为特效完成而回退/停留在末段帧；动作完成后清理特效状态并依据坐骑/战斗模式切换普通站立、攻击待机或骑马站立。`m_wDelay`被队列追帧逻辑减半后，后续恢复原延迟的路径需进一步核对，存在动画速度持续变化风险。
+- `CHero::ChangeFeature`在基础外观切换成功后复制`FEATUREEX`，并对头发/武器/坐骑索引做上界回退；性别非法则返回FALSE。图集数组索引仍依赖外观编号与资源表容量一致。
+- `CHero::DrawActor`按当前动作帧分别计算马、武器、角色、头发图集索引，再依据图像偏移构建绘制矩形及目标命中区域。马的`SetRect`第四参数使用`m_shScrnPosX + shPY + height`，疑似X坐标误用，应与原版构建版本或相邻实现交叉核验。
+- `OnMagicFire`对部分技能创建多个延迟`CMagicStream`；new/CreateMagic/AddNode未检查失败。方向向量只处理0–7方向，非法方向可能保持零向量。`OnSpell`直接`atoi`技能ID，缺少字符串合法性/范围检查。
+- Android复刻应将消息队列准入条件、动作帧时钟、追帧加速、特效帧锁定及动作结束回待机统一为可测试状态机；资源索引必须先做边界检查，绘制矩形必须使用各自轴向坐标。
