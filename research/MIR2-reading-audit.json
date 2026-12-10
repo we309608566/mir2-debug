@@ -1599,10 +1599,15 @@
       "path": "LegendOfMir2_Client/LoginProcess/Login/Login.h",
       "blob_sha": "482da088f2f6c1f732f6f5bf4271dd587aac67c9",
       "size_bytes": 1286,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 46
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读46行。CLogin是CBMWnd子窗口，负责登录界面创建、鼠标/键盘事件和Render；内部有2个INPUTSTATE、4个按钮、用户状态和按键状态，持有登录WIL指针。与LoginProcess.cpp的Load、输入消息路由和RenderScene形成父子职责边界；具体账号校验/按钮动作在Login.cpp中实现，后续需进一步交叉核验。"
     },
     {
       "path": "LegendOfMir2_Client/LoginProcess/LoginProcess.cpp",
@@ -1612,20 +1617,25 @@
       "read_ranges": [
         {
           "start_line": 1,
-          "end_line": null
+          "end_line": 1105
         }
       ],
       "understood": true,
-      "notes": "此前已实际完整阅读并核验；本轮迁移既有研究记录，未重复计为本轮新阅读。"
+      "notes": "完整阅读1105行。CLoginProcess是登录阶段总控制器：Init设置连接/流程/输入状态并读INI；Load加载两组界面WIL、初始化补丁器/消息框、创建AVI/登录/选区子窗；DefMainWndProc分发Win32输入和Socket消息；OnSocketMessageRecieve解码服务端响应并推动登录→选区→角色选择状态；RenderScene按m_Progress分发绘制；RenderPatch结束后连接Gate并切640×480窗口；RenderIntro播放开场并打开登录窗；RenderScroll滚动后SetNextProc切换角色选择进程。已理解主要状态机和模块边界。风险：RenderIntro的static dwLastTick超过100后不清零，动画计数可能每帧递增；SM_SELECTSERVER_OK解析IP/端口后strcpy无容量约束；OnMessageReceive依赖!/#分帧协议；CheckEMail先做指针相减再判断strchr结果是否NULL；CheckSSNO/DateCehck的strncpy缓冲区未显式补NUL；SetErrorMessage的LoadLibrary失败路径未检查。"
     },
     {
       "path": "LegendOfMir2_Client/LoginProcess/LoginProcess.h",
       "blob_sha": "039c55b6049c8ada4af9f6747a5333a5fee7ad30",
       "size_bytes": 3548,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 120
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读120行。声明登录流程控制器，拥有两套WIL资源、AVI/登录/选区子窗、补丁器、消息框、服务器列表、连接/流程/用户输入状态；接口覆盖生命周期、窗口消息、渲染、网络回调及账号校验。文件尾注释给出流程状态编码：登录/新账号/补丁/改密/选区/角色选择/创建角色/游戏/退出；与LoginProcess.cpp的RenderScene和Socket响应状态切换相互印证。"
     },
     {
       "path": "LegendOfMir2_Client/LoginProcess/New Account/NewAccount.cpp",
