@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T16:21:00Z",
+  "generated_at_utc": "2026-12-10T16:34:00Z",
   "file_count": 495,
   "files": [
     {
@@ -3764,10 +3764,15 @@
       "path": "LegendOfMir2_Server/GameGate/ConfigDlgFunc.cpp",
       "blob_sha": "bd4e813a7607de4c00f590c2ffb805f938c921cf",
       "size_bytes": 2668,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 75
+        }
+      ],
+      "understood": true,
+      "notes": "配置对话框读取和保存远端IP、远端端口、本地端口到注册表。IDOK设置Installed并写配置后fall-through到IDCANCEL结束对话框；端口文本只限制长度不验证数字、0–65535和保留端口；注册表读写结果多处忽略；GetWindowText传sizeof(szPort)而非字符数，UNICODE下缓冲容量参数单位错误，可能造成API越界写；_wtoi非法文本默认为0。 源SHA bd4e813a7607de4c00f590c2ffb805f938c921cf。"
     },
     {
       "path": "LegendOfMir2_Server/GameGate/GameGate.aps",
@@ -3782,10 +3787,15 @@
       "path": "LegendOfMir2_Server/GameGate/GameGate.cpp",
       "blob_sha": "ea026b4e5e1123ba4a301e714c08571c3e889953",
       "size_bytes": 7719,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 266
+        }
+      ],
+      "understood": true,
+      "notes": "GameGate进程入口和初始化：WinMain初始化窗口/实例后运行消息循环；InitApplication注册窗口类，InitInstance创建工具栏、状态栏、日志列表并启动Winsock，首次安装时弹出配置；日志列表保留最近50条。风险：InitApplication的WNDCLASS未清零；InitInstance大量Win32控件创建结果未检查，WSAStartup失败后已创建窗口未回滚；LoadString/GetWindowText类调用容量单位需核对；InsertLogMsgParam的_stprintf按资源格式串写入固定256缓冲，且szMsg在未知btFlags时未初始化，长度检查使用<=256仍可能越界一字节；WinMain未处理GetMessage返回-1。 源SHA ea026b4e5e1123ba4a301e714c08571c3e889953。"
     },
     {
       "path": "LegendOfMir2_Server/GameGate/GameGate.dsp",
@@ -3809,10 +3819,15 @@
       "path": "LegendOfMir2_Server/GameGate/GameGate.h",
       "blob_sha": "8cf242ddaee8bc10e3e9e69314dc1f5a112d9b0e",
       "size_bytes": 2273,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 100
+        }
+      ],
+      "understood": true,
+      "notes": "GameGate会话结构定义：socket、服务器/网关索引、登录标志、发送缓存、OVERLAPPED/WSABUF/接收缓存、bufLen和IO标记。Recv把剩余容量交给WSARecv；HasCompletionPacket仅以感叹号判断一帧完整；ExtractPacket按第一个!取包并移动剩余缓存。风险：构造函数只初始化bufLen，其余状态依赖调用者；Recv在bufLen达到容量时会提交零长度接收；ExtractPacket未确认memchr非空且目标pPacket容量未知；只以!定界易受未转义分隔符影响；memmove移动DATA_BUFSIZE-packetLen可能搬运未初始化数据；SendBuffer并发读写缺锁/长度语义；Socket和OVERLAPPED生命周期需与IOCP完成事件同步。 源SHA 8cf242ddaee8bc10e3e9e69314dc1f5a112d9b0e。"
     },
     {
       "path": "LegendOfMir2_Server/GameGate/GameGate.ncb",
@@ -3854,10 +3869,15 @@
       "path": "LegendOfMir2_Server/GameGate/MainWndProc.cpp",
       "blob_sha": "1d08205c97eaea560b0c73a30f3957a56cbd79f1",
       "size_bytes": 5107,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 178
+        }
+      ],
+      "understood": true,
+      "notes": "GameGate主窗口消息与服务生命周期：启动服务时从注册表读取本地端口和远端IP/端口，初始化监听、连接上游、切换菜单状态并加载敏感词；停止时置终止标志并清理socket；WM_CLOSE停止服务后WSACleanup。风险：InitServerSocket/ConnectToServer结果未检查即宣告启动成功；远端IP读取失败未处理；停止时线程退出/IOCP和会话清理需追踪；敏感词加载在启动处调用，但工作线程初始化加载调用注释，需结合实际线程生命周期判断；WM_SIZE用旧窗口矩形调整状态栏分段可能布局错误；状态栏/工具栏句柄检查不完整。 源SHA 1d08205c97eaea560b0c73a30f3957a56cbd79f1。"
     },
     {
       "path": "LegendOfMir2_Server/GameGate/ReadMe.txt",
@@ -3913,19 +3933,29 @@
       "path": "LegendOfMir2_Server/GameGate/StdAfx.cpp",
       "blob_sha": "4754f84e61ad05bd1f941114f22cc718e1213962",
       "size_bytes": 295,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 8
+        }
+      ],
+      "understood": true,
+      "notes": "仅包含stdafx.h的预编译头编译单元，无独立业务逻辑；其意义是生成GameGate.pch和stdafx.obj，是否参与工程构建由DSP项目清单决定。 源SHA 4754f84e61ad05bd1f941114f22cc718e1213962。"
     },
     {
       "path": "LegendOfMir2_Server/GameGate/StdAfx.h",
       "blob_sha": "f60a40f7b4a93923c6804e4ff90c86e3e9f69f63",
       "size_bytes": 1999,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 67
+        }
+      ],
+      "understood": true,
+      "notes": "GameGate预编译头定义UNICODE并依赖Winsock2、Win32、Common Controls、进程/CRT API，以及服务端Def下的Queue、EnDecode、ServerSockHandler、Protocol、DynamicArray、Misc。可确认该组件高度Win32/注册表/消息循环耦合，移植需抽离协议与会话逻辑，替换平台I/O、配置、日志和UI层。 源SHA f60a40f7b4a93923c6804e4ff90c86e3e9f69f63。"
     },
     {
       "path": "LegendOfMir2_Server/GameGate/ThreadFuncForComm.cpp",
