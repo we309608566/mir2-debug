@@ -2,24 +2,11 @@
 
 - 来源仓库：`legend176/LegendOfMir2_VC`
 - 固定提交：`23a64e435468ccbb198eff9c31d6dfcbc0c236ad`
-- 统计时间（UTC）：2026-12-10T12:08:00+00:00
-- 文件总数：495
-- 常规完整阅读：175/495（35.35%）
-- 源码理解完成：103/495（20.81%）
-- 已完整阅读但理解未完成：72
-- 尚未完整阅读：320
-- partial：0
-- Android独立复刻可执行度：0%（本轮没有Android实现、构建或模拟器/真机验收证据）
+- 统计时间（UTC）：2026-12-10 本轮更新ndroid独立复刻可执行度：0%（本轮没有Android实现、构建或模拟器/真机验收证据）
 
 **统计口径：** 只按逐文件人工审计的`status=read`与`understood=true`计数；自动化文件清点和哈希校验不计入阅读/理解成果。
 
-## 本轮常规线新增（2026-12-10 12:08 UTC）
-
-本轮完整阅读并理解4个文件，共605行：
-
-| 文件 | SHA | 覆盖 | 行数 |
-|---|---|---:|---:|
-| `LegendOfMir2_Client/WindHorn/WHImage.h` | `61688aecd162cbc8acb6c5bb81367f1a5ef619ee` | 1–40 | 40 |
+## 上一轮常规线新增（2026-12-10 12:08 UTC）ndOfMir2_Client/WindHorn/WHImage.h` | `61688aecd162cbc8acb6c5bb81367f1a5ef619ee` | 1–40 | 40 |
 | `LegendOfMir2_Client/WindHorn/WHImage.cpp` | `68c5993d5f34b54d16be75e870780e0ad7e704f9` | 1–465 | 465 |
 | `LegendOfMir2_Client/WindHorn/WH3DInit.h` | `0725ba840b0533b87a1e22585734ed48050b12e2` | 1–43 | 43 |
 | `LegendOfMir2_Client/WindHorn/WH3DInit.cpp` | `107b7a157c57edebd6aa71782b97119bf55b2a60` | 1–57 | 57 |
@@ -40,12 +27,37 @@
 
 ### 累计统计
 
-- 常规完整阅读：175/495（35.35%）。
-- 理解完成：103/495（20.81%）。
-- 已读但理解未完成：72；待完整阅读：320；partial：0。
-- 本轮新增常规阅读：4个文件、605行。
-- Android独立复刻可执行度：0%。
+- 常规完整阅读：177/495（35.76%）ndroid独立复刻可执行度：0%。
 
 ## 下一步
 
 常规线继续核对CWHImage与WIL压缩格式的调用关系、资源类别编号和BMP加载调用者；专项线继续复读ObjectPlayer的经验、等级、攻击速度及属性更新相邻代码，并追踪对应客户端消息处理。
+
+
+## 本轮常规线新增（2026-12-10 UTC）
+
+本轮完整阅读并理解2个文件，共105行：
+
+| 文件 | SHA | 覆盖 | 行数 |
+|---|---|---:|---:|
+| `LegendOfMir2_Client/WindHorn/RegHandler.h` | `3fa9ebc10f912b075d86d322a2becb4b8a3e9b0e` | 1–23 | 23 |
+| `LegendOfMir2_Client/WindHorn/RegHandler.cpp` | `d61fcfa8af9bf18f90bb3b3c146390db85a6fd1f` | 1–82 | 82 |
+
+### 注册表辅助模块理解
+
+该模块封装HKLM下的注册表键创建/写值、键打开/查询值和子键枚举。头文件声明没有传入目标缓冲区容量的参数；`jRegGetKey`先查询数据大小，再把值写入调用方缓冲区，但第二次查询的返回值未检查，可能在实际读取失败时仍返回TRUE。写操作请求KEY_ALL_ACCESS，权限范围偏大；枚举函数每次调用都重新打开并关闭注册表键。
+
+### 本轮常规线风险
+
+- `jRegGetKey`没有容量参数，调用者必须自行保证缓冲区足够；第二次RegQueryValueEx未检查返回值。
+- `jRegSetKey`对HKLM使用KEY_ALL_ACCESS，部署权限和最小权限原则需重新设计。
+- 该注册表逻辑属于WindHorn工具模块，Android端不应直接移植Windows注册表依赖，应抽象为配置存储接口。
+
+### 当前累计
+
+- 常规完整阅读：177/495（35.76%）。
+- 理解完成：105/495（21.21%）。
+- 已读但理解未完成：72；待完整阅读：318；partial：0。
+- 本轮常规新增：2个文件、105行。
+- 本轮专项新增：ObjectPlayer.cpp 251–550，共300行（只计专项）。
+- Android独立复刻可执行度：0%。
