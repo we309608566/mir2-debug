@@ -3741,3 +3741,18 @@ Alt+Enter调用D3DWILTextr_InvalidateAllTextures并随后D3DWILTextr_DestroyAllT
 ### 修正后的总判断
 
 Alt+Enter的恢复行为不是“所有WIL缓存都不清理”，也不是“所有WIL资源都恢复”。它按消费者路径分别处理：闪光纹理重建、Actor常规效果二级列表被清空但未见重载、护盾按帧懒重建、CMagic对象级Surface数组未刷新。以上静态推导仍需DirectX 7运行时验证，尤其是SetTexture传入已释放COM接口指针时的实际表现。
+
+
+## 2026-12-10 补充：Alt+Enter 后活动魔法对象的纹理指针生命周期复核
+
+本轮重新从固定源码提交 `23a64e435468ccbb198eff9c31d6dfcbc0c236ad` 拉取并核对 `GameProc.cpp`、`Magic.cpp`、`Magic.h`：
+
+- `CMagic::CreateMagic`（Magic.cpp 约260–300行）逐帧调用 `m_xImage.AddTextr` 和 `GetTextrImg`，将返回的 `LPDIRECTDRAWSURFACE7` 写入对象成员数组 `m_lpddsMagicTextr[60]`；`Magic.h`确认该数组属于每个魔法对象。
+- `CMagic::DrawMagic`（约449–520行）按当前帧直接从成员数组取Surface并调用设备 `SetTexture`，绘制时不重新通过ImageHandler查询。
+- `CMagic::~CMagic` 与 `CMagic::DestoryMagic` 当前均为空函数；魔法对象结束时由 `GameProc.cpp` 更新循环从链表删除并delete对象。对象正常结束会释放对象本身，但析构函数没有显式刷新/释放数组元素。
+- `CGameProcess::OnSysKeyDown(VK_RETURN)`（GameProc.cpp约1797–1829行）先调用窗口层切换设备，随后重建10张闪光纹理并覆盖 `m_lpddsShineTextr`，再调用 `m_xImage.DelAllTextrFileList()`。这证明二级TEXTUREFILE列表确实在完整按键处理路径中清空；此前“整个Alt+Enter流程不清理二级列表”的表述已修正。
+- 但该清理不会改写每个活动 `CMagic` 对象自己的 `m_lpddsMagicTextr[60]`。因此活动魔法对象在设备切换后仍可能持有旧Surface地址；魔法帧绘制路径随后仍会直接使用它。静态代码证据成立，驱动层实际后果尚未复现。
+- 魔法图像CPU数据另由 `m_pxMagicImg` 指向 `m_xImage.m_xImageList` 中的WIL对象；设备切换后它是否仍可用与Surface指针是否失效是两个独立问题，后续需继续核对NewSetIndex/资源生命周期。
+- 闪光纹理与魔法纹理不可混为一谈：闪光纹理有专门的10帧重建和成员数组覆盖；普通活动魔法对象目前未见等价的数组刷新入口。
+
+**建议的Android架构映射**：不要在游戏对象中长期保存GPU纹理句柄。对象保存稳定的资源键（文件类型、文件索引、帧索引），渲染时通过可恢复的纹理资源管理器取得当前设备代次的GPU资源；设备丢失/重建时只重建GPU缓存，不改变魔法逻辑对象和动画状态。该建议是由源码生命周期推导的移植设计，不代表原版已经采用此机制。
