@@ -485,3 +485,40 @@
 - 本轮常规新增：1个文件、72行。
 - 本轮大文件专项复读：Actor.cpp 2100–2399，实际300行。
 - Android独立复刻可执行度：0%；本轮无Android实现、构建或设备验收证据。
+
+## 本轮新增（2026-12-10 UTC）
+
+### 常规逐文件阅读
+
+新增完整阅读两个WindHorn工程文件：
+- WindHorn.dsp：213行，SHA 2837747066141b17139a0b66df784815b602a349。VC6工程定义WindHorn为Win32 x86静态库，Debug/Release均非MFC并使用stdafx预编译头；编译单元包含注册表、窗口/图形、图像、离屏Surface、WIL图像/纹理及D3DCommon数学、纹理和工具模块。确认WindHorn是可独立复用的引擎层，但强依赖Win32、Direct3D和DirectDraw。Android应保留模块职责并替换平台后端。
+- WindHorn.dsw：44行，SHA db7a3cd4e71d41d24c0d10e3a7e13815b6d10d0b。VC6工作区包含EngineTest和WindHorn，EngineTest显式依赖WindHorn，说明原工程已有引擎独立测试宿主。Android可借鉴此测试边界，为资源解析、帧解码、坐标变换和绘制建立独立测试模块。
+
+### 大文件专项复读
+
+读取 Actor.cpp 请求2400–2699，实际300行，SHA c48e1469fca7c528b8d6a12bd1f35d32610c01d8。该文件常规线此前已完整阅读，本段仅计专项复读。
+
+- 补完CNPC::DrawActor的角色本体绘制：通过DrawWithEffected绘制当前WIL帧，并按焦点/透明度/状态参数处理。
+- CNPC::OnTurn从数据包提取格坐标、方向和灯光大小，更新角色描述后设置NPC站立动作；OnHit更新位置并切换攻击动作。
+- CNPC::UpdatePacketState从队列取一条消息，处理血条开关、灯光、名字、名字颜色、生命/魔法状态、转向和攻击等消息，随后释放消息。与普通CActor不同，这里没有按当前动作状态限制队列消费。
+- CNPC::UpdateMotionState按延迟推进帧、循环回起始帧，并每次更新调用UpdatePacketState。
+- CHero::InitActor初始化头发、武器、坐骑图像引用及附加动作状态；DestroyActor先清理基类再重置。
+- CHero::Create先创建基类Actor，再根据性别、头发和武器编号选择对应WIL图像列表；但当前代码强制将坐骑、服装颜色和头发颜色等FEATUREEX字段设为默认值，传入的pstFeatureEx并未复制，属于明确的角色外观功能缺口。
+- PlayActSound开始根据武器编号和动作帧选择攻击音效。
+
+风险/待核验：
+1. CNPC::UpdatePacketState不检查当前动作状态，每次UpdateMotionState均消费一条消息，需确认快速转向/攻击消息覆盖当前动画是否符合协议预期。
+2. CHero::Create把FEATUREEX强制设默认值并忽略pstFeatureEx，坐骑、服装颜色等客户端显示能力可能被禁用；需查找是否由其他流程补写。
+3. 根据武器编号计算图集索引(m_stFeature.bWeapon-1)/10，需核对武器编号合法范围与资源列表长度。
+4. 角色性别非男/女时Create返回FALSE，但基类Create已执行，需确认失败路径是否释放已建立的图像引用或状态。
+5. NPC UpdateMotionState每次只消费一条队列消息，消息积压时未见类似m_bMsgHurryCheck的加速机制，需与Actor队列策略比较。
+
+### 当前累计（495个审计文件）
+
+- 常规完整阅读：199/495（40.20%）。
+- 源码理解完成：127/495（25.66%）。
+- 已完整阅读但理解未完成：72。
+- 尚未完整阅读：296；partial：0。
+- 本轮常规新增：2个文件、257行。
+- 本轮大文件专项复读：Actor.cpp 2400–2699，实际300行。
+- Android独立复刻可执行度：0%；本轮无Android实现、构建或设备验收证据。
