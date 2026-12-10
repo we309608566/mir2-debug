@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T15:40:32.943Z",
+  "generated_at_utc": "2026-12-10T15:41:56.306Z",
   "file_count": 495,
   "files": [
     {
@@ -5195,10 +5195,15 @@
       "path": "LegendOfMir2_Server/LoginSvr/LoginSvr.h",
       "blob_sha": "73241b8fcc0ca44d8f37a7a9960c8b32ed87ed31",
       "size_bytes": 2463,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 120
+        }
+      ],
+      "understood": true,
+      "notes": "完整覆盖1–120行并确认EOF。定义登录服务器用户记录CUserInfo、网关会话CGateInfo、游戏/网关服务器信息结构及发送缓冲；CGateInfo维护用户列表、OVERLAPPED接收缓冲、发送队列，提供登录/选区/用户开关/心跳处理接口。Recv按DATA_BUFSIZE-bufLen提交WSARecv；HasCompletionPacket以'$'识别帧尾；ExtractPacket复制完整包并移动剩余数据。风险：构造函数仅初始化bufLen，sock/OVERLAPPED/WSABUF等状态未初始化；ExtractPacket未确认memchr成功就做指针差；pPacket容量无参数校验；memmove按DATA_BUFSIZE-packetLen移动可能搬运未初始化尾部；bufLen缺范围校验；心跳send使用sizeof字符串字面量会包含终止NUL，且不检查发送结果；CUserInfo多字段固定长度需检查写入边界。"
     },
     {
       "path": "LegendOfMir2_Server/LoginSvr/LoginSvr.ncb",
@@ -5281,10 +5286,15 @@
       "path": "LegendOfMir2_Server/LoginSvr/resource.h",
       "blob_sha": "df8a9b5a770c30b41fd58cd46ab7e0b949ae21d3",
       "size_bytes": 2697,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 65
+        }
+      ],
+      "understood": true,
+      "notes": "完整覆盖1–65行并确认EOF。梳理LoginSvr.rc资源字符串ID、图标/菜单/工具栏/配置对话框/控件ID和服务命令ID。资源ID 101同时分配给IDI_ICON1、IDI_MIR2、IDR_MAINMENU、IDM_FONTCOLOR；102同时分配给IDB_TOOLBAR、IDM_BACKCOLOR，需结合.rc确认资源类型与命令命名空间无冲突；IDC_EDIT1与IDC_PORT同为1016属于别名；_APS_NEXT_*仅资源编辑器元数据。"
     },
     {
       "path": "LegendOfMir2_Server/LoginSvr/ServerListProc.cpp",
@@ -5304,19 +5314,29 @@
       "path": "LegendOfMir2_Server/LoginSvr/StdAfx.cpp",
       "blob_sha": "48f1d63f0aaa6faea52ec8b3c724dd54dc4ff56b",
       "size_bytes": 295,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 7
+        }
+      ],
+      "understood": true,
+      "notes": "完整覆盖1–7行并确认EOF。仅包含stdafx.h作为预编译头编译单元，没有额外业务逻辑。"
     },
     {
       "path": "LegendOfMir2_Server/LoginSvr/StdAfx.h",
       "blob_sha": "52b694f6375b77e5e9881255556090370c6e7c6e",
       "size_bytes": 1954,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 62
+        }
+      ],
+      "understood": true,
+      "notes": "完整覆盖1–62行并确认EOF。定义UNICODE/_UNICODE，包含Winsock2、Windows、TCHAR、CRT、Common Controls及Def层编码、socket、杂项、协议、队列、链表头和LoginSvr.h；定义登录服务器窗口、注册表路径、网关/客户端socket消息ID及控件常量。风险：在头文件内定义UNICODE可能与项目编译设置不一致；依赖Winsock2先于Windows包含；WM_USER偏移消息ID需核对消息冲突；聚合头和宏污染会影响预编译头所有编译单元。"
     },
     {
       "path": "LegendOfMir2_Server/LoginSvr/ThreadFuncForMsg.cpp",
