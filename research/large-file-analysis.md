@@ -1082,3 +1082,18 @@ WHDXGraphic（Surface、纹理绘制与合成）
 - CM_PICKUP还检查当前玩家坐标与消息坐标匹配后才调用PickUp；CM_RIDE虽然存在消息分派，但此前已确认DoRideHorse实现恒返回FALSE，因此不能据客户端命令存在就认定服务端骑马可用。
 
 风险：多个6-bit解码路径将返回值直接作为固定数组的NUL终止位置，缺少本段可见的负值/容量校验；多个编码路径直接写`szEncodeMsg[nPos]`，需要核对编码器容量契约；RM_LOGON、RM_TURN/RM_WALK直接解引用消息中的角色对象指针，依赖消息生产者与对象销毁同步；聊天文本长度与编码输出必须受缓冲区容量约束；命令处理与广播共享Operate线程上下文，需继续追踪消息队列所有权及异常命令处理策略。
+
+
+## 本轮专项复读（2026-12-10 UTC）
+
+### LegendOfMir2_Server/GameSvr/ObjectPlayer.cpp：2651–2950（300行）
+
+参考仓库固定提交 `legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`，源SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`。实际读取2651–2950共300行；该文件常规线已完整阅读，本段只计大文件专项复读。
+
+- 补全RM_RUN：对非自身角色构造SM_RUN，携带坐标、方向/光照和角色Feature/Status；玩家角色追加FeatureEx。
+- RM_BUTCH、RM_HIT、RM_LONGHIT、RM_WIDEHIT、RM_FIREHIT、RM_POWERHIT分别映射对应客户端动作消息；RM_SPELL/RM_SPELL2传送技能效果和MagicID；RM_MAGICFIRE将消息中的DWORD字段进行6-bit编码。
+- RM_STRUCK/RM_STRUCK_MAG构造SM_STRUCK，携带受击对象当前HP/MaxHP、Feature、Status及附加标记；自身受击时重置自动回血/回魔计时并扣减相关计数。
+- RM_RUSH/RM_PUSH原本用于映射冲刺/后退动作，但区分两种消息的条件代码被注释，当前片段仍会发送DefMsg，需确认DefMsg此前是否初始化或保留旧值。
+- 继续处理RM_DISAPPEAR、RM_CLEAROBJECTS、RM_CHANGEMAP（发送地图名）、RM_DOOROPEN、RM_ABILITY、RM_SUBABILITY、RM_DEATH、RM_SKELETON、RM_LEVELUP、RM_HEALTHSPELLCHANGED、RM_FEATURECHANGED、RM_OPENHEALTH等通知。
+
+风险：大量编码路径将编码器返回值直接作为NUL下标，边界安全依赖编码器契约；多条RM消息直接解引用pCharObject，依赖队列中对象生命周期；RM_RUSH/RM_PUSH分支注释掉了DefMsg构造逻辑，却保留无条件SendSocket，可能发送未初始化/旧消息；RM_MAGICFIRE按DWORD原始内存字节编码，客户端必须与服务端保持字段宽度和字节序一致；角色动作消息中Feature/FeatureEx/Status的组合方式需与客户端解析和动画状态机交叉核对。
