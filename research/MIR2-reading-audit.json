@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T06:40:00+00:00",
+  "generated_at_utc": "2026-12-10T07:05:00+00:00",
   "file_count": 495,
   "files": [
     {
@@ -876,37 +876,57 @@
       "path": "LegendOfMir2_Client/GameProcess/GuildMasterWnd.cpp",
       "blob_sha": "4e70168391a3fdd693c3169da9252d605003a9bf",
       "size_bytes": 1991,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 75
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "CGuildMasterWnd初始化单个CGameBtn；创建时使用WIL帧630/631，按钮位置为窗口左上角偏移(567,413)；显示时绘制窗口和按钮；鼠标事件委托按钮，移动时依据窗口当前矩形重定位按钮；SetStatusBtnInit将按钮复位为_NORMAL。此文件未展示按钮点击后的公会操作/协议发送，按钮实际命令需追踪调用方。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/GuildMasterWnd.h",
       "blob_sha": "2d82d9d7ba399cda0b04f3e51d018edbbbab2bae",
       "size_bytes": 694,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 34
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "CGuildMasterWnd继承CGameWnd，持有单个CGameBtn，声明创建/显示、状态复位和鼠标事件；滚轮接口声明但cpp没有实现。没有公会名称、权限、成员等业务状态。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/GuildWnd.cpp",
       "blob_sha": "781134fa51ce72d17602a553f6f00a7a96dace2d",
       "size_bytes": 1424,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 60
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "CGuildWnd继承CGameWnd，Init/Destroy/Create/Show均只转发基类；鼠标按下/抬起恒返回FALSE，移动为空。头文件虽然持有5个CGameBtn并声明滚轮处理，但本cpp未初始化/显示/响应这些按钮，也未实现滚轮函数。当前该窗口实现基本只是空壳。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/GuildWnd.h",
       "blob_sha": "5c9ac1094251ba908208a00fb7015ba968bd3ae9",
       "size_bytes": 612,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 31
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "CGuildWnd仅声明5个CGameBtn数组和窗口基础接口；没有公会成员、权限、会长、申请列表或网络状态字段。结合cpp可见这些按钮数组在此实现文件没有被使用。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/HorseWnd.cpp",
