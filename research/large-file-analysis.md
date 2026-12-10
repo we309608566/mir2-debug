@@ -4287,3 +4287,37 @@ ProcessUserHuman每轮（末尾SleepEx(1)）都会再次调用xSend；WSASend是
 - **静态可确认的错误处理缺口**：xSend不检查WSASend返回值；发送数据在提交前已从队列移除并释放，立即失败时无重试恢复。
 - **不作过度结论**：不能说每次xSend都会覆盖尚未完成的发送；必须以WSASend返回pending且下一次xSend先于完成为条件。未运行Windows IOCP压力测试，以上不是动态复现结论。
 - 本轮没有新增常规完整阅读/理解文件计数；本轮是已读大文件/跨文件链路的追加分析。
+
+
+## 本轮补充（2026-12-10：Actor.cpp角色移动帧、逻辑格提交与主角输入锁）
+
+### 阅读范围与固定版本
+- `LegendOfMir2_Client/GameProcess/Actor.cpp` SHA `c48e1469fca7c528b8d6a12bd1f35d32610c01d8`，本轮实际读取行段：1–2520、3600–5600；中间2521–3599尚未覆盖，文件总长6163行，不能标记为全文件读完。
+- `LegendOfMir2_Client/GameProcess/Actor.h` SHA `2ba7996fa943e437e0fa07c488bc75744132ba48`，完整读取。确认CActor字段与CMyHero输入锁/地图/移动状态定义。
+
+### 已建立的移动状态链
+1. `CActor::OnWalk`从服务器动作包取方向（wSeries低字节）、光照大小（高字节），更新角色外观，再设走路帧、走路速度并调用`SetMoving()`。它不直接把wParam/wTag赋给位置；角色逻辑格位置在动作推进到阈值时由`SetMoved()`提交。
+2. `SetMoving()`按八方向和当前帧计算`m_shShiftPixelX/Y`，将角色显示在逻辑格内的插值偏移上。它用动作帧总数`wFrmCnt=m_dwEndFrame-m_dwFstFrame`做整数除法，将`_CELL_WIDTH/_CELL_HEIGHT`分摊到帧段；Android需要保留帧进度与格内像素偏移的映射，不能只做格坐标瞬移。
+3. `SetMoved()`按方向和`m_bMoveSpeed`计算`m_shShiftTileX/Y`，累加到`m_wPosX/Y`，随后清零像素偏移。它是动作中途的逻辑坐标提交点。
+4. 基类`UpdateMove()`只处理Walk/Pushback：按移动节拍推进帧；达到`m_dwEndFrame-m_bMoveNextFrmCnt`且尚未移动时调用SetMoved；动作结束清偏移、复位移动标记并切回站立帧。方向8把`m_bMoveNextFrmCnt`设为2，其余方向为5，意味着逻辑格提交时机受动作帧配置与方向影响。
+5. `CActor::UpdateMotionState()`先走UpdateMove；移动期间仍可消费一个排队动作包，但UpdateMove返回TRUE后本tick直接返回。非移动时按`nLoopTime`累计延迟推进普通动作帧，再消费消息队列。队列积压达到3条会设置hurry标志，在普通动作中缩短帧延迟；移动帧路径则另有独立逻辑。
+6. `CMyHero::SetMotionState()`发CM_WALK/CM_RUN请求后立即设置`m_bMotionLock=m_bInputLock=TRUE`，保存旧坐标/方向，设置动作帧和移动速度，并调用Map.ScrollMap；因此本地主角的输入锁、动作锁、预测动画和地图滚动是同一动作流程的组成部分。
+7. `CMyHero::UpdateMotionState()`按nLoopTime累加`m_dwMotionLockTime`；超过`_MOTION_LOCKTIME`只清`m_bMotionLock`，旧位置回滚调用`SetOldPosition()`被注释。移动动作结束时还需满足`!m_bMotionLock && m_bInputLock`，才清输入锁、提交地图移动缓冲、清偏移并校正视口位置。超时解锁与动作完成后的输入解锁是不同状态步骤。
+8. `SetOldPosition()`会恢复旧坐标/方向、切站立帧、调用AdjustMyPostion并同时清两个锁；但超时分支当前没有调用它。不能把超时等同于自动回滚。
+9. `CMyHero::UpdateMove()`移动帧期间通过`ScrollMap(m_bMoveDir, frameDelta, speed)`持续滚动地图；移动完成后通过`SetMovedTileBuffer`提交移动偏移并核对主角是否仍在视口固定格位，必要时`AdjustMyPostion`重设视口并加载新地图缓冲。
+
+### 本轮确认的具体代码疑点
+- `CMyHero::UpdateMove()`的Run/HorseRun完成分支调用`m_pxMap->SetMovedTileBuffer(m_shShiftTileX, m_shShiftTileX)`，第二个参数重复传X偏移，和Walk/HorseWalk、Pushback、MoodEpo分支传入`(m_shShiftTileX, m_shShiftTileY)`不一致。静态源码可确认此处参数疑似笔误；影响是否显现取决于跑步时Y偏移是否非零及MapHandler如何消费参数，需继续核验MapHandler实现并做方向覆盖测试。
+- `CMyHero::UpdateMotionState()`超时只释放`m_bMotionLock`，未回滚旧坐标；移动结束时才可能在输入锁仍置位的情况下走提交/清理路径。需要继续检查丢包、断线、动作队列和状态切换是否存在无法抵达完成分支的情况，当前不直接断言输入锁永久卡死。
+- `SetMoving()`以`wFrmCnt`作除数，必须确认所有动作帧配置均保证帧数非零；本轮未完整核对全部SpriteInfo数据，因此保留为边界核验项，不标记为已证实除零。
+- `CActor::Create/SetMotionFrame/CheckFeatureValidate`中若干范围判断写成`a<0 && a>=limit`。相关字段多为BYTE，负值条件不可成立，且两个区间条件用AND也不可能同时满足；这是独立的输入/索引校验缺陷候选，需结合结构字段无符号性和调用数据继续审计，不能把它们当成有效范围检查。
+
+### 对Android复刻的直接约束
+- 将移动状态拆成：服务器确认格坐标、当前动作方向/帧、格内像素偏移、待提交格偏移、移动/输入锁、视口滚动状态。
+- 使用固定时间步或按动作帧节拍驱动状态机；渲染插值不能反向修改逻辑坐标。
+- 移动确认/拒绝、超时、断线和新动作覆盖必须有明确状态转移；拒绝时使用旧位置恢复，成功时只提交一次格偏移。
+- Run分支参数疑点在原版行为核实前不能照抄；应对八方向、步行/跑步/骑马逐项做坐标差分测试。
+
+### 常规线剩余项复核
+- 审计中70条未完整阅读记录均为IDE缓存/状态文件（NCB、OPT、SUO、APS、positions）、构建日志（PLG）、版本控制辅助文件（SCC）、图标/光标/位图资源、EXE/OBJ二进制；本轮清点未发现可直接作为新增源码阅读对象的遗漏。
+- 因而常规阅读统计维持425/495，理解完成372/495；53条已读待理解仍需继续从模块闭环补理解。不能为了增长计数把二进制、缓存或日志标成源码已读。
