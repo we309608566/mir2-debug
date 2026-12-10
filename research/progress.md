@@ -23,7 +23,7 @@
 
 ## 大文件专项
 
-`LegendOfMir2_Client/GameProcess/Actor.cpp`（SHA `c48e1469fca7c528b8d6a12bd1f35d32610c01d8`）此前已完成6163/6163行覆盖。本轮对3301-3900行进行交叉复核，不重复增加覆盖量；补充确认主角消息队列准入门槛、队列积压触发的动作延迟减半、Spell1/Spell2特效帧锁定，以及动作完成后的状态复位。发现 `m_wDelay`减半后本段未见恢复原值路径，需继续核对其他写入点与状态切换。
+`LegendOfMir2_Client/GameProcess/Actor.cpp`（SHA `c48e1469fca7c528b8d6a12bd1f35d32610c01d8`）此前已完成6163/6163行覆盖。本轮对3301-3900行进行交叉复核，不重复增加覆盖量；补充确认主角消息队列准入门槛、队列积压触发的动作延迟减半、Spell1/Spell2特效帧锁定，以及动作完成后的状态复位。进一步检索Actor.cpp全文件的全部`m_wDelay`写入点后确认：队列积压触发的减半会在下一次`SetMotionFrame`动作切换时由SpriteInfo.wDelay重置；同一动作期间仍会保持追帧加速。普通Actor/NPC等更新路径并非全部采用主角的减半逻辑。
 
 ## 统计口径与下一步
 
