@@ -654,3 +654,12 @@ WHDXGraphic（Surface、纹理绘制与合成）
 - SprDfn则提供另一套CSprite动作/效果表，涵盖更多英雄/怪物/NPC、武器帧排序及特效属性。两者职责重叠但数据模型不完全相同，必须追踪实例与调用方，不能直接合并或认定其中一个是另一个的替代。
 - SpriteInfo::Init清零怪物数组时错误使用人物数量3，而怪物数组实际有5项；后2项不会被清零。后续SetMonSpriteInfo会写入5种怪物配置，但在配置完成前可能暴露未初始化字段。
 - 本轮大文件专项复读新增0行；继续保留Interface.cpp专项1–1960/1960完成状态。常规阅读新读2文件，不计入专项复读。
+
+
+## ObjectPlayer.cpp 专项复读（2026-12-10，1401–1750）
+- 源文件SHA：b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162；本轮实际读取1401–1750，共350行。该范围不在此前专项记录的1–350、701–1400、2451–3211已读区间中；不把请求范围外行数计入。
+- ServerGetTakeOnItem验证物品并检查槽位，写入角色装备索引，更新衣服/武器外观，重算能力，排队RM_ABILITY/RM_SUBABILITY，向客户端回SM_TAKEON_OK并广播RM_FEATURECHANGED；失败分支区分物品不存在与槽位不合法。ServerGetTakeOffItem仅在槽位索引匹配时清空装备、重算属性并回包。
+- SendMapName/SendNewMap把地图文字名6bit编码后发SM_MAPDESCRIPTION/SM_NEWMAP；DayBright将内部亮度状态映射为0/1/2。Run先检查持续治疗副作用，再清理失效召唤物，最后调用CCharObject::Run。
+- ServerGetButch验证目标距离和地图对象，再对死亡动物扣减肉质/皮革耐久，耐久归零时设置骨骼状态并广播RM_SKELETON，最后广播RM_BUTCH。
+- SpellXY根据快捷键查找角色技能记录和CMagicInfo，处理长攻击/半月/烈火等切换技能，再检查MP、扣除法力、更新方向并广播RM_SPELL/RM_SPELL2，随后进入DoSpell效果分派。本段DoSpell跨越函数主体，需后续续读。
+- 本轮大文件专项新增350行；该数独立于常规线，不改变文件完整阅读或理解率。
