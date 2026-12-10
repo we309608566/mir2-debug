@@ -1735,3 +1735,14 @@ Android复刻提示：此模块的职责是窗口/图形设备生命周期与资
 分析：SearchViewRange先清零已有可见对象标志，再按搜索表遍历地图格，发现移动对象后更新可见对象，最后删除未重新出现的可见对象；SetLastHiter记录最后攻击者和经验归属者；Wondering随机转向或移动；GotoTargetXY依据目标坐标计算方向，必要时重新选择目标并尝试绕行；Struck选择合法攻击者并调整攻击间隔；Operate开始处理延迟消息队列。
 
 风险：SearchViewRange依赖m_pMap、g_SearchTable长度及m_nViewRange/坐标有效；pOSObject->pObject的C风格转换依赖btType数据契约；删除不可见对象前delete，必须核验列表节点和对象的所有权；目标追踪仅优先检查可见列表首项，可能受插入顺序影响；攻击者与经验归属者均保存裸指针，生命周期需验证；Operate队列处理后续仍待阅读。
+
+
+## 本轮大文件专项复读（2026-12-10 UTC）
+
+### GameSvr/ObjectMonster.cpp（请求901–1200）
+
+源SHA `a4ad2a88c8ecfd65dce09d5bcb0e3a7cf785f874`。请求1-based inclusive 901–1200，实际返回300行，新增专项覆盖300行；该文件专项累计覆盖1–1200行。
+
+分析：Operate先处理延迟队列，未到期消息重新入队，到期消息处理开血、物理受击和魔法受击；再处理普通消息队列，更新攻击者、伤害、生命魔法状态并解除圣光束缚，随后调用Run。MonsterNormalAttack按可见列表顺序选择目标；TargetInAttackRange判断周围八格；TargetInSpitRange使用5×5吐息模板；Attack广播命中；AttackTarget维护攻击节拍和目标地图一致性；Think开始处理分身模式。
+
+风险：消息内裸指针生命周期未验证；普通队列Pop后未检查空指针即解引用；RM_MAGSTRUCK把对象指针转换成int存入lParam3，32/64位ABI可能截断；TargetInSpitRange和Attack依赖调用者先检查m_pTargetObject；目标选择依赖可见列表顺序；延迟队列Pop/Push失败语义待核对。
