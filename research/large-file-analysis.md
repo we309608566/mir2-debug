@@ -2529,3 +2529,13 @@ Android网络模块不应复刻Win32窗口消息驱动的WSAAsyncSelect或IOCP�
 - 继续分析亮度增强压缩图函数的左右裁剪路径；分析两个`DrawWithImageForCompClipRgnColor`重载：焦点状态下将图像灰度化并增加亮度，或按指定颜色和源像素比例染色；支持50%目标缓冲混合和直接覆盖。
 - 可疑问题：部分像素打包语句中蓝通道使用RShift、红通道使用BShift，可能通道交叉；需确认实际像素mask/shift定义。
 - 风险：BYTE截断后钳位无效、颜色mask最大值零导致除零、Lock HRESULT与surface空指针路径、压缩流命令长度/行边界及目标pitch校验不足。
+
+
+## 本轮大文件专项续读（2026-12-10）
+
+### Client/WindHorn/WHDXGraphic.cpp
+- 固定参考commit `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`，源SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`。
+- 新增4421–4940行，累计连续覆盖1–4940行；尚未确认EOF，下一段从4941行继续。
+- 分析`DrawWithImageForCompClipRgnGray`：普通压缩图像按源RGB计算灰度并重组；C2/C3段分别按两种指定颜色染色。
+- 新发现：若干右边界裁剪循环以`sizeof(WORD)*(rc.right-nLastWidth)`作为WORD索引上限，疑似将像素数乘2，可能源数据越读、目标缓冲区越界写；与其他裁剪分支的循环上限不一致，需要后续核验。
+- 其他待核验风险：通道临时变量复用、BYTE截断、颜色mask除零、DirectDraw Lock/Unlock路径及压缩流长度边界。
