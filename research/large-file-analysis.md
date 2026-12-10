@@ -4115,3 +4115,22 @@ ProcessNPC在本轮顶部检查终止标志后才调用ProcessEvents。若标志
 ### Android复刻约束
 
 玩家对象不应以“用户会话结束”作为静态槽位释放的隐式副作用。建议ActorRegistry以稳定ActorId管理；登出流程必须显式从地图、可见对象、事件Owner引用、会话映射和Registry中解除关系，最后归还对象池槽位。对象池分配失败必须有容量告警和可恢复路径。
+
+
+## 2026-12-10追加：CStaticArray游标越界与火墙Owner跨会话风险
+
+### CStaticArray::GetFreeKey 游标边界
+
+`LegendOfMir2_Server/Def/StaticArray.h`（SHA `0f6a9f65aae58a7ba95e9c9edeee1a268e72cfd4`）实现中，找到空槽后执行`m_nCursor++`，即使空槽来自第二轮回绕扫描也不把游标重置到合法区间。第二轮循环条件是`nFind < m_nCursor`，不是`nFind < m_nSize`。当游标已达到容量，回绕扫描若找到空槽便将游标增至容量以上；之后若所有合法槽位再次占用，扫描将访问`m_pElements[m_nSize]`及更高索引，形成越界读/虚调用风险。该逻辑在容量满、经历至少一次回绕分配后可达；没有进行运行时压力复现。
+
+此容器用于`g_xUserInfoArr(10000)`和`g_xPlayerObjectArr(10000)`。UserInfo槽会在GateInfo::OpenNewUser中分配、在CloseUserHuman中标空并可再次分配，故UserInfo数组具备触发“满→释放→回绕再分配→再次满”的生命周期。PlayerObject数组另有前述回收缺失，通常会在10000次不同槽分配后直接返回-1，不会通过正常登出释放槽位。
+
+### 火墙Owner与UserInfo槽复用
+
+`CFireBurnEvent::Create`把施法者地址写入`m_pOwnObject`。`CFireBurnEvent::Run`在持续期内每约3秒扫描地图目标，调用`m_pOwnObject->IsProperTarget()`并把Owner指针作为`AddProcess`消息来源。玩家对象`CPlayerObject::IsProperTarget`直接读取`m_pUserInfo->GetAttackMode()`。
+
+玩家下线时，`CUserInfo::CloseUserHuman`将玩家对象从地图移除、设为不活跃并把UserInfo槽标空，但不delete静态数组内的PlayerObject，也没有清空PlayerObject的`m_pUserInfo`。之后`CGateInfo::OpenNewUser`可再次从`g_xUserInfoArr`取到同一槽并写入新会话字段。若旧火墙事件仍然活动，旧Owner PlayerObject会沿原`m_pUserInfo`地址读到复用后的UserInfo对象，产生跨会话身份串扰风险。真实触发还依赖魔法表中火墙持续时间及登出/重连时序；本轮未取得实际数据库配置值，故保留条件性风险，不称为已复现UAF。
+
+### 证据边界修正
+
+本轮未发现怪物调用`MagMakeFireCross`的证据；可见调用来自玩家`_SKILL_EATTHFIRE`技能分支。因此不再把怪物3分钟ghost回收直接等同火墙Owner悬空。玩家对象槽位不释放，Owner对象地址本身保持有效；当前主要风险是其`m_pUserInfo`指向的静态会话槽被重新使用，而非Owner对象被delete。
