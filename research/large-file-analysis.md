@@ -1191,3 +1191,24 @@ WHDXGraphic（Surface、纹理绘制与合成）
 4. OnDigDown不调用OnCharDescPacket，依赖当前Feature与状态，需核对消息协议预期。
 5. OnDeath创建CMagic并加入全局列表，需核对列表所有权、并发访问与Actor销毁时序。
 6. SetMoved以m_bMoveSpeed作为格坐标增量，须结合速度常量、服务端消息频率及坐标协议确认实际单位。
+
+
+## 本轮专项复读（2026-12-10 UTC）
+
+### LegendOfMir2_Client/GameProcess/Actor.cpp：1200–1499（300行）
+
+参考仓库固定提交 `legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`，源SHA `c48e1469fca7c528b8d6a12bd1f35d32610c01d8`。实际读取1200–1499共300行；该文件常规线此前已完整阅读，本段仅计大文件专项复读。
+
+- OnBackStep从服务端消息更新格坐标和方向，反转方向180度作为移动方向，设置走路速度与6帧后退计数，调用SetBackStepMoving。
+- OnStruck更新HP/MaxHP、解码Feature、切换受击动作；部分怪物按Dress创建受击特效，随后清空m_stHitter。
+- OnLighting/OnFlyAxe解码目标坐标和ID，按怪物Dress创建僵尸、双斧、暗黑、魔弓等攻击特效。
+- OnHit切换攻击动作并触发怪物专属攻击特效；部分怪物走单独的剑光帧区间。
+- StruckMsgReassign在队列多于一条时丢弃SM_STRUCK，其余消息重新入队。
+- UpdatePacketState仅在当前动作处于STAND时从队列取一条消息并分派到各消息处理器；队列长度达到3时设置m_bMsgHurryCheck。本段结束时该函数尚未完整读取。
+
+风险/待核验：
+1. OnStruck对MaxHP直接相除，未见零值保护。
+2. OnLighting/OnFlyAxe解码目标字段后直接使用，未见解码长度/成功检查。
+3. StruckMsgReassign用一次GetCount作为循环上限并同时Pop/Push，需核对并发访问和队列线程安全。
+4. UpdatePacketState只在站立状态消费消息，需继续追踪动作结束后重新调度、积压队列和急速处理机制。
+5. SM_SKELETON复用OnWalk处理，需结合服务端消息结构确认字段兼容。
