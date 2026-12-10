@@ -4388,3 +4388,23 @@ ProcessUserHuman每轮（末尾SleepEx(1)）都会再次调用xSend；WSASend是
 
 ### 本轮范围说明
 本轮MapHandler.cpp覆盖1–1400，MapHandler.h全文件；Actor.cpp仅对照此前已审计文件和移动分支，不增加常规阅读计数。
+
+
+## 本轮补充（2026-12-10：MapHandler 首次缓冲初始化顺序二次核验）
+
+补充核对 `MapHandler.cpp` 第1–100行，SHA仍为 `8f8f7ca6f7e1f15251139ba480eb82f882bc6838`。本次确认 `InitMapHandler()`将`m_shStartViewTileX/Y`设为0，并将整个`m_pxTileImg`指针数组清零为NULL。
+
+`LoadMapHandler(szMapFile,pxImgHandler,nX,nY)`的真实顺序是：
+1. InitMapHandler（Tile图像组指针清空、视口起点归零）；
+2. LoadMapData；
+3. LoadMapImage；
+4. LoadNewMapBuffer；
+5. SetStartViewTile(nX,nY)。
+
+而LoadMapData在读取MAP头、TileInfo、CellInfo后，内部已经先调用LoadNewMapBuffer。此时m_pxTileImg仍全NULL。若从(0,0)起的可见缓冲范围内存在有效Tile条目（bFileIdx!=255且wTileIdx!=65535），该次调用会在`m_pxTileImg[nFileIdx]->NewSetIndex`解引用NULL。这使此前“高优先级空指针候选”的条件更加具体：初始化顺序确定，是否命中取决于真实MAP初始可见区域数据。
+
+更重要的是，LoadMapHandler在LoadMapImage之后的第二次LoadNewMapBuffer仍发生在SetStartViewTile(nX,nY)之前。由于InitMapHandler已把视口起点重置为0，第二次缓冲也仍按(0,0)起点构建，之后才将视口起点改为请求的(nX,nY)，本函数内部没有在设置出生视口后再构建缓冲。因此即使第一次空指针分支没有命中，初始地图缓冲仍可能与目标出生视口不一致。是否由后续调用及时重建需追踪地图入口/首帧流程。
+
+**修复建议（待行为验证）：** LoadMapData只负责读取和校验数据，不调用LoadNewMapBuffer；LoadMapHandler应在LoadMapImage和SetStartViewTile(nX,nY)之后仅构建一次可见缓冲。若LoadNewMapBuffer也被其它地图滚动/切换路径调用，需保留其通用职责，但确保调用者已完成Tile资源绑定与视口起点设置。
+
+本轮新增的是初始化顺序证据；未运行真实MAP文件，故不宣称已动态复现崩溃或出生画面错误。
