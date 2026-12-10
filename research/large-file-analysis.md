@@ -2314,3 +2314,28 @@ Android网络模块不应复刻Win32窗口消息驱动的WSAAsyncSelect或IOCP�
 1. 沿`InitServerThreadForMsg`和Socket回调追踪消息线程停止/等待与句柄释放。
 2. 核验`ClearSocket`是否会同步阻断回调，以及关闭时工作线程是否可能继续访问DBManager、g_hMainWnd和Winsock。
 3. 对服务器名称/IP字段和`g_szServerList`增加长度约束，确认数据库字段最大长度与缓冲区布局。
+
+
+## 本轮大文件专项阅读（2026-12-10 UTC）
+
+### GameSvr/ObjectMonster.cpp（请求901–1200）
+
+- 固定参考提交：`23a64e435468ccbb198eff9c31d6dfcbc0c236ad`
+- 源SHA：`a4ad2a88c8ecfd65dce09d5bcb0e3a7cf785f874`
+- 请求1-based inclusive 901–1200，实际返回300行；新增专项覆盖901–1200，共300行。该区间与此前1–900专项区间不重叠。
+
+分析要点：
+- Operate续接处理延迟消息队列：未到投递时间的消息重新入队；到期后按消息类型执行回血、转发受击表现或追加魔法受击处理，再释放消息对象。
+- 处理普通受击消息时设置最后攻击者、执行Struck并重置回血/施法计时与计数，解除圣域束缚。
+- 魔法受击分支计算伤害、更新生命/魔法状态、广播受击消息并记录最后攻击者。
+- MonsterNormalAttack遍历可见对象，过滤死亡、非法目标、监察/隐身对象后选定目标。
+- TargetInAttackRange计算八方向相邻攻击位置；TargetInSpitRange借助方向命中模板判断远程吐息范围；Attack/AttackTarget执行攻击节拍、更新目标坐标或清空跨地图目标。
+- Think每隔3秒检查地图重叠数量并调整重复模式，同时重新校验目标合法性；后续仍需继续读取Think余下分支和AI状态机。
+
+风险：
+1. 延迟消息中保存的`pCharObject`裸指针在投递前可能已失效；读取前未见统一生命周期校验。
+2. 延迟队列在消息未到期时Pop再Push，队列顺序与单轮处理上限需核验，可能影响公平性或形成忙循环。
+3. 魔法消息将指针强转为int放入消息参数，32/64位平台存在指针截断风险，Android移植不能沿用此表示。
+4. TargetInSpitRange未先检查`m_pTargetObject`非空；方向索引`nTargetDir`需保证在0–7范围内。
+5. AttackTarget等函数反复解引用目标裸指针，目标销毁/换图与AI线程并发时需有统一对象生命期机制。
+6. Think直接依赖`m_pMap`有效，地图切换和怪物回收顺序仍待核验。
