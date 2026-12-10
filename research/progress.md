@@ -141,3 +141,12 @@
 - 服务端`+GOOD/+FAIL`反馈后缀的GetTickCount仍未被客户端解析，不是请求序号。GOOD/FAIL仅以前缀匹配，缺少请求关联与乱序保护。
 - Actor.cpp跑步完成分支再次核实`SetMovedTileBuffer(m_shShiftTileX, m_shShiftTileX)`第二参数疑似误用X代替Y；步行分支使用X/Y两个独立值。仍需动态测试确认视觉影响。
 - 常规审计统计不变：425/495完整阅读，372/495理解完成，53待理解，70未完整阅读，495条唯一路径。本轮为已读文件跨模块分析，无新增常规文件计数。Android独立复刻可执行度0%。
+
+
+## 2026-12-10 追加：观察者动作消息队列与Gate发送遍历
+- 服务端`CCharObject::AddRefMsg`扫描当前角色周围约24×24格（中心±12），通过地图对象链表筛出非Ghost的人类角色；对观察者调用其`AddProcess(this, RM_WALK/RM_RUN,...)`，消息并非直接广播给所有Gate。
+- `AddProcess`分配`_TPROCESSMSG`，复制参数/可选字符串后Push进该观察者的`m_ProcessQ`；该函数周围Enter/LeaveCriticalSection均注释。队列PushQ内部是否加锁需结合Queue实现，不能把注释锁直接等同于队列无锁。
+- 观察者玩家处理消息后，`CCharObject::SendSocket`组装`_TMSGHEADER`和消息体，按UserInfo的GateIndex/ServerIndex/Socket填头，再Push到对应Gate的`m_xSendBuffQ`。这是每个用户到所属Gate的发送队列。
+- `ProcessUserHuman`主循环先遍历UserInfo并Operate，再遍历Gate并调用xSend。Gate循环取节点来自`g_xGateList.GetHead()`，但推进节点却调用`g_xUserInfoList.GetNext(pListNode)`，与当前迭代容器不匹配。若两链表的节点体系/节点所有权不同，这是明确的遍历错误候选，可能提前终止或传入错误节点；需核验两个全局列表实际容器类型与GetNext实现后定性。源码上下文中未见特殊适配。
+- `CGateInfo::xSend`检查发送队列GetCount后弹出多条缓冲，拼入同一个`OverlappedEx[1].Buffer`，上限约8192字节，清零同一个OVERLAPPED后提交WSASend；未见活动路径的在途发送门闩/返回值处理。此处与此前单OVERLAPPED重入风险相互印证。
+- 本轮只读既有文件的跨函数链路，无新增常规完整阅读或理解完成文件数；常规统计仍425/495、372/495、待理解53、未读70，495条唯一路径。Android可执行度0%。
