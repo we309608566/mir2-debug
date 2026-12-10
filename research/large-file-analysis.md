@@ -2688,3 +2688,27 @@ Android端应把网络动作队列准入、动作时钟、积压追帧、技能�
 5. **Android移植落点**：资源/目标创建必须采用逐步状态推进，每步保留原始错误码；任何Surface/Device未创建成功都应阻断后续阶段；销毁流程对每个对象独立判空，支持部分初始化回滚。不能照搬旧代码的HRESULT布尔赋值模式。
 
 本轮专项继续理解深化，不增加WHDXGraphic.cpp此前已完整覆盖的6295行计数。核验行段：400–520、520–650、650–780、780–900。
+
+
+## WIL纹理缓存与恢复链专项追踪（2026-12-10续）
+
+通过 `WHEngine.h` 的包含链确认 `WHWilTexture.h/.cpp` 才是 `D3DWILTextr_*` 接口定义处；此前按符号搜索未命中不能据此推断定义不存在。核验固定源码提交下的 `WHWilTexture.h`（SHA `c6e239b0b90c6d63170f19ad5ccc2c1025c9dc0e`，54行）、`WHWilTexture.cpp`（SHA `5f09fc611de63fe70805662e5449fcc02be6c196`，694行）、`WHWilImage.h`（SHA `21f7adcf30a1df09478dd7896f3fb0b50e74bd4a`，118行）和 `WHWilImage.cpp`（SHA `3046ecefd9a88bfe16c1d796d71161838e0e82b8`，250行）。这些文件已在常规审计中完整阅读，本轮属于跨模块专项深化，不重复计入常规文件数。
+
+### WIL纹理管理机制
+1. `WILTextureContainer` 以全局单链表管理纹理，查找键为大小写不敏感的WIL文件名加图片索引；节点保存尺寸、flags、原始WORD像素数据指针和DirectDraw Surface。
+2. `D3DWILTextr_CreateEmptyTexture` 只登记图片尺寸与外部传入的 `pwData` 指针，Surface延迟到 `Restore(pd3dDevice)` 时创建。因此这条路径的原始像素数据必须在纹理节点生命周期内持续有效；接口没有复制数据，也没有明确所有权协议。
+3. `Restore` 根据设备Caps处理纹理尺寸：必要时扩为2次幂、受设备最大尺寸限制、按SquareOnly调整；HAL设备选择managed纹理，其他设备选择system memory；像素格式搜索目标固定为16bpp且不使用Alpha。
+4. **全局恢复存在确定性循环条件缺陷**：`D3DWILTextr_RestoreAllTextures` 的循环条件是 `while (ptcWILTexture && ptcWILTexture->m_pddsSurface)`。但 `D3DWILTextr_InvalidateAllTextures` 会先把所有节点的Surface释放并置空。因此在正常的“先InvalidateAll，再RestoreAll”场景下，链表头节点Surface为NULL，RestoreAll循环一次也不执行；若链表中间节点Surface为空，也会提前终止，后续节点全部跳过。这比单纯“Reset路径未显式调用恢复”更严重：即便补上RestoreAll调用，按当前实现仍无法从全失效状态恢复。循环应以节点是否存在为条件，并逐节点尝试Restore、累计并报告失败。
+5. `WILTextureContainer::Restore` 忽略 `GetRenderTarget`、`GetDDInterface`、`CopyDataToSurface/CopyDataToSurfaceToSurface` 和 `DDSetColorKey` 的返回结果；数据复制失败时仍可能向上返回S_OK，造成“纹理对象已创建”但内容未上传的假成功。
+6. `CopyDataToSurface` 忽略Lock HRESULT，仅检查 `lpSurface`；空指针分支直接返回而不走Unlock。 `CopyDataToSurfaceToSurface` 对临时Surface Lock只循环等待 `DDERR_WASSTILLDRAWING`，没有检查其他失败码，再继续访问 `lpSurface`；Blt/Unlock结果也未检查。两条路径都假设16-bit像素和 `lPitch >> 1`。
+7. 构造函数对固定80字符文件名使用无界 `lstrcpy`。静态管理器析构只对链表头执行一次delete，而节点析构只摘链、不递归释放后续节点；若程序退出前没有显式DestroyAllTextures，剩余节点和Surface可能泄漏。
+
+### WIL文件读取结构补充
+- `WHWilImage.h` 定义旧/新WIL头与图像元数据，以及WIX索引表；结构使用 `#pragma pack(1)`，随后恢复pack(8)。旧格式含40字节临时头和图像数，图像元数据含宽高、偏移PX/PY及数据长度；新格式另含压缩/版本/标题和阴影偏移字段。
+- `CWHWilImageData::Load/NewLoad` 通过替换扩展名生成WIX路径，读取索引数和位置数组，再将WIL文件映射到内存或整体读入。当前实现对路径使用strcpy、对文件句柄有效性判断不统一（CreateFile失败应比较INVALID_HANDLE_VALUE而非NULL），对ReadFile字节数、索引数量和索引偏移缺少充分校验。
+- `SetIndex` 未先检查索引范围与位置数组有效性；`NewSetIndex` 虽有范围条件，但先读取 `pnPosition[dwIndex]` 再检查 `dwIndex < nIndexCount`，检查顺序反了，越界索引可能先发生越界访问。此处是WIL/WIX加载安全和崩溃风险的重要边界。
+
+### Android复刻要求
+将WIL文件索引解析、图片像素解码、GPU纹理缓存拆成独立层；纹理缓存保存可重建的CPU侧资源句柄/数据来源，而不是仅保存失效GPU对象。设备恢复需遍历完整缓存链，对每个纹理逐一重建、上传并记录失败；对外部像素数据明确复制或所有权契约。WIL/WIX解析必须验证文件长度、索引数量、偏移范围、图像宽高和压缩数据边界。
+
+本轮为WHDXGraphic专项关联模块深化，不增加WHDXGraphic.cpp的6295行覆盖量，也不把已经常规阅读过的WHWilTexture/WHWilImage文件重复计数。
