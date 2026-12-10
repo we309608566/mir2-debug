@@ -4217,3 +4217,18 @@ CWHList的临界区代码被注释，容器本身没有线程同步。Gate列表
 - `SockMsg_GateComm.cpp`（SHA `3c46eec7ac51ca2f863e1ecccc36e2fa2b0dfb8b`）的OVERLAPPED_SEND完成分支中，原本用于将`m_fDoSending=FALSE`并调用`Send(NULL)`继续排空发送队列的代码整段被注释。按当前代码，首次Send将标志设TRUE后，完成分支不会清除此标志，也不会继续提交队列中剩余数据；后续Send调用只会入队后返回。除非另有未查明的xSend外部调用重置状态，否则这表现为发送队列可能停滞，而不只是发送吞吐问题。
 - 这也细化GateInfo UAF候选：并发在途操作最多可见为一个Recv和一个Send，不能描述成多个并发Send。Recv零字节断开删除GateInfo时，若一个Send仍在途，仍需验证该Send完成包是否会在对象释放后到达。Send完成续发代码被注释并不自动消除该单个在途Send的生命周期风险。
 - 当前仍未做动态复现；下一步需查找所有`m_fDoSending`写入、`xSend()`调用及Gate socket关闭后的完成包时序。常规审计计数不变。
+
+
+## 2026-12-10更正：CGateInfo::xSend是独立发送入口，发送停滞结论需收窄
+
+对`GateInfo.cpp` SHA `b03512a96b5e6e0f41c02bb3a561a2993d06689e`重新逐行检查后发现，同一文件除`Send()`外还定义了`xSend()`：
+
+- 构造函数第7行将`m_fDoSending=FALSE`。
+- `xSend()`第127–169行从发送队列聚合最多约8192字节，使用同一个`OverlappedEx[1]`提交WSASend，但没有设置`m_fDoSending=TRUE`。
+- `Send()`第171–219行聚合最多约4096字节，提交WSASend后设置`m_fDoSending=TRUE`。
+- 当前可见`SockMsg_GateComm.cpp`的OVERLAPPED_SEND完成回调中，清除`m_fDoSending`并再次调用`Send(NULL)`的代码确实被注释。
+- 因此若调用路径使用`Send()`，发送完成后标志可能一直为TRUE，队列后续数据不再由该入口续发；但若实际调用路径使用`xSend()`，其不设置该标志，状态机表现不同。必须找到所有xSend/Send调用点才能给出全局结论。
+- GitHub代码搜索接口对本仓库的`xSend`、`m_fDoSending`查询返回空结果，不能据此证明无调用点。当前结论修正为：`Send()`路径存在发送续发状态未恢复问题；是否造成整个Gate发送队列停滞，取决于实际调用入口及混用方式，尚未完全闭环。
+- 还需核对`xSend()`对WSASend返回值、队列并发访问和在途发送标志的处理。当前两入口共用同一发送OVERLAPPED，如果两个线程或调用路径在前一个发送尚未完成时分别进入xSend/Send，可能重置/复用同一OVERLAPPED及Buffer；但调用互斥与上层串行化尚未查清，暂列为并发风险候选。
+
+本轮审计统计不变：495条/495唯一路径，425完整阅读、372理解完成、53待理解、70未完整阅读；没有新增完整行覆盖量。
