@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T15:31:00Z",
+  "generated_at_utc": "2026-12-10T15:36:00Z",
   "file_count": 495,
   "files": [
     {
@@ -2385,11 +2385,11 @@
       "read_ranges": [
         {
           "start_line": 1,
-          "end_line": 2340
+          "end_line": 3380
         }
       ],
       "understood": false,
-      "notes": "常规线/专项线已实际覆盖1–2340行，分段260行；尚未到EOF，不计完整阅读。1–780已记录；本轮续读781–2340，分析DirectDraw surface/clipper收尾、窗口边界、ZBuffer与D3D初始状态、GDI文字/字体与字符串处理、RGB mask转换、GDI绘制、DrawWithImage/逐行clip/DrawWithSurface，以及压缩像素流绘制与染色（0xC0/0xC1/0xC2/0xC3标记）。风险新增：CreateZBuffer/Init3DDeviceObjects多处COM调用未检查结果；Init3DDeviceObjects在判空m_pd3dDevice之前已调用SetMaterial；CreateGameFont的nYsize在backbuffer为空时未初始化；StringPlus/strcpy无容量边界；GetStrLength使用vsprintf写1024字节栈缓冲；PutsHan未检查GetDC成功且可能对null HDC操作；DrawWithImage等Lock返回值未检查，lpSurface为空时直接返回却未Unlock；Unlock结果不检查；压缩像素解码缺少源缓冲长度与每行宽度验证，染色通道比例存在零分母风险；目标surface偏移/行pitch与输入宽高边界需系统核验。下一段从2341行继续。"
+      "notes": "常规/专项累计覆盖1–3380行，源SHA 4e5c144e0f6e4723ff04b7af0a52777b4799f38e，尚未确认EOF。新增2341–3380：压缩像素绘制带clip region版本、alpha混合压缩数据绘制、带两类投影/阴影模式的阴影绘制。理解透明run(0xC0)、复制run(0xC1)、两种染色run(0xC2/0xC3)在裁剪区内的跳过/复制/逐像素着色；alpha混合按bOpa作为背景权重、100-bOpa作为源权重混合RGB；阴影类型48直接不画，49斜向缩放投影、50矩形投影，可选混合。新增风险：alpha混合用BYTE做通道差值，bDst-bSrc可能先发生无符号下溢；bOpa未限制0..100；shadow源指针未判空；Lock HRESULT未检查，lpSurface为空返回前不Unlock；压缩流命令和每行数据缺少源长度校验；裁剪宽高与实际surface尺寸一致性依赖调用者；阴影路径读取pwShadowClrSrc[0]前无判空，部分整段memcpy依赖阴影源长度；投影坐标、宽高和pitch边界需继续核验。下一段3381行。"
     },
     {
       "path": "LegendOfMir2_Client/WindHorn/WHDXGraphic.h",
@@ -4835,10 +4835,15 @@
       "path": "LegendOfMir2_Server/LoginGate/ConfigDlgFunc.cpp",
       "blob_sha": "9ac0e65ca27ca7d79e6272e60a90c53238323f24",
       "size_bytes": 2675,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 75
+        }
+      ],
+      "understood": true,
+      "notes": "完整覆盖1–75行。理解登录网关配置对话框：WM_INITDIALOG居中窗口、限制两个端口编辑框长度、从注册表读取登录服务器IP/端口及本地监听端口并填入控件；IDOK读取IP和端口后写回Installed/RemoteIP/RemotePort/LocalPort注册表值。风险：jRegGetKey/jRegSetKey及GetWindowRect/控件句柄结果未检查；端口文本仅限制5字符但不校验数字范围/合法端口，_wtoi非法文本变0；GetWindowText的长度参数传sizeof(szPort)字节而非字符数（Unicode下单位错误）；IDOK缺少break，保存后贯穿IDCANCEL并以IDCANCEL结束对话框，调用者无法区分保存/取消；注册表写入结果被忽略；IP读取结果未验证。"
     },
     {
       "path": "LegendOfMir2_Server/LoginGate/IOCPFunc.cpp",
