@@ -4321,3 +4321,29 @@ ProcessUserHuman每轮（末尾SleepEx(1)）都会再次调用xSend；WSASend是
 ### 常规线剩余项复核
 - 审计中70条未完整阅读记录均为IDE缓存/状态文件（NCB、OPT、SUO、APS、positions）、构建日志（PLG）、版本控制辅助文件（SCC）、图标/光标/位图资源、EXE/OBJ二进制；本轮清点未发现可直接作为新增源码阅读对象的遗漏。
 - 因而常规阅读统计维持425/495，理解完成372/495；53条已读待理解仍需继续从模块闭环补理解。不能为了增长计数把二进制、缓存或日志标成源码已读。
+
+
+## 本轮补充（2026-12-10：Actor 主角移动输入、动作锁与服务器确认）
+
+固定参考源码：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+文件：`LegendOfMir2_Client/GameProcess/Actor.cpp`，SHA `c48e1469fca7c528b8d6a12bd1f35d32610c01d8`。围绕 `CMyHero::SetMotionState`、`UpdateMotionState`、`UpdateMove`、`OnLButtonDown`、`OnRButtonDown`、`UpdatePacketState` 补读并核对。
+
+### 本轮新增理解
+1. 主角的输入不是“摇杆每帧直接改坐标”。`OnLButtonDown/OnRButtonDown`先要求`!m_bMotionLock && !m_bInputLock`，并优先检查普通消息队列是否积压；然后根据屏幕坐标换算瓦片、`CalcDirection`选八方向，再通过`GetNextTileCanMove`检查地图通行。
+2. `SetMotionState(_MT_WALK/_MT_RUN)`会先发`CM_WALK/CM_RUN`，设置`m_bMotionLock=m_bInputLock=TRUE`，保存旧格坐标和方向，立即设置本地动作帧与速度并启动视口滚动。客户端先做预测动画，但服务器仍是最终权威。
+3. `CMyHero::UpdateMove`按动画帧推进；接近动作末帧时调用`SetMoved()`提交逻辑位置，随后重置偏移。移动结束并且动作锁已释放后，才清输入锁、回待机，并检查鼠标键是否仍按住以触发下一步。连续移动由动画完成、服务端确认、持续输入三者共同驱动，而不是每帧无条件发包。
+4. `OnRButtonDown`在可跑时，普通角色前方连续2格可走则发`CM_RUN`，骑马连续3格可走则发`CM_RUN`对应骑乘动作；否则退化为单格步行。跑步资格由`m_bCanRun`门控，并在启动跑步时立即清除。CanRun还受HP阈值、最近受击时间和施法延迟限制。
+5. 方向被阻挡时，右键/左键逻辑会扫描8个方向可走邻格，选择与目标瓦片距离最近者；这是轻量的局部绕障，不是完整寻路。摇杆实现若只按角度移动，仍必须把地图阻挡检测和目标格占位检查接入同一输入决策。
+6. `UpdateMotionState`累计`m_dwMotionLockTime`；超时只把`m_bMotionLock`清FALSE，并没有在该分支同时清`m_bInputLock`。这意味着动作锁超时本身不是完整的输入解锁机制；后续必须结合服务端`+GOOD/+FAIL`响应处理路径确认所有失败/断线分支，不能只依赖动画超时防止卡输入。
+7. 普通移动结束时通过`SetMovedTileBuffer(m_shShiftTileX,m_shShiftTileY)`平移地图缓存；但`_MT_RUN/_MT_HORSERUN`结束分支调用为`SetMovedTileBuffer(m_shShiftTileX,m_shShiftTileX)`，第二参数重复X。随后执行`CheckMyPostion`，若视口起点不匹配则`AdjustMyPostion`并`LoadNewMapBuffer`。这可能把增量缓存偏移算错并触发额外全量重载；尚未通过运行时八方向跑步复现，定为高可信源码疑点。
+8. `CMyHero::UpdatePacketState`优先队列优先检查死亡包；普通包只在站立、攻击模式、骑马站立及特定施法尾帧消费。普通队列积压至少3个时设置`m_bMsgHurryCheck`，后续普通Actor移动帧可加速推进以消化消息积压。移动消息消费时会维护输入锁和动作状态，不能把普通队列与优先死亡队列合并成单一FIFO。
+9. `SM_RUSH/SM_BACKSTEP`会设置输入锁、保存旧坐标/方向，再由对应动作函数改变逻辑格并启动视口滚动；推/冲动作与普通Walk/Run使用不同帧推进和格提交分支。
+
+### 复刻建议
+- 摇杆触摸层只输出期望八方向和按压状态；移动控制器按服务端协议节奏发起离散的1格Walk或2/3格Run请求，不应在触摸MOVE事件里直接无限制发包。
+- 将`InputLocked`拆分为动作播放锁、网络确认锁、队列背压锁和场景切换锁；每种锁有明确释放事件、超时和断线回滚策略。
+- 预测层保留旧格/旧方向/预测终点；服务端确认提交，失败回滚；网络超时或断线必须显式结束待确认命令，不能只清动画锁。
+- 跑步缓存平移疑点需要在原版等价测试中覆盖8方向、2格与骑马3格，并统计是否触发全量`LoadNewMapBuffer`。
+
+### 本轮计数边界
+本轮为已审计完整文件的追加理解和专项复核，不新增常规完整阅读文件计数；审计中的Actor.cpp原记录和SHA保持不变。
