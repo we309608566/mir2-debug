@@ -2211,10 +2211,17 @@
       "path": "LegendOfMir2_Client/WindHorn/Readme.txt",
       "blob_sha": "4e8c477a0f397b4601e39d3e95bae38efe022361",
       "size_bytes": 875,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 24,
+          "lines": 24,
+          "sha": "4e8c477a0f397b4601e39d3e95bae38efe022361"
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取24行。AppWizard说明WindHorn被创建为STATIC LIBRARY，StdAfx.h/.cpp用于生成WindHorn.pch和StdAfx.obj。与Mir2Ex.dsw/.sln交叉验证，WindHorn是静态库构建依赖，而非运行时独立程序。"
     },
     {
       "path": "LegendOfMir2_Client/WindHorn/RegHandler.cpp",
@@ -2570,10 +2577,17 @@
       "path": "LegendOfMir2_Server/AdminCmd/AdminCmd.cpp",
       "blob_sha": "ccaba85e44de79045a3c7b217fd090791d53b728",
       "size_bytes": 267,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 13,
+          "lines": 13,
+          "sha": "ccaba85e44de79045a3c7b217fd090791d53b728"
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取13行。该文件仅导出DLL入口DllMain，并无管理命令业务实现；DllMain对所有reason均直接返回TRUE。实际管理功能需在其他模块或动态加载调用方中追踪，不能把此文件当作AdminCmd完整实现。"
     },
     {
       "path": "LegendOfMir2_Server/AdminCmd/AdminCmd.dsp",
