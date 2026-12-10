@@ -3546,3 +3546,20 @@ WHDXGraphic.cpp已完成1–6295行分段覆盖，但不等于全部函数已完
 ### 大文件专项线：WHDXGraphic.cpp
 
 本轮继续对照RLE图像绘制的裁剪与回写逻辑，重点保留以下验证项：源/目标矩形不一致时的缓冲索引、目标坐标回写、Lock HRESULT与Unlock配对、压缩流长度缺失。未取得足够的调用点证据来宣称这些风险已在游戏场景触发；下一轮继续沿实际调用方和缓冲区契约核验。
+
+
+## 2026-12-10 追加核验：玩家对象池回收与内存绘制接口
+
+### 常规源码线
+
+- `ProcessLogin.cpp` SHA `48460959b4948773e3a59564ca1fc00519392bcf`：`LoadPlayer()`从`g_xPlayerObjectArr.GetFreeKey()`取得静态数组槽，将`m_bEmpty=false`，并把数组元素地址赋给`CUserInfo::m_pxPlayerObject`。玩家对象不是每次登录动态new/delete。
+- `StaticArray.h` SHA `d9a7...`（路径已核对；当前记录未将其SHA纳入审计）：`GetFreeKey()`只按元素`IsEmpty()`寻找空槽，找到后推进cursor；若无空槽返回-1。
+- `ObjectPlayer.cpp` SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`：`CPlayerObject::Constructor()`唯一可见的`m_bEmpty=true`赋值；`IsEmpty()`直接返回此字段。`ProcessLogin::LoadPlayer()`会将其置false。
+- `UserInfo.cpp` SHA `47a1558ae6454acf102d57ade63b22b457fce7d6`：`CloseUserHuman()`退出时清理可见对象、地图引用、角色数据并标记`m_fIsAlive=false`，但没有delete静态数组对象，也未看到将玩家槽`m_bEmpty`恢复true。当前已检查的Player/UserInfo/ProcessLogin/GateInfo路径中未找到回收赋值。初步判断玩家槽可能只分配不回收，重复登录可能耗尽对象池；仍需全GameSvr范围搜索确认不存在其他赋值位置后，才升级为确定缺陷。
+- 需区分`CUserInfo::m_bEmpty`与`CPlayerObject::m_bEmpty`：GateInfo可复位用户会话槽，但这不等于释放玩家对象数组槽。
+
+### 大文件专项线：WHDXGraphic.cpp 1724–1984
+
+- `DrawWithImageForCompMemToMem()`只检查调用者传入的`pwDst`，未见对`pwSrc`、源压缩流长度、目标缓冲区容量的校验；RLE解码过程会按流内长度持续读源数据，安全性依赖调用者保证数据和尺寸有效。
+- 该函数本体没有调用BackBuffer `Lock()`，操作目标是传入的内存指针`pwDst`；但函数结尾无条件调用`m_pddsBackBuffer->Unlock(NULL)`。这是资源锁配对明显不一致：本函数未获取该锁却尝试释放BackBuffer锁，可能干扰调用者持有的锁或返回错误。尚未通过运行时复现。
+- 源码检查确认只有该函数末尾一次`Unlock`，无对应`Lock`；该发现不是对前述`DrawWithImage()`锁缺陷的重复描述，而是独立的内存到内存绘制函数错误。
