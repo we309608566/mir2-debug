@@ -1083,3 +1083,20 @@ Android迁移判断：必须把纯像素算法与DirectDraw设备/Surface、Win3
 - 已读但理解未完成：72。
 - 尚未完整阅读：267；partial：0。
 - Android独立复刻可执行度：0%；本轮无Android实现、构建或模拟器/设备验收证据。
+
+
+## 本轮新增（2026-12-10 UTC）
+
+### 常规逐文件完整阅读
+- `LegendOfMir2_Server/Def/_OrzEx/prime.cpp`：38行，完整阅读并理解。IsPrime将sqrt结果截断并遗漏平方根因子，完全平方数可能被误判为素数；n<=1和负数也被判为素数。RoundUp/RoundDown没有边界和溢出保护。
+- `LegendOfMir2_Server/Def/_OrzEx/prime.h`：20行，完整阅读并理解。声明CPrime三个静态方法，无输入范围/失败语义；与实现交叉核验确认算法边界缺陷。
+
+### 大文件专项阅读
+- `LegendOfMir2_Server/GameSvr/ObjectMonster.cpp`：请求1201–1500，实际300行，源SHA `a4ad2a88c8ecfd65dce09d5bcb0e3a7cf785f874`。覆盖怪物主循环、目标清理、主人跟随、逃跑、隐藏/显形、普通怪物重新搜索和石像唤醒。发现多个裸指针生命周期/空值检查缺口，以及隐藏时可见对象删除的所有权风险。
+
+### 本轮统计（以审计JSON为准）
+- 常规完整阅读：230/495（46.46%）。
+- 源码理解完成：158/495（31.92%）。
+- 已读但理解未完成：72。
+- 尚未完整阅读：265；partial：0。
+- Android独立复刻可执行度：0%；本轮无Android实现、构建或模拟器/设备验收证据。
