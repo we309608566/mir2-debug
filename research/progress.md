@@ -223,3 +223,35 @@
 - 本轮常规新增：2个文件、82行。
 - 本轮大文件专项复读：ObjectPlayer.cpp 2951–3211，实际259行（独立统计）。至此已覆盖该文件末尾，未越过EOF。
 - Android独立复刻可执行度：0%；本轮没有Android实现、构建或设备验收证据。
+
+
+## 本轮新增（2026-12-10 UTC）
+
+### 常规逐文件阅读
+
+新增完整阅读并理解2个文件，共37行：
+
+| 文件 | 覆盖 | 行数 | 结论 |
+|---|---:|---:|---|
+| `LegendOfMir2_Server/AdminCmd/AdminCmd.cpp` | 1–13 | 13 | 仅DllMain入口，未见管理命令业务实现 |
+| `LegendOfMir2_Client/WindHorn/Readme.txt` | 1–24 | 24 | WindHorn由AppWizard生成的静态库，PCH由StdAfx文件构建 |
+
+与上一轮Mir2Ex工程文件交叉核对后，确认WindHorn是Mir2Ex构建依赖的静态库。AdminCmd.cpp本身不是管理命令逻辑主体，后续需追踪其导出接口/调用方，避免仅凭目录名推断功能。
+
+### 大文件专项复读
+
+读取 `LegendOfMir2_Client/GameProcess/Actor.cpp` 1–300行，源SHA `c48e1469fca7c528b8d6a12bd1f35d32610c01d8`，实际返回300行。该文件常规线此前已完整阅读，本段只计专项复读。
+
+本段分析：CActor构造/析构分别调用InitActor/DestroyActor；初始化角色动作、方向、HP/MP、坐标、移动/特效帧、延迟、光照、聊天和名称颜色等状态，并初始化角色四顶点板面；DestroyActor先清空包消息队列，再重置状态。GetCharState按m_nState位标志映射颜色状态；DrawWithEffected根据状态选择颜色合成、透明混合或普通剪裁绘制。Create按性别选择人物素材索引，结合动作、服装、方向计算帧起点和结束帧，并设置动作延迟；代码还强制把传入FEATURE的bHair改成2。
+
+风险与疑点：DestroyActor只按队列当前计数清理，需核对并发入队保护；GetCharState重置m_wStateClr后再判断它是否为ABLEND/SHIELDUSE，相关条件恒不成立；DrawWithEffected中BYTE透明度与0–100范围比较，`bOpa < 0`对无符号BYTE恒为假，且`bOpa < 0 && bOpa > 100`本身不可能成立；Create中bDir等无符号值的`>=0`判断冗余，bDress/bMtn使用`<0 && >=上限`组合条件也不可能成立，导致预期范围校验失效；Create还直接改写调用者FEATURE的发型字段，需确认是否为遗留调试逻辑或正式资源兼容处理。本段在Create性别分支中间结束，不能据此声称已完整理解Create函数。
+
+### 当前累计（495个审计文件）
+
+- 常规完整阅读：190/495（38.38%）。
+- 源码理解完成：118/495（23.84%）。
+- 已完整阅读但理解未完成：72。
+- 尚未完整阅读：305；partial：0。
+- 本轮常规新增：2个文件、37行。
+- 本轮大文件专项复读：Actor.cpp 1–300，实际300行（独立统计）。
+- Android独立复刻可执行度：0%；本轮没有Android实现、构建或设备验收证据。
