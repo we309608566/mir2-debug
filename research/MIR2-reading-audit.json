@@ -4597,8 +4597,8 @@
           "end_line": null
         }
       ],
-      "understood": false,
-      "notes": "此前已实际完整阅读并核验；本轮迁移既有研究记录，未重复计为本轮新阅读。"
+      "understood": true,
+      "notes": "完整阅读298行并与GameSvr/GateInfo.cpp、SockMsg_GateComm.cpp、UserInfo.cpp交叉核验。该模块不是角色列表查询处理器：LoadHumanFromDB构造DB_LOADHUMANRCD并将用户ID、角色名、地址和认证码经GameSvr到DB服务的6bit编码包请求读取角色档案；ProcessLogin线程扫描g_xLoginOutUserInfo，对USERMODE_LOGIN用户按用户ID+角色名匹配g_xReadyUserInfoList2，调用LoadPlayer，将角色记录复制到CUserInfo，解码普通物品/魔法/装备数据，初始化CPlayerObject并加入在线用户列表；USERMODE_LOGOFF则关闭人物。它是认证成功后的角色载入/进入游戏阶段，不负责客户端SM_QUERYCHR/CM_SELCHR选角列表事务。仍需从客户端消息接入路径及角色选择服务器继续追踪命令最终处理者。"
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/ProcessMerchants.cpp",
@@ -5204,8 +5204,8 @@
           "end_line": null
         }
       ],
-      "understood": false,
-      "notes": "此前已实际完整阅读并核验；本轮迁移既有研究记录，未重复计为本轮新阅读。"
+      "understood": true,
+      "notes": "完整阅读185行。LoginSvr与LoginGate/SelGate之间的IOCP连接管理层：接收后累加bufLen，按HasCompletionPacket/ExtractPacket拆分以$结尾的内部%命令包；'-'回保活，'A'将客户端数据转发到门服务器会话，'O'创建客户端会话，'X'关闭会话，'S'处理服务器消息，'M'创建新用户。此处不解释CM_QUERYCHR/CM_SELCHR等业务命令，只做Gate消息路由和连接生命周期管理。业务命令处理点仍待定位。"
     },
     {
       "path": "LegendOfMir2_Server/LoginSvr/GateInfo.cpp",
