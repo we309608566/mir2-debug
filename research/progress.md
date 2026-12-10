@@ -366,3 +366,11 @@
 - 风险已记录：未初始化成员、Progress除零、版本数组越界、字符串/scanf无边界、fopen失败后fclose空指针、FTP句柄失败路径和下载校验不足等。
 - 大文件专项新增：`GameProcess/Actor.cpp` 3651–3950，共300行；分析技能效果收尾、角色外观切换和CHero::DrawActor的坐骑/武器/身体/头发图像索引、绘制矩形、目标命中区域与阴影绘制顺序。
 - Android独立复刻可执行度仍为0%；本轮无Android实现、APK构建或设备验收证据。
+
+
+## 本轮进度补充（2026-12-10 UTC）
+
+- 常规完整阅读统计（审计核验）：138/495；理解完成65/495；已读未理解73；待完整阅读357。Patch.cpp（693行）与Patch.h（69行）已在本轮重新核对其审计状态，均为完整阅读且理解完成，不重复计数。
+- 新增常规完整阅读：SelGate/ClientSockMsg.cpp（119行），understood=true。该文件只负责异步Socket事件接收、保活/重连及原始消息入队；没有直接处理CM_SELECTSERVER或ktest。
+- 本轮服务端选服追踪结论：目前只能确认ClientSockMsg.cpp是接收入口，不能把它当作CM_SELECTSERVER业务处理器；下一步应追消息线程/队列消费者与协议分发函数，核实客户端固定发送ktest的实际语义。
+- Android独立复刻可执行度仍为0%：本轮没有Android实现、APK或模拟器/真机验收证据。
