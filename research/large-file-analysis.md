@@ -1097,3 +1097,18 @@ WHDXGraphic（Surface、纹理绘制与合成）
 - 继续处理RM_DISAPPEAR、RM_CLEAROBJECTS、RM_CHANGEMAP（发送地图名）、RM_DOOROPEN、RM_ABILITY、RM_SUBABILITY、RM_DEATH、RM_SKELETON、RM_LEVELUP、RM_HEALTHSPELLCHANGED、RM_FEATURECHANGED、RM_OPENHEALTH等通知。
 
 风险：大量编码路径将编码器返回值直接作为NUL下标，边界安全依赖编码器契约；多条RM消息直接解引用pCharObject，依赖队列中对象生命周期；RM_RUSH/RM_PUSH分支注释掉了DefMsg构造逻辑，却保留无条件SendSocket，可能发送未初始化/旧消息；RM_MAGICFIRE按DWORD原始内存字节编码，客户端必须与服务端保持字段宽度和字节序一致；角色动作消息中Feature/FeatureEx/Status的组合方式需与客户端解析和动画状态机交叉核对。
+
+
+## 本轮专项复读（2026-12-10 UTC）
+
+### LegendOfMir2_Server/GameSvr/ObjectPlayer.cpp：2951–3211（实际259行）
+
+参考仓库固定提交 `legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`，源SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`。请求2951–3211，工具实际返回259行，文件末行为3211；该文件常规线此前已完整阅读，本段只计大文件专项复读。
+
+- 补全Operate普通消息队列尾部处理：RM_CLOSEHEALTH、RM_SENDUSEITEMS、RM_SENDMYMAGIC、RM_DAYCHANGING、RM_MAGSTRUCK/RM_MAGSTRUCK_MINE、RM_CHARSTATUSCHANGED、RM_CHANGELIGHT、RM_MAGIC_LVEXP。
+- 继续覆盖RM_DIGUP/RM_DIGDOWN、RM_ITEMSHOW/RM_ITEMHIDE、RM_DURACHANGE、RM_WEIGHTCHANGED、RM_GOLDCHANGED、RM_WINEXP、RM_SHOWEVENT/RM_HIDEEVENT、RM_CHANGENAMECOLOR、RM_FLYAXE、RM_LIGHTING、RM_ITEMUPDATE、RM_USERNAME、RM_CHANGEFACE。
+- 每条消息处理后，若pszData非空则delete[]并置空，最后delete消息对象；这一所有权约定要求所有消息生产者以new[]分配pszData且消息只释放一次。
+
+风险：RM_FLYAXE/RM_LIGHTING将lParam3解释为CCharObject指针取坐标，同时又把它作为整数拆分到消息字段，必须确认参数确实是编码后的有效指针/句柄而非其他标识；RM_MAGSTRUCK将pCharObject继续放入新消息，需确保目标对象在后续消费前存活；RM_ITEMSHOW/RM_ITEMUPDATE/RM_USERNAME等对pszData做6-bit编码并直接使用返回长度写NUL，需核验最大输入长度、空指针和编码失败语义；循环尾部delete[] pszData要求生产者/消费者约定严格一致；应继续检查队列清理、线程退出和异常路径是否也释放所有消息。
+
+本段到ObjectPlayer.cpp文件EOF 3211，已完成该文件大文件专项分段覆盖的末尾区间。
