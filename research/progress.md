@@ -19,7 +19,7 @@
 
 ## 本轮实际推进
 
-- 从51项已读待理解中完成4项组队UI模块理解：`GroupPopWnd.cpp/.h`、`GroupWnd.cpp/.h`。理解完成数增加4，待理解减少4；完整阅读数不增加，因为这4项此前已完整阅读。
+- 从51项已读待理解中完成4项（现剩47项）组队UI模块理解：`GroupPopWnd.cpp/.h`、`GroupWnd.cpp/.h`。理解完成数增加4，待理解减少4；完整阅读数不增加，因为这4项此前已完整阅读。
 - `GroupPopWnd`是未完成的窗口骨架：5个按钮成员未在对应cpp中初始化/处理；滚动接口声明未见实现；鼠标处理为空/返回FALSE。
 - `GroupWnd`绘制成员名和列表；允许组队按钮发送CM_GROUPMODE；创建/添加/删除成员分别发送CM_CREATEGROUP/CM_ADDGROUPMEMBER/CM_DELGROUPMEMBER，但目标名硬编码为`mandul`。
 - GameProc的SM_GROUPMEMBERS分支解码斜线分隔成员名，先清空列表，再逐个new CGroupMember并AddNode。该路径具体使用CPDLList，受DblList.h多节点AddNode链接错误影响：第二个节点next自指，遍历会重复第二项；ClearAllNodes存在重复释放风险。
