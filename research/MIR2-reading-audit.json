@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T17:30:00Z",
+  "generated_at_utc": "2026-12-10T17:44:00Z",
   "file_count": 495,
   "files": [
     {
@@ -4307,19 +4307,29 @@
       "path": "LegendOfMir2_Server/GameSvr/ObjectEvent.cpp",
       "blob_sha": "35b334a195b9fa00157231da8f0e816012f210b6",
       "size_bytes": 2255,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 103
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读事件对象实现。CEvent::Create初始化事件时间/类型/地图坐标/可见状态/伤害/归属对象，并把可见事件登记到地图对象表；Run按GetTickCount差值到期后Close并从地图移除。CFireBurnEvent每3000ms取同格对象，按施法者IsProperTarget过滤后投递RM_MAGSTRUCK_MINE伤害流程。风险：CFireBurnEvent::Create没有初始化m_dwTickTime，首次Run时序不确定；Create直接解引用pCharObject；Run直接使用m_pMap与m_pOwnObject，依赖事件生命周期保证不为空；不可见事件Create保留m_pMap，Close因m_fVisible为FALSE不会清空地图指针；DWORD tick差值可处理正常回绕但时间单位/零持续时间语义需核验；局部对象链表移除节点的所有权语义依赖CWHList实现。 源SHA 35b334a195b9fa00157231da8f0e816012f210b6。"
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/ObjectEvent.h",
       "blob_sha": "4abdc1c4aa85f918c9c49d860c29d438801377fe",
       "size_bytes": 1368,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 62
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读事件类型和类声明。定义ET_DIGOUTZOMBI/MINE/PILESTONES/HOLYCURTAIN/FIRE/SCULPEICE六类；CEvent保存可见/激活/关闭状态、地图坐标、事件参数、开始/持续/关闭时间、伤害和施法者指针；CFireBurnEvent增加周期tick，CHolyCurtainEvent构造时直接登记地图事件。风险：基类无虚析构函数却有virtual Run，若通过CEvent*删除派生对象可能未定义行为；大量状态字段未见类内默认初始化，必须保证Create覆盖所有读取字段；CHolyCurtainEvent构造直接解引用pCharObject且没有独立Create/Run行为。 源SHA 4abdc1c4aa85f918c9c49d860c29d438801377fe。"
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/ObjectMerchant.cpp",
@@ -4396,10 +4406,15 @@
       "path": "LegendOfMir2_Server/GameSvr/ObjectNPC.h",
       "blob_sha": "d98b241f31f8620c0347cc8b3ea3c47010a9d3d7",
       "size_bytes": 518,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 33
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读NPC与商人声明。CNPCObject保存运行时间与下次运行tick，GetCharName为空实现；CMerchantObject另存商人索引，声明RunRace，聊天颜色固定为_CHAT_COLOR3，GetCharName通过strcpy复制名称到调用方缓冲区但不接收容量。风险：虚函数空实现使NPC名称可能为空/输出参数不初始化；商人名称复制存在溢出风险；运行调度字段依赖构造函数初始化；类声明未表达地图/商人数据的所有权。 源SHA d98b241f31f8620c0347cc8b3ea3c47010a9d3d7。"
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/ObjectPlayer.cpp",
@@ -4451,19 +4466,29 @@
       "path": "LegendOfMir2_Server/GameSvr/ObjectPlayerClone.cpp",
       "blob_sha": "878f89fd4fe0d7469b7af247bec769db6ea2a8d7",
       "size_bytes": 588,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 24
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读玩家克隆对象实现。Create把时间间隔设为5000ms，写入固定韩文乱码字节串名称，复制玩家坐标/地图/外观，方向取反向后作为初始朝向，将克隆登记为OS_MOVINGOBJECT并广播RM_TURN；Operate为空。风险：无pPlayerObject空指针校验；m_pMap可能为空仍调用AddNewObject；strcpy目标容量依赖基类名称数组；地图登记失败无回滚；克隆继承玩家对象可能带入大量不需要的玩家状态/资源引用。 源SHA 878f89fd4fe0d7469b7af247bec769db6ea2a8d7。"
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/ObjectPlayerClone.h",
       "blob_sha": "355080ae6e1c617b1b1155489c8b7715639e6e8b",
       "size_bytes": 191,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 11
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读玩家克隆对象头文件。CPlayerCloneObject继承CPlayerObject，新增运行时间与下次运行tick，声明Create和空Operate重写。继承玩家类可能复用外观/角色消息行为，但也继承玩家会话、物品和技能等不必要状态；没有声明克隆销毁时从地图移除/清理资源的接口。 源SHA 355080ae6e1c617b1b1155489c8b7715639e6e8b。"
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/ObjectPlayerSaid.cpp",
