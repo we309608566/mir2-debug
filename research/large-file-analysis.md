@@ -3046,3 +3046,44 @@ Android复刻建议将RLE命令解码与绘制分离：先进行有长度约束�
 ### 设备丢失恢复问题仍成立
 
 退出清理先Invalidate再Destroy是有意的资源销毁流程；它不能修复此前指出的RestoreAllTextures循环条件缺陷。若运行时设备丢失后调用InvalidateAllTextures，RestoreAllTextures仍会因链表头Surface为空而无法进入循环。退出路径DestroyAllTextures与运行时恢复路径必须分开分析。
+
+
+## Alt+Enter模式切换造成WIL纹理缓存与容器脱节（2026-12-10）
+
+### 源码证据
+
+- `WHDXGraphic.cpp` SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`：全文件6295行分段扫描，关键路径330–410行。
+- `ImageHandler.cpp` SHA `71239961b0fd58afacdee6306c820eb315986d72`：关键235–310行。
+- `WHWilTexture.cpp` SHA `5f09fc611de63fe70805662e5449fcc02be6c196`：关键500–635行。
+- `Actor.cpp` SHA `c48e1469fca7c528b8d6a12bd1f35d32610c01d8`；`Magic.cpp` SHA `24542eb7d73a3494119744ecdaa3cdf9e97c32f5`。
+
+### 实际显示模式切换流程
+
+`CWHDXGraphicWindow::OnSysKeyDown(VK_RETURN)`：
+1. 将 `m_bIsWindowReady=FALSE`。
+2. 调用普通 `D3DTextr_InvalidateAllTextures()`。
+3. 调用 `D3DWILTextr_InvalidateAllTextures()`。
+4. 调用 `D3DWILTextr_DestroyAllTextures()`，逐节点删除全局WIL纹理容器。
+5. 调用 `ResetDXG` 切换窗口/全屏并重建图形设备。
+6. 只调用 `D3DTextr_RestoreAllTextures(m_pd3dDevice)`，未调用WIL专用恢复函数；该路径也未调用 `CImageHandler::DelAllTextrFileList` 或 `DeleteAllImage`。
+7. 恢复窗口ready标志。
+
+### 两级缓存失效机制
+
+- `CImageHandler::AddTextr`：创建全局WIL纹理容器后，调用 `D3DWILTextr_RestoreEx` 取得 `LPDIRECTDRAWSURFACE7`，把指针存进 `TEXTUREFILE.lpddsTextr`，并将TEXTUREFILE加入 `m_xTextrFileList[wFileType]`。
+- `CImageHandler::GetTextrImg`：仅按文件索引和图像索引查找ImageHandler链表，命中即直接返回 `pstTexFile->lpddsTextr`，不向全局WIL纹理容器重新查询Surface有效性。
+- `D3DWILTextr_DestroyAllTextures`：删除所有WILTextureContainer；其析构释放持有的Surface。ImageHandler侧TEXTUREFILE列表不由该函数管理。
+- Alt+Enter路径没有同步清空ImageHandler侧列表。因此缓存中先前保存的Surface地址在容器删除后仍留在TEXTUREFILE中，后续GetTextrImg可继续返回旧指针。Actor特效绘制、Magic动画缓存和护盾绘制存在GetTextrImg消费点，因而存在将失效Surface指针再次交给D3D设备的风险。
+
+这是由调用链直接支持的代码级缓存失效缺陷；实际驱动层表现（黑图、绘制失败、设备错误或崩溃）尚需原版Windows环境复现，不能声称已完成运行时验证。
+
+### 对恢复函数分析的修正
+
+`D3DWILTextr_RestoreAllTextures` 确有“while条件要求Surface非空”的逻辑缺陷，但本轮扫描到的Alt+Enter路径不调用它，而是DestroyAllTextures后调用普通 `D3DTextr_RestoreAllTextures`。因此本轮不将WIL RestoreAllTextures描述为Alt+Enter直接触发的失败点。优先问题应是全局WIL容器删除与ImageHandler二级缓存未同步清空。
+
+### 修复设计建议（研究结论，尚未改动原始仓库）
+
+1. 资源容器销毁前，先统一清空/失效所有ImageHandler侧TEXTUREFILE缓存；或让缓存仅保存稳定资源ID，不长期保存Surface裸指针。
+2. 设备重建后通过统一资源管理器按需重新创建WIL纹理，并原子更新缓存项。
+3. `AddTextr` 应检查已有条目并更新/替换，而非在缓存失效后简单追加重复节点；`GetTextrImg` 应验证容器状态。
+4. Android移植采用CPU资源缓存与GPU句柄分离的状态机，避免DirectDraw旧Surface指针模式。
