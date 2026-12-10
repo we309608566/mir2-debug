@@ -1593,7 +1593,7 @@
         }
       ],
       "understood": true,
-      "notes": "此前已实际完整阅读并核验；本轮迁移既有研究记录，未重复计为本轮新阅读。"
+      "notes": "重新核验完整294行实现并补齐分析。CLogin创建登录/新用户/改密/退出四按钮和账号/密码两个输入状态；通过同一个Win32 ChatEditBox在自绘界面间切换焦点，SetFocusBefore回收文本到INPUTSTATE，SetFocusAfter设置长度限制与密码掩码。Enter/Tab在账号与密码间切换，密码框回车校验账号至少LIMIT_USERID字符且密码非空后调用ClientSocket.OnLogin并复制g_szUserID。登录按钮切换输入面板，新用户/改密按钮仅关闭输入面板，本类未执行创建账号/改密操作；退出按钮发送WM_DESTROY。Render绘制WIL背景、按钮、账号明文及星号密码。风险：Pass[16]按输入长度memset但未保证终止符且未限制到15；INPUTSTATE的nSize=10但账号缓冲区拷贝路径有lstrcpy；m_nUserState在Create中未初始化（需核全局/构造初始化）；鼠标按钮点击用图片尺寸动态命中，坐标混用客户区/窗口偏移需验证；新用户和改密按钮当前仅关闭面板，动作可能在别处实现或未实现。"
     },
     {
       "path": "LegendOfMir2_Client/LoginProcess/Login/Login.h",
