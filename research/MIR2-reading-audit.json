@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T06:07:00+00:00",
+  "generated_at_utc": "2026-12-10T06:10:00+00:00",
   "file_count": 495,
   "files": [
     {
@@ -2064,19 +2064,29 @@
       "path": "LegendOfMir2_Client/WindHorn/D3DCommon/d3dmath.cpp",
       "blob_sha": "af57f4ea6a29e5fd681034040b0d730986a03382",
       "size_bytes": 11410,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 324
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1–324行并理解。实现4x4矩阵乘法、仅支持特定仿射结构的矩阵求逆、齐次向量/顶点变换、轴角/欧拉角/四元数互转、四元数乘法和球面插值。发现矩阵求逆未检查3x3行列式为0；RotationFromQuaternion在旋转角接近0时除以sin(theta/2)；QuaternionFromMatrix的else分支为空，随后代码反而用x/y/z/w重建并覆盖输入矩阵，没有完成输出四元数计算，且非正迹路径可能输出未初始化值；SLERP未钳制点积和插值参数，需防浮点越界。矩阵乘法使用行向量/平移放在第4行的约定，Android复刻必须统一坐标约定，不能直接照搬Android常见列向量默认。"
     },
     {
       "path": "LegendOfMir2_Client/WindHorn/D3DCommon/d3dmath.h",
       "blob_sha": "1d877d5baeeeed8b51b1099a5d6b35fcf8221527",
       "size_bytes": 3727,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 81
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1–81行并理解。声明矩阵乘/逆、向量/顶点变换及四元数与欧拉角转换、乘法、SLERP接口；定义PI、角度弧度转换、FLOAT容差和近零判断。接口使用Direct3D旧类型，Android应替换为自有数学类型并明确矩阵行列约定、向量乘法方向。"
     },
     {
       "path": "LegendOfMir2_Client/WindHorn/D3DCommon/d3dtextr.cpp",
