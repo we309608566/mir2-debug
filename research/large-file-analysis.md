@@ -1249,3 +1249,21 @@ WHDXGraphic（Surface、纹理绘制与合成）
 3. DrawActor透明度判断 bOpaRate < 0 && bOpaRate > 100 对BYTE不可能成立，疑似逻辑错误；焦点偏移可能引发无符号溢出/下溢。
 4. 目标命中矩形基于角色图像尺寸与格尺寸裁剪，应与选取/攻击命中逻辑核对。
 5. DrawActor调用DrawEffect的渲染场景边界、状态恢复和线程约束仍需确认。
+
+## 本轮专项复读（2026-12-10 UTC）
+
+### LegendOfMir2_Client/GameProcess/Actor.cpp：2100–2399（300行）
+
+参考仓库固定提交 legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad，源SHA c48e1469fca7c528b8d6a12bd1f35d32610c01d8。实际读取2100–2399共300行；该文件常规线此前已完整阅读，本段仅计专项复读。
+
+- DrawHPBar按HP百分比绘制血条底图和填充。
+- DrawName根据角色包围矩形和文字尺寸居中绘制名称，采用偏移描边效果。
+- ChatMsgAdd按聊天框宽度拆行并写入固定数组；ShowMessage累计显示时长，超过3秒清除消息，使用Direct3D绘制半透明底板，再将分行文本绘制到BackBuffer。
+- CNPC::DrawActor计算NPC屏幕位置、WIL帧锚点、角色矩形和目标命中矩形，并绘制阴影与透明混合NPC图像。其结构与普通Actor类似，但阴影和帧获取路径有差异。
+
+风险：
+1. ChatMsgAdd使用sscanf写入固定数组但格式未限定字段宽度，可能缓冲区溢出；StringDivide输出容量和行数需核验。
+2. ShowMessage循环索引m_szChatMsgArg依赖m_nDividedChatLine，必须保证行数不超过数组容量。
+3. 聊天底板绘制修改多项D3D状态，需确认状态恢复及BeginScene/EndScene配对。
+4. CNPC::DrawActor未检查NewSetIndex返回值即访问当前WIL帧数据，空帧/越界可能访问无效数据。
+5. NPC和Actor命中矩形代码重复，Android可抽取统一包围盒/命中区域规则，但保留阴影策略差异。
