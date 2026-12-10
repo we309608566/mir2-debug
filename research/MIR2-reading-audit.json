@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T03:41:00+00:00",
+  "generated_at_utc": "2026-12-10T03:50:00+00:00",
   "file_count": 495,
   "files": [
     {
@@ -344,19 +344,29 @@
       "path": "LegendOfMir2_Client/Common/ImageHandler.cpp",
       "blob_sha": "71239961b0fd58afacdee6306c820eb315986d72",
       "size_bytes": 11370,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 360
+        }
+      ],
+      "understood": true,
+      "notes": "本轮完整阅读 1-360 行。CImageHandler集中管理全部WIL图像集、特效/魔法/爆炸加载标记、纹理文件链表和billboard顶点。LoadAllImage按固定数组映射Data目录资源并逐项NewLoad；Init/Delete负责图像与纹理节点生命周期；Add/Del/GetTextr管理按文件类型分组的纹理对象，DrawBillBoard设置变换/材质/混合/纹理并提交triangle strip。Android复刻应拆分资源清单、WIL加载、纹理缓存及渲染提交，避免照搬同步全量加载和每次billboard独立BeginScene。"
     },
     {
       "path": "LegendOfMir2_Client/Common/ImageHandler.h",
       "blob_sha": "aadeceb048c51cba3173f5b1585a794a237cba92",
       "size_bytes": 3499,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 114
+        }
+      ],
+      "understood": true,
+      "notes": "本轮完整阅读 1-114 行，并与ImageHandler.cpp交叉分析。头文件确认三个加载标记数组、图像集数组、纹理链表及加载/释放/查询内联接口。发现SetLoad无论传入哪个列表指针，最终都读写m_nLoadedEffect，导致Magic/Explode标记接口可能操作错误数组；FreeLoadedMagic遍历的是m_nLoadedEffect而非m_nLoadedMagic；构造函数只清零m_nLoadedMagic，未显式初始化Effect/Explode数组（需核查对象存储期及初始化调用）。这些属于明确代码风险，仍需调用点核验影响范围。"
     },
     {
       "path": "LegendOfMir2_Client/Common/MirButton.cpp",
