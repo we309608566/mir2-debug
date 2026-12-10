@@ -3472,3 +3472,19 @@ WHDXGraphic.cpp已完成1–6295行分段覆盖，但不等于全部函数已完
 - `StringDivide`按旧版有符号char负值规则识别双字节字符，并用反引号作为换行标记；Android UTF-8不能沿用该字节规则，必须按编码/字素边界重做。该函数逐字节截取并反复调用`GetStrLength`，存在重复度量开销。
 
 以上为本轮新证据；大文件仍按完整分段覆盖与语义理解分别统计。
+
+
+## 2026-12-10 追加核验：对象消息队列消费者与混合绘制边界
+
+### 常规源码线：ObjectPlayer::Operate与队列生命周期
+
+- `ObjectPlayer.cpp` SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`，已补读2118–3211行。`CPlayerObject::Operate()`先调用`Run()`，再按当前`m_DelayProcessQ.GetCount()`快照循环取出延迟消息：未到期项重新入队，已到期项按`RM_MAGIC_LVEXP/RM_STRUCK/RM_MAGHEALING/RM_DELAYMAGIC/RM_MAGSTRUCK/RM_TRANSPARENT/RM_MAKESLAVE`等分派；随后再处理普通`m_ProcessQ`中的客户端命令`CM_TURN/CM_WALK/CM_RUN/CM_HIT/CM_SPELL/...`及服务端广播/表现消息。普通队列每项处理后释放`pszData`并删除消息结构。
+- 延迟队列已到期路径只`delete lpProcessMsg`，未释放`pszData`；但全仓核对ObjectEngine/ObjectPlayer/ObjectMonster的`AddDelayProcess`调用点，当前实际调用均传`NULL`，因此当前调用路径未证明存在泄漏，只能记录为API清理缺口。
+- `CCharObject::~CCharObject()`只显式清理可见对象列表；两个队列由成员析构自动清理。`CWHQueue`继承`CQueue<BYTE>`，其析构`ClearAll()`最终删除残留消息结构，但不会递归释放消息中的`pszData`。延迟消息还保存裸`pCharObject`指针，需继续检查对象销毁与队列清空时序。
+- 队列执行属于`CPlayerObject::Operate()`，不是`CCharObject::Run()`；`Run()`只处理状态倒计时和属性变化。这个职责区分已由源码直接确认。
+
+### 大文件专项线：DrawWithABlendForIntersectCompData复核
+
+- `WHDXGraphic.cpp` SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`，复读5769–5971行。函数分别裁剪源、目标矩形并构建`rcSrcIntersect`和`rcDstIntersect`，分别解码到临时缓冲。
+- 混合循环行列范围按源交集宽高，目标临时缓冲索引却按目标交集宽度；若两交集尺寸不相同，可能错读/越界。写回BackBuffer仍使用源坐标`nSrcX/nSrcY`及源交集，而不是目标坐标，源/目标偏移不同的调用可能写错位置。
+- Lock HRESULT未检查；仅凭`ddsd.lpSurface`非空继续。临时缓冲分配未检查返回值。当前未获得有效调用点，故坐标偏移问题仍保留为待调用方验证的高风险，而非宣称已在实际画面复现。
