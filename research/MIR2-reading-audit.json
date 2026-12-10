@@ -2885,10 +2885,17 @@
       "path": "LegendOfMir2_Server/DBSvr/MainWndProc.cpp",
       "blob_sha": "630020f3541bd8de36e99dbd13c304626a6b2a57",
       "size_bytes": 6013,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start": 1,
+          "end": 207,
+          "lines": 207,
+          "sha": "630020f3541bd8de36e99dbd13c304626a6b2a57"
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取207行。定义DBSvr主窗口消息过程、服务启停、加载游戏网关配置、初始化游戏服务器监听Socket和网关通信Socket，并启动ProcessDBMsg/ProcessGateMsg线程。LoadCharacterRecords查询TBL_GAMEGATEINFO并把server index/name/IP写入全局列表。WM_CLOSE停止服务、清理主Socket并执行WSACleanup/CoUninitialize。风险：1) pRec未检查CreateRecordset返回空；2) strcpy从数据库字段复制到定长name/ip，无目标容量约束；3) AddNewNode结果未检查；4) LoadCharacterRecords重复启动可能重复插入/泄漏；5)服务启动时InitServerSocket/InitGateCommSocket和_beginthreadex返回值未检查；6)连续覆盖hThreadForMsg导致第一个线程句柄丢失，线程句柄也未关闭；7)停止服务仅设置g_fTerminated并更新UI，未见等待线程退出/关闭所有会话；8)从注册表读取LocalPort失败默认5000，但实际InitServerSocket端口写死6000，配置读取结果未使用；9)WM_CLOSE调用ClearSocket只清理g_ssock，g_gssock清理需核验；10)LoadString长度参数用sizeof数组字节数，Unicode下应使用字符容量。"
     },
     {
       "path": "LegendOfMir2_Server/DBSvr/ProcessDBMsg.cpp",
