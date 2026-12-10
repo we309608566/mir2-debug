@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T15:20:51.993Z",
+  "generated_at_utc": "2026-12-10T15:22:03.167Z",
   "file_count": 495,
   "files": [
     {
@@ -4500,10 +4500,15 @@
       "path": "LegendOfMir2_Server/GameSvr/ObjectPlayerAdminSaid.cpp",
       "blob_sha": "7e587812410bbe1dc108c5742bf4bcd084ddbc4f",
       "size_bytes": 8688,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 347
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读并理解管理员聊天命令解析与分派。InitAdminCommandList从AdminCmd.DLL按资源ID加载命令名并转为本地代码页，UnInit释放列表；ProcessForAdminSaid识别@前缀、按空格拆最多四个参数、按命令表前缀匹配并分派GM功能，包括召怪、监察/无敌开关、随机/坐标移动、等级调整、怪物信息、物品生成、技能/职业、性别、宝宝召唤、外观染色/发型、录制capture和创建脚本对象。风险：pszMsg及参数长度/空指针未统一验证；命令名memcmp按memlen比较可能产生前缀误匹配；资源加载失败时命令表为空但仍依赖计数；new分配后AddNewNode失败的清理未见；capture fopen失败仍可能设置开启状态，关闭时fclose空句柄风险；脚本Create结果未检查便入全局列表；多个GM命令只保留空case，实际功能并未实现。"
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/ObjectPlayerClone.cpp",
@@ -4621,10 +4626,15 @@
       "path": "LegendOfMir2_Server/GameSvr/ProcessMonster.cpp",
       "blob_sha": "e2e77e5e43c071bff4c65f2e05b91d63836fff37",
       "size_bytes": 6404,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 213
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读并理解怪物实例工厂、刷新与AI调度线程。AddCreature按怪物RaceIndex选择具体派生类，设置地图/坐标/方向/种族，Initialize后加入地图对象并广播；RegenMonster按刷新区域随机坐标补怪且单次最多运行约3秒；GetZenTime目前直接返回原刷新周期；ProcessMonster线程轮询刷新表中的怪物列表，按RunNextTick调度SearchViewRange与Operate，并在幽灵状态超过3分钟后delete并移除列表节点。风险：AddCreature未验证nMonRace范围和pMap非空；fSearch时忽略GetAvailablePosition结果；地图AddNewObject失败无回滚；RegenMonster每只怪重复GetMap且未检查地图有效；AI循环i < g_nNumOfMonGenInfo + 1疑似越界，必须核对数组分配约定；怪物列表并发访问无明显锁；delete对象前后地图对象列表/主人引用/其他引用清理依赖析构契约；生成线程的刷新代码整段注释，当前函数只执行AI调度。"
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/ProcessNPC.cpp",
