@@ -4134,3 +4134,18 @@ ProcessNPC在本轮顶部检查终止标志后才调用ProcessEvents。若标志
 ### 证据边界修正
 
 本轮未发现怪物调用`MagMakeFireCross`的证据；可见调用来自玩家`_SKILL_EATTHFIRE`技能分支。因此不再把怪物3分钟ghost回收直接等同火墙Owner悬空。玩家对象槽位不释放，Owner对象地址本身保持有效；当前主要风险是其`m_pUserInfo`指向的静态会话槽被重新使用，而非Owner对象被delete。
+
+
+## 2026-12-10追加：商人和动态事件列表的Stop→Start残留
+
+### 商人对象
+
+`Global.cpp`定义`g_xMerchantObjList`和`g_fInitMerchant=FALSE`。`ProcessMerchants`仅在`!g_fInitMerchant`时遍历`g_pMerchantInfo`创建`CMerchantObject`、加入地图和商人列表，完成后把标志置TRUE。对固定提交GameSvr全部CPP/H扫描后，未发现其他位置把该标志复位FALSE。`UnInitializingServer`只delete[]并清空`g_pMerchantInfo`指针，不清理商人对象列表，也不复位初始化标志。Start再次加载配置后，ProcessMerchants因标志仍TRUE而跳过对象重建；旧列表中的商人对象继续运行。它们保存`m_nIndex`等索引，若新配置内容/数量变化，存在旧对象与新配置状态不匹配的风险。此处没有证明必然越界，只确认生命周期状态残留。
+
+### 活动事件、关闭事件与结界列表
+
+`ProcessEvents`把已关闭事件从`g_xEventList`移入`g_xEventCloseList`，并延迟5分钟delete；结界信息从`g_xHolySeizeList`遍历，满足结束条件时清空怪物引用、关闭最多8个关联事件、delete结界信息并摘链。GameSvr全文件扫描没有发现`UnInitializingServer`或其他Stop路径统一清空`g_xEventList`、`g_xEventCloseList`、`g_xHolySeizeList`的代码。`ProcessNPC`在循环头发现`g_fTerminated`后直接return，因此线程退出后不再执行事件清理。服务重启时新ProcessNPC会接着遍历全局旧列表。
+
+### 线程时序限制
+
+ProcessNPC一轮的调用顺序为脚本、ProcessMerchants、ProcessEvents、NPC对象处理。Stop标志若在一轮执行中途设置，该轮可能继续完成部分处理；若在循环头已观察到标志则直接退出。当前停止代码没有join NPC线程，因而Stop→Start之间存在旧线程退出与新线程启动/共享列表访问的潜在竞态窗口。静态证据支持“无统一清理、旧对象可能跨重启保留”，但没有动态复现，不将竞态描述为已证实崩溃。
