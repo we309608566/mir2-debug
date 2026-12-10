@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T15:36:00Z",
+  "generated_at_utc": "2026-12-10T15:42:00Z",
   "file_count": 495,
   "files": [
     {
@@ -2385,11 +2385,11 @@
       "read_ranges": [
         {
           "start_line": 1,
-          "end_line": 3380
+          "end_line": 3900
         }
       ],
       "understood": false,
-      "notes": "常规/专项累计覆盖1–3380行，源SHA 4e5c144e0f6e4723ff04b7af0a52777b4799f38e，尚未确认EOF。新增2341–3380：压缩像素绘制带clip region版本、alpha混合压缩数据绘制、带两类投影/阴影模式的阴影绘制。理解透明run(0xC0)、复制run(0xC1)、两种染色run(0xC2/0xC3)在裁剪区内的跳过/复制/逐像素着色；alpha混合按bOpa作为背景权重、100-bOpa作为源权重混合RGB；阴影类型48直接不画，49斜向缩放投影、50矩形投影，可选混合。新增风险：alpha混合用BYTE做通道差值，bDst-bSrc可能先发生无符号下溢；bOpa未限制0..100；shadow源指针未判空；Lock HRESULT未检查，lpSurface为空返回前不Unlock；压缩流命令和每行数据缺少源长度校验；裁剪宽高与实际surface尺寸一致性依赖调用者；阴影路径读取pwShadowClrSrc[0]前无判空，部分整段memcpy依赖阴影源长度；投影坐标、宽高和pitch边界需继续核验。下一段3381行。"
+      "notes": "固定参考commit 23a64e435468ccbb198eff9c31d6dfcbc0c236ad，源SHA 4e5c144e0f6e4723ff04b7af0a52777b4799f38e。累计连续覆盖1–3900行，尚未确认EOF。新增3641–3900：DrawWithABlendCompDataWithLightedColor按亮度系数0.3对压缩图像RGB通道提亮，仍分别处理0xC0透明run、0xC1复制run和0xC2/0xC3染色run及裁剪；观察到部分像素重组时RGB通道移位疑似错位（蓝/红移位字段交叉），需要后续交叉核验。风险：RGB mask分母为零风险；像素值BYTE截断后再做上限钳制无法防止溢出回绕；亮度公式对通道做二次比例增亮，需与原版视觉行为对照；多处Lock失败未检查且空surface早退未Unlock；压缩流源长度/每行长度未验证；裁剪坐标和pitch仍缺边界验证。下一段3901行。"
     },
     {
       "path": "LegendOfMir2_Client/WindHorn/WHDXGraphic.h",
@@ -4958,10 +4958,15 @@
       "path": "LegendOfMir2_Server/LoginGate/MainWndProc.cpp",
       "blob_sha": "d27c2d122d27c5cfa8c6395435ec6ae394e94a21",
       "size_bytes": 6836,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 240
+        }
+      ],
+      "understood": true,
+      "notes": "完整覆盖1–240行。理解登录网关主窗口服务启停、监听socket初始化、连接登录服务器、菜单/工具栏状态、停止服务清理、颜色设置、配置对话框、窗口布局与退出流程。风险：启动时未检查InitServerSocket/ConnectToServer结果却立即切换服务为运行态；停止时TerminateThread/Wait/Close线程代码被注释，直接关闭socket和IOCP可能与工作线程竞态；CloseHandle未检查且可能关闭无效IOCP；退出时仅凭工具栏状态推断服务状态；WM_SIZE未检查日志窗口句柄和API结果；LoadString长度传sizeof字节而非字符数；全局socket/地址并发访问无同步。"
     },
     {
       "path": "LegendOfMir2_Server/LoginGate/ReadMe.txt",
@@ -5053,10 +5058,15 @@
       "path": "LegendOfMir2_Server/LoginGate/ThreadFuncForComm.cpp",
       "blob_sha": "e6d196468ffa62f629fed81fc4e558265b5719e9",
       "size_bytes": 1134,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 49
+        }
+      ],
+      "understood": true,
+      "notes": "完整覆盖1–49行。理解两个定时器：保活定时器向登录服务器发送%--$并更新状态栏；重连定时器在client socket无效时记录日志、读取注册表RemoteIP/RemotePort（默认端口5000）并重连。风险：保活发送结果不检查；状态栏句柄无效检查；重连IP读取失败仍使用0；端口回退5000与配置对话框/启动默认5500不一致；定时器并发与socket状态切换无锁；未在此处处理重连失败退避/次数。"
     },
     {
       "path": "LegendOfMir2_Server/LoginGate/ThreadFuncForMsg.cpp",
