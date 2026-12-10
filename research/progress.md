@@ -114,3 +114,27 @@
 - 尚未完整阅读：314；partial：0。
 - 本轮常规新增：2个文件、352行。
 - Android独立复刻可执行度：0%，本轮没有Android实现、构建或设备验收证据。
+
+
+## 本轮新增（2026-12-10 UTC）
+
+### 常规逐文件阅读
+
+新增完整阅读并理解2个WindHorn预编译头文件，共26行：
+
+| 文件 | SHA | 覆盖 | 行数 |
+|---|---|---:|---:|
+| `LegendOfMir2_Client/WindHorn/StdAfx.cpp` | `41a1bd2162fe9c378f6e106724d981f4241b6bbb` | 1–6 | 6 |
+| `LegendOfMir2_Client/WindHorn/StdAfx.h` | `ac7712566ce46a2c71ef6fda6785f05245aa32c5` | 1–20 | 20 |
+
+理解结论：`StdAfx.cpp`只包含`StdAfx.h`以生成预编译头；`StdAfx.h`通过include guard、MSVC条件编译和`WHEngine.h`集中引入WindHorn引擎依赖。它没有业务逻辑，但表明WindHorn编译单元依赖统一的引擎头入口。`WIN32_LEAN_AND_MEAN`目前被注释，Windows头文件裁剪没有启用。
+
+### 当前累计（审计文件总数495）
+
+- 常规完整阅读：183/495（36.97%）。
+- 源码理解完成：111/495（22.42%）。
+- 已完整阅读但理解未完成：72。
+- 尚未完整阅读：312；partial：0。
+- 本轮常规新增：2个文件、26行。
+- 本轮大文件专项复读：`GameSvr/ObjectPlayer.cpp` 2051–2350，实际300行，单独统计。
+- Android独立复刻可执行度：0%，本轮没有Android实现、构建或设备验收证据。
