@@ -2557,3 +2557,11 @@ Android网络模块不应复刻Win32窗口消息驱动的WSAAsyncSelect或IOCP�
 - 新增5721–6295行；额外请求6296–6400为空，确认EOF为6295行。专项阅读连续覆盖1–6295行，文件已完整阅读；理解状态仍待跨函数复核。
 - 阅读`DrawWithABlendForIntersectCompData`、`Present`、`RestoreSurfaces`和DirectDraw/Direct3D枚举回调。混合函数先裁剪求交，将压缩图像解码至临时WORD缓冲，再对非透明像素按opacity混合；Present执行FrontBuffer Blt，surface lost时尝试恢复；设备枚举收集显示模式、设备能力和Z-buffer格式。
 - 风险：临时new[]分配失败未检查；源/目标交集宽高与临时缓冲索引需验证；Lock后lpSurface为空直接返回可能漏Unlock；Present Restore结果未检查；设备枚举动态数组分配未检查，g_stDXGEnumDeviceInfo数组索引缺容量检查。
+
+
+## 新的大文件专项：Client/GameProcess/Actor.cpp（2026-12-10）
+
+- 固定参考commit `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`；本轮实际读取1–900行，源SHA `c48e1469fca7c528b8d6a12bd1f35d32610c01d8`，后续从901行继续。
+- 1–300：CActor构造/析构、InitActor/DestroyActor状态初始化与包队列清理、状态颜色选择、特效绘制、Create按性别/怪物/NPC类型计算图集索引和帧区间。
+- 301–600：Create收尾、CheckFeatureValidate、ChangeFeature、SetMotionFrame。发现多个判断采用`value < 0 && value >= max`，对BYTE字段恒不成立，范围检查失效；怪物特殊外观case设置方向后fall-through至106分支，将方向改写为1；ChangeFeature依赖当前动作索引有效。
+- 601–900：PlayActSound的怪物声音编号映射、SetMoving与SetBackStepMoving的八方向像素位移插值。风险：声音表以`bDress`直接索引100项；动作帧数`wFrmCnt`和后退帧数`m_bBackStepFrameCnt`用作除数但缺少零检查；整数除法可能导致逐帧位移量化；需继续追踪移动状态和帧更新如何保证计数器范围。
