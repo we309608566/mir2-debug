@@ -3530,3 +3530,19 @@ WHDXGraphic.cpp已完成1–6295行分段覆盖，但不等于全部函数已完
 - 固定源SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`。`GetRGBMaskInfoIN16Bits()`调用`GetPixelFormat()`后未检查HRESULT；对RGB通道mask寻找最低置位时没有处理mask为0的情况，若驱动返回缺失通道mask（例如非RGB或异常格式），`while (!(dwMask & 1))`可持续右移并越界/形成未定义行为。调用方是否保证有效16位RGB格式仍待核验。
 - `DrawWithImage()`与`DrawWithImagePerLineClipRgn()`调用BackBuffer `Lock()`后只检查`lpSurface`，不检查HRESULT；空指针失败路径直接返回而未见Unlock。`DrawWithImage()`还按16位像素、0透明规则逐像素写回，行跨度使用`lPitch >> 1`；`DrawWithImagePerLineClipRgn()`则直接逐行memcpy，不做透明色过滤，两者语义不可混用。
 - `DrawWithGDI()`相对规范地检查GetDC HRESULT并在结束时ReleaseDC，可作为同文件资源锁错误处理的对照样本。
+
+
+## 2026-12-10 追加核验：怪物消息队列与容器实现
+
+### 常规源码线：ObjectMonster.cpp / CWHQueue / CList
+
+固定源码版本 `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+- `ObjectMonster.cpp`（SHA `a4ad2a88c8ecfd65dce09d5bcb0e3a7cf785f874`）中，`CMonsterObject::Operate()`独立消费怪物自己的延迟队列和普通队列；延迟消息按`RM_DOOPENHEALTH/RM_STRUCK/RM_MAGSTRUCK`等分派，普通消息处理受击和魔法受击后调用`Run()`。蜂后`CBeeQueen::Operate()`另行处理`RM_ZEN_BEE`召唤子蜂消息。
+- 找到真正的`CWHQueue`定义：`LegendOfMir2_Server/Def/Queue.h`，SHA `bfaeba74c3e6903312b8b3730527319302050da3`。它继承`CQueue<BYTE>`与`CIntLock`。`PushQ()`和`PopQ()`各自对单次入队/出队加锁；但`GetCount()`来自`CList`，不加锁，因此队列计数快照不是原子操作。并发Push/Pop时，消费者按快照循环而未必拿到同样数量的非空消息，尤其怪物普通队列分支没有对Pop结果做空指针保护，需在实际线程调度模型下进一步评估。
+- `CWHQueue::~CWHQueue()`调用`ClearAll()`；`CList::ClearAll()`默认`bClearData=true`，通过`CListNode::Clear(false)`执行`delete m_pData`。因此队列析构确实会删除残留的`_TPROCESSMSG`结构，修正此前“队列成员析构行为尚待核对”的状态；但不会递归释放`_TPROCESSMSG::pszData`，故非空字符串仍会泄漏。
+- `CMonsterObject::Operate()`到期延迟消息分支也只删除消息结构，没有释放`pszData`。目前已核验的怪物延迟消息生产点（蜂后召唤、蜘蛛和飞斧受击）均传`NULL`，因此不将其描述为当前确定发生的运行时泄漏。
+
+### 大文件专项线：WHDXGraphic.cpp
+
+本轮继续对照RLE图像绘制的裁剪与回写逻辑，重点保留以下验证项：源/目标矩形不一致时的缓冲索引、目标坐标回写、Lock HRESULT与Unlock配对、压缩流长度缺失。未取得足够的调用点证据来宣称这些风险已在游戏场景触发；下一轮继续沿实际调用方和缓冲区契约核验。
