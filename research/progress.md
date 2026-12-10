@@ -304,3 +304,11 @@
 - 跨文件核对发现LIMIT_USERID=1，CLogin账号长度判断>=1；Mir2Ei.ini文件名常量实际写为Mir3.ini；服务端地址/端口存在硬编码默认值。需要进一步追配置读取和界面素材编号调用点。
 - 常规阅读累计127/495（25.66%）；理解完成56/495（11.31%）；已读未理解71；未完整阅读368；partial 0。
 - Android独立复刻可执行度仍为0%，本轮无Android实现、APK构建或模拟器/真机验收证据。
+
+
+## 本轮追加（2026-12-10 UTC）
+
+- 常规逐文件完整阅读新增：`LoginAvi.cpp`（133行）与 `LoginAvi.h`（53行），共186行；两文件已记录为完整阅读，理解状态暂不勾选。
+- 登录AVI职责：`CLoginAvi`负责Intro/Logo两路AVI生命周期与状态切换；Intro播放结束切到静态登录背景；Logo的DrawBlend播放检测目前被注释，需核验调用方状态切换及AVI资源缺失路径。
+- 大文件专项新增：`GameProcess/Actor.cpp` 1551–1850，共300行。读取覆盖DrawEffect、UpdateMotionState、UpdateMove开头；见专项记录。
+- 本轮无Android实现、APK或模拟器/真机验收证据；Android独立复刻可执行度仍为0%。
