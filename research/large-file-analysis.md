@@ -3609,3 +3609,21 @@ WHDXGraphic.cpp已完成1–6295行分段覆盖，但不等于全部函数已完
 - `DrawWithImageForCompClipRgnColor(..., bFocused, bBlend)`右边界分支的像素打包将蓝通道左移`bRShift`、红通道左移`bBShift`，与其左边界/整段分支以及正常RGB565通道顺序相反。右边界绘制会发生红蓝通道交换/颜色失真。
 - 这些问题集中在“右边界裁剪”路径，普通路径可能正常，因此单纯在屏幕中央验证不能覆盖。Android端应建立四类几何测试：完整落入、左边界相交、右边界相交、完全在边界外，并对RGB565逐像素比对。
 - 本轮读取到`DrawWithImageForCompClipRgnGray`相邻实现，但还需逐个重载检查右边界循环表达式，暂不将上述计数错误扩大到所有灰度重载。
+
+
+## 2026-12-10 追加核验：玩家目标许可与混合函数坐标复算
+
+### 常规源码线：ObjectPlayer.cpp 2250–3211
+
+固定源码SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`。
+
+- `CPlayerObject::Operate()`普通队列分支在每条消息处理后统一`delete[] pszData`再删除消息结构；延迟队列到期分支只删除消息结构、不释放`pszData`。但本轮对照当前已观察的`AddDelayProcess`调用点，传入的字符串参数均为`NULL`，所以这是接口层清理不对称，不宣称当前调用已泄漏。
+- `IsProperTarget()`的`HAM_GROUP`、`HAM_GUILD`、`HAM_PKATTACK`三个分支仅保留注释代码，当前实际执行均落到默认`FALSE`。已确认`_SKILL_KILLUNDEAD`分支会调用它作目标许可判断，因此这三种模式下该技能无法通过该许可检查。尚未确认其他调用点及这些模式的实际启用配置，不将结论扩大到全部攻击行为。
+
+### 大文件专项线：WHDXGraphic.cpp 5101–6295
+
+固定源码SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`。
+
+- 继续检查`DrawWithImageForCompToMem`、`DrawWithImageForCompColorToMem`：接口不接收源缓冲区长度或目标缓冲区容量，函数只检查`pwDst`，未检查`pwSrc`；RLE行长/命令/像素run均直接解引用。Android实现必须把源字节长度、目标像素容量作为显式参数并在每次读取/写入前校验。
+- `DrawWithABlendForIntersectCompData`的源/目标裁剪交集是通过屏幕偏移互相平移求得；按该几何关系，两个交集的宽高应一致。最终以源交集对应的屏幕坐标回写，符合“源图层覆盖目标图层重叠区”的函数注释语义。此前将其直接判为尺寸错位/目标坐标写错的判断证据不足，已撤销为待调用点验证项。仍需关注临时数组分配失败未检查、Lock HRESULT未检查以及异常路径资源清理。
+- `Present()`遇`DDERR_SURFACELOST`后调用两个Surface的`Restore()`，但未检查恢复结果；随后继续下一轮Blt。若恢复持续失败，循环行为和错误反馈需进一步验证。
