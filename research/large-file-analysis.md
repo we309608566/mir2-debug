@@ -628,3 +628,10 @@ WHDXGraphic（Surface、纹理绘制与合成）
 - OnLButtonDoubleClick仅在背包为顶层窗口时转发双击，并始终返回TRUE；OnKeyUp只转发背包键盘事件。
 - OnKeyDown处理F9打开背包、F11打开状态窗口并切换技能页；随后根据鼠标位置命中状态窗口并转发按键。OnSysKeyDown切换状态窗口装备页（注释指向F10）。OnMsgInputted仅转发NPC输入完成事件。
 - Interface.cpp专项累计复读1–1960，共1960行，已到EOF；常规全文件既有理解状态不变。后续如需深化，转为跨函数事件链和子窗口实现核对，不再声称该文件有未读尾段。
+
+
+## 本轮跨函数专项核验（2026-12-10，Interface窗口事件与子窗口接口）
+- Interface.cpp专项复读已于上一轮完成1–1960全文件。本轮不重复计入行数，转为对其窗口事件分派与子窗口实现做跨文件核对。
+- 已确认OptionWnd是薄窗口壳：只转发一个关闭按钮，未实现设置项；其滚轮方法在头文件声明但OptionWnd.cpp未定义。是否由其他翻译单元提供定义尚待全仓符号搜索。
+- GuildMaster窗口在Interface的鼠标抬起分支中，OnLButtonUp返回TRUE后激活_EXCHANGE；此路由与GuildMasterWnd本身仅持有一个按钮的结构存在明显不一致，但仍需结合OnLButtonUp返回含义及交易窗口状态调用验证，当前保持“疑似路由错误”而非定论。
+- 本轮专项线新增复读行数为0；新增的是跨文件接口核验结论，不冒充大文件专项复读行数。Interface.cpp专项累计复读仍为1960/1960。
