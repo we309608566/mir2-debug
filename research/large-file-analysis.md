@@ -570,3 +570,12 @@ WHDXGraphic（Surface、纹理绘制与合成）
 - Present将BackBuffer Blt到FrontBuffer，遇SURFACELOST时Restore两个Surface，WASSTILLDRAWING时循环重试；Restore结果未检查，SetClipper与Blt结果之外的设备丢失恢复策略较简化。
 - DXGDriverEnumCallbackEx枚举DirectDraw驱动、显示模式和D3D设备；DXGEnumDisplayModeCallback逐次扩容模式数组；DXG3DDeviceEnumCallback按设备支持的16/24/32位深过滤模式。需核验设备数组g_stDXGEnumDeviceInfo容量、设备数边界，以及无可用模式时分配的pddsdModes是否释放；当前看到无模式分支直接返回，疑似留下该数组。
 - 至此WHDXGraphic.cpp专项阅读覆盖到EOF（6295行）；本轮新增1396行，前两轮专项连续覆盖3151–4899，三轮累计3151–6295共3145行。专项线到此文件尾，后续转为跨函数/调用链和像素验证，不再虚报该文件有后续行。
+
+
+## 本轮超大文件专项复读（2026-12-10，Interface.cpp 1–350）
+- 源文件：LegendOfMir2_Client/GameProcess/Interface.cpp，SHA a176e4f964187bb27afb3b0aa2764fe7ef14643d；本轮读取1–350，共350行。
+- Init初始化聊天首行、快捷带状态、共享鼠标物品、系统消息、图像资源、窗口实例、主界面按钮、滚动条和窗口Z序链表；Destroy逐项释放并重新Init。
+- CreateInterface加载gameinter.wil与interfacec2.wil，主界面区域按600像素基准计算，聊天区域固定(224,471)-(578,545)，创建背包、状态、商店、交换、公会、公会主窗口、组队、聊天弹窗、选项、任务、马匹、NPC等窗口，并按帧索引配置16个主界面按钮。此处建立了前轮Guild/Horse窗口空壳与统一界面管理器之间的明确实例关系。
+- MsgAdd先将消息转发聊天弹窗，再按聊天区域宽度切分最多5行，使用sscanf写入5个MAX_PATH缓冲，strcpy到CHAT结构；聊天链表达到50条时从头删除。风险：StringDivide/sscanf字段数和输入长度未充分校验，CHAT pszChat长度与strcpy源长度需核对。
+- ShowWndList从窗口Z序链表取ID并switch调用各窗口Show方法；本段只见到库存、状态、商店、交换、公会、公会主窗口等分派的开头，后续渲染顺序和事件路由仍需继续读。
+- 本轮专项复读新增350行；Interface.cpp此前常规完整阅读1960行且理解完成，但专项复读独立统计，不重复计入常规线。
