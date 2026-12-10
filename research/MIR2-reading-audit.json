@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T05:50:00+00:00",
+  "generated_at_utc": "2026-12-10T06:00:00+00:00",
   "file_count": 495,
   "files": [
     {
@@ -792,19 +792,29 @@
       "path": "LegendOfMir2_Client/GameProcess/GameWnd.cpp",
       "blob_sha": "6485f269ccf7d7a4906b43fd2f9a92159684e745",
       "size_bytes": 7368,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 209
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "完整阅读。CreateGameWnd以WIL帧尺寸和可选宽高建立图像矩形/窗口矩形；ShowGameWnd在Active时重设帧索引并走DrawWithImageForCompClipRgn，3D绘制路径整体注释。SetGameWndActive除改状态外调用ImageHandler.AddTextr；ResetWndImg更新帧索引、图像尺寸和窗口矩形；窗口拖动要求Active、Focused、CanMove，并以按下点相对窗口左上角的偏移保持抓取位置。风险：CreateGameWnd/ShowGameWnd/ResetWndImg未见空指针与NewSetIndex失败后的稳健处理；ResetWndImg更新宽高表达式使用图像矩形right减窗口left等混合坐标，需核验。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/GameWnd.h",
       "blob_sha": "a3342efcfa59b18a0cf70387dc77dc4c0bcd421c",
       "size_bytes": 1292,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 62
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "完整阅读。CGameWnd持有窗口ID、图像/窗口RECT、WIL资源指针、活动/焦点/移动标志、尺寸、抓取偏移及四顶点；构造函数调用Init，析构调用Destroy；ShowGameWnd等为虚函数，窗口移动/重置/激活/聚焦接口非虚。DestroyGameWnd声明在头文件但本次实现片段未见，需查定义与调用方。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/GroupPopWnd.cpp",
