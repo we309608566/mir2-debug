@@ -2823,3 +2823,13 @@ Android复刻建议将RLE命令解码与绘制分离：先进行有长度约束�
 - 目标寻址使用 `(nYCnt+nY)*(ddsd.lPitch>>1)+(x+nX)`，但 `nX/nY` 与裁剪坐标的组合缺少显式目标surface边界校验；Android端应在统一裁剪后确保目标矩形完全落在buffer内。
 - 普通段memcpy与染色段逐像素循环存在不同性能特征。移植可保留普通段批量复制，但必须保证源/目标字节范围先通过检查；染色段可优化查表或整数运算，但需通过像素级基准图验证颜色一致性。
 - 下一步重点：继续检查函数后续清理与错误返回路径，并对照同类压缩绘制函数，抽取统一的RLE格式规范与边界测试集。
+
+
+## WHDXGraphic.cpp专项补充（2026-12-10，2450–2700行）
+
+- 文件SHA：`4e5c144e0f6e4723ff04b7af0a52777b4799f38e`；读取2450–2700行，文件此前6295行全覆盖，本轮增加理解深化而非覆盖行数。
+- 本区段完成 `DrawWithImageForComp` 染色段末尾逻辑，并进入 `DrawWithImageForCompClipRgnBase`。后者与前一函数共享RLE行头、C0跳过、C1普通复制、C2/C3染色结构，但裁剪边界由传入的 `wClipWidth/wClipHeight` 决定。
+- 两个函数都在Lock后不检查HRESULT，并在 `lpSurface` 为空时直接返回，缺少可靠锁释放路径。ClipRgnBase的裁剪矩形由输入坐标/尺寸与clip宽高推导，`nX+nXSize-1`、`nY+nYSize-1` 存在有符号整数溢出风险。
+- RLE流以裸 `WORD* pwSrc` 解析，没有源容量参数；裁剪只减少目标写入范围，并不能保证跳过行或压缩段时源指针不越界。应把源长度检查置于解析层。
+- `wClipWidth/wClipHeight` 与实际BackBuffer尺寸是否一致由调用者保证，函数内部未见交叉校验；Android端应以目标buffer真实宽高作为最终裁剪边界。
+- 原版存在多个近似RLE绘制函数，区别在裁剪来源、目标尺寸和染色方式。Android复刻应抽取有界RLE扫描器与统一clip交集算法，再通过策略区分普通复制、染色和不同clip坐标系。
