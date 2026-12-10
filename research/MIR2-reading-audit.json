@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T05:20:00+00:00",
+  "generated_at_utc": "2026-12-10T05:35:00+00:00",
   "file_count": 495,
   "files": [
     {
@@ -708,19 +708,29 @@
       "path": "LegendOfMir2_Client/GameProcess/ExchangeWnd.cpp",
       "blob_sha": "e50702e377a1520f3052d3e714fce3b2cf2bbb6b",
       "size_bytes": 1925,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 74
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "完整逐行阅读74行。CExchangeWnd继承CGameWnd，Init初始化基类和单个CGameBtn，CreateExchangeWnd创建窗口并用图像索引280/281创建交换按钮，Show绘制窗口和按钮；鼠标移动时根据窗口左上角重算按钮矩形偏移(567,413)，按下/抬起转发给按钮，SetStatusBtnInit复位按钮状态。类本身不包含物品交换数据或网络协议逻辑，只负责交换窗口及按钮外壳；Destroy仅调用基类Destroy，按钮自身资源释放语义需与CGameBtn析构/基类生命周期核验。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/ExchangeWnd.h",
       "blob_sha": "3c33cbf30c71f4a3bb0f6a401b6eda0b47ff54eb",
       "size_bytes": 617,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 29
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "完整逐行阅读29行。声明CExchangeWnd继承CGameWnd，持有一个CGameBtn；公开Init/Destroy、创建/显示/按钮状态复位和鼠标按下/抬起/移动接口。头文件确认该窗口没有独立交易物品模型、交易状态或Socket字段，业务应位于其他窗口/消息处理层；需追踪调用方与按钮事件消费点后再标记完全理解。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/GameBtn.cpp",
