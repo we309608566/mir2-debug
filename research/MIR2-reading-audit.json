@@ -4937,10 +4937,15 @@
       "path": "LegendOfMir2_Server/LoginGate/LoginGate.dsp",
       "blob_sha": "6888336ae9c4f86faf69bc57bdd07580d0f7adb4",
       "size_bytes": 5681,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 197
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1-197行（VC6工程配置）。LoginGate为Win32 x86非MFC程序，Release启用_SOCKET_ASYNC_IO，使用MBCS、stdafx预编译头，资源编译语言0x412；工程由ClientSockMsg、ServerSockMsg、ConfigDlgFunc、MainWndProc、通讯/消息线程及Def层Socket/注册表工具组成。Android复刻时可据此区分客户端连接消息、上游服务器消息、配置和线程模块；具体协议仍以cpp实现为准。"
     },
     {
       "path": "LegendOfMir2_Server/LoginGate/LoginGate.dsw",
@@ -5296,10 +5301,15 @@
       "path": "LegendOfMir2_Server/LoginSvr/LoginSvr.rc",
       "blob_sha": "9724c2bdc4fb1dab9c96d0dc89d4adf755a1025b",
       "size_bytes": 6781,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 224
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1-224行（登录服务器资源脚本）。配置界面包含服务器列表、添加/编辑Gate服务器、标题、私有/公网IP、第三个IP地址和端口；主菜单可启动/停止服务、配置、查看Game Server连接状态；字符串表可见DB连接、账户记录加载、客户端连接、新用户创建、Gate接入/断开等状态语义。资源为韩文代码页949，配置UI与玩家登录界面必须区分。"
     },
     {
       "path": "LegendOfMir2_Server/LoginSvr/MainWndProc.cpp",
@@ -5476,10 +5486,15 @@
       "path": "LegendOfMir2_Server/ManConsole/ManConsole.dsp",
       "blob_sha": "709a55bd0a8cad4e556c179ef708c4ffe79ad973",
       "size_bytes": 4366,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 155
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1-155行（VC6工程配置）。ManConsole是MFC 6 GUI程序，包含ConsoleSocket、ManConsole主窗口、ManConsoleDlg及资源文件；Release/Debug均使用MFC DLL、MBCS。该工程确认管理员控制台通过独立ConsoleSocket模块通信，具体命令帧、认证和发送机制必须继续阅读对应cpp/h文件。"
     },
     {
       "path": "LegendOfMir2_Server/ManConsole/ManConsole.dsw",
@@ -5794,10 +5809,15 @@
       "path": "LegendOfMir2_Server/SelGate/SelGate.dsp",
       "blob_sha": "a447489180dc7ceaa59e51cd6f9f142fc4d45005",
       "size_bytes": 5489,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 192
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1-192行（VC6工程配置）。SelGate为Win32 x86非MFC程序，MBCS，工程包含ClientSockMsg/ServerSockMsg、配置、主窗口、通讯与消息线程、Def层Socket/注册表/同步工具；资源脚本和头文件独立列出。模块划分与LoginGate相似，但实际对端和消息语义需对照SelGate实现，不能只因源文件同名就认定协议相同。"
     },
     {
       "path": "LegendOfMir2_Server/SelGate/SelGate.dsw",
@@ -5853,10 +5873,15 @@
       "path": "LegendOfMir2_Server/SelGate/SelGate.rc",
       "blob_sha": "c3845bf59bc9bc7e23e6a99a692d3050c50974f3",
       "size_bytes": 4760,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 166
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1-166行（Select Gate资源脚本）。界面配置登录服务器IP/端口、本地端口及禁用状态的Gate索引；菜单提供服务启停和配置；字符串表描述连接数据库服务器、断线重连及服务状态。资源代码页949，确认这是服务器管理GUI配置，不是客户端选区画面。"
     },
     {
       "path": "LegendOfMir2_Server/SelGate/ServerSockMsg.cpp",
