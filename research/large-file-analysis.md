@@ -2988,3 +2988,16 @@ Android复刻建议将RLE命令解码与绘制分离：先进行有长度约束�
 - 检查 `WILTextureContainer` 析构、`DestroyAllTextures`、`D3DWILTextr_DestroyTexture` 是否访问 `m_pwData`，确定 `DeleteAllImage` 的释放顺序是否构成实际悬空引用。
 - 从全局源文件列表中逐项核对 `D3DWILTextr_RestoreAllTextures`、`InvalidateAllTextures`、`DeleteAllImage` 的调用者和设备丢失事件顺序。代码搜索服务本轮对这些符号均无结果，不能将无搜索结果解释为不存在调用点。
 - Android实现应让WIL解码数据和GPU纹理句柄具有独立、显式的所有权与状态；设备丢失时保留CPU数据，遍历全部纹理条目重建GPU资源，并传播逐项错误。
+
+
+## WILTextureContainer析构与m_pwData所有权复核（2026-12-10）
+
+源码：`LegendOfMir2_Client/WindHorn/WHWilTexture.cpp`，SHA `5f09fc611de63fe70805662e5449fcc02be6c196`，本轮读取1–140及125–220行。
+
+- `WILTextureContainer` 保存 `WORD* m_pwData`，字段注释说明它用于Surface加载时的数据指针。
+- 构造函数将 `m_pwData` 初始化为NULL；`D3DWILTextr_CreateEmptyTexture` 随后把调用方传入的WIL图像数据指针直接赋给该字段。
+- 析构函数只执行 `SAFE_RELEASE(m_pddsSurface)` 并从全局链表摘链，没有释放或读取 `m_pwData`。因此析构本身不解引用借用指针，不能仅凭ImageHandler先Destroy图像数据、后清理TEXTUREFILE节点，就认定析构期间必然UAF。
+- 但纹理容器在WIL数据释放后仍持有旧地址；若之后执行Restore/CopyDataToSurface/绘制上传，就可能访问失效内存。必须追踪设备恢复、图像数据重载和纹理清理的先后顺序。
+- 静态对象 `CD3DWILTextureManager g_StaticWILTextureEngine` 的析构函数在全局链表非空时执行 `delete g_ptcWILTextureList`。单个 `WILTextureContainer` 析构只摘除当前节点，不递归释放后继节点；但 `D3DWILTextr_DestroyAllTextures` 已有显式逐节点循环，静态析构路径是否存在剩余链表节点，需继续检查程序退出时的调用顺序。
+
+当前结论：借用指针所有权边界已明确；实际悬空访问与静态退出清理问题均列为时序待核验，不扩大为已证实故障。
