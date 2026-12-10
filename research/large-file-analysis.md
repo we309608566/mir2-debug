@@ -3350,3 +3350,28 @@ Particle.cpp SHA `304f17bb8fa30daeffa458fea38df812e1db92d8` 与Water.cpp SHA `0b
 
 - ObjectEngine本轮增加战斗与魔法语义理解，但文件整体仍未完全理解，审计状态不变。
 - WHDXGraphic整文件此前已分段读完，本轮进一步确认一个可证明的状态变量缺陷，但重复绘制路径仍未完成统一模型与样本验证，审计状态不变。
+
+
+## 2026-12-10 追加核验：伤害结算链与ToMem解压边界
+
+### 常规源码线：ObjectEngine.cpp 1801–2400行
+
+固定源SHA `528852b610026b1a718c7427f510c9d2015885a8`。本轮复核伤害、装备耐久与近战攻击：
+
+1. `DamageHealth`对正伤害将HP下限裁剪到0，对负伤害（治疗）将HP上限裁剪到MaxHP；`GetHitStruckDamage`和`GetMagStruckDamage`分别从AC/MAC随机区间抽取护甲减伤，魔法盾再按等级比例减伤并消耗盾持续时间。
+2. `StruckDamage`玩家受击时扣衣服耐久，并以1/8概率检查8个佩戴栏位的耐久；装备损坏会清空对应装备槽、发送耐久/外观变化消息并重算派生属性。`DoDamageWeapon`单独处理武器耐久，武器损坏时清空武器槽并重算属性。
+3. `_Attack`根据攻击模式叠加技能伤害，长剑/半月技能调用独立范围攻击逻辑，再对正面目标进行合法目标及速度点闪避判定，扣除目标护甲后才应用伤害；受击消息通过550ms延迟队列处理。`HitXY`另有600ms攻击节流、半月MP消耗和攻杀技能计数。
+4. 这表明战斗表现、血量变化、装备耐久和属性刷新是耦合的事件链。Android不能只根据本地动画立即扣血；至少需要区分攻击请求、服务器命中/伤害结果、装备变化与延迟表现。
+
+### 大文件专项线：WHDXGraphic.cpp 5101–5500行
+
+固定源SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`。对`DrawWithImageForCompColorToMem`和`DrawWithImageForCompToMem`逐分支复核：
+
+- 两个函数都检查`pwDst`，但不检查`pwSrc`；随后直接读取`pwSrc[nWidthStart]`及RLE命令/长度。函数签名没有源缓冲区容量参数，无法证明压缩流读取不会越过资源块边界。
+- 目标缓冲区容量也未作为参数传入，函数无法验证`pwDst`的写入边界。虽然按裁剪矩形计算目标偏移，但调用方必须保证目标至少容纳`(right-left)*(bottom-top)`个WORD。
+- `rcWanted`允许零宽或零高矩形，仍可能执行部分源行扫描；空矩形的预期语义尚未定义。
+- `DrawWithImageForCompColorToMem`把`wColor==0`作为灰阶转换开关，而不是将像素替换为黑色；这是隐式哨兵约定，需继续追踪调用方确认。
+
+### 状态边界
+
+本轮只补充源码证据与跨函数理解，不把`ObjectEngine.cpp`或`WHDXGraphic.cpp`标记为完全理解；全文件复杂业务分支和RLE变体仍需继续核验。
