@@ -4092,3 +4092,26 @@ ProcessNPC在本轮顶部检查终止标志后才调用ProcessEvents。若标志
 ### 怪物Owner回收边界
 
 `ProcessMonster`只在怪物进入ghost超过3分钟后执行delete并从对应刷新组链表移除；当前删除分支没有显式遍历事件列表解除Owner引用。`CEvent::m_pOwnObject`若仍指向该怪物，火墙事件后续Run存在悬空访问可能；但尚未证明怪物作为火墙Owner的情况下，事件时长能超过该回收窗口，也未追完其他清理路径，因此维持条件性待证风险，不标为动态复现。
+
+
+## 2026-12-10追加：玩家对象池槽位泄漏——GameSvr全文件静态闭环
+
+### 分配端
+
+`Global.cpp`定义`CStaticArray<CPlayerObject> g_xPlayerObjectArr(10000)`。`ProcessLogin.cpp::LoadPlayer`有两个入口（从已缓存角色数据进入、从DB读取角色进入），两者都调用`GetFreeKey()`，取到索引后将对应PlayerObject槽的`m_bEmpty`设为`false`，设置`m_nArrIndex`和`m_pUserInfo`。`CStaticArray::GetFreeKey`只返回`IsEmpty()`为真的槽位，扫描完毕返回-1。
+
+### 下线端
+
+`CUserInfo::CloseUserHuman`将玩家从地图格移除、设置`m_fIsAlive=FALSE`，清理用户数据，最终将`CUserInfo::m_bEmpty=true`。该函数没有设置`m_pxPlayerObject->m_bEmpty=true`，也没有delete数组内的PlayerObject。
+
+### 全GameSvr扫描结果
+
+对固定提交中GameSvr全部CPP及头文件扫描`m_bEmpty`、`g_xPlayerObjectArr`和`GetFreeKey`引用：PlayerObject的`m_bEmpty=true`只在`CPlayerObject::Constructor`中作为初始值出现；运行期只有ProcessLogin两个LoadPlayer入口设置FALSE；没有找到运行期复位TRUE的代码。`CPlayerObject::IsEmpty()`直接返回`m_bEmpty`，所以槽位不会重新成为GetFreeKey可分配的空槽。
+
+### 结论与影响
+
+这是源码级闭环的对象池槽位泄漏：每个成功分配过的PlayerObject槽在下线后仍保持非空，且数组容量固定10000。累计使用完10000个不同槽位后，`GetFreeKey()`返回-1，`LoadPlayer`返回失败，无法继续载入玩家角色。当前证据足以定性为确定静态缺陷；尚未做运行时10000次登录/下线压力复现，报告中不声称已经动态复现。
+
+### Android复刻约束
+
+玩家对象不应以“用户会话结束”作为静态槽位释放的隐式副作用。建议ActorRegistry以稳定ActorId管理；登出流程必须显式从地图、可见对象、事件Owner引用、会话映射和Registry中解除关系，最后归还对象池槽位。对象池分配失败必须有容量告警和可恢复路径。
