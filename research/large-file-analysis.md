@@ -1593,3 +1593,14 @@ Android复刻提示：此模块的职责是窗口/图形设备生命周期与资
 分析要点：本段结束DrawWithGDI并进入DrawWithImage、DrawWithImagePerLineClipRgn、DrawWithSurface、DrawWithImageForCompMemToMem。前两者将源WORD像素写入DirectDraw backbuffer并按屏幕/指定区域裁剪；DrawWithSurface通过Blt和源色键绘制；内存绘制函数根据每行宽度表扫描RLE数据，处理0xC0透明跳过、0xC1等标记并执行颜色替换。
 
 风险：Lock HRESULT未直接检查；DrawWithSurface忽略Blt结果；输入源图指针及尺寸没有容量参数，无法在函数内证明行索引安全；RLE行宽表与命令字读取需要额外源长度约束。后续需读完CompMemToMem的解码循环并核对RLE协议，当前不能仅凭片段确定每种标记的全部语义。
+
+
+## 本轮专项复读（2026-12-10 UTC）
+
+### WindHorn/WHDXGraphic.cpp：RLE图像绘制与染色（请求1801–2100、2101–2400）
+
+源SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`。两个请求均为1-based inclusive，各实际返回300行，连续覆盖1801–2400，无重叠。
+
+分析要点：继续追踪DrawWithImageForCompMemToMem、DrawWithImageForComp等函数。确认压缩图像绘制命令：0xC0后跟长度，表示透明跳过；0xC1后跟长度和原始像素，直接复制；0xC2/0xC3后跟长度及像素数据，分别使用两种选择色对原像素RGB分量进行比例着色。解码器根据累计行宽与裁剪矩形边界决定跳过、部分复制或整段复制/染色；每行末尾通过宽度表进入下一行。
+
+风险：RLE源数据指针没有配套总长度，命令、长度及像素数据读取缺少边界证明；颜色掩码右移后的分母未验证非零；Lock HRESULT未直接检查；目标地址计算依赖裁剪结果和surface pitch；多个函数复制了相近解码逻辑，容易出现修复不一致。以上是本段代码静态分析，尚需与实际WIL/WIX解码输出及资源样本交叉验证。
