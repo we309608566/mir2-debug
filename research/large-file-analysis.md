@@ -4184,3 +4184,27 @@ GateInfo对象删除时是否仍有另一个异步WSASend完成包引用其内�
 零字节分支先把UserInfo标空并解锁，之后才从g_xUserInfoList摘链；由于UserInfo数组槽可复用，另一个Gate可能在旧Worker完成摘链前取得同一槽。旧Worker仍继续使用该UserInfo地址，形成需要并发复现的槽位重用窗口。当前未运行压力测试，不报告动态复现。
 
 ProcessUserHuman中遍历g_xGateList却使用g_xUserInfoList.GetNext推进的调用值得检查，但在核实列表节点API前不定为缺陷。GateInfo删除与未完成WSASend完成包的关系仍待进一步证据，不定为UAF。
+
+
+## 2026-12-10追加：IOCP完成包与GateInfo内嵌OVERLAPPED生命周期
+
+固定源码提交：`23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+### 证据链
+
+- `GameSvr.h` SHA `30cc2a95b456c817df0755420814051208446d5c`：CGateInfo对象内嵌`OVERLAPPEDEX OverlappedEx[2]`；OVERLAPPEDEX本身包含OVERLAPPED、标志、WSABUF和接收缓冲区。完成包中的OVERLAPPED指针因此落在CGateInfo对象内存中。
+- `GateInfo.cpp` SHA `b03512a96b5e6e0f41c02bb3a561a2993d06689e`：Recv提交`OverlappedEx[0]`；Send和xSend提交`OverlappedEx[1]`。两种I/O使用不同OVERLAPPED，但共享GateInfo对象生命周期。
+- `SockMsg_GateComm.cpp` SHA `3c46eec7ac51ca2f863e1ecccc36e2fa2b0dfb8b`：worker先调用GetQueuedCompletionStatus，但不检查BOOL返回值，也不先检查lpOverlapped是否为空或nOvFlag；只要dwBytesTransferred为0便进入断开分支，摘除Gate并delete pGateInfo。
+- 在该删除分支中未见CancelIoEx、CancelIo或等待该socket所有已提交I/O完成并排空完成包的逻辑。
+
+### 风险定性
+
+同一Gate可以同时有一个接收操作和一个发送操作在途，分别引用GateInfo内部的两个OVERLAPPED。如果一个完成包使worker删除GateInfo，而另一个已提交I/O之后仍产生完成通知，第二个完成包携带的OVERLAPPED指针将指向已释放对象内部。代码结构提供了明确的候选路径，但尚未动态验证关闭socket后所有挂起操作的完成顺序，因此标记为高优先级UAF候选，不标记为已复现缺陷。
+
+另一个独立问题是GetQueuedCompletionStatus失败返回时，若lpOverlapped非NULL，调用者仍需按失败完成包处理；当前实现忽略BOOL结果，可能将I/O错误混同零字节断开。后续应明确区分端口退出包（lpOverlapped==NULL）、失败I/O完成和正常零字节接收。
+
+### 列表同步补充与更正
+
+`Def/List.h` SHA `5612e85c2e3af8b58cd9383a1c4271e7337b2f1c`中，CWHList的GetNext只从传入节点读取next指针，节点结构对同一模板实现统一。因此ProcessUserHuman遍历g_xGateList时调用g_xUserInfoList.GetNext，虽然写法反常，但两者共享相同节点布局，不构成确定缺陷；撤销此前的可疑缺陷标记。
+
+CWHList的临界区代码被注释，容器本身没有线程同步。Gate列表和用户列表由多个线程访问时，仍需核实上层是否有一致的锁保护。当前只把它列为并发审计风险，不推断每个调用点必然发生数据竞争。
