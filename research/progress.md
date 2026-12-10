@@ -301,3 +301,20 @@
 - 完整阅读：326/495（65.86%）；理解完成：253/495（51.11%）。
 - 已读待理解：73；部分阅读：0；尚未开始：169。
 - Android独立复刻可执行度：0%（本轮无Android实现、APK或设备验收证据）。
+
+
+## 2026-12-10 本轮源码研究新增（审计时间 15:37 UTC）
+
+### 常规逐文件阅读新增
+- `LegendOfMir2_Server/GameSvr/ObjectMonster.cpp`：常规线独立重新覆盖1–2491行并确认EOF，源SHA `a4ad2a88c8ecfd65dce09d5bcb0e3a7cf785f874`。梳理怪物通用AI、消息队列、目标/可见列表、掉落经验及多个派生怪物行为。风险集中在裸指针与64位指针转int、配置索引越界、队列空指针、物品掉落失败后仍移除节点、缓冲区溢出和随机模零。
+- `LegendOfMir2_Server/LoginGate/LoginGate.h`：1–58行完整。确认CSessionInfo接收缓冲和'!'分隔符拆包；风险为ExtractPacket对未找到的memchr结果直接做指针差、bufLen/packetLen边界未验证。
+- `LegendOfMir2_Server/LoginGate/RESOURCE.H`：1–41行完整。核对登录网关资源ID映射。
+- `LegendOfMir2_Server/SelGate/SelGate.cpp`：1–242行完整并确认EOF。理解选区网关GUI、日志窗口、Winsock启动及注册表初始配置；发现IOCP检查注释掉、GetMessage错误分支缺失、Unicode LoadString长度单位、创建结果检查及WSACleanup等风险。
+
+### 大文件专项线新增
+- `LegendOfMir2_Client/GameProcess/Actor.cpp`：源SHA `c48e1469fca7c528b8d6a12bd1f35d32610c01d8`，本轮新增连续覆盖1–900行。已分析Actor初始化/销毁、状态颜色与特效绘制、按角色性别/动作/方向选择精灵帧、外观切换、动作帧更新、声音编号映射、行走和后退位移插值。初步风险：多处范围判断使用`< lower && >= upper`，条件不可能同时成立，导致非法动作/外观值未被拦截；怪物外观特殊方向switch存在fall-through，多个case最终被覆盖成方向1；SetMoving按帧数除法且未检查wFrmCnt为0；BackStepMoving按m_bBackStepFrameCnt除法且缺零检查；Create/ChangeFeature对image handler和索引表容量依赖外部保证。
+
+### 审计统计
+- 完整阅读：330/495（66.67%）；理解完成：257/495（51.92%）。
+- 已读待理解：73；部分阅读：0；尚未开始：165。
+- Android独立复刻可执行度：0%（本轮无Android实现、APK或设备验收证据）。
