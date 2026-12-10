@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T11:33:00+00:00",
+  "generated_at_utc": "2026-12-10T12:08:00+00:00",
   "file_count": 495,
   "files": [
     {
@@ -2230,19 +2230,29 @@
       "path": "LegendOfMir2_Client/WindHorn/WH3DInit.cpp",
       "blob_sha": "107b7a157c57edebd6aa71782b97119bf55b2a60",
       "size_bytes": 2186,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 57
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读57行并理解。构造时从全局DX窗口取得D3D设备并清零矩阵/材质；InitDeviceObjects固定以800x600设计坐标建立世界、视图、投影矩阵，设置环境光、抖动、无剔除、关闭Z、实心填充、Gouraud着色，以及纹理调制和点采样状态。风险：仅assert设备窗口存在，Release构建不保护空设备；所有SetTransform/SetMaterial/SetRenderState/SetTextureStageState调用均未检查HRESULT；屏幕比例和投影参数固定，不适配其他分辨率/方向；静态单例生命周期由外部管理。"
     },
     {
       "path": "LegendOfMir2_Client/WindHorn/WH3DInit.h",
       "blob_sha": "0725ba840b0533b87a1e22585734ed48050b12e2",
       "size_bytes": 1274,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 43
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读43行并理解。C3DInit持有D3D设备指针、世界/视图/投影矩阵和材质，提供InitDeviceObjects，并用静态单例指针GetObj/SetObj共享实例。"
     },
     {
       "path": "LegendOfMir2_Client/WindHorn/WHDefProcess.cpp",
@@ -2293,19 +2303,29 @@
       "path": "LegendOfMir2_Client/WindHorn/WHImage.cpp",
       "blob_sha": "68c5993d5f34b54d16be75e870780e0ad7e704f9",
       "size_bytes": 11262,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 465
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读465行并理解。LoadBitmap/LoadBitmapFromRes只接受24bit BMP；16bit目标时按BMP DWORD行对齐把BGR24转RGB565，并垂直翻转；Optimize扫描非零像素边界、记录中心偏移、裁剪并将宽度补齐到4像素；XOptimize按行编码0xC0零透明段、0xC1全白段、0xC2字面像素段，写CompTest.tmp后读回压缩WORD流。风险：文件句柄判断if(hFile)未比较INVALID_HANDLE_VALUE；文件头/像素ReadFile不检查返回和短读；BMP尺寸、负高度、偏移与文件大小缺少校验；LoadBitmap对非16位路径将24bpp字节读入WORD数组且格式语义不清；DeleteImage/SAFE_DELETE对new[]数组用标量delete；Optimize全透明图像时边界变量未初始化，宽度补4可能越过源行；XOptimize扫描条件先解引用再检查nX+nAddCnt<width，存在越界读取，临时行缓冲容量width*2缺乏最坏压缩长度证明；资源版LoadBitmapFromRes未用dwSize约束memcpy且未验证LoadResource/LockResource。"
     },
     {
       "path": "LegendOfMir2_Client/WindHorn/WHImage.h",
       "blob_sha": "61688aecd162cbc8acb6c5bb81367f1a5ef619ee",
       "size_bytes": 840,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 40
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读40行并理解。CWHImage持有宽高、裁剪中心、WORD像素指针、位深和图像长度；提供文件/资源BMP加载、24转16位、透明边界裁剪Optimize、行压缩XOptimize。DeleteImage内联使用标量delete释放m_pwImage，和后续new WORD[]分配不匹配；对象析构调用该释放函数。"
     },
     {
       "path": "LegendOfMir2_Client/WindHorn/WHSurface.cpp",
