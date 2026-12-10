@@ -3904,10 +3904,15 @@
       "path": "LegendOfMir2_Server/LoginGate/ClientSockMsg.cpp",
       "blob_sha": "48d92b95bed68998b7ff09db424b96ab731f8843",
       "size_bytes": 2214,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 106
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读106行并理解。LoginGate对登录服务器连接执行异步事件处理：连接成功启动消息线程并设置5秒保活；失败10秒重连；收到数据后放入消息队列；SendExToServer使用WSASend发往登录服务器。与SelGate同名文件结构一致，未进行业务协议分派。"
     },
     {
       "path": "LegendOfMir2_Server/LoginGate/ConfigDlgFunc.cpp",
@@ -4088,11 +4093,11 @@
       "read_ranges": [
         {
           "start_line": 1,
-          "end_line": null
+          "end_line": 213
         }
       ],
-      "understood": false,
-      "notes": "此前已实际完整阅读并核验；本轮迁移既有研究记录，未重复计为本轮新阅读。"
+      "understood": true,
+      "notes": "完整阅读213行并理解。AcceptThread接收客户端连接，创建会话/IOCP并发%O上线通知；ServerWorkerThread把客户端完整包提取后封装为%A<socket>/<packet>$转发至登录服务器，断开时发%X并清理会话。该文件不解析CM_SELECTSERVER，只做连接管理与协议中继。"
     },
     {
       "path": "LegendOfMir2_Server/LoginGate/StdAfx.cpp",
@@ -4125,10 +4130,15 @@
       "path": "LegendOfMir2_Server/LoginGate/ThreadFuncForMsg.cpp",
       "blob_sha": "7c84814a89078af20be3673200ee5f6d1d185f2a",
       "size_bytes": 3351,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 138
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读138行并理解。该文件与SelGate的同名线程基本一致：从消息队列拼接%...$帧，识别保活/踢线消息，否则解析socket编号与后续负载并WSASend转发。LoginGate此层同样只是转发，不做账号/选区业务。存在固定缓冲区拼接越界、NUL终止依赖、WSASend错误/部分发送未处理和SleepEx轮询等风险。"
     },
     {
       "path": "LegendOfMir2_Server/LoginSvr/AddSvrListFunc.cpp",
@@ -4301,10 +4311,15 @@
       "path": "LegendOfMir2_Server/LoginSvr/ServerListProc.cpp",
       "blob_sha": "5b1d617836449306dd5e4226ae38dee886fe4740",
       "size_bytes": 3012,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 104
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读104行并理解。ServerListProc是登录服务器管理工具中的服务器列表配置页，从注册表枚举区服子键并读取Title/PrivateIP/PublicIP显示在ListView；不是客户端选区协议处理器。发现PublicIP被格式化后写入与PrivateIP相同的ListView子项，疑似覆盖显示列的错误；注册表读取和字符串长度也缺少健壮性校验。"
     },
     {
       "path": "LegendOfMir2_Server/LoginSvr/StdAfx.cpp",
@@ -4328,10 +4343,15 @@
       "path": "LegendOfMir2_Server/LoginSvr/ThreadFuncForMsg.cpp",
       "blob_sha": "1ff0ebe6a520ac885984caff7dcdc702e784136a",
       "size_bytes": 1859,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 79
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读79行并理解。该文件是登录服务器业务消息分派线程：遍历每个Gate的g_SendToGateQ，寻找#...!消息帧，用fnDecodeMessageA解码DefaultMsg；CM_IDPASSWORD调用ProcLogin，CM_SELECTSERVER调用ProcSelectServer(pSendBuff->sock, DefaultMsg.wParam)，CM_ADDNEWUSER调用ProcAddUser；协议更新/改密分支目前为空。重要结论：选服业务真正从LoginSvr的这个分派线程进入，服务器端传给ProcSelectServer的是解码后的wParam，而非文本服务器名；需要继续读GateInfo/ProcSelectServer定义确认wParam含义。"
     },
     {
       "path": "LegendOfMir2_Server/ManConsole/ConsoleSocket.cpp",
