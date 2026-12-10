@@ -3627,3 +3627,31 @@ WHDXGraphic.cpp已完成1–6295行分段覆盖，但不等于全部函数已完
 - 继续检查`DrawWithImageForCompToMem`、`DrawWithImageForCompColorToMem`：接口不接收源缓冲区长度或目标缓冲区容量，函数只检查`pwDst`，未检查`pwSrc`；RLE行长/命令/像素run均直接解引用。Android实现必须把源字节长度、目标像素容量作为显式参数并在每次读取/写入前校验。
 - `DrawWithABlendForIntersectCompData`的源/目标裁剪交集是通过屏幕偏移互相平移求得；按该几何关系，两个交集的宽高应一致。最终以源交集对应的屏幕坐标回写，符合“源图层覆盖目标图层重叠区”的函数注释语义。此前将其直接判为尺寸错位/目标坐标写错的判断证据不足，已撤销为待调用点验证项。仍需关注临时数组分配失败未检查、Lock HRESULT未检查以及异常路径资源清理。
 - `Present()`遇`DDERR_SURFACELOST`后调用两个Surface的`Restore()`，但未检查恢复结果；随后继续下一轮Blt。若恢复持续失败，循环行为和错误反馈需进一步验证。
+
+
+## 普通 D3DTextr 纹理管理专项（2026-12-10）
+
+- 文件：LegendOfMir2_Client/WindHorn/D3DCommon/d3dtextr.cpp
+- SHA：cbbc634cbe55f6482e8b89a308a0589c7956bb08
+- 行数：1,031；本轮分段覆盖1–520及521–1,031，完成全文件阅读。
+- 配套头文件：LegendOfMir2_Client/WindHorn/D3DCommon/d3dtextr.h，SHA：a52dc2007dbf40c6e8d2aae071ad199be16da5cb，63行完整阅读。
+
+### 容器与恢复机制
+
+1. 普通纹理由静态单链表 g_ptcTextureList 管理；容器按名称查找，构造时插入链表头，析构时释放Surface、RGBA CPU数据和HBITMAP，并从链表摘除。
+2. D3DTextr_InvalidateAllTextures 只逐个释放Surface，不删除容器及其CPU侧来源；D3DTextr_RestoreAllTextures 遍历容器并逐个调用Restore，设计上可在设备重建后重新创建Surface。
+3. 错误处理缺陷：RestoreAllTextures不检查单项Restore返回值，最后无条件返回S_OK。因而设备重建后部分纹理可能Surface仍为NULL，但上层看见整体成功。
+4. TextureContainer::Restore在重建开始先释放旧Surface；GetCaps失败、找不到可用纹理格式或CreateSurface失败都会返回错误。GetRenderTarget、GetDDInterface调用结果未检查，返回指针未初始化后仍可能解引用。
+5. BMP容器保留HBITMAP，TGA容器保留 m_pRGBAData，设备Surface可由CPU侧数据重建；EmptyTexture没有CPU像素来源，Restore只创建空纹理Surface，是否随后填充由调用方负责。
+
+### TGA解码与重建风险
+
+1. TGA头部fread未检查返回数量；像素getc未检查EOF；只筛选ColormapType和ImageType，未严格验证PixelDepth、尺寸和数据长度。
+2. RLE packet的PixelCount直接循环写入当前行，未限制为该行剩余像素数，损坏数据可能跨行或越过分配缓冲区。
+3. 宽高乘积用于DWORD数组分配，未做乘法溢出和合理上限检查。
+4. CopyRGBADataToSurface源缓冲按原图宽度紧密排列，但读取下标使用 y*ddsd.dwWidth+x。当设备要求POW2宽度补齐或设备最大纹理宽度截断，ddsd.dwWidth不等于m_dwWidth，源数据行寻址会错位；宽度补齐时还可能越过源行/缓冲区。应使用原始源stride并明确目标裁剪/填充规则。
+5. 上述均为静态代码路径结论，尚无旧DirectX设备实测，不宣称已复现。
+
+### 与WIL纹理链路的区别
+
+普通D3DTextr容器在Invalidate后仍留在全局链表，RestoreAllTextures能够重新遍历容器；此前发现的WIL链路问题则是全局WIL容器被DestroyAll删除、ImageHandler二级TEXTUREFILE列表仍持有旧Surface指针。两者生命周期模型不同，不能混为同一故障。后续需继续检查普通纹理调用方是否缓存Surface裸指针，以及ResetDXG后是否重新查询。
