@@ -3655,3 +3655,23 @@ WHDXGraphic.cpp已完成1–6295行分段覆盖，但不等于全部函数已完
 ### 与WIL纹理链路的区别
 
 普通D3DTextr容器在Invalidate后仍留在全局链表，RestoreAllTextures能够重新遍历容器；此前发现的WIL链路问题则是全局WIL容器被DestroyAll删除、ImageHandler二级TEXTUREFILE列表仍持有旧Surface指针。两者生命周期模型不同，不能混为同一故障。后续需继续检查普通纹理调用方是否缓存Surface裸指针，以及ResetDXG后是否重新查询。
+
+
+## 普通纹理消费者与WIL裸指针缓存交叉核验（2026-12-10）
+
+### 普通 D3DTextr 消费者：按名称查表
+
+- Particle.cpp（SHA 304f17bb8fa30daeffa458fea38df812e1db92d8，1,912行）：雪、雨、飞行物、爆炸、尾迹、烟雾、电效等绘制路径在提交DrawPrimitive前通过D3DTextr_GetSurface(纹理名称)取Surface；资源初始化时CreateTextureFromFile并Restore，销毁时Invalidate和Destroy。当前检查到的这些绘制点没有把Surface指针长期缓存到对象成员中。
+- Water.cpp（SHA 0b1f7537be55f3ec0135a007e81556b49b7c5821，567行）：初始化阶段创建并恢复水面纹理；绘制时通过D3DTextr_GetSurface(m_szWater[m_bCurrTexIdx])重新取Surface。没有发现长期缓存Surface裸指针。
+- 因普通纹理容器在D3DTextr_InvalidateAllTextures后仍留在全局链表，RestoreAllTextures会逐项重建Surface，上述按名称查表消费者在设备恢复后下一次绘制可取得新Surface。该结论限于已检查的Particle.cpp/Water.cpp调用点，不代表全仓所有调用者均已排除裸指针缓存。
+
+### WIL纹理消费者：裸Surface指针被缓存
+
+- Magic.cpp（SHA 24542eb7d73a3494119744ecdaa3cdf9e97c32f5，1,225行）：在创建魔法动画时调用ImageHandler::AddTextr，然后将GetTextrImg返回值写入成员数组m_lpddsMagicTextr；后续绘制直接从数组取指针并SetTexture。Alt+Enter清理WIL全局容器后，该成员数组不会自动更新，存在继续使用已释放Surface指针的明确静态路径。
+- Actor.cpp（SHA c48e1469fca7c528b8d6a12bd1f35d32610c01d8，6,163行）：普通角色效果绘制阶段按帧调用ImageHandler::GetTextrImg并立即SetTexture。它虽未在Actor成员中缓存Surface，但GetTextrImg会命中仍保留旧节点的ImageHandler二级链表，因此同样可能拿到旧Surface。
+- 结合此前已核实的Alt+Enter顺序：先Invalidate WIL容器、再DestroyAllTextures，随后ResetDXG；不清理ImageHandler的TEXTUREFILE列表。新纹理若追加到链表尾部，GetTextrImg从头查找会优先命中旧同索引节点。故魔法成员缓存和Actor查表两条路径都存在旧Surface失效风险。
+- 运行时故障类型尚未实测；可能表现取决于DirectX驱动和COM对象释放/引用计数行为，不在此断言必然崩溃。
+
+### 本轮边界
+
+本轮没有改动逐文件审计JSON，因为没有新增常规源码完整阅读项；495项中剩余70项经扩展名分类均为资源、工程元数据、日志或构建产物。统计仍为425/495完整阅读、358/495理解完成。
