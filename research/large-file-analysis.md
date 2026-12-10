@@ -4668,3 +4668,33 @@ Gate连接和会话对象由单一网络事件循环拥有；跨线程只传不�
 - CUserInfo对象锁不等于CWHList节点锁。ProcessUserHuman无锁遍历与Gate worker摘链之间仍存在链表并发风险；CloseUserHuman内部Lock不能覆盖调用前的链表读取/遍历。
 - 后续核验重点：全仓所有`g_xUserInfoList`添加/删除点、静态数组槽复用条件、m_pxPlayerObject销毁/重置点，以及CloseAccount后角色对象生命周期。
 
+
+
+## 正常登出锁泄漏、在线链表残留与槽位重分配阻塞（2026-12-10）
+
+源码固定在`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+### 证据链
+
+1. `CUserInfo`继承`CIntLock`（GameSvr.h）。
+2. `CIntLock`是`CCriticalSection`别名；`Lock/Unlock`分别调用Win32`EnterCriticalSection/LeaveCriticalSection`（Def/_OrzEx/syncobj.h/.cpp）。CRITICAL_SECTION允许同线程递归进入。
+3. `ProcessLogin`遍历登出队列时先调用`pUserInfo->Lock()`。USERMODE_LOGOFF分支调用`pUserInfo->CloseUserHuman()`，随后从`g_xLoginOutUserInfo`移除节点并执行`continue`。
+4. `CloseUserHuman`内部又Lock，结束时Unlock；这只释放内部递归层。ProcessLogin的continue跳过分支后统一执行的外层`pUserInfo->Unlock()`，所以外层临界区层次泄漏，CUserInfo长期保持锁定。
+5. `CloseUserHuman`末尾把`m_bEmpty=true`。CStaticArray::GetFreeKey调用IsEmpty扫描槽位，但没有槽位锁；因此后续Gate连接可能重新选中这个逻辑空闲槽。
+6. `CGateInfo::OpenNewUser`拿到槽位后第一步Lock，然后才初始化Socket、角色指针、账号等字段。由于前次正常登出遗留锁仍在，重分配线程会阻塞在Lock。该缺陷由确定的控制流和锁实现支持；建议动态运行确认线程挂起表现。
+
+### 在线链表残留
+
+- USERMODE_LOGOFF分支只移除`g_xLoginOutUserInfo`节点；`CloseUserHuman`本身不移除`g_xUserInfoList`节点。
+- `ProcessUserHuman`仅在服务停止分支调用CloseUserHuman并从在线列表RemoveNode；普通运行循环只遍历/Operate。
+- `SockMsg_GateComm`的Gate异常断线分支会从`g_xUserInfoList`摘除对应节点，但不会调用CloseUserHuman。
+- `CWHList::AddNewNode`无重复指针检查，直接追加新节点；`RemoveNode`只释放链表节点，不释放静态数组中的CUserInfo对象。
+- 因此正常登出后在线列表节点残留是已证实控制流事实。若锁泄漏修复或被旁路释放，槽位复用并再次AddNewNode会有重复指针入链的次生风险；当前代码原样运行时重分配先被遗留锁阻塞，不能把重复入链说成必然发生。
+
+### 线程/生命周期影响与修复方向
+
+- 正常登出路径需要保证所有锁获取都通过单一所有者释放；不要在外层持锁时调用也自行加锁的CloseUserHuman，或使用RAII/作用域锁保证continue/return异常路径释放。
+- 正常登出必须从在线列表摘除用户节点，并确保摘链、停止Operate、保存角色、释放地图占位之间有明确的线程交接协议。
+- 不能只修外层Unlock而不修在线列表残留；也不能只摘链而忽略ProcessUserHuman可能已经取得用户指针并进入Operate的并发访问。
+- Android端采用会话状态机串行化：LOGOFF请求→停止接收新操作→从可遍历会话集合摘除/标记关闭→等待当前Operate退出→持久化和释放角色资源→归还槽位；不复用可被其他线程观察到的对象地址。
+
