@@ -4910,3 +4910,14 @@ ProcessLogin的USERMODE_LOGOFF分支：
 重要的客户端容器风险：GroupWnd直接使用`CPDLList<CGroupMember>`。DblList.h的AddNode在第二个及后续节点把新节点`pNextNode`设为自身，而不是维持正确的循环链；因此两个以上成员时列表遍历可能反复停在第二个节点。ClearAllNodes按计数反复沿head->next释放节点，在该链结构下可能重复释放同一节点。此风险是组队UI的具体调用点证据，不是泛泛的容器理论问题。
 
 本节属于跨文件理解补充，不增加ObjectPlayer.cpp的行覆盖计数；该文件理解状态仍为部分完成。
+
+
+## GuildMasterWnd / GuildWnd / HorseWnd / QuestWnd跨文件理解（2026-12-10）
+
+固定参考源码提交：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+本轮复读并理解8个文件（四个窗口各自cpp/h），并与`Interface.cpp`（SHA `a176e4f964187bb27afb3b0aa2764fe7ef14643d`）的构造、绘制、鼠标和滚轮路由交叉核验。GuildMasterWnd、HorseWnd、QuestWnd均只有一个CGameBtn，按钮图像索引630/631，窗口创建时放在窗口左上角+(567,413)，窗口移动时按当前窗口位置重定位；Interface按窗口ID转发鼠标事件。GuildWnd只有基类窗口创建/绘制逻辑，头文件声明的5个按钮数组没有在该cpp初始化、显示或处理，鼠标按下/抬起恒返回FALSE。
+
+四类窗口头文件均声明滚轮上下处理，但Interface的滚轮路由只分发给Inventory、Status、NPC和ChatPop，没有分发给GuildMaster/Guild/Horse/Quest。GuildMasterWnd内部按钮抬起返回TRUE后，Interface分支调用`WindowActivate(_WND_ID_EXCHANGE)`；这会切换至交换窗，暂不判断为bug，需结合原始交互设计确认。窗口类本身不含公会成员、坐骑状态或任务数据模型，不能把窗口壳层等同于功能完成。
+
+此项属于常规已读文件的理解闭环，不新增大文件行覆盖计数。
