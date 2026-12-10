@@ -4208,3 +4208,12 @@ ProcessUserHuman中遍历g_xGateList却使用g_xUserInfoList.GetNext推进的调
 `Def/List.h` SHA `5612e85c2e3af8b58cd9383a1c4271e7337b2f1c`中，CWHList的GetNext只从传入节点读取next指针，节点结构对同一模板实现统一。因此ProcessUserHuman遍历g_xGateList时调用g_xUserInfoList.GetNext，虽然写法反常，但两者共享相同节点布局，不构成确定缺陷；撤销此前的可疑缺陷标记。
 
 CWHList的临界区代码被注释，容器本身没有线程同步。Gate列表和用户列表由多个线程访问时，仍需核实上层是否有一致的锁保护。当前只把它列为并发审计风险，不推断每个调用点必然发生数据竞争。
+
+
+## 2026-12-10追加：Gate发送完成后的队列续发逻辑核验
+
+- `GateInfo.cpp`（SHA `b03512a96b5e6e0f41c02bb3a561a2993d06689e`）中，`CGateInfo::Send`先把数据加入`m_xSendBuffQ`；若`m_fDoSending`为TRUE则直接返回，否则最多聚合约4096字节并提交唯一的`OverlappedEx[1]`，随后设置`m_fDoSending=TRUE`。
+- `GameSvr.h`（SHA `30cc2a95b456c817df0755420814051208446d5c`）确认GateInfo只有一个发送OVERLAPPED（数组元素1）和一个接收OVERLAPPED（元素0）。因此发送不是多OVERLAPPED并发提交，而是设计为单发送在途、队列缓存后续数据。
+- `SockMsg_GateComm.cpp`（SHA `3c46eec7ac51ca2f863e1ecccc36e2fa2b0dfb8b`）的OVERLAPPED_SEND完成分支中，原本用于将`m_fDoSending=FALSE`并调用`Send(NULL)`继续排空发送队列的代码整段被注释。按当前代码，首次Send将标志设TRUE后，完成分支不会清除此标志，也不会继续提交队列中剩余数据；后续Send调用只会入队后返回。除非另有未查明的xSend外部调用重置状态，否则这表现为发送队列可能停滞，而不只是发送吞吐问题。
+- 这也细化GateInfo UAF候选：并发在途操作最多可见为一个Recv和一个Send，不能描述成多个并发Send。Recv零字节断开删除GateInfo时，若一个Send仍在途，仍需验证该Send完成包是否会在对象释放后到达。Send完成续发代码被注释并不自动消除该单个在途Send的生命周期风险。
+- 当前仍未做动态复现；下一步需查找所有`m_fDoSending`写入、`xSend()`调用及Gate socket关闭后的完成包时序。常规审计计数不变。
