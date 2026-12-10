@@ -4,11 +4,11 @@
 - 固定提交：`23a64e435468ccbb198eff9c31d6dfcbc0c236ad`
 - 本轮核验时间：2026-12-10（UTC）
 - 源码清点：495/495（100%）
-- 常规线完整阅读：360/495（72.73%）
-- 常规线理解完成：287/495（57.98%）
+- 常规线完整阅读：363/495（73.33%）
+- 常规线理解完成：290/495（58.59%）
 - 已完整阅读但理解未完成：73
 - 部分阅读：0
-- 尚未完整阅读：135
+- 尚未完整阅读：132
 - Android 独立复刻可执行度：0%（本轮没有Android实现、APK构建及模拟器/真机运行验收证据）
 
 ## 本轮实际增量
@@ -46,3 +46,23 @@
 ## 大文件专项补充
 
 继续对 `LegendOfMir2_Client/WindHorn/WHDXGraphic.cpp`（SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`）做深入理解，文件此前已完成6295行覆盖，本轮不增加覆盖量。重点核验DirectDraw初始化、窗口/全屏surface创建、Present/Restore、显示模式枚举和像素缓冲Lock/Unlock契约。发现CreateDXG中的HRESULT判断表达式存在严重逻辑错误（将比较结果传给FAILED），ResetDXG也把FAILED结果赋回hr；Present丢失surface后忽略Restore结果；若干像素绘制路径忽略Lock HRESULT并在surface指针为空时提前返回，可能留下锁状态；枚举显示模式采用逐次扩容数组，分配失败未检查且存在二次拷贝开销。后续需按具体调用点追踪surface锁生命周期和资源恢复流程。
+
+
+## 本轮新增（2026-12-10）
+
+固定源码提交下新增完整阅读并理解3个VirtualClient文件：
+- `LegendOfMir2_Server/VirtualClient/RESOURCE.H`：34行，菜单、登录/新用户对话框、控件和命令资源ID。
+- `LegendOfMir2_Server/VirtualClient/StdAfx.cpp`：9行，预编译头编译单元。
+- `LegendOfMir2_Server/VirtualClient/StdAfx.h`：35行，Winsock/Win32、项目公共协议/编码头和链接库依赖。
+
+三项均已写入主审计JSON。本轮常规线统计以重新核验的审计JSON为准。
+
+## WHDXGraphic.cpp专项补充
+
+本轮对此前已完整覆盖的`WHDXGraphic.cpp`全文件再次检索全部Lock/Unlock及设备恢复调用，并逐段检查多个绘制函数。没有增加专项覆盖行数，但补充确认：
+- 全文件至少有20余处BackBuffer Lock调用；大量调用忽略Lock的HRESULT，只检查`ddsd.lpSurface`。若Lock失败而描述结构未可靠初始化，不能仅凭指针判断锁成功。
+- 多个绘制函数在`lpSurface == NULL`时直接return，未走Unlock；若驱动/接口在该失败路径仍建立了锁状态，会造成锁生命周期不配对。必须以HRESULT成功作为锁拥有权依据，并通过统一清理出口保证成功Lock必定Unlock。
+- 部分函数存在正常路径Unlock，但中途新增的错误返回很容易破坏配对；应把surface锁封装成作用域对象。
+- `Present`遇到SURFACELOST时调用两个Restore但不检查结果，之后既不调用统一的`RestoreSurfaces`也不重试Blt。
+- `RestoreSurfaces`仅调用`IDirectDraw7::RestoreAllSurfaces`，不负责D3D纹理恢复。Alt+Enter路径先Invalidate纹理、ResetDXG后调用`D3DTextr_RestoreAllTextures`；同时对`D3DWILTextr`执行Invalidate/Destroy，但该路径中没有对应Restore调用，需继续跟踪其资源重新创建是否由惰性加载完成。
+- 本轮核验范围包括1540–1660、1950–2050、2230–2310、2500–2585、2800–2860、3400–3495、3560–3655、3970–4060、4300–4400、4680–4775、5035–5110、5855–5970、5980–6075及350–415行。
