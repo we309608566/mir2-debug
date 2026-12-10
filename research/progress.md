@@ -980,8 +980,8 @@ Android迁移判断：必须把纯像素算法与DirectDraw设备/Surface、Win3
 `LegendOfMir2_Client/WindHorn/WHDXGraphic.cpp`请求1–300，实际300行，源SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`。分析CWHDXGraphicWindow构造/析构、DirectDraw设备枚举、Win32窗口创建和消息转发。发现`hr = SUCCEEDED(...)`保存的是BOOL而非原HRESULT，丢失错误码；DXG创建失败路径未见基类窗口/部分资源回滚；静态全局窗口指针在多实例下可能覆盖/提前清空；显存查询缺少m_pDD和HRESULT检查。
 
 ### 本轮统计（以审计JSON为准）
-- 常规完整阅读：${counts.read}/${counts.total}（${(counts.read/counts.total*100).toFixed(2)}%）。
-- 源码理解完成：${counts.understood}/${counts.total}（${(counts.understood/counts.total*100).toFixed(2)}%）。
-- 已读但理解未完成：${counts.ununderstood}。
-- 尚未完整阅读：${counts.pending}；partial：${counts.partial}。
+- 常规完整阅读：220/495（44.44%）。
+- 源码理解完成：148/495（29.90%）。
+- 已读但理解未完成：72。
+- 尚未完整阅读：275；partial：0。
 - Android独立复刻可执行度：0%；本轮没有Android实现、构建或设备/模拟器验收证据。
