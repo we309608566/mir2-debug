@@ -4,11 +4,11 @@
 - 固定提交：`23a64e435468ccbb198eff9c31d6dfcbc0c236ad`
 - 本轮核验时间：2026-12-10（UTC）
 - 源码清点：495/495（100%）
-- 常规线完整阅读：369/495（73.94%）
-- 常规线理解完成：296/495（59.19%）
+- 常规线完整阅读：425/495（85.86%）
+- 常规线理解完成：352/495（71.11%）
 - 已完整阅读但理解未完成：73
 - 部分阅读：0
-- 尚未完整阅读：129
+- 尚未完整阅读：70
 - Android 独立复刻可执行度：0%（本轮没有Android实现、APK构建及模拟器/真机运行验收证据）
 
 ## 本轮实际增量
@@ -338,3 +338,17 @@
 - 通过GitHub代码搜索API检索多个纹理管理器符号均返回0条。该结果不等于仓库内无调用点，调用者及m_pwData所有权仍列为未决，不做无调用者结论。
 - 常规线无新增文件，统计保持425/495完整阅读、352/495理解完成。
 - Android独立复刻可执行度仍为0%，本轮没有Android实现或设备验收证据。
+
+
+## 本轮核验修正（2026-12-10）
+
+重新解析 `MIR2-reading-audit.json`：495条记录、495个唯一文件路径，完整阅读425项（85.86%），理解完成352项（71.11%），已读待理解73项，未完整阅读70项。此前本文件开头摘要仍保留旧统计369/495、296/495，现已按审计JSON修正；审计JSON为统计权威来源。本轮未新增常规线完整阅读项。
+
+本轮原始源码核验：
+- `LegendOfMir2_Client/Common/ImageHandler.cpp` SHA `71239961b0fd58afacdee6306c820eb315986d72`，360行。
+- `LegendOfMir2_Client/WindHorn/WHWilTexture.cpp` SHA `5f09fc611de63fe70805662e5449fcc02be6c196`，695行。
+- `LegendOfMir2_Client/WindHorn/WHWilImage.cpp` SHA `3046ecefd9a88bfe16c1d796d71161838e0e82b8`，251行。
+
+本轮核验确认：`CImageHandler::AddTextr` 先调用 `NewSetIndex`，再把 `m_pbCurrImage` 转为 `WORD*` 传给 `D3DWILTextr_CreateEmptyTexture`，随后调用 `D3DWILTextr_RestoreEx` 并将Surface登记到按文件类型分组的纹理链表。 `DeleteAllImage` 先销毁所有WIL图像数据，再清理纹理文件链表；但该顺序是否安全取决于纹理容器/Surface销毁是否会继续访问 `m_pwData`，需结合容器析构函数确认。 `DelAllTextrFileList` 仅清理ImageHandler侧的TEXTUREFILE节点，不等同于销毁全局WIL纹理容器。 `NewSetIndex` 越界检查顺序错误仍被原始代码直接证实。
+
+设备恢复缺陷进一步确认：`InvalidateAllTextures` 会将所有节点Surface释放为空；`RestoreAllTextures` 的循环条件却要求当前节点Surface非空，故链表头Surface为空时无法遍历恢复。该函数还忽略单项Restore返回值并固定返回S_OK。
