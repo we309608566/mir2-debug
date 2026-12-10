@@ -159,3 +159,14 @@
 - Gate发送队列CWHQueue继承CList<BYTE>并以CIntLock包裹PushQ/PopQ；底层Enqueue/Dequeue因此受同一临界区保护。但GetCount/IsEmpty来自CList且不加锁，是并发快照；xSend最终仍以PopQ结果循环，计数只用于初始判断。
 - CWHList和CWHQueue是不同容器：前者无锁双链表，后者Push/Pop有锁队列。不可把Queue的锁语义套用到Gate/UserInfo列表。
 - 常规阅读统计不变425/495完整阅读、372/495理解完成、53待理解、70未读，审计495条路径唯一。Android复刻可执行度仍0%。
+
+
+## 2026-12-10 追加：Gate/UserInfo跨线程列表生命周期及发送重入路径
+- Gate创建：SockMsg_GateComm.cpp AcceptThread创建CGateInfo，成功后AddNewNode(g_xGateList)，随后绑定IOCP并启动Recv。
+- Gate删除：同文件ServerWorkerThread收到dwBytesTransferred==0时，先遍历g_xUserInfoList清理属于该Gate的用户并RemoveNode，再closesocket，随后g_xGateList.RemoveNodeByData(pGateInfo)，立即delete pGateInfo。
+- Gate使用：ProcessUserHuman线程循环遍历g_xGateList并调用pGateInfo->xSend()。CWHList内部无锁，Gate删除与遍历无共同锁/引用计数；因此遍历线程可能持有即将释放的节点或Gate指针，构成明确的跨线程UAF候选。AcceptThread添加Gate也与ProcessUserHuman遍历并发，存在链表链接读写竞争。动态复现未做。
+- UserInfo创建/加入：ProcessLogin.cpp LoadPlayer成功后AddNewNode(g_xUserInfoList)。
+- UserInfo删除：ServerWorkerThread Gate断线路径遍历并RemoveNode(g_xUserInfoList)；ProcessLogin线程在CloseUserHuman后从g_xLoginOutUserInfo删除，但正常登出路径的g_xUserInfoList摘链位置需继续完整追踪。ProcessUserHuman持续遍历g_xUserInfoList并调用Operate。因CWHList无锁，Gate断线摘链与ProcessUserHuman遍历并发存在节点/next指针竞争；UserInfo对象本身来自静态数组，不是delete对象，但链表节点释放仍可能竞态。
+- Gate发送：ProcessUserHuman每轮都调用xSend。xSend每次从有锁CWHQueue取出队列数据，复制进同一个OverlappedEx[1].Buffer，清零同一个OVERLAPPED并直接WSASend；该路径不检查m_fDoSending，也不等待上次OVERLAPPED_SEND完成。ServerWorkerThread处理OVERLAPPED_SEND完成分支中，原本清m_fDoSending并续发的代码被注释。若WSASend异步挂起且下一轮xSend再次进入，就可能覆盖在途Buffer/重用OVERLAPPED。该风险由活跃调用路径支持，仍需运行时确认具体触发。
+- Gate列表Add/Remove/遍历没有互斥；Queue的Push/Pop有锁并不保护Gate列表或WSASend在途缓冲。
+- 常规统计未变化：425/495完整阅读，372/495理解完成，53待理解，70未读，495唯一路径。Android复刻可执行度0%。
