@@ -872,3 +872,20 @@ Android迁移判断：必须把纯像素算法与DirectDraw设备/Surface、Win3
 - 已读但理解未完成：72。
 - 尚未完整阅读：282；partial：0。
 - Android独立复刻可执行度：0%；本轮无Android实现、构建或设备/模拟器验收证据。
+
+
+## 本轮新增（2026-12-10 UTC）
+
+### 常规逐文件完整阅读
+新增 `LegendOfMir2_Server/DBSvr/DBSvr.h`：完整读取129行，源SHA `9a795554cb328c538c4fe61c3e2cc5d6133103b3`。定义DBSvr中的Server/User/Gate结构、接收缓存、队列、角色操作接口及异步发送结构。CGateInfo以'$'作为包结束符，Recv追加到固定缓冲区，ExtractPacket提取首包。
+主要风险：ExtractPacket未自行检查memchr是否成功、输出缓冲区没有容量参数；Recv依赖调用方保证bufLen有效且处理满缓存；SendKeepAlivePacket通过sizeof发送字符串终止NUL，需确认协议兼容；固定长度账号/地址字段依赖调用方做长度与终止符校验。
+
+### 大文件专项复读
+`LegendOfMir2_Client/WindHorn/WHDXGraphic.cpp` 请求1501–1800，实际300行，源SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`。覆盖DrawWithImage、DrawWithImagePerLineClipRgn、DrawWithSurface和DrawWithImageForCompMemToMem的开头。梳理了裁剪后的DirectDraw backbuffer绘制、表面Blt以及内存RLE绘制路径。风险包括Lock/Blt返回值检查不足、源缓冲区容量未显式验证、RLE行宽表/命令读取存在潜在越界面，需继续读完函数确认。
+
+### 本轮统计（以审计JSON计数）
+- 常规完整阅读：214/495（43.23%）。
+- 源码理解完成：142/495（28.69%）。
+- 已读但理解未完成：72。
+- 尚未完整阅读：281；partial：0。
+- Android独立复刻可执行度：0%；本轮无Android实现、构建或设备/模拟器验收证据。
