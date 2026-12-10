@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T17:44:00Z",
+  "generated_at_utc": "2026-12-10T18:02:00Z",
   "file_count": 495,
   "files": [
     {
@@ -4503,10 +4503,15 @@
       "path": "LegendOfMir2_Server/GameSvr/ObjectScripter.cpp",
       "blob_sha": "d5623d0281d8a59c824f10265d848d59c62f898f",
       "size_bytes": 1021,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 49
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读脚本对象。Create设置5秒运行间隔、名称、位置、方向、地图及外观，并将对象登记到地图、广播转向；未检查pMap空指针，名称固定写入数组。Operate随机选择行走方向，约十分之一概率生成固定聊天/GM命令文本，6-bit编码后调用ProcessForUserSaid，否则WalkTo。风险：rand全局并发安全与可复现性；编码返回nPos未检查负值或容量边界便写终止符；脚本对象可能以玩家说话入口执行GM命令，需核验命令权限边界；pMap与对象销毁/摘链生命周期依赖外部调度。源SHA d5623d0281d8a59c824f10265d848d59c62f898f。"
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/ObjectScripter.h",
@@ -4585,10 +4590,15 @@
       "path": "LegendOfMir2_Server/GameSvr/ProcessUserMsg.cpp",
       "blob_sha": "3a5c53a1ad2b8cee2195aad872ff9ebe9b7645f1",
       "size_bytes": 79,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 4
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读。文件仅包含stdafx.h及_GOOD/+FAIL协议标记宏，没有消息处理实现。说明该源文件本身不是用户消息处理逻辑的实际承载处，后续需在调用方/其他消息处理文件追踪宏的使用；不能把该文件名误认为已经实现用户消息状态机。源SHA 3a5c53a1ad2b8cee2195aad872ff9ebe9b7645f1。"
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/ReadMe.txt",
@@ -4653,10 +4663,15 @@
       "path": "LegendOfMir2_Server/GameSvr/SockMsg_LogSvr.cpp",
       "blob_sha": "75a626cb9a9533a7a9c542196822cd8c032b3ea7",
       "size_bytes": 526,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 33
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读登录服务器socket事件处理。FD_CONNECT分支为空；FD_CLOSE关闭全局g_clsock并设为INVALID_SOCKET；FD_READ在1024字节栈缓冲区recv后直接写szPacket[nRecv]='\\0'，但未处理SOCKET_ERROR(-1)或缓冲区满时的越界写，也没有解析/转发收到的数据；参数wParam socket与全局g_clsock关闭对象可能不一致。函数返回0。源SHA 75a626cb9a9533a7a9c542196822cd8c032b3ea7。"
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/StdAfx.cpp",
@@ -4776,10 +4791,15 @@
       "path": "LegendOfMir2_Server/LoginGate/IOCPFunc.cpp",
       "blob_sha": "9eb864ad467c232187e144edfedc9247619ccbf7",
       "size_bytes": 1284,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 53
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读LoginGate IOCP辅助实现。CheckAvailableIOCP读取OSVERSIONINFO并按NT平台/主版本>=5判断支持；未设置dwOSVersionInfoSize且未检查GetVersionEx返回值。CreateIOCPWorkerThread整个实现被注释，且注释代码中CompletionPort与传入hCP的判定/赋值关系可疑，创建线程失败时未清理已创建线程/完成端口，线程句柄关闭但线程继续运行。当前可执行实现仅为平台版本判断。源SHA 9eb864ad467c232187e144edfedc9247619ccbf7。"
     },
     {
       "path": "LegendOfMir2_Server/LoginGate/IOCPFunc.h",
@@ -5211,10 +5231,15 @@
       "path": "LegendOfMir2_Server/ManConsole/ConsoleSocket.cpp",
       "blob_sha": "92a818f2252c6a8631882795b73f37905027b43c",
       "size_bytes": 743,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 35
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读ManConsole的CConsoleSocket实现。仅有空构造函数、空析构函数和被#if 0禁用的消息映射，没有实际socket收发或回调实现。该类继承MFC CAsyncSocket，行为需继续检查头文件及调用方；不能据此推断控制台网络协议已经实现。源SHA 92a818f2252c6a8631882795b73f37905027b43c。"
     },
     {
       "path": "LegendOfMir2_Server/ManConsole/ConsoleSocket.h",
