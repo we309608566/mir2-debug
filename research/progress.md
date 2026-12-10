@@ -374,3 +374,11 @@
 - 新增常规完整阅读：SelGate/ClientSockMsg.cpp（119行），understood=true。该文件只负责异步Socket事件接收、保活/重连及原始消息入队；没有直接处理CM_SELECTSERVER或ktest。
 - 本轮服务端选服追踪结论：目前只能确认ClientSockMsg.cpp是接收入口，不能把它当作CM_SELECTSERVER业务处理器；下一步应追消息线程/队列消费者与协议分发函数，核实客户端固定发送ktest的实际语义。
 - Android独立复刻可执行度仍为0%：本轮没有Android实现、APK或模拟器/真机验收证据。
+
+
+## 本轮进度补充（2026-12-10 UTC）
+
+- 常规完整阅读：本轮新增 `SelGate/ThreadFuncForMsg.cpp`（141行）、`SelGate/ServerSockMsg.cpp`（217行）、`SelGate/IOCPFunc.cpp`（53行），均完整阅读并理解；累计完整阅读142/495，理解完成69/495，已读未理解73，待完整阅读353。
+- 选服/网关链路阶段性结论：`SelGate/ServerSockMsg.cpp`接收客户端连接并把客户端包封装为`%A<socket>/<packet>$`发往登录服务器；`ThreadFuncForMsg.cpp`解析`%...$`帧并将登录服务器返回内容按socket转发给客户端。`ClientSockMsg.cpp`仅负责接收与队列入队。SelGate本身是转发层，不是选区业务处理层；`ktest`究竟如何处理必须继续追登录服务器的消息分发实现。
+- `IOCPFunc.cpp`有效逻辑只有Windows版本能力检查，IOCP线程创建实现已整段注释。
+- Android独立复刻可执行度仍为0%，本轮没有Android代码、APK或模拟器/真机验收证据。
