@@ -1637,3 +1637,20 @@ Android复刻提示：此模块的职责是窗口/图形设备生命周期与资
 分析要点：继续核对染色分支的混合公式 `(dst-wanted)*bOpa/100+wanted`，bOpa=0时输出wanted色，bOpa=100时保留目标背景，因此bOpa不是通常直觉中的源图不透明度，更接近背景保留权重。随后进入DrawWithShadowABlend：shadow type 48直接跳过；49绘制斜向压缩投影，隔行跳过并按行偏移x/y；50绘制矩形投影；投影颜色来自pwShadowClrSrc[0]；bBlend控制纯色投影与混合绘制路径。
 
 风险：pwShadowClrSrc未见空指针检查；未知shadow type下目标坐标可能未初始化；Lock HRESULT与失败后的Unlock路径需核对；RLE源数据边界未校验；bOpa未限幅；投影边界和裁剪逻辑尚未读完，待下一段继续。
+
+
+## 本轮专项重复复核（2026-12-10 UTC；不增加唯一覆盖量）
+
+### WindHorn/WHDXGraphic.cpp：阴影RLE绘制后半段（请求3301–3600）
+
+参考源码SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`，请求1-based inclusive 3301–3600，实际返回300行。此区间与本文件此前记录的3151–6295重叠，故仅登记为重复复核，不重复累计专项唯一行数。
+
+分析要点：本段收束前一阴影/混合绘制逻辑，完整复核`DrawWithShadowABlend`的RLE行宽表读取、隔行投影、横向裁剪及两种绘制分支；随后开始`DrawWithABlendCompDataWithLightedColor`。
+
+新增风险确认：
+1. `pwShadowClrSrc[0]`在检查`pwShadowClrSrc`是否为空之前读取，存在空指针解引用风险。
+2. BackBuffer Lock后若`ddsd.lpSurface`为空，函数直接return，没有Unlock；需确认DirectDraw锁失败时的资源状态与后续调用影响。
+3. blend分支对左侧/右侧相交的RLE片段有条件分支但分支体为空；与完整落在裁剪区内的片段形成对照，可能导致跨界片段被整段跳过，而非按可见范围裁剪。
+4. RLE宽度表、命令字、长度字和像素数据均没有总源缓冲区长度参数，无法在函数内证明读取不越界。
+5. 非blend路径按`nCntCopyWord`执行`memcpy`，但函数签名没有表达`pwShadowClrSrc`可读容量，调用端必须保证至少对应数量的WORD。
+6. 混合路径仍沿用`bOpa`百分比通道公式，未见范围约束；目标像素地址依赖裁剪判断和`lPitch`，需用边界样本验证。
