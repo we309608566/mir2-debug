@@ -3939,3 +3939,36 @@ Android ActorRegistry应以稳定实体ID管理对象实例；视野退出事件
 ### Android架构启示
 
 将网络IO线程、会话认证/命令解析、世界模拟线程、怪物/NPC调度和渲染线程明确分层；网络线程只把验证后的命令投递到世界模拟队列，不直接修改Actor/地图状态。所有Actor、地图格和可见集合更新在明确的模拟线程或受控锁域内完成。
+
+
+## 2026-12-10追加：GameSvr真实线程创建点与停止路径核验
+
+### 线程启动调用链已闭合
+
+新增核验文件：SockMsg_DBSrv.cpp（SHA 4620b39f686b840d3dc2b2699454b556471de7b6，重点270–350行）、ServerSockHandler.cpp（SHA 877461768c7f6c2ae1e554f1529f657b9e0152b0，285行完整）、GameSvr.dsp（SHA cb3361588bf51159ee47dcdd1f13df39f68119f7）、Global.cpp（SHA 9243d4080a89eda83695944b173e6a761935ee94）和Global.h（SHA c81a2afa5beb627ee6ee1c01a63315ac58206f40）。
+
+OnClientSockMsg的FD_CONNECT成功分支给出了之前缺失的真实启动链：先用_beginthreadex创建ProcessLogin；仅当ProcessLogin创建成功时，依次创建ProcessUserHuman、ProcessMonster和ProcessNPC；随后读取LocalPort并调用InitServerSocket。InitServerSocket在当前非_SOCKET_ASYNC_IO编译路径下调用CreateIOCPWorkerThread(1)，再通过InitThread(AcceptThread)启动监听接入线程。因此玩家、怪物、NPC三个循环由DB服务器连接成功回调启动。
+
+### 线程数量、句柄与失败处理
+
+- CreateIOCPWorkerThread(1)读取系统处理器数量，循环创建CPU核心数×1个ServerWorkerThread。每个线程创建后立即CloseHandle，线程仍继续运行，但主线程不再持有可等待句柄。
+- InitThread为AcceptThread创建线程后也立即关闭句柄。
+- FD_CONNECT分支连续把后三个线程的返回句柄写入同一个局部变量，不分别检查创建是否成功，也不保留句柄；仅ProcessLogin的创建结果控制是否进入整个启动分支。
+- InitServerSocket返回值在调用点没有被检查；即使监听socket/IOCP/AcceptThread初始化失败，后续仍执行启动日志与Ready状态更新。
+- CreateIOCPWorkerThread中IOCP句柄判断使用g_hIOCP != INVALID_HANDLE_VALUE，而全局初值为NULL；创建失败判断使用NULL。其句柄状态约定不统一，值得单独核对重复初始化/失败回滚。
+
+### 停止与阻塞线程
+
+- ProcessUserHuman、ProcessMonster、ProcessNPC循环会检查g_fTerminated并退出。
+- AcceptThread在WSAAccept返回后才检查终止标志；阻塞中的监听线程不能仅靠标志保证及时退出。
+- ServerWorkerThread阻塞于GetQueuedCompletionStatus(..., INFINITE)，同样需要完成包/关闭端口等唤醒机制才能检查终止标志。
+- WM_CLOSE路径可见ClearSocket(g_ssock)、WSACleanup和CoUninitialize，但当前核验范围没有看到显式等待线程退出或关闭IOCP句柄/向IOCP投递退出包。需要进一步核对ClearSocket对监听线程的实际唤醒效果及进程退出时的资源清理。
+- 因线程句柄被关闭且停止路径未见join/wait，不能保证服务停止时各线程已经完成清理；但是否导致具体UAF/死锁仍需结合停止期间资源访问时序验证，不直接宣称已复现。
+
+### 与地图竞态研究的关系
+
+玩家世界循环和怪物AI循环现在已由同一FD_CONNECT成功分支明确为并行启动，因此两者同时运行的可能性不再只是基于函数名的推测。结合Handler_Map.cpp中地图对象格锁代码被注释的事实，可以将“玩家与怪物线程可能并发访问同一地图格链表”提升为有明确线程启动证据支持的静态并发风险；是否实际发生链表破坏仍需动态压力测试。
+
+### Android移植约束
+
+Android端不应照搬多个线程无锁修改地图格链表。网络收包线程只负责帧解码和命令投递；玩家输入、怪物AI、NPC事件可由单一世界模拟线程按tick调度，或使用严格的地图/Actor锁与事务提交。停止服务/切换场景必须有明确的线程取消、唤醒、join和资源析构顺序。
