@@ -1713,3 +1713,14 @@ Android复刻提示：此模块的职责是窗口/图形设备生命周期与资
 分析：文件开头定义八方向5×5的g_SpitMap命中格模板；构造函数初始化怪物移动/搜索节拍、目标和经验归属指针、死亡/隐身/分身/逃跑/禁攻/任务/束缚等状态；MakeClone按种族信息调用AddCreatureSysop，复制主人、能力、状态、目标、最后击中者和方向，并登记召唤物列表；IsProperTarget按是否有主人判断可攻击目标；GetCharName拼接主人名字；WalkTo先检查束缚和逃跑怪物安全行走，再执行WalkXY；Die开头向最后击中者结算经验。
 
 风险：`g_pMonRaceInfo[nMonRace]`无索引范围验证，取地址后的非空判断不能防越界；克隆复制多个对象指针，可能形成悬挂引用；召唤物列表登记返回值未检查；GetCharName使用无容量参数的strcpy/strcat拼接，可能溢出；WalkTo依赖地图指针及路径辅助函数有效；Die仅覆盖经验结算起始部分，掉落、对象清理和消息广播仍待续读。
+
+
+## 本轮大文件专项复读（2026-12-10 UTC）
+
+### GameSvr/ObjectMonster.cpp（请求301–600）
+
+源SHA `a4ad2a88c8ecfd65dce09d5bcb0e3a7cf785f874`。请求1-based inclusive 301–600，实际返回300行，新增专项覆盖300行。
+
+分析：Die续接经验结算；当最后击杀者为怪物且其有玩家主人时，给主人计算并发放经验，随后散落物品、清空Master并调用基类Die。ScatterBagItems遍历怪物携带物品，调用DropItemDown(item,3,FALSE)后移除节点。Initialize从种族配置复制名称、亡灵属性、能力、经验、速度、攻击间隔、逃跑阈值、视野及外观。MakeGenItem生成普通物品索引字符串；MonGetRandomItems遍历怪物掉落表，生成金币、装备及其他物品。
+
+风险：dynamic_cast得到pPlayerObject后未检查空指针即访问；DropItemDown返回值被忽略，节点仍被移除，失败时可能造成掉落丢失；Initialize反复直接索引全局种族表无范围检查；MakeGenItem使用sprintf写固定字段；装备掉落new后未判空；m_wCount为0时rand()%m_wCount除零；物品索引未验证即访问全局标准物品数组；AddNewNode返回值未检查。后续还需继续追踪掉落节点的数据所有权和DropItemDown失败语义。
