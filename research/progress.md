@@ -331,3 +331,12 @@
 - 重要风险：Pass[16]按输入长度填星号但没有显式终止符；SetFocusBefore存在lstrcpy无边界拷贝；Create未见初始化m_nUserState，需追基类/调用方初始化。
 - 大文件专项新增：`GameProcess/Actor.cpp` 2151–2450，共300行；覆盖玩家聊天气泡尾部、NPC绘制、NPC转向/受击和消息分发开头。
 - Android独立复刻可执行度仍为0%，本轮无Android实现、APK构建或设备验收证据。
+
+
+## 本轮追加（2026-12-10 UTC）
+
+- 常规逐文件完整阅读新增：`New Account/NewAccount.cpp`（254行）与 `New Account/NewAccount.h`（47行），共301行；均完成职责理解。
+- 关键结论：新用户窗口目前并非完整可用功能。Create、键盘、鼠标按钮、Render的主要实现均被块注释；有效代码仅剩少量焦点输入同步和按钮按下标志处理。头文件保留的按钮/输入状态接口不能证明注册流程实际可用。
+- 风险：残留SetFocusBefore仍有lstrcpy无边界拷贝；不能把注释中的旧注册流程纳入Android复刻验收。
+- 大文件专项新增：`GameProcess/Actor.cpp` 2451–2750，共300行；涵盖NPC消息处理、NPC动作帧推进、CHero初始化/创建和武器/受击音效映射。
+- Android独立复刻可执行度仍为0%，本轮无Android实现、APK构建或设备验收证据。
