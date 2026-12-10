@@ -388,3 +388,23 @@ Android可执行度仍为0%，本轮没有Android实现、APK或设备验收证�
 因此上一轮关于静态全局纹理管理器析构仅delete链表头节点的观察仍是代码事实，但不能据此推断正常退出必然泄漏：CGameProcess析构会显式逐节点调用DestroyAllTextures。只有在该析构/清理路径未执行或异常中断等情况下，静态析构才可能面对残留链表。尚未验证进程异常终止、部分初始化失败等非正常路径。
 
 另确认 `CGameProcess::OnDestroy` 只保存背包位置并返回，不执行纹理清理；真正清理入口是 `CGameProcess::~CGameProcess -> DeleteProc`，不能把窗口WM_DESTROY消息处理误认为资源清理已经完成。
+
+
+## 本轮补充（2026-12-10，Alt+Enter显示模式切换与WIL缓存失效）
+
+常规审计仍为495条/495唯一路径，完整阅读425项，理解完成352项；本轮未新增常规线完整阅读文件。
+
+原始源码固定提交 `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`，核验：
+- `LegendOfMir2_Client/WindHorn/WHDXGraphic.cpp` SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`，全文件6295行分段扫描；重点读取330–410、620–710、5960–6070。
+- `LegendOfMir2_Client/Common/ImageHandler.cpp` SHA `71239961b0fd58afacdee6306c820eb315986d72`，重点235–310。
+- `LegendOfMir2_Client/GameProcess/Actor.cpp` SHA `c48e1469fca7c528b8d6a12bd1f35d32610c01d8`，重点1545–1665、2835–2870。
+- `LegendOfMir2_Client/GameProcess/Magic.cpp` SHA `24542eb7d73a3494119744ecdaa3cdf9e97c32f5`，重点270–310、750–790。
+- `LegendOfMir2_Client/WindHorn/WHWilTexture.cpp` SHA `5f09fc611de63fe70805662e5449fcc02be6c196`，重点500–635。
+
+确认Alt+Enter（WM_SYSKEYDOWN / VK_RETURN）路径先将窗口ready标志置FALSE，调用 `D3DTextr_InvalidateAllTextures`、`D3DWILTextr_InvalidateAllTextures`、`D3DWILTextr_DestroyAllTextures`，然后ResetDXG，最后只调用 `D3DTextr_RestoreAllTextures(m_pd3dDevice)`，没有在该路径中重建WIL纹理缓存或清理ImageHandler侧 `m_xTextrFileList`。
+
+进一步核实 `CImageHandler::AddTextr` 在成功创建WIL纹理后，将 `D3DWILTextr_RestoreEx` 返回的Surface指针存入 `TEXTUREFILE.lpddsTextr` 并加入ImageHandler链表；`GetTextrImg` 命中同一文件/图像索引时直接返回该缓存指针。全局 `D3DWILTextr_DestroyAllTextures` 会逐个删除WILTextureContainer，容器析构释放其Surface，但Alt+Enter没有同步清空ImageHandler链表。因此此前存入TEXTUREFILE的Surface指针在容器删除后会成为失效缓存指针，后续GetTextrImg仍可能返回它。这是由具体调用链支持的缓存失效问题。
+
+调用点核验：Actor.cpp特效绘制每帧通过GetTextrImg取得Surface并SetTexture；Magic.cpp初始化时AddTextr后保存GetTextrImg结果到动画纹理数组；Actor.cpp护盾绘制也执行AddTextr/GetTextrImg。若切换模式后对象继续使用旧缓存，存在向D3D设备传入已释放Surface指针的风险。需要在Windows运行时复现确认具体表现；代码级结论是旧缓存指针没有在全局容器销毁时同步失效。
+
+此外，`D3DWILTextr_RestoreAllTextures` 的循环条件确实要求当前节点Surface非空；但本轮确认Alt+Enter路径根本没有调用这个WIL恢复函数，而是销毁WIL容器后调用普通D3D纹理恢复。故本轮将重点从“RestoreAllTextures是否被Alt+Enter触发”调整为“ImageHandler缓存悬空/失效”，不宣称已证实全局WIL恢复函数存在运行时调用。
