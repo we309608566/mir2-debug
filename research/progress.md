@@ -496,8 +496,8 @@ Sound.h定义DirectSound设备、3D Listener/Buffer、连续播放、设备能�
 
 | 文件 | SHA | 覆盖 | 行数 |
 |---|---|---:|---:|
-| `LegendOfMir2_Client/WindHorn/D3DCommon/d3dutil.h` | `69c6445eea6d1c0f9572a60aad9876427becdcd1` | 1–0 / 0 | 0 |
-| `LegendOfMir2_Client/WindHorn/D3DCommon/d3dutil.cpp` | `bd4374b73de31d850bafaefbe4be31b14414cc2a` | 1–0 / 0 | 0 |
+| `LegendOfMir2_Client/WindHorn/D3DCommon/d3dutil.h` | `69c6445eea6d1c0f9572a60aad9876427becdcd1` | 1–109 / 109 | 109 |
+| `LegendOfMir2_Client/WindHorn/D3DCommon/d3dutil.cpp` | `bd4374b73de31d850bafaefbe4be31b14414cc2a` | 1–109 / 109 | 109 |
 
 该模块提供Direct3D设备/表面/材质/灯光结构初始化、视图与投影矩阵、轴旋转矩阵、DXSDK媒体路径及混合渲染状态。视图矩阵对视线与up向量退化有回退；风险包括注册表媒体路径使用固定512字符缓冲并以lstrcat追加、投影矩阵参数校验不完整、任意轴旋转未防零向量归一化、Blend状态接口不检查设备指针/HRESULT且依赖调用方恢复状态。头文件内联平移矩阵再次确认平移位于第4行，与d3dmath约定一致。
 
@@ -505,6 +505,6 @@ Sound.h定义DirectSound设备、3D Listener/Buffer、连续播放、设备能�
 - 常规完整阅读：163/495（32.93%）。
 - 理解完成：91/495（18.38%）。
 - 已读未完成理解：72；待完整阅读：332；partial：0。
-- 本轮新增常规完整阅读0行、2个文件。
+- 本轮新增常规完整阅读543行、2个文件。
 - 大文件专项本轮另增服务端 `GameSvr/ObjectPlayer.cpp` 3101–3209，实际回传109行；该文件常规线已读，不重复计入常规统计。
 - Android独立复刻可执行度仍为0%；本轮没有Android实现、APK构建或模拟器/真机验收证据。
