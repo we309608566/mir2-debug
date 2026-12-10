@@ -397,3 +397,19 @@
 - 完整阅读：356/495（71.92%）；理解完成：283/495（57.17%）。
 - 已读待理解：73；部分阅读：0；尚未开始：139。
 - Android复刻可执行度：0%（本轮无Android实现、APK或模拟器/真机验收证据）。
+
+
+## 2026-12-10 本轮新增（15:50 UTC）
+
+### 常规逐文件线
+- `LegendOfMir2_Server/Tools/test_encode.cpp`：完整1–145行。理解6-bit编码/解码及默认消息封装测试。风险：`memlen`假设输入必定NUL终止；解码函数未验证源字符串长度/字符范围上界，`tmp`可能在首次使用前未初始化（取决于输入分组路径）；解码不返回失败状态，消息包装函数忽略解码长度；输出不保证NUL终止。
+- `VirtualClient/DlgFunc.cpp`：完整1–82行。理解虚拟客户端登录/新用户对话框和SendPacket。风险：可变参数以NULL哨兵终止，调用方契约不清；`wsprintf`及`lstrcat`对2048字节缓冲区无容量保护；发送长度未检查，send部分发送/错误未处理；静态序号并发不安全。
+- `VirtualClient/InitClient.cpp`：完整1–78行。理解WSAAsyncSelect连接、FD_CONNECT/FD_CLOSE/FD_READ处理。风险：socket创建结果未检查；connect非WOULDBLOCK错误仍最终返回FALSE；FD_READ的recv返回SOCKET_ERROR或缓冲区满时仍写`szMsg[nLen]`，可越界；未处理分包/粘包；FD_CLOSE不关闭socket。
+- `VirtualClient/InitClient.h`：空文件，确认0行；仍按仓库源文件清单登记为完整核验，理解状态标记为已理解（无声明内容）。
+
+### 统计（以此前已核验progress.md统计为基线）
+- 完整阅读：360/495（72.73%）；理解完成：287/495（57.98%）。
+- 已读待理解：73；部分阅读：0；尚未开始：135。
+- Android复刻可执行度：0%，本轮无Android代码、APK或设备验收证据。
+
+**审计一致性说明：**主审计JSON当前仍停留在15:43的352/495、279/495；此前15:46四文件增量已写入本进度文档，但主JSON更新接口失败。本轮统计是在已记录的15:46进度基线上再增加4个文件，主JSON尚未同步，不能将其描述为已完成主审计JSON同步。
