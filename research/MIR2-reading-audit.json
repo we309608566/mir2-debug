@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T14:05:24.109133+00:00",
+  "generated_at_utc": "2026-12-10T14:24:37.290Z",
   "file_count": 495,
   "files": [
     {
@@ -1857,10 +1857,15 @@
       "path": "LegendOfMir2_Client/Mir2Ex.vcproj",
       "blob_sha": "a32eed2d6ce8e278a8312e47f552e5a4b0a6c541",
       "size_bytes": 40043,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 1582
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1582行，SHA与固定参考提交一致。确认这是Visual Studio .NET 2003/VC++ 7.10项目文件，仅声明Win32平台及Release|Win32、Debug|Win32两套配置；CharacterSet=2（Unicode），MFC关闭，使用stdafx.h预编译头，编译目标为Windows GUI程序/Intel x86。Release启用优化，Debug启用基本运行时检查与调试信息；链接输出路径硬编码为C:\\\\Mir2EI\\\\Mir2EIRlz.exe（Release）及C:\\\\Mir2EI\\\\Mir2EI.exe（Debug），中间文件放在项目内配置目录。项目清单列出59个C/C++源文件、66个头文件及资源项，按登录、游戏、公共控件、音频、AVI等Filter组织；未声明Android平台、NDK/Gradle任务或跨平台构建步骤。由此确认原客户端工程本身是Win32/x86/Unicode构建，不可把原vcproj直接视作Android工程；移植需保留模块职责而重建Android构建系统。项目清单是否穷尽实际磁盘源码仍需与仓库文件清点表对照。"
     },
     {
       "path": "LegendOfMir2_Client/Patch.lst",
