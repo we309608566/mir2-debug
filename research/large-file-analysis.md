@@ -2339,3 +2339,26 @@ Android网络模块不应复刻Win32窗口消息驱动的WSAAsyncSelect或IOCP�
 4. TargetInSpitRange未先检查`m_pTargetObject`非空；方向索引`nTargetDir`需保证在0–7范围内。
 5. AttackTarget等函数反复解引用目标裸指针，目标销毁/换图与AI线程并发时需有统一对象生命期机制。
 6. Think直接依赖`m_pMap`有效，地图切换和怪物回收顺序仍待核验。
+
+
+## 本轮大文件专项阅读（2026-12-10 UTC）
+
+### GameSvr/ObjectMonster.cpp（请求1201–1500）
+
+- 固定参考提交：`23a64e435468ccbb198eff9c31d6dfcbc0c236ad`
+- 源SHA：`a4ad2a88c8ecfd65dce09d5bcb0e3a7cf785f874`
+- 请求1-based inclusive 1201–1500，实际返回300行；新增专项覆盖1201–1500，共300行，无重复。
+
+分析要点：
+- CMonsterObject::Run负责目标失效清理、圣域束缚超时、Think优先级、攻击/任务目标/主人跟随、召唤物远离主人时的SpaceMove，以及逃跑状态超时。
+- ComeOut/ComeDown广播钻出/钻入动作；ComeDown同时释放可见对象列表节点。
+- CheckComeOut判断附近是否存在合法可攻击对象。
+- CGenneralMonObject定期搜索敌人后调用基类AI；鸡类Run为空；雕像类构造时进入石化状态，MeltStone/MeltStoneAll负责解除石化并影响周围雕像。
+- 专项累计覆盖ObjectMonster.cpp的1–1500行，仍未声称常规完整阅读完成。
+
+风险：
+1. Run对`m_pTargetObject`和`m_pMasterObject`多次直接解引用；仅部分路径检查状态，缺乏明确的引用计数/锁保护，目标或主人销毁时存在悬挂指针风险。
+2. 主人跟随分支的邻近判断使用`(abs(dx)<=2) || (abs(dy)<=2)`，可能应为AND；当前OR会在仅一个轴接近时触发阻挡判断，需按原始设计确认。
+3. ComeDown释放可见对象节点时逐项delete，需确认列表节点和对象的所有权唯一，避免双重释放或其他观察者继续引用。
+4. MeltStoneAll依赖地图查询结果和怪物类型转换，需核验查询列表对象生命周期及坐标/地图有效性。
+5. AI各分支依赖m_pMap和目标对象状态，Android复刻应以单线程逻辑快照或明确对象句柄/代际校验替代裸指针跨线程访问。
