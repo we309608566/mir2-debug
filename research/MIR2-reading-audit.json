@@ -2935,10 +2935,17 @@
       "path": "LegendOfMir2_Server/DBSvr/ProcessServerMsg.cpp",
       "blob_sha": "a27b824da782d355c894b3d323d33c5c72f3bd67",
       "size_bytes": 21,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start": 1,
+          "end": 1,
+          "lines": 1,
+          "sha": "a27b824da782d355c894b3d323d33c5c72f3bd67"
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取文件，实际仅1行：#include \"stdafx.h\"。没有函数、全局对象或消息分发实现；该文件在当前参考仓库版本中是空实现/占位编译单元。不可据此推断DBSvr服务器消息业务已实现，需继续从其他消息处理文件及调用点追踪。"
     },
     {
       "path": "LegendOfMir2_Server/DBSvr/ReadMe.txt",
