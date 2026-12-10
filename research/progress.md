@@ -1067,3 +1067,19 @@ Android迁移判断：必须把纯像素算法与DirectDraw设备/Surface、Win3
 - 已读但理解未完成：72。
 - 尚未完整阅读：268；partial：0。
 - Android独立复刻可执行度：0%；本轮无Android实现、构建或模拟器/设备验收证据。
+
+
+## 本轮新增（2026-12-10 UTC）
+
+### 常规逐文件完整阅读
+- `LegendOfMir2_Server/Def/_OrzEx/queue.h`：50行，完整阅读并理解。CQueue继承CList，尾插Enqueue、头插EnqueueHead、头部Dequeue；FIFO语义依赖基类链表。风险：数据/节点所有权依赖CList契约；不检查空数据；无线程同步；继承接口可被绕过以破坏队列纪律。
+
+### 大文件专项阅读
+- `LegendOfMir2_Server/GameSvr/ObjectMonster.cpp`：请求901–1200，实际300行，源SHA `a4ad2a88c8ecfd65dce09d5bcb0e3a7cf785f874`。覆盖Operate消息队列、怪物普通攻击/吐息攻击范围、攻击节拍及Think入口。发现消息指针生命周期风险、队列Pop未判空、把指针转int可能在64位截断、攻击辅助函数依赖调用者保证目标非空等问题。
+
+### 本轮统计（以审计JSON为准）
+- 常规完整阅读：228/495（46.06%）。
+- 源码理解完成：156/495（31.52%）。
+- 已读但理解未完成：72。
+- 尚未完整阅读：267；partial：0。
+- Android独立复刻可执行度：0%；本轮无Android实现、构建或模拟器/设备验收证据。
