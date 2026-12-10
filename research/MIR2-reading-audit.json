@@ -4402,7 +4402,7 @@
         }
       ],
       "understood": true,
-      "notes": "常规逐文件线本轮独立完整读取1–2491行并确认EOF，源SHA a4ad2a88c8ecfd65dce09d5bcb0e3a7cf785f874。模块包括怪物构造/克隆/敌对关系/经验与掉落、种族配置初始化、可见对象搜索、目标选择、延迟与普通消息队列、近战/喷吐攻击、通用Run/跟随/潜伏、石像王/蜂后/双斧骷髅/闪电僵尸/Ron/沙怪/精灵变身/蜘蛛等派生AI。关键风险：怪物种族/物品表索引缺范围校验；MakeClone/消息队列裸指针生命周期及指针转int在64位ABI截断；经验分支dynamic_cast后未检查空指针；掉落失败仍移除物品节点；固定缓冲区strcpy/strcat和sprintf；rand()%m_wCount及rand()%HIBYTE(DC)可能除零；队列Pop结果缺判空；可见列表对象删除所有权需核验；m_pMap/目标指针重复解引用；石像王MaxHP除零及整数比例；延迟队列Push失败未处理。已将此前专项积累的理解用于交叉核验，但常规线此次仍独立重新获取全文件连续源码。"
+      "notes": "常规逐文件线本轮独立完整读取1–2491行并确认EOF，源SHA a4ad2a88c8ecfd65dce09d5bcb0e3a7cf785f874。模块包括怪物构造/克隆/敌对关系/经验与掉落、种族配置初始化、可见对象搜索、目标选择、延迟与普通消息队列、近战/喷吐攻击、通用Run/跟随/潜伏、石像王/蜂后/双斧骷髅/闪电僵尸/Ron/沙怪/精灵变身/蜘蛛等派生AI。关键风险：怪物种族/物品表索引缺范围校验；MakeClone/消息队列裸指针生命周期及指针转int在64位ABI截断；经验分支dynamic_cast后未检查空指针；掉落失败仍移除物品节点；固定缓冲区strcpy/strcat和sprintf；rand()%m_wCount及rand()%HIBYTE(DC)可能除零；队列Pop结果缺判空；可见列表对象删除所有权需核验；m_pMap/目标指针重复解引用；石像王MaxHP除零及整数比例；延迟队列Push失败未处理。已将此前专项积累的理解用于交叉核验，但常规线此次仍独立重新获取全文件连续源码。 本轮专项回到其队列实现交叉核验：CMonsterObject::Operate()独立消费怪物延迟队列与普通队列；延迟队列到期消息按RM_DOOPENHEALTH/RM_STRUCK/RM_MAGSTRUCK分派，普通队列主要处理RM_STRUCK与RM_MAGSTRUCK，最后调用Run。蜂后CBeeQueen另有Operate消费RM_ZEN_BEE并创建蜜蜂。CWHQueue实际定义在LegendOfMir2_Server/Def/Queue.h（SHA bfaeba74c3e6903312b8b3730527319302050da3），继承CQueue<BYTE>与CIntLock；PushQ/PopQ单次操作加锁，GetCount继承CList且不加锁。析构ClearAll()按默认bClearData=true删除队列中消息结构，但不会释放结构内部pszData。消息队列的成员清理确实会删除残留消息结构，先前关于“队列实现尚未定位”的状态现已解决；pszData清理缺口仍成立。ObjectMonster.cpp延迟队列生产点包括蜂后RM_ZEN_BEE、蜘蛛/飞斧受击RM_STRUCK等，实际均传NULL。"
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/ObjectMonster.h",
