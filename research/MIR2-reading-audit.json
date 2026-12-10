@@ -1755,10 +1755,17 @@
       "path": "LegendOfMir2_Client/Mir2Ex.dsp",
       "blob_sha": "976d7e08789aa517ced369ebea5be0c76cb960f5",
       "size_bytes": 14272,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 648,
+          "lines": 648,
+          "sha": "976d7e08789aa517ced369ebea5be0c76cb960f5"
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取648行。VC6工程是Win32 x86 Application，Debug/Release使用MBCS、stdafx预编译头，输出分别为C:\\Mir2EI\\Mir2EI.exe和Mir2EIRlz.exe；项目源码清单明确包含LoginProcess、GameProcess（Actor/Interface/GameProc/GameWnd/MapHandler等）、Common（ClientSocket/EnDecode/ImageHandler/Protocol/Queue）、CharSelectProcess、Sound和AVI，并链接WindHorn静态库（由solution/workspace依赖确认）。可作为原版模块清单与移植边界依据；不是Android构建脚本。"
     },
     {
       "path": "LegendOfMir2_Client/Mir2Ex.dsw",
