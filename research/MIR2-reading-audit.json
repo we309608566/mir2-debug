@@ -2898,10 +2898,17 @@
       "path": "LegendOfMir2_Server/DBSvr/ProcessGateMsg.cpp",
       "blob_sha": "5d519db59014797f5215ab251085753c58d6f591",
       "size_bytes": 2013,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start": 1,
+          "end": 75,
+          "lines": 75,
+          "sha": "5d519db59014797f5215ab251085753c58d6f591"
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取75行。ProcessGateMsg线程轮询全局g_xGateInfoList，对每个CGateInfo取队列当前计数并逐条PopQ；以#和!定位协议帧，fnDecodeMessageA解析DefaultMsg.wIdent，分发CM_QUERYCHR/CM_NEWCHR/CM_DELCHR/CM_SELCHR至QueryCharacter/MakeNewCharacter/DeleteExistCharacter/GetSelectCharacter，随后delete消息缓冲；循环末尾SleepEx(1, TRUE)。理解为DBSvr侧Gate到数据库业务的角色请求分发线程。风险：memlen对szData的终止符/长度前提未在本函数验证；只检查存在#和!但未验证顺序、最小长度及解码边界；fnDecode6BitBufA写入固定_TCREATECHR需确认输入编码长度；队列Pop与全局Gate列表遍历缺少本函数可见的同步保护；固定1ms轮询可能空转；delete pSendBuff的分配/释放契约需核对。"
     },
     {
       "path": "LegendOfMir2_Server/DBSvr/ProcessServerMsg.cpp",
