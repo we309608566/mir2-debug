@@ -2906,3 +2906,12 @@ Android复刻建议将RLE命令解码与绘制分离：先进行有长度约束�
 - `DXG3DDeviceEnumCallback` 将设备写入全局 `g_stDXGEnumDeviceInfo[g_bNumDevices]`，本回调未见容量参数或上限检查；需追踪全局数组声明及调用初始化处，确认最大设备数约束。设备模式数组按驱动模式数分配，再仅写入支持的色深项。
 - 文件末尾DirectDraw枚举回调对DirectDraw/Direct3D创建和QueryInterface失败有释放处理；但GetCaps返回值未检查。设备枚举结束后释放模式数组和COM接口。
 - Android移植建议：RLE解码器改为显式输入长度、输出stride和输出容量；解码返回值必须检查；临时内存使用RAII并保证Surface锁的作用域配对；设备枚举改用几何增长容器而非逐项扩容。
+
+
+## WHDXGraphic.cpp跨函数核验补充（2026-12-10）
+
+- 回查 `WHDXGraphic.cpp` 文件头与 `WHEngine.h`：全局设备数组为 `g_stDXGEnumDeviceInfo[_MAX_DEVICES]`，`g_bNumDevices` 为BYTE；`_MAX_DEVICES` 明确定义为10。此前设备枚举回调 `DXG3DDeviceEnumCallback` 在 `g_bNumDevices++` 前没有检查数组容量，因此若回调产生超过10个有效设备条目，会在 `g_stDXGEnumDeviceInfo[g_bNumDevices]` 处越界写入。该风险从“容量待核验”升级为有明确上限依据的缺陷候选。
+- 同一回调先将设备信息写入数组，筛选显示模式并在 `dwNumModes==0` 时返回；只有存在受支持色深模式时才增加全局计数。故触发条件是累计超过10个通过模式筛选的设备，不是简单的回调次数超过10。
+- `FindDriverAndDevice` 以 `g_bNumDevices` 遍历数组；次级设备路径使用有符号 `CHAR bCnt` 逆序计数。由于数组容量常量为10，当前计数上限范围内CHAR可表达；主要风险仍在枚举写入前缺少容量保护。
+- `DrawWithABlendForIntersectCompData` 的源/目标交集矩形分别通过相同屏幕坐标偏移映射得到。对正常矩形平移映射，两者宽高理论上相同，因此不把此前“交集尺寸可能不一致”直接定为缺陷；更合适的是添加调试断言验证映射不变量。已确认的风险仍是临时数组分配/解码返回值未检查，以及BackBuffer锁定后的异常清理缺少RAII保障。
+- 类头文件声明 `DrawWithImageForCompToMem` 与 `DrawWithImageForCompColorToMem` 均只接收 `WORD* pwSrc/pwDst` 和矩形，没有缓冲容量或stride参数，确认源/目标内存边界无法由函数接口自证，调用方必须额外承担约束。
