@@ -95,12 +95,12 @@
 
 ### 常规逐文件阅读
 
-新增完整阅读并理解2个WindHorn窗口封装文件，共302行（按实际源码内容核对）：
+新增完整阅读并理解2个WindHorn窗口封装文件，共340行（按最终复读行数核对）：
 
 | 文件 | SHA | 覆盖 | 行数 |
 |---|---|---:|---:|
 | `LegendOfMir2_Client/WindHorn/WHWindow.h` | `e237f56ba1cc6e289baf703172c30dfb9675fe18` | 1–49 | 49 |
-| `LegendOfMir2_Client/WindHorn/WHWindow.cpp` | `a63279ee7e91559f58147035224beca0f1aa6705` | 1–253 | 253 |
+| `LegendOfMir2_Client/WindHorn/WHWindow.cpp` | `a63279ee7e91559f58147035224beca0f1aa6705` | 1–291 | 291 |
 
 理解结论：`CWHApp`保存HINSTANCE并提供虚拟窗口消息处理；`CWHWindow`在其上封装窗口类注册、窗口创建和销毁。全局`g_pWHApp`由构造函数设置，静态WndProc通过它分发消息；窗口使用固定_SCREEN_WIDTH/_SCREEN_HEIGHT并通过系统边框/标题栏指标计算尺寸，WM_DESTROY时PostQuitMessage。
 
@@ -112,5 +112,5 @@
 - 源码理解完成：109/495（22.02%）。
 - 已完整阅读但理解未完成：72。
 - 尚未完整阅读：314；partial：0。
-- 本轮常规新增：2个文件、302行。
+- 本轮常规新增：2个文件、340行。
 - Android独立复刻可执行度：0%，本轮没有Android实现、构建或设备验收证据。
