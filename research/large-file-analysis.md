@@ -1112,3 +1112,24 @@ WHDXGraphic（Surface、纹理绘制与合成）
 风险：RM_FLYAXE/RM_LIGHTING将lParam3解释为CCharObject指针取坐标，同时又把它作为整数拆分到消息字段，必须确认参数确实是编码后的有效指针/句柄而非其他标识；RM_MAGSTRUCK将pCharObject继续放入新消息，需确保目标对象在后续消费前存活；RM_ITEMSHOW/RM_ITEMUPDATE/RM_USERNAME等对pszData做6-bit编码并直接使用返回长度写NUL，需核验最大输入长度、空指针和编码失败语义；循环尾部delete[] pszData要求生产者/消费者约定严格一致；应继续检查队列清理、线程退出和异常路径是否也释放所有消息。
 
 本段到ObjectPlayer.cpp文件EOF 3211，已完成该文件大文件专项分段覆盖的末尾区间。
+
+
+## 本轮专项复读（2026-12-10 UTC）
+
+### LegendOfMir2_Client/GameProcess/Actor.cpp：1–300（300行）
+
+参考仓库固定提交 `legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`，源SHA `c48e1469fca7c528b8d6a12bd1f35d32610c01d8`。实际读取1–300共300行。该文件常规线此前已完整阅读，本段只计大文件专项复读。
+
+- CActor构造/析构调用InitActor/DestroyActor；InitActor初始化位置、方向、HP/MP、动作与特效帧、移动延迟、透明混合、聊天、名称颜色、光照半径等状态，并建立角色板面的四个D3D顶点。
+- DestroyActor按当前包队列计数逐个PopQ并SAFE_DELETE，再调用InitActor重置对象。
+- GetCharState按m_nState的多个高位标志映射颜色状态；DrawWithEffected依据状态调用颜色剪裁、透明混合或普通合成绘制。
+- Create根据性别选择男/女/怪物素材类别，按动作、服装和方向计算动画帧范围与延迟；男/女分支直接将传入FEATURE的bHair改写为2。
+
+风险/疑点：
+1. GetCharState先把m_wStateClr设为_STATE_NOTUSED，随后再判断其是否为ABLEND/SHIELDUSE，条件恒不成立，可能是遗漏了原先保存状态的逻辑。
+2. DrawWithEffected中的bOpa为BYTE，`bOpa < 0`恒为假；`bOpa < 0 && bOpa > 100`也不可能同时成立，透明度越界保护无效。
+3. Create中的bDir等无符号字段使用`>=0`冗余判断；bDress/bMtn的`<0 && >=上限`范围判断逻辑不可能成立，存在素材数组越界风险。
+4. Create直接改写调用者传入的FEATURE.bHair为2，改变调用方角色外观数据；需核验是否是原版正式逻辑或遗留调试修改。
+5. DestroyActor清队列时只读取一次GetCount，需结合队列锁和并发生产者检查销毁期间是否仍可入队。
+
+本段在Create性别分支中间结束，不能视为Create函数完整分析；后续专项阅读从301行继续，避免重叠。
