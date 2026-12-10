@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T07:35:00+00:00",
+  "generated_at_utc": "2026-12-10T08:05:00+00:00",
   "file_count": 495,
   "files": [
     {
@@ -974,28 +974,43 @@
       "path": "LegendOfMir2_Client/GameProcess/Interface.h",
       "blob_sha": "1c00bc87e95eabd803d3f944f8ba0273d1a5adcd",
       "size_bytes": 5816,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 127
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "完整阅读127行。CInterface集中持有聊天、窗口Z序、公共鼠标物品、主界面按钮/滚动条/消息框，以及背包、状态、商店、交换、公会、组队、NPC、任务、选项、马匹等窗口实例；声明Init/Destroy/CreateInterface、渲染、窗口激活/置顶/焦点和键鼠消息入口。头文件定义职责边界，具体事件路由需与Interface.cpp后续段及GameProc调用点交叉验证。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/InventoryWnd.cpp",
       "blob_sha": "743f3a4e67f1e2f213742153ec28e442e42215cd",
       "size_bytes": 41073,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 1391
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "完整阅读1391行。CInventoryWnd负责背包与6格快捷带的格子几何、物品绘制/提示、存取位置文件(.itm)、格位命中、增删/提取/交换，以及鼠标拖放和数字键1-6使用物品。拖放共享状态COMMONITEMSET含等待服务器响应、来自装备/快捷带、隐藏等标记；键位使用物品最终调用SendItemIndex(CM_EAT)，卸装调用SendTakeOnOffItem。CheckItemPos按物品makeIndex/name耐久匹配旧本地布局与服务器物品后重排。发现SetBeltFromCommon用sizeof(LPCOMMONITEMSET)清零，疑似只清指针大小而非结构体；OnLButtonDown的快捷带占用检查使用m_stBeltItem[nInventoryNum]而非nBeltInventoryNum，变量可能未初始化或错误索引；多个数组访问函数不做索引边界检查；CheckItemPos未检查ReadFile实际读取长度；SaveItemPos未检查WriteFile长度。滚动范围、Add失败和本地/服务端一致性需继续追踪。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/InventoryWnd.h",
       "blob_sha": "77ee1c7ab8b9913860ad65ee019c4ef761cba445",
       "size_bytes": 3062,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 93
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "完整阅读93行。定义ITEMSET和COMMONITEMSET两种打包结构，后者是鼠标拖拽期间跨背包/快捷带/装备窗口共享的临时物品状态，含bWaitResponse等同步标记；CInventoryWnd暴露库存/快捷带数组，提供本地保存恢复、格位操作、物品交换和输入事件接口。#pragma pack(1)会影响结构布局，.itm文件直接写入ITEMSET数组，因此格式与CItem二进制布局及编译器ABI绑定。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/Item.cpp",
