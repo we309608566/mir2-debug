@@ -2519,3 +2519,13 @@ Android网络模块不应复刻Win32窗口消息驱动的WSAAsyncSelect或IOCP�
 - 新增模块：`DrawWithABlendCompDataWithLightedColor`对压缩图像RGB通道做0.3系数的亮度增强，沿用0xC0透明run、0xC1复制run、0xC2/0xC3染色run和裁剪逻辑。
 - 可疑点：个别路径写目标像素时蓝色通道使用RShift、红色通道使用BShift，可能是红蓝通道移位交叉，需结合完整函数与mask定义确认。
 - 风险：RGB mask最大值为零时比例除零；增强后先转BYTE可能回绕，后续钳制不足；Lock HRESULT与空surface早退清理；压缩流长度、裁剪坐标和pitch边界校验不足。
+
+
+## 本轮大文件专项续读（2026-12-10 15:48 UTC）
+
+### Client/WindHorn/WHDXGraphic.cpp
+- 源SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`，固定参考commit `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+- 新增3901–4420行；累计连续覆盖1–4420行，未确认EOF；下一段从4421行开始。
+- 继续分析亮度增强压缩图函数的左右裁剪路径；分析两个`DrawWithImageForCompClipRgnColor`重载：焦点状态下将图像灰度化并增加亮度，或按指定颜色和源像素比例染色；支持50%目标缓冲混合和直接覆盖。
+- 可疑问题：部分像素打包语句中蓝通道使用RShift、红通道使用BShift，可能通道交叉；需确认实际像素mask/shift定义。
+- 风险：BYTE截断后钳位无效、颜色mask最大值零导致除零、Lock HRESULT与surface空指针路径、压缩流命令长度/行边界及目标pitch校验不足。
