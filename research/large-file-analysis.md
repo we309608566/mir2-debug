@@ -3322,3 +3322,31 @@ Particle.cpp SHA `304f17bb8fa30daeffa458fea38df812e1db92d8` 与Water.cpp SHA `0b
 复读`WHDXGraphic.cpp` 4260–4700行后，撤销此前“约4326行红蓝移位反置”的疑似问题：该行附近属于前一个函数尾部，其像素写回按B/G/R各自mask shift正常打包；`DrawWithImageForCompClipRgnColor`后续着色写回也按RShift/GShift/BShift正确组合，当前没有证据证明通道移位颠倒。
 
 但在该函数的C2/C3颜色run分支中，计算亮度的表达式使用`bsRedColor`；该局部变量在普通C1 run路径中才会被赋值，C2/C3分支自身没有给它赋值，存在读取未初始化值或前一run残留值的风险。该路径应以C2/C3作为首run、C1与C2/C3不同排列的WIL资源样本进行验证。另保留原有裁剪宽度单位混用、源数据无长度参数、Surface Lock HRESULT未检查等风险。
+
+
+## 2026-12-10 本轮追加：ObjectEngine战斗/魔法分支与RLE着色状态读取
+
+### 常规源码线：ObjectEngine.cpp 2401–3000行
+
+固定源SHA `528852b610026b1a718c7427f510c9d2015885a8`。本轮阅读2401–3000行并对关键函数复核：
+
+- `MagPassThroughMagic`沿起点到目标方向最多扫描12格，对路径上的合法目标按抗魔概率判断，成功时排入600ms延迟`RM_MAGSTRUCK`；不等同于只命中终点的直线技能。
+- `MagBubbleDefenceUp`设置状态持续秒数及时间戳，更新角色状态消息；`DamageBubbleDefence`受击时递减持续时间，说明此防御技能的剩余时间会受伤害消耗。
+- `MagMakeFireCross`在周边格子检查地图事件后创建火焰燃烧事件，属于地图事件实体，不只是客户端粒子。
+- `DirectAttack`明确拒绝玩家角色目标，并按命中点与目标速度点做概率命中；`SwordLongAttack`检查朝向前方两格，`SwordWideAttack`检查朝向两侧加前方的三个相邻方向。
+- `MagElecBlizzard`对半径2范围内怪物按生命属性使用不同伤害；`MagBigExplosion`遍历指定范围内合法目标并排入即时魔法受击处理；`MagBigHealing`只对半径1范围内合法友方且未满血者排入800ms延迟治疗。
+
+这些函数进一步说明Android复刻若只做“技能动画+本地扣血”会丢失服务端目标筛选、范围、延迟、抗魔与玩家/怪物差异。ObjectEngine仍保持未完全理解，后续还需继续核验剩余战斗分支、状态过期调度和事件对象生命周期。
+
+### 大文件专项线：WHDXGraphic.cpp C2/C3变量问题确认
+
+固定源SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`，复核`DrawWithImageForCompClipRgnColor` 4326–4700行。函数局部声明`BYTE bsBlueColor,bsGreenColor,bsRedColor`；这三个值只在C1普通像素run路径中被赋值（约4444、4470、4495行）。C2/C3着色run分支从约4511行开始，直接使用`bsRedColor`参与亮度计算，却没有在分支内给它赋值。
+
+因此问题不只是“可能前一run残留”：当C2/C3是当前扫描行的首个数据run，或者之前没有执行有效C1像素时，`bsRedColor`可能未初始化；若前面执行过C1，则可能错误复用普通run最后一个像素的红色通道。该变量状态读取缺陷已由局部声明和所有赋值/使用位置形成源码证据，可作为独立复刻时必须修复的兼容性/稳定性问题。尚未通过10周年客户端真实WIL样本验证其可见影响程度。
+
+另外，`Lock`调用未检查HRESULT，仅检查`ddsd.lpSurface`是否为空；不能把非空指针当作Lock成功的充分条件。该函数仍需核验源数据长度、裁剪边界、pitch和Unlock错误路径。
+
+### 本轮状态边界
+
+- ObjectEngine本轮增加战斗与魔法语义理解，但文件整体仍未完全理解，审计状态不变。
+- WHDXGraphic整文件此前已分段读完，本轮进一步确认一个可证明的状态变量缺陷，但重复绘制路径仍未完成统一模型与样本验证，审计状态不变。
