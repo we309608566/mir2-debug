@@ -2377,9 +2377,14 @@
       "blob_sha": "4e5c144e0f6e4723ff04b7af0a52777b4799f38e",
       "size_bytes": 233623,
       "status": "pending",
-      "read_ranges": [],
+      "read_ranges": [
+        {
+          "start_line": 601,
+          "end_line": 900
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "大文件专项复读新增601-900行，实际300行，SHA与blob_sha一致；本文件尚未完成常规完整阅读，status仍为pending。该段复核CreateDXG尾部、ResetDXG、CreatePrimarySurface、UpdateBoundsWnd、CreateZBuffer及Init3DDeviceObjects。发现ResetDXG使用`if ( hr = FAILED(CreateDXG()) )`，把bool赋给HRESULT，丢失原始错误码；CreateDXG失败时虽可进入分支，但错误码诊断不可用。CreatePrimarySurface中CreateClipper/SetHWnd/SetClipper失败路径有Release但未统一置空，重试/析构可能重复释放或持有悬空指针；SetClipper失败时释放clipper但成员仍保留旧值。CreateZBuffer多处调用GetCaps/GetSurfaceDesc/AddAttachedSurface/SetRenderTarget未检查返回值，且依赖m_pd3dDevice、m_pddsBackBuffer、m_pDD已有效。Init3DDeviceObjects在检查m_pd3dDevice空值之前调用SetMaterial，存在空指针风险；固定投影宽高比800:600。"
     },
     {
       "path": "LegendOfMir2_Client/WindHorn/WHDXGraphic.h",
@@ -3058,10 +3063,15 @@
       "path": "LegendOfMir2_Server/DBSvr/TableList.h",
       "blob_sha": "490041751b671f538c701bf3933cd0b5dcd8974f",
       "size_bytes": 501,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 35
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取35行（保留空行），SHA与审计blob_sha一致。定义CTblStartPoint::TABLE：mapName[15]是首字段，后续依次为index、posX、posY、desc[101]；类内持有CList<TABLE>，声明构造/析构、Init、Get及静态比较回调。与TableList.cpp交叉核对后，Get(char*)将mapName地址转换为TABLE*的做法依赖mapName位于结构体偏移0；此布局由本头文件直接证实，但仍有类型安全/严格别名风险。mapName固定15字节，数据库读取端必须限制长度并保证NUL终止；desc固定101字节同样需要容量校验。TABLE含int坐标与序号，未见打包声明，不能假设跨编译器二进制布局稳定。"
     },
     {
       "path": "LegendOfMir2_Server/Def/_OrzEx/bstree.h",
