@@ -3513,3 +3513,20 @@ WHDXGraphic.cpp已完成1–6295行分段覆盖，但不等于全部函数已完
 - `StringDivide`按旧版有符号char的负值识别双字节字符，并逐字符前缀反复调用`GetStrLength`；在长文本下会重复扫描和GDI度量，存在明显的高阶重复开销。Android实现应先按编码解码，再按字素/字形宽度做一次或缓存式布局。
 
 以上仍是静态源码风险；尚未做原版运行环境复现或真实资源样本验证。
+
+
+## 2026-12-10 追加核验：调度线程与对象退出路径
+
+### 常规源码线
+
+- `ProcessUserHuman.cpp` SHA `9fc896a8d16b56caf85c913d4971c69667b1e46a`：工作线程遍历用户列表，只对`USERMODE_PLAYGAME`用户调用`CUserInfo::Operate()`，循环末尾`SleepEx(1, TRUE)`。
+- `UserInfo.cpp` SHA `47a1558ae6454acf102d57ade63b22b457fce7d6`：`CUserInfo::Operate()`按`m_dwSearchTick`决定是否刷新玩家视野/昼夜状态，然后调用`m_pxPlayerObject->Operate()`。这说明玩家消息消费是用户工作线程驱动的尽力循环，不是固定帧率定时器；实际节奏还受线程调度和单轮用户数影响。
+- `CUserInfo::CloseUserHuman()`（约893–1020行）保存位置/方向/地图/等级经验，清理可见对象列表，从地图移除玩家并设置`m_fIsAlive=FALSE`，释放用户物品/魔法记录并关闭账号。本段未看到对`m_pxPlayerObject`执行delete，也未见显式清空它的两条消息队列；玩家对象最终释放位置仍待定位。
+- `ProcessMonster.cpp` SHA `e2e77e5e43c071bff4c65f2e05b91d63836fff37`：怪物由独立`ProcessMonster()`循环驱动；非鬼魂怪物按`m_dwRunNextTick`节流，按搜索计时刷新视野，再调用`Operate()`；鬼魂超过3分钟后先`delete pMonsterObject`再从刷怪列表移除。`CMonsterObject::Operate()`自身也先处理延迟队列、再普通队列、最后`Run()`。怪物销毁前的队列清理由对象成员析构负责，但消息内的外部裸对象指针是否悬空尚未证明。
+- 目前可区分玩家和怪物的调度模型：玩家以用户会话工作线程逐用户调用；怪物以独立AI线程按怪物自身节奏调用。不能把二者简化成同一固定tick。
+
+### 大文件专项线：WHDXGraphic.cpp 1349–1660附近
+
+- 固定源SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`。`GetRGBMaskInfoIN16Bits()`调用`GetPixelFormat()`后未检查HRESULT；对RGB通道mask寻找最低置位时没有处理mask为0的情况，若驱动返回缺失通道mask（例如非RGB或异常格式），`while (!(dwMask & 1))`可持续右移并越界/形成未定义行为。调用方是否保证有效16位RGB格式仍待核验。
+- `DrawWithImage()`与`DrawWithImagePerLineClipRgn()`调用BackBuffer `Lock()`后只检查`lpSurface`，不检查HRESULT；空指针失败路径直接返回而未见Unlock。`DrawWithImage()`还按16位像素、0透明规则逐像素写回，行跨度使用`lPitch >> 1`；`DrawWithImagePerLineClipRgn()`则直接逐行memcpy，不做透明色过滤，两者语义不可混用。
+- `DrawWithGDI()`相对规范地检查GetDC HRESULT并在结束时ReleaseDC，可作为同文件资源锁错误处理的对照样本。
