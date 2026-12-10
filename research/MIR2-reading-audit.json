@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T14:40:00Z",
+  "generated_at_utc": "2026-12-10T14:48:00Z",
   "file_count": 495,
   "files": [
     {
@@ -3413,10 +3413,15 @@
       "path": "LegendOfMir2_Server/Def/_OrzEx/syncobj.h",
       "blob_sha": "e251277431d16eb46cd2b564358b3f28acaae03a",
       "size_bytes": 442,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 33
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取33行，源SHA e251277431d16eb46cd2b564358b3f28acaae03a，与固定参考提交一致。头文件定义CCriticalSection，直接公开Win32 CRITICAL_SECTION成员m_csAccess，构造/析构与Lock/Unlock在配套syncobj.cpp实现；CIntLock只是typedef别名，不是独立实现。头文件自身没有RAII guard、作用域锁、递归/非递归语义声明、复制/赋值禁用，也未封装平台抽象。Windows专属windows.h与CRITICAL_SECTION不可直接用于Android；移植时应采用std::mutex/std::recursive_mutex或平台锁适配层，按实际调用是否递归进入确定语义，并用不可复制的RAII guard保证解锁。"
     },
     {
       "path": "LegendOfMir2_Server/Def/_OrzEx/util.cpp",
