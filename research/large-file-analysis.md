@@ -2539,3 +2539,12 @@ Android网络模块不应复刻Win32窗口消息驱动的WSAAsyncSelect或IOCP�
 - 分析`DrawWithImageForCompClipRgnGray`：普通压缩图像按源RGB计算灰度并重组；C2/C3段分别按两种指定颜色染色。
 - 新发现：若干右边界裁剪循环以`sizeof(WORD)*(rc.right-nLastWidth)`作为WORD索引上限，疑似将像素数乘2，可能源数据越读、目标缓冲区越界写；与其他裁剪分支的循环上限不一致，需要后续核验。
 - 其他待核验风险：通道临时变量复用、BYTE截断、颜色mask除零、DirectDraw Lock/Unlock路径及压缩流长度边界。
+
+
+## 本轮大文件专项续读（2026-12-10）
+
+### Client/WindHorn/WHDXGraphic.cpp
+- 源SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`，固定参考commit `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+- 新增4941–5720行，累计连续覆盖1–5720行，未确认EOF；下一段从5721行继续。
+- 分析灰度压缩图后段、`DrawWithGrayBackBuffer`、`DrawWithImageForCompColorToMem`、`DrawWithImageForCompToMem`。ToMem按C0透明run、C1复制run、C2/C3颜色染色run，将解码结果写入目标矩形。
+- 新风险：灰度背景函数固定800x500，未核验surface尺寸；Lock成功但lpSurface为空时直接返回，未Unlock；ToMem输出游标跨run/行边界需要核验；发现`nCheck==17`调试残留；压缩流边界和颜色通道除零仍需核验。
