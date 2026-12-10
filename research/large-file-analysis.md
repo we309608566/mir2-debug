@@ -4601,3 +4601,20 @@ Android实现约束：服务端动作广播与请求确认分离；确认增加r
 
 ### 与已有Gate发送风险的关联
 `xSend`在每次调用时都复用同一个发送Buffer和OVERLAPPED，并且活动路径没有检查WSASend结果或设置在途门闩。ProcessUserHuman循环每轮都可能再次调用xSend，因此前次发送尚未完成时存在共享Buffer/OVERLAPPED被重置和覆盖的候选风险；仍需结合完成通知与网络时序动态验证。
+
+
+## Gate遍历误判纠正与服务端容器同步语义
+固定源码：Global.h SHA c81a2afa5beb627ee6ee1c01a63315ac58206f40；Global.cpp SHA 9243d4080a89eda83695944b173e6a761935ee94；Def/List.h SHA 5612e85c2e3af8b58cd9383a1c4271e7337b2f1c；Def/Queue.h SHA bfaeba74c3e6903312b8b3730527319302050da3；Def/_OrzEx/queue.h SHA 9d34c0a7bb518389294f7b7ab9ba77e10318002a；Def/_OrzEx/list.h SHA bb4eafda14cf29f05624fc48be8ce86725e818c4；Def/_OrzEx/syncobj.h SHA e251277431d16eb46cd2b564358b3f28acaae03a；syncobj.cpp SHA d791a9f56470788003789c3561a78299b091ade2。
+
+### 撤回上一轮Gate迭代缺陷判断
+Gate循环使用g_xGateList.GetHead/GetData，推进却写g_xUserInfoList.GetNext。但CWHList<T>::GetNext在List.h内联实现为：对传入节点指针转换为LPLINKEDLIST并返回该节点的next，不读取当前容器对象成员。因此只要传入的是同一个有效节点，两个实例调用GetNext的效果相同；GetData仍由GateList正确读取Gate数据。此处是风格/可维护性问题，不足以证明运行错误，撤回缺陷候选。
+
+### 实际同步边界
+1. Global.h/Global.cpp确认GateList与UserInfoList均为CWHList实例，节点结构相同但各自独立。
+2. CWHList的锁成员、构造析构初始化/销毁临界区、Add/Remove/Clear等函数Enter/Leave均被注释。实际实现没有内部线程安全保障。并发遍历与删除节点时，当前迭代节点或next节点可能被释放；需再核验所有修改点线程归属与外部同步。
+3. Gate发送队列CWHQueue继承CQueue<BYTE>和CIntLock。PushQ/PopQ分别Lock/Unlock；CQueue Enqueue/Dequeue操作在锁内。GetCount/IsEmpty来自CList，直接读取m_nCount，不加锁，因此只是瞬时快照；xSend随后按PopQ返回值循环，实际出队仍受锁保护。
+4. CWHQueue与CWHList同步性质不同：不能把Gate发送队列Push/Pop有锁误认为Gate列表和UserInfo列表也有锁。
+5. xSend共享OVERLAPPED/Buffer复用风险仍然存在，容器同步并未保护WSASend在途期间的Buffer生命周期；队列锁只覆盖单次入队/出队。
+
+### Android设计对应
+使用线程安全队列或显式Actor线程拥有列表；所有Gate/会话集合变更通过同一事件循环，避免迭代时删除；发送队列使用单发送协程/单飞行写入，Buffer必须在完成回调后才可复用。
