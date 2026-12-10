@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T22:05:00+00:00",
+  "generated_at_utc": "2026-12-10T22:35:00+00:00",
   "file_count": 495,
   "files": [
     {
@@ -883,8 +883,8 @@
           "end_line": 75
         }
       ],
-      "understood": false,
-      "notes": "CGuildMasterWnd初始化单个CGameBtn；创建时使用WIL帧630/631，按钮位置为窗口左上角偏移(567,413)；显示时绘制窗口和按钮；鼠标事件委托按钮，移动时依据窗口当前矩形重定位按钮；SetStatusBtnInit将按钮复位为_NORMAL。此文件未展示按钮点击后的公会操作/协议发送，按钮实际命令需追踪调用方。"
+      "understood": true,
+      "notes": "CGuildMasterWnd初始化单个CGameBtn；创建时使用WIL帧630/631，按钮位置为窗口左上角偏移(567,413)；显示时绘制窗口和按钮；鼠标事件委托按钮，移动时依据窗口当前矩形重定位按钮；SetStatusBtnInit将按钮复位为_NORMAL。此文件未展示按钮点击后的公会操作/协议发送，按钮实际命令需追踪调用方。\n2026-12-10跨文件理解闭环：已逐文件复读并与Interface.cpp（SHA a176e4f964187bb27afb3b0aa2764fe7ef14643d）的CreateInterface、ShowWndList、OnLButtonDown/Up、OnMouseMove、OnScrollDown/Up路由交叉核验。GuildMasterWnd与HorseWnd、QuestWnd均为单按钮窗口：按钮帧630/631，锚点为窗口左上角+(567,413)，绘制与鼠标事件由Interface按窗口ID路由；按钮内部点击后GuildMasterWnd分支在Interface.cpp中调用WindowActivate(_WND_ID_EXCHANGE)，行为是切到交换窗（是否为设计意图需产品语义核验）。GuildWnd只有基类窗口绘制，5个按钮数组未初始化/绘制/响应，鼠标按下抬起恒FALSE，移动为空。四类窗口的OnScrollDown/Up虽在头文件声明，但Interface的滚轮路由只处理Inventory、Status、NPC和ChatPop，没有将滚轮事件分发给GuildMaster/Guild/Horse/Quest。它们本身不保存公会成员/马匹/任务业务模型；业务状态需在其他模块查找，不能仅凭窗口类认定功能完整。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/GuildMasterWnd.h",
@@ -897,8 +897,8 @@
           "end_line": 34
         }
       ],
-      "understood": false,
-      "notes": "CGuildMasterWnd继承CGameWnd，持有单个CGameBtn，声明创建/显示、状态复位和鼠标事件；滚轮接口声明但cpp没有实现。没有公会名称、权限、成员等业务状态。"
+      "understood": true,
+      "notes": "CGuildMasterWnd继承CGameWnd，持有单个CGameBtn，声明创建/显示、状态复位和鼠标事件；滚轮接口声明但cpp没有实现。没有公会名称、权限、成员等业务状态。\n2026-12-10跨文件理解闭环：已逐文件复读并与Interface.cpp（SHA a176e4f964187bb27afb3b0aa2764fe7ef14643d）的CreateInterface、ShowWndList、OnLButtonDown/Up、OnMouseMove、OnScrollDown/Up路由交叉核验。GuildMasterWnd与HorseWnd、QuestWnd均为单按钮窗口：按钮帧630/631，锚点为窗口左上角+(567,413)，绘制与鼠标事件由Interface按窗口ID路由；按钮内部点击后GuildMasterWnd分支在Interface.cpp中调用WindowActivate(_WND_ID_EXCHANGE)，行为是切到交换窗（是否为设计意图需产品语义核验）。GuildWnd只有基类窗口绘制，5个按钮数组未初始化/绘制/响应，鼠标按下抬起恒FALSE，移动为空。四类窗口的OnScrollDown/Up虽在头文件声明，但Interface的滚轮路由只处理Inventory、Status、NPC和ChatPop，没有将滚轮事件分发给GuildMaster/Guild/Horse/Quest。它们本身不保存公会成员/马匹/任务业务模型；业务状态需在其他模块查找，不能仅凭窗口类认定功能完整。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/GuildWnd.cpp",
@@ -911,8 +911,8 @@
           "end_line": 60
         }
       ],
-      "understood": false,
-      "notes": "CGuildWnd继承CGameWnd，Init/Destroy/Create/Show均只转发基类；鼠标按下/抬起恒返回FALSE，移动为空。头文件虽然持有5个CGameBtn并声明滚轮处理，但本cpp未初始化/显示/响应这些按钮，也未实现滚轮函数。当前该窗口实现基本只是空壳。"
+      "understood": true,
+      "notes": "CGuildWnd继承CGameWnd，Init/Destroy/Create/Show均只转发基类；鼠标按下/抬起恒返回FALSE，移动为空。头文件虽然持有5个CGameBtn并声明滚轮处理，但本cpp未初始化/显示/响应这些按钮，也未实现滚轮函数。当前该窗口实现基本只是空壳。\n2026-12-10跨文件理解闭环：已逐文件复读并与Interface.cpp（SHA a176e4f964187bb27afb3b0aa2764fe7ef14643d）的CreateInterface、ShowWndList、OnLButtonDown/Up、OnMouseMove、OnScrollDown/Up路由交叉核验。GuildMasterWnd与HorseWnd、QuestWnd均为单按钮窗口：按钮帧630/631，锚点为窗口左上角+(567,413)，绘制与鼠标事件由Interface按窗口ID路由；按钮内部点击后GuildMasterWnd分支在Interface.cpp中调用WindowActivate(_WND_ID_EXCHANGE)，行为是切到交换窗（是否为设计意图需产品语义核验）。GuildWnd只有基类窗口绘制，5个按钮数组未初始化/绘制/响应，鼠标按下抬起恒FALSE，移动为空。四类窗口的OnScrollDown/Up虽在头文件声明，但Interface的滚轮路由只处理Inventory、Status、NPC和ChatPop，没有将滚轮事件分发给GuildMaster/Guild/Horse/Quest。它们本身不保存公会成员/马匹/任务业务模型；业务状态需在其他模块查找，不能仅凭窗口类认定功能完整。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/GuildWnd.h",
@@ -925,8 +925,8 @@
           "end_line": 31
         }
       ],
-      "understood": false,
-      "notes": "CGuildWnd仅声明5个CGameBtn数组和窗口基础接口；没有公会成员、权限、会长、申请列表或网络状态字段。结合cpp可见这些按钮数组在此实现文件没有被使用。"
+      "understood": true,
+      "notes": "CGuildWnd仅声明5个CGameBtn数组和窗口基础接口；没有公会成员、权限、会长、申请列表或网络状态字段。结合cpp可见这些按钮数组在此实现文件没有被使用。\n2026-12-10跨文件理解闭环：已逐文件复读并与Interface.cpp（SHA a176e4f964187bb27afb3b0aa2764fe7ef14643d）的CreateInterface、ShowWndList、OnLButtonDown/Up、OnMouseMove、OnScrollDown/Up路由交叉核验。GuildMasterWnd与HorseWnd、QuestWnd均为单按钮窗口：按钮帧630/631，锚点为窗口左上角+(567,413)，绘制与鼠标事件由Interface按窗口ID路由；按钮内部点击后GuildMasterWnd分支在Interface.cpp中调用WindowActivate(_WND_ID_EXCHANGE)，行为是切到交换窗（是否为设计意图需产品语义核验）。GuildWnd只有基类窗口绘制，5个按钮数组未初始化/绘制/响应，鼠标按下抬起恒FALSE，移动为空。四类窗口的OnScrollDown/Up虽在头文件声明，但Interface的滚轮路由只处理Inventory、Status、NPC和ChatPop，没有将滚轮事件分发给GuildMaster/Guild/Horse/Quest。它们本身不保存公会成员/马匹/任务业务模型；业务状态需在其他模块查找，不能仅凭窗口类认定功能完整。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/HorseWnd.cpp",
@@ -939,8 +939,8 @@
           "end_line": 75
         }
       ],
-      "understood": false,
-      "notes": "完整阅读。CHorseWnd与CGuildMasterWnd结构几乎一致：初始化一个CGameBtn，CreateHorseWnd使用WIL帧630/631，按钮定位窗口左上角偏移(567,413)；Show转发窗口和按钮绘制；鼠标按下/抬起转发按钮，移动时按窗口位置更新按钮矩形；SetStatusBtnInit复位NORMAL。类内没有马匹数据、骑乘状态或网络命令，滚轮接口在cpp未实现；按钮抬起后的具体业务动作需查外部事件消费。"
+      "understood": true,
+      "notes": "完整阅读。CHorseWnd与CGuildMasterWnd结构几乎一致：初始化一个CGameBtn，CreateHorseWnd使用WIL帧630/631，按钮定位窗口左上角偏移(567,413)；Show转发窗口和按钮绘制；鼠标按下/抬起转发按钮，移动时按窗口位置更新按钮矩形；SetStatusBtnInit复位NORMAL。类内没有马匹数据、骑乘状态或网络命令，滚轮接口在cpp未实现；按钮抬起后的具体业务动作需查外部事件消费。\n2026-12-10跨文件理解闭环：已逐文件复读并与Interface.cpp（SHA a176e4f964187bb27afb3b0aa2764fe7ef14643d）的CreateInterface、ShowWndList、OnLButtonDown/Up、OnMouseMove、OnScrollDown/Up路由交叉核验。GuildMasterWnd与HorseWnd、QuestWnd均为单按钮窗口：按钮帧630/631，锚点为窗口左上角+(567,413)，绘制与鼠标事件由Interface按窗口ID路由；按钮内部点击后GuildMasterWnd分支在Interface.cpp中调用WindowActivate(_WND_ID_EXCHANGE)，行为是切到交换窗（是否为设计意图需产品语义核验）。GuildWnd只有基类窗口绘制，5个按钮数组未初始化/绘制/响应，鼠标按下抬起恒FALSE，移动为空。四类窗口的OnScrollDown/Up虽在头文件声明，但Interface的滚轮路由只处理Inventory、Status、NPC和ChatPop，没有将滚轮事件分发给GuildMaster/Guild/Horse/Quest。它们本身不保存公会成员/马匹/任务业务模型；业务状态需在其他模块查找，不能仅凭窗口类认定功能完整。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/HorseWnd.h",
@@ -953,8 +953,8 @@
           "end_line": 34
         }
       ],
-      "understood": false,
-      "notes": "完整阅读。CHorseWnd继承CGameWnd，仅持有一个CGameBtn并公开创建/显示、按钮状态复位及鼠标事件；声明OnScrollDown/OnScrollUp但本类没有马匹状态、坐骑数据或协议字段。"
+      "understood": true,
+      "notes": "完整阅读。CHorseWnd继承CGameWnd，仅持有一个CGameBtn并公开创建/显示、按钮状态复位及鼠标事件；声明OnScrollDown/OnScrollUp但本类没有马匹状态、坐骑数据或协议字段。\n2026-12-10跨文件理解闭环：已逐文件复读并与Interface.cpp（SHA a176e4f964187bb27afb3b0aa2764fe7ef14643d）的CreateInterface、ShowWndList、OnLButtonDown/Up、OnMouseMove、OnScrollDown/Up路由交叉核验。GuildMasterWnd与HorseWnd、QuestWnd均为单按钮窗口：按钮帧630/631，锚点为窗口左上角+(567,413)，绘制与鼠标事件由Interface按窗口ID路由；按钮内部点击后GuildMasterWnd分支在Interface.cpp中调用WindowActivate(_WND_ID_EXCHANGE)，行为是切到交换窗（是否为设计意图需产品语义核验）。GuildWnd只有基类窗口绘制，5个按钮数组未初始化/绘制/响应，鼠标按下抬起恒FALSE，移动为空。四类窗口的OnScrollDown/Up虽在头文件声明，但Interface的滚轮路由只处理Inventory、Status、NPC和ChatPop，没有将滚轮事件分发给GuildMaster/Guild/Horse/Quest。它们本身不保存公会成员/马匹/任务业务模型；业务状态需在其他模块查找，不能仅凭窗口类认定功能完整。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/Interface.cpp",
@@ -1247,8 +1247,8 @@
           "end_line": 74
         }
       ],
-      "understood": false,
-      "notes": "CQuestWnd构造调用Init，析构调用Destroy；Init调用CGameWnd::Init并初始化一个CGameBtn；Destroy只调用基类Destroy；CreateQuestWnd创建窗口并以WIL帧630/631、相对窗口坐标(+567,+413)创建关闭按钮；ShowQuestWnd绘制基类窗口及按钮；鼠标按下/抬起只转发按钮；OnMouseMove按窗口当前位置更新按钮矩形并转发移动；SetStatusBtnInit复位按钮状态。没有任务列表、任务数据、进度或任务命令逻辑；OnScrollDown/Up仅头文件声明，本cpp无实现，需追踪其他翻译单元和调用方。"
+      "understood": true,
+      "notes": "CQuestWnd构造调用Init，析构调用Destroy；Init调用CGameWnd::Init并初始化一个CGameBtn；Destroy只调用基类Destroy；CreateQuestWnd创建窗口并以WIL帧630/631、相对窗口坐标(+567,+413)创建关闭按钮；ShowQuestWnd绘制基类窗口及按钮；鼠标按下/抬起只转发按钮；OnMouseMove按窗口当前位置更新按钮矩形并转发移动；SetStatusBtnInit复位按钮状态。没有任务列表、任务数据、进度或任务命令逻辑；OnScrollDown/Up仅头文件声明，本cpp无实现，需追踪其他翻译单元和调用方。\n2026-12-10跨文件理解闭环：已逐文件复读并与Interface.cpp（SHA a176e4f964187bb27afb3b0aa2764fe7ef14643d）的CreateInterface、ShowWndList、OnLButtonDown/Up、OnMouseMove、OnScrollDown/Up路由交叉核验。GuildMasterWnd与HorseWnd、QuestWnd均为单按钮窗口：按钮帧630/631，锚点为窗口左上角+(567,413)，绘制与鼠标事件由Interface按窗口ID路由；按钮内部点击后GuildMasterWnd分支在Interface.cpp中调用WindowActivate(_WND_ID_EXCHANGE)，行为是切到交换窗（是否为设计意图需产品语义核验）。GuildWnd只有基类窗口绘制，5个按钮数组未初始化/绘制/响应，鼠标按下抬起恒FALSE，移动为空。四类窗口的OnScrollDown/Up虽在头文件声明，但Interface的滚轮路由只处理Inventory、Status、NPC和ChatPop，没有将滚轮事件分发给GuildMaster/Guild/Horse/Quest。它们本身不保存公会成员/马匹/任务业务模型；业务状态需在其他模块查找，不能仅凭窗口类认定功能完整。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/QuestWnd.h",
@@ -1261,8 +1261,8 @@
           "end_line": 34
         }
       ],
-      "understood": false,
-      "notes": "CQuestWnd继承CGameWnd，仅持有一个CGameBtn；公开窗口创建/显示、按钮状态复位、鼠标事件；另声明滚轮上下接口。头文件未定义任务数据模型、任务项容器或滚动位置字段。"
+      "understood": true,
+      "notes": "CQuestWnd继承CGameWnd，仅持有一个CGameBtn；公开窗口创建/显示、按钮状态复位、鼠标事件；另声明滚轮上下接口。头文件未定义任务数据模型、任务项容器或滚动位置字段。\n2026-12-10跨文件理解闭环：已逐文件复读并与Interface.cpp（SHA a176e4f964187bb27afb3b0aa2764fe7ef14643d）的CreateInterface、ShowWndList、OnLButtonDown/Up、OnMouseMove、OnScrollDown/Up路由交叉核验。GuildMasterWnd与HorseWnd、QuestWnd均为单按钮窗口：按钮帧630/631，锚点为窗口左上角+(567,413)，绘制与鼠标事件由Interface按窗口ID路由；按钮内部点击后GuildMasterWnd分支在Interface.cpp中调用WindowActivate(_WND_ID_EXCHANGE)，行为是切到交换窗（是否为设计意图需产品语义核验）。GuildWnd只有基类窗口绘制，5个按钮数组未初始化/绘制/响应，鼠标按下抬起恒FALSE，移动为空。四类窗口的OnScrollDown/Up虽在头文件声明，但Interface的滚轮路由只处理Inventory、Status、NPC和ChatPop，没有将滚轮事件分发给GuildMaster/Guild/Horse/Quest。它们本身不保存公会成员/马匹/任务业务模型；业务状态需在其他模块查找，不能仅凭窗口类认定功能完整。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/SprDfn.cpp",
