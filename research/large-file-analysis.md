@@ -1615,3 +1615,14 @@ Android复刻提示：此模块的职责是窗口/图形设备生命周期与资
 分析要点：继续分析DrawWithImageForCompClipRgnBase，绘制可见边界使用wClipWidth/wClipHeight，RLE控制码仍为0xC0透明跳过、0xC1原像素复制、0xC2/0xC3按选择色进行RGB分量比例染色；不同裁剪交界处分别跳过不可见源像素或只处理可见部分。
 
 风险：裁剪矩形坐标、源图偏移和目标surface坐标需要逐分支验证；源RLE没有总长度参数，无法在函数内证明命令及像素读取安全；RGB通道mask分母可能为零；Lock HRESULT检查不足；不同分支的x推进量需结合完整循环确认没有漏读或重复读。当前仅记录静态分析，尚未以真实素材做像素级验证。
+
+
+## 本轮专项复读（2026-12-10 UTC）
+
+### WindHorn/WHDXGraphic.cpp：压缩图像混合绘制（请求2701–3000）
+
+源SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`。请求1-based inclusive 2701–3000，实际返回300行，与前一区间连续。
+
+分析要点：DrawWithABlendCompDataWithBackBuffer对压缩源图与backbuffer目标像素执行逐通道混合。RLE仍处理0xC0透明跳过、0xC1原像素段和0xC2/0xC3染色段，并根据wClipWidth/wClipHeight裁剪。混合公式为 `(bOpa*(dst-src)+100*src)/100`。按公式推导，bOpa=0得到源像素，bOpa=100得到目标背景，参数更像背景权重/反向alpha而非通常的源图不透明度，需查调用点验证。
+
+风险：bOpa没有显式限制在0..100；BYTE源/目标通道参与减法时的整数提升及负数转换需要按实际编译器验证；Lock HRESULT未检查；RLE源数据无总长度边界；裁剪偏移和pitch寻址需要继续逐分支检查。本段函数尚未结束，后续继续读取。
