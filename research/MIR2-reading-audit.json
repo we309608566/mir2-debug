@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T15:35:00Z",
+  "generated_at_utc": "2026-12-10T16:05:00Z",
   "file_count": 495,
   "files": [
     {
@@ -3676,10 +3676,15 @@
       "path": "LegendOfMir2_Server/Def/ServerSockHandler.cpp",
       "blob_sha": "877461768c7f6c2ae1e554f1529f657b9e0152b0",
       "size_bytes": 8611,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 284
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读284行。该文件实现线程启动、监听Socket创建/绑定/监听、连接Socket、Socket错误映射，以及非异步IO分支的IOCP初始化和worker线程创建。InitThread通过_beginthreadex创建线程后立即CloseHandle；InitServerSocket在socket/bind/listen/事件关联/IOCP线程启动任一步失败时未统一关闭已创建Socket并复位句柄；CreateIOCPWorkerThread创建IOCP后逐个创建worker，失败时未回收既有线程和IOCP，线程句柄关闭但线程仍运行；CheckAvailableIOCP被硬编码为TRUE。ConnectToServer在部分失败路径保留已创建socket，且WideCharToMultiByte返回值未检查。"
     },
     {
       "path": "LegendOfMir2_Server/Def/ServerSockHandler.h",
@@ -4079,10 +4084,15 @@
       "path": "LegendOfMir2_Server/GameSvr/GameSvr.cpp",
       "blob_sha": "ae2e86f52de8aef3b8f902a70bbb868106c86234",
       "size_bytes": 8293,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 292
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读292行。WinMain注册窗口、创建服务管理界面并进入消息循环；InitInstance初始化OLE/公共控件/UI控件、Winsock、注册表配置、数据库诊断回调和两个数据库连接；日志控件保留最多500条。风险：WNDCLASS未清零；多处窗口/控件创建结果未检查；OleInitialize返回值忽略且WSAStartup失败直接返回未回滚OLE/UI资源；数据库初始化与连接创建结果未检查；数据库凭据硬编码；LogMsgWndProc每次擦背景CreateSolidBrush但未DeleteObject，造成GDI泄漏；InsertLogMsgParam使用_stprintf写256字符缓冲区，且长度检查<=256可能容许终止符越界；子类化窗口使用SetWindowLong/LONG存在64位句柄截断问题，Android移植不能照搬Win32 UI/消息模型。"
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/GameSvr.dsp",
