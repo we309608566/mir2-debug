@@ -2384,3 +2384,25 @@ Android网络模块不应复刻Win32窗口消息驱动的WSAAsyncSelect或IOCP�
 3. 随从列表保存裸指针，Run中读取死亡/幽灵标志；必须确认对象销毁和列表摘除顺序。
 4. 蜂后延迟生成消息将`this`作为消息对象并延迟处理，必须确保排队期间蜂后不会销毁；同理目标指针的有效期也需确认。
 5. 飞斧受击消息把对象指针强转int写入参数，64位移植存在指针截断风险；延迟表达式`600 + MAX(...)*50`也需检查单位和整数溢出。
+
+
+## 本轮大文件专项阅读（2026-12-10 UTC）
+
+### GameSvr/ObjectMonster.cpp（请求1801–2100）
+
+- 固定参考提交：`23a64e435468ccbb198eff9c31d6dfcbc0c236ad`
+- 源SHA：`a4ad2a88c8ecfd65dce09d5bcb0e3a7cf785f874`
+- 请求1-based inclusive 1801–2100，实际返回300行；本轮新增专项覆盖1801–2100，共300行，无重复。ObjectMonster.cpp专项累计连续覆盖1–2100行。
+
+分析要点：
+- 覆盖双斧骷髅攻击链尾段、闪电僵尸寻敌/后撤/闪电攻击、Ron范围攻击、下级努玛与欧玛系列基础Run，以及岩石人/食人草潜伏与现身行为。
+- 闪电僵尸在目标进入距离阈值后触发LightingAttack；Ron通过GetMapObject收集周边对象并逐个执行攻击，再移除临时列表节点。
+- 岩石人潜伏时周期检测周边目标并ComeOut，无目标时重新潜伏；食人草按步行节拍检查现身条件。
+
+风险与待核验：
+1. LightingAttack将m_pTargetObject转int写入AddRefMsg，64位移植存在指针截断；GetNextPosition第二次调用未检查返回值。
+2. 闪电攻击伤害计算使用rand()%HIBYTE(DC)，需验证HIBYTE(DC)不会为0，否则触发除零。
+3. Ron::AroundAttack依赖m_pMap有效及临时列表GetData/RemoveNode契约正确；逐目标攻击前需确认目标对象生命周期。
+4. 多种Run反复解引用m_pTargetObject，缺少统一句柄/生命周期校验。
+5. 岩石人将m_dwWalkTime设为GetTickCount()+1000，而基类按当前tick差判断，需结合基类Run核验节拍语义及计时回绕。
+6. 食人草现身/隐藏状态与基类Run调用顺序需结合后续代码继续核对。
