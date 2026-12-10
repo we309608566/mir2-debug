@@ -3703,3 +3703,23 @@ Alt+Enter调用D3DWILTextr_InvalidateAllTextures并随后D3DWILTextr_DestroyAllT
 - 仅把数组置NULL还不够：必须在恢复后重建每帧纹理引用，并处理AddTextr重复添加及ImageHandler旧TEXTUREFILE节点优先命中的问题。
 - 更根本的方案是修复WIL容器与ImageHandler二级列表的一致性：销毁纹理容器前同步使二级缓存失效，恢复时按资源键重建，而不是在旧节点后追加新节点。
 - 上述是复刻/修复设计建议，尚未在mir2-debug提交代码实现。
+
+
+## Alt+Enter与游戏进程清理边界的再次核验（2026-12-10）
+
+### 精确区分两个生命周期入口
+
+- `CGameProcess::DeleteProc`（GameProc.cpp 126–190行）在游戏进程销毁/切换流程中调用：先清理WIL纹理容器，再调用`m_xImage.DeleteAllImage()`，并清空`m_xMagicList`、`m_xGroundMagicList`等对象链表。因此完整DeleteProc会销毁活动魔法对象。
+- `CWHDXGraphicWindow::OnSysKeyDown(VK_RETURN)`（WHDXGraphic.cpp 366–397行）不调用DeleteProc，也不清空游戏对象链表；它仅执行普通纹理Invalidate、WIL纹理Invalidate+Destroy、ResetDXG、普通纹理Restore。
+- 因此不能把DeleteProc的清理行为套用到Alt+Enter。Alt+Enter期间活动魔法对象仍然存在并继续由GameProc循环更新/绘制。
+
+### 恢复调用差异
+
+- Alt+Enter明确调用`D3DTextr_RestoreAllTextures(m_pd3dDevice)`恢复普通纹理。
+- 同一路径没有调用`D3DWILTextr_RestoreAllTextures`或重新遍历ImageHandler资源的逻辑。
+- `CImageHandler::GetTextrImg`在TEXTUREFILE列表中命中文件/图像索引后直接返回保存的`lpddsTextr`；`DelAllTextrFileList`需要显式调用，Alt+Enter路径未调用。
+- 活动`CMagic`对象的`m_lpddsMagicTextr[60]`成员数组也未在该路径重建。故“WIL容器被删除、ImageHandler缓存和活动对象裸指针未同步刷新”的跨层生命周期缺口有直接调用路径证据。
+
+### 运行时边界
+
+上述是静态代码与调用顺序结论。尚未在Windows DirectX 7运行环境验证COM释放后SetTexture的实际结果；不将潜在悬空指针直接等同于必然崩溃。
