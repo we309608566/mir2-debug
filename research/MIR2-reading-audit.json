@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T07:34:00+00:00",
+  "generated_at_utc": "2026-12-10T08:15:11.432172+00:00",
   "file_count": 495,
   "files": [
     {
@@ -847,7 +847,7 @@
     {
       "path": "LegendOfMir2_Client/GameProcess/GroupWnd.cpp",
       "blob_sha": "232e0e0634cfe58eb450935ad20fa09f3d0e246e",
-      "size_bytes": 4580,
+      "size_bytes": 3561,
       "status": "read",
       "read_ranges": [
         {
@@ -861,7 +861,7 @@
     {
       "path": "LegendOfMir2_Client/GameProcess/GroupWnd.h",
       "blob_sha": "142f9a85bd0913530fc9b0b2da61eeb15d54b65f",
-      "size_bytes": 1000,
+      "size_bytes": 668,
       "status": "read",
       "read_ranges": [
         {
@@ -1155,7 +1155,7 @@
     {
       "path": "LegendOfMir2_Client/GameProcess/OptionWnd.cpp",
       "blob_sha": "0b619dcbe30e2c50064ebbbf52f51db748ad0c34",
-      "size_bytes": null,
+      "size_bytes": 1879,
       "status": "read",
       "read_ranges": [
         {
@@ -1169,7 +1169,7 @@
     {
       "path": "LegendOfMir2_Client/GameProcess/OptionWnd.h",
       "blob_sha": "44bc0a87f28594b3a314d6c9d3e2563e6b3c8fab",
-      "size_bytes": null,
+      "size_bytes": 649,
       "status": "read",
       "read_ranges": [
         {
