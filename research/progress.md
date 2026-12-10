@@ -211,3 +211,18 @@
 - 由此确认：若ProcessUserHuman线程已通过PLAYGAME判断并进入Operate，ProcessLogin线程可以并行开始CloseUserHuman清理同一个PlayerObject；GM_CLOSE的模式写入也没有与读取形成受锁保护的同步。代码允许该并发窗口，但尚未动态复现具体崩溃/存档损坏，不将其表述为必然故障。
 - 与已确认的递归临界区锁泄漏叠加后，登出路径同时存在“外层锁未释放”和“Operate不遵循该锁”的两个独立问题。Android复刻应由单一会话执行器串行化输入/Operate/登出清理，状态转换与对象摘除应在同一所有权边界内完成。
 - 本轮没有新增常规完整阅读或理解文件数；是对既有文件的跨线程调用链核验。
+
+
+## 本轮补充（2026-12-10：Gate IOCP在途操作与对象释放顺序）
+
+- 固定源提交：`23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+- `LegendOfMir2_Server/GameSvr/SockMsg_GateComm.cpp` SHA `3c46eec7ac51ca2f863e1ecccc36e2fa2b0dfb8b`：AcceptThread为每个Gate创建CGateInfo、关联socket到IOCP、加入Gate列表并投递一次Recv。ServerWorkerThread对GetQueuedCompletionStatus返回值未做检查；收到`dwBytesTransferred==0`时清理该Gate的用户、关闭socket、从Gate列表摘除并立即delete CGateInfo。
+- `LegendOfMir2_Server/GameSvr/GameSvr.h` SHA `30cc2a95b456c817df0755420814051208446d5c`：CGateInfo持有`OverlappedEx[2]`，分别用于接收和发送；完成键直接传CGateInfo指针。
+- `LegendOfMir2_Server/GameSvr/GateInfo.cpp` SHA `b03512a96b5e6e0f41c02bb3a561a2993d06689e`：Recv使用OverlappedEx[0]投递WSARecv；xSend使用OverlappedEx[1]投递WSASend。二者可同时处于在途状态。断开处理未等待另一方向完成、未见CancelIoEx/完成计数/引用计数/延迟回收，再delete Gate。
+- **生命周期风险**：若接收完成先以零字节报告关闭，而发送仍在途，接收worker可先释放CGateInfo；后续发送完成包仍可能携带原完成键及OverlappedEx[1]地址。源码证明释放前缺少双向I/O收敛；实际完成包时序和UAF尚未动态复现。
+- ServerWorkerThread忽略GetQueuedCompletionStatus的BOOL结果，直接使用输出的字节数、完成键和OVERLAPPED指针；失败完成也可能以零字节进入断开清理分支。需将`lpOverlapped==NULL`、错误码和完成操作类型分别处理，不能把所有零字节都等价为同一种正常断开。
+- `LegendOfMir2_Server/Def/ServerSockHandler.cpp` SHA `877461768c7f6c2ae1e554f1529f657b9e0152b0`：IOCP worker数量为处理器核心数乘nThread；GameSvr初始化传入1。线程句柄创建后立即CloseHandle，但线程继续运行；未保存句柄以便停止时join。
+- `LegendOfMir2_Server/Def/ServerSockHandler.h` SHA `859ef3f2702f1ac83ffa283b46fa368f0057d529`：DATA_BUFSIZE=8192；结合GameSvr.h中OverlappedEx Buffer[DATA_BUFSIZE*2]，xSend按8192阈值聚合时单次循环复制的最大一包不超过8192，当前分析不据此宣称缓冲区必然越界。
+- Gate发送另有独立缺陷：ProcessUserHuman调用的xSend不检查m_fDoSending；它每轮都可能重置同一OverlappedEx[1]并再次WSASend。完成分支原本清m_fDoSending并续发的代码被注释。故发送在途期间可重写同一Buffer/OVERLAPPED；需压力测试确认损坏表现。
+- Android复刻：Gate会话进入Closing后停止新投递，取消或关闭socket，等待接收/发送所有在途操作完成，再释放Gate对象；每个方向独立操作令牌/缓冲，发送队列只允许一个在途写入，完成回调驱动下一包。
+- 本轮未新增常规完整阅读或理解文件数；属于既有文件跨文件IOCP生命周期专项。
