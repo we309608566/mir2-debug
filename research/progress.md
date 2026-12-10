@@ -855,3 +855,20 @@ Android迁移判断：必须把纯像素算法与DirectDraw设备/Surface、Win3
 - 已读但理解未完成：72。
 - 尚未完整阅读：283；partial：0。
 - Android独立复刻可执行度：0%；本轮无Android实现、构建或设备/模拟器验收证据。
+
+
+## 本轮新增（2026-12-10 UTC）
+
+### 常规逐文件完整阅读
+新增 `LegendOfMir2_Server/DBSvr/DBSvr.cpp`：完整读取293行，源SHA `3050771abac12f8cbd378871ff4e5d1c58edfb11`。确认它是DBSvr管理GUI入口：创建窗口/工具栏/状态栏/ListView，启动Winsock，读取注册表配置，初始化DBManager并连接Mir2_Common读取TBL_STARTPOINT。日志列表最多保留50项。
+主要风险：GetMessage未区分-1错误；多个Win32初始化/控件创建返回值未检查；失败路径未清理OLE/Winsock资源；注册表Device读取失败未检查且目标缓冲区未先清零；DBManager::Init结果未检查；Unicode下列标题LoadString传入sizeof(TCHAR数组)而非字符数；InsertLogMsgParam对未知flags使用未初始化szMsg，且_stprintf无容量限制。该文件属于数据库服务管理程序，不是客户端入口。
+
+### 大文件专项复读
+`LegendOfMir2_Client/WindHorn/WHDXGraphic.cpp` 请求1201–1500，实际300行，源SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`。覆盖StringDivide、GetRGBMaskInfoIN16Bits、ConvertColor24To16和DrawWithGDI开头。发现StringDivide输出容量契约不足且多字节字符判断依赖本地代码页；GetPixelFormat结果未检查，RGB mask为0时位扫描可能不终止；颜色转换依赖未经验证的mask位宽；DrawWithGDI未检查CreatePen/CreateSolidBrush失败。
+
+### 本轮统计（以审计JSON计数）
+- 常规完整阅读：213/495（43.03%）。
+- 源码理解完成：141/495（28.48%）。
+- 已读但理解未完成：72。
+- 尚未完整阅读：282；partial：0。
+- Android独立复刻可执行度：0%；本轮无Android实现、构建或设备/模拟器验收证据。
