@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T06:10:00+00:00",
+  "generated_at_utc": "2026-12-10T06:14:00+00:00",
   "file_count": 495,
   "files": [
     {
@@ -2110,19 +2110,29 @@
       "path": "LegendOfMir2_Client/WindHorn/D3DCommon/d3dutil.cpp",
       "blob_sha": "bd4374b73de31d850bafaefbe4be31b14414cc2a",
       "size_bytes": 15424,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 0
+        }
+      ],
+      "understood": true,
+      "notes": "实现DXSDK注册表媒体路径、D3D结构初始化、LookAt视图矩阵、透视投影矩阵、X/Y/Z及任意轴旋转、调试输出、混合渲染状态设置/恢复。视图矩阵对视线与up向量退化有处理；投影矩阵只检查远近平面差和FOV正弦，未校验aspect/near/far符号或零值；媒体路径用lstrcat拼接512字符静态缓冲，未验证剩余容量；任意轴旋转直接Normalize(vDir)，零方向可能退化；混合状态函数未检查设备指针和HRESULT，且按不同blend分支修改设备状态，调用者需保证Reset配对。"
     },
     {
       "path": "LegendOfMir2_Client/WindHorn/D3DCommon/d3dutil.h",
       "blob_sha": "69c6445eea6d1c0f9572a60aad9876427becdcd1",
       "size_bytes": 4293,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 0
+        }
+      ],
+      "understood": true,
+      "notes": "定义Direct3D工具接口及内联矩阵初始化/平移/缩放；声明视图/投影矩阵、旋转矩阵、材质/光源/表面描述初始化、调试输出和混合渲染状态函数。平移位于第4行，与d3dmath约定一致；头文件还存在SetScaleMatrix未加D3DUtil前缀的命名不一致。"
     },
     {
       "path": "LegendOfMir2_Client/WindHorn/D3DCommon/ddutil.cpp",
