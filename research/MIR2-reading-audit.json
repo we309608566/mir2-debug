@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T14:48:00Z",
+  "generated_at_utc": "2026-12-10T15:02:00Z",
   "file_count": 495,
   "files": [
     {
@@ -3372,10 +3372,15 @@
       "path": "LegendOfMir2_Server/Def/_OrzEx/streambf.h",
       "blob_sha": "1400a746d7693bb89d36daee150686cac4e3fdb6",
       "size_bytes": 1910,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 114
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取114行，源SHA 1400a746d7693bb89d36daee150686cac4e3fdb6，与固定参考提交一致。CStreamBuffer<T>以malloc/realloc/free管理连续缓冲，m_nBufLen为容量、m_nUseLen为有效长度；Append扩容后memcpy尾部，Remove前移剩余数据再以负增量调用Expand缩小容量。风险：Expand直接将realloc结果覆盖m_pBuf，失败时旧缓冲指针丢失；未拒绝负nBufLen，容量加法与sizeof(T)*容量可能溢出；Append未检查空源指针/负长度，且源指针若指向自身缓冲，realloc可能使其失效，重叠区间使用memcpy未定义；Remove未验证0<=nBufLen<=m_nUseLen，可能负长度或越界，忽略Expand失败并仍减少useLen；operator[]无范围检查；公开数据成员允许破坏容量/使用长度不变量；T类型生命周期/仅适用于可平凡复制类型的约束未表达。"
     },
     {
       "path": "LegendOfMir2_Server/Def/_OrzEx/stringex.cpp",
