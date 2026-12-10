@@ -1669,19 +1669,29 @@
       "path": "LegendOfMir2_Client/LoginProcess/Patch.cpp",
       "blob_sha": "4ba8c9ec61802df8f6cb14e0e354e41cd894713c",
       "size_bytes": 17552,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 693
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读693行并完成职责/状态分析。CPatch构造时读取Mir2Patch.ini的FTP地址、端口、账号密码，建立WinINet FTP连接；CheckPatchDate下载Patch.lst并与注册表Last Patch Date比较，WillBePatch下载Mir2Patch.lst并比较版本；InitPatch解析补丁清单、创建Update目录和文件节点数组；GetFtpFiles按m_PatchState=0/1/2/3逐个FTP下载文件，GetFile分块读取4100字节并写入本地文件；RenderSence只Present，DrawProgressImage用GDI绘制进度。注意：它是FTP补丁器，不是本地资源目录完整性扫描器。风险：构造函数未初始化m_xBmp[]、m_FACount及部分状态成员而析构/InitPatch会使用；Progress可能Total=0；FLHeader.VersionDate[sizeof(...)]越界；多处strcpy/strcat/fscanf无宽度限制；CheckPatchDate的while(!feof)与9字节读取可能处理末尾短读；FTP句柄未在所有失败路径检查；InitPatch fopen失败分支对NULL执行fclose；GetFtpFiles静态Pos跨实例/重启保留，下载错误和文件大小判定边界需核验；下载文件写入缺少校验和/临时文件原子替换。"
     },
     {
       "path": "LegendOfMir2_Client/LoginProcess/Patch.h",
       "blob_sha": "66abee9dcb7ecac5aff8e45ab71e7ad304a4ad3a",
       "size_bytes": 1873,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 69
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读69行。CPatch公开InitPatch/GetFtpFiles/RenderSence/DrawProgressImage和补丁完成标志；私有保存WinINet会话/FTP/文件句柄、位图、总量与已下载量、文件计数、更新路径、状态机、FTP凭据、补丁日期及文件节点数组。头尾注释明确状态0开始、1下载中、2需要下一文件、3无更多文件。结合cpp确认类负责FTP增量更新与进度显示，不负责客户端资源格式解码。"
     },
     {
       "path": "LegendOfMir2_Client/LoginProcess/Select Srv/SelectSrv.cpp",
