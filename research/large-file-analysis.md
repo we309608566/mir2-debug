@@ -2752,3 +2752,13 @@ Android端应把网络动作队列准入、动作时钟、积压追帧、技能�
 - `GetStrLength` 使用固定1024字节栈缓冲区和无界 `vsprintf`，格式化参数长度超限可造成栈缓冲区溢出；之后以strlen计算长度，依赖格式化结果存在NUL终止符。
 - 三个函数均调用ReleaseDC，但未检查GetDC成功与否；PutsHan中SelectObject返回值也未验证，字体对象生命周期需要确认调用约定，避免删除仍被选中的字体或删除共享默认字体。
 - 这组路径表明旧客户端的文字绘制也存在独立于DirectDraw纹理系统的GDI资源与格式化安全问题；Android复刻应抽象文字绘制接口，不应移植这些固定缓冲区和GDI句柄管理方式。
+
+
+## 字符串换行与16位颜色掩码专项复核（2026-12-10续）
+
+本轮继续阅读 `WHDXGraphic.cpp` 1270–1500行，仍属于此前全覆盖6295行的理解深化，不增加专项覆盖行数。
+
+- `StringDivide` 逐字节累积字符串并反复调用 `GetStrLength` 测量宽度，按负signed-char字节推断双字节字符边界；该算法依赖旧式本地代码页/字符编码，不能直接用于Android UTF-8文本。宽度测量每个字符前缀都会重新格式化并测量，长字符串可能产生明显重复工作。
+- `GetRGBMaskInfoIN16Bits` 忽略 `GetPixelFormat` HRESULT，随后对R/G/B掩码逐位右移寻找最低有效位；若调用失败或掩码为0，首个寻找循环因0右移仍为0而无法终止，存在无限循环风险。应先检查HRESULT、DDPF_RGB标志和每个掩码非零，再计算shift/bit count。
+- `ConvertColor24To16` 使用此前缓存的掩码位数和位移将RGB分量量化成16位像素；其正确性依赖掩码信息已成功初始化且格式确为预期16位布局。Android实现应从实际目标像素格式构建转换参数，并对RGB565等格式显式验证。
+- `DrawWithGDI` 路径会检查GetDC HRESULT，但CreatePen/CreateSolidBrush及SelectObject结果未检查；后续LineTo/FrameRect/FillRect使用可能无效的GDI对象。该段与前面PutsHan/GetStrLength未检查GetDC形成对照，说明错误检查在同一图形层内不一致。
