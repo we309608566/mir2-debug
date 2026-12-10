@@ -4961,3 +4961,16 @@ ObjectPlayer.cpp固定SHA b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162，本轮复�
 在玩家对象的消息消费/发送分支中，服务端把队列中的RM_*事件转换为客户端SM_*消息：包括移动/冲刺/击退、地图切换、属性与副属性、死亡/骷髅、耐久/负重/金币、经验、掉落物显示隐藏、物品更新、名字/外观变化等；结构化正文经6bit编码后交给SendSocket。RM_CHANGEMAP发送地图名后还调用SendMapName；RM_ABILITY发送完整工作能力结构，RM_SUBABILITY则把多项抗性/恢复/命中/速度压入默认消息字段。处理完每个队列节点后，统一释放pszData并delete消息节点，说明该分支承担队列负载的最终所有权释放。
 
 注意：RM_RUSH/RM_PUSH分支中原本限制非自身对象的if被注释，但实际SendSocket仍执行；这是当前代码路径的自回显/重复通知候选，需结合消息生产者和客户端对自身SM_RUSH/SM_BACKSTEP的处理确认影响，不能仅凭这一段定性为确定错误。多个编码调用将返回长度直接用作终止符下标，仍需核验编码失败/缓冲区不足时返回值约定及缓冲容量。ObjectPlayer.cpp理解状态继续保持部分完成。
+
+
+## ObjectPlayer.cpp 技能施法与消息队列消费深化（2026-12-10 22:48 UTC）
+
+固定SHA：`b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`。本轮读取1901–2200及2201–2500行，均属于此前完整覆盖范围，**新增行覆盖为0**，只补充理解证据。
+
+- 护符类技能（抗魔、护身、隐身、结界、召唤等）先经`CanUseBujuk()`取得通用物品记录并检查耐久，扣除耐久后投递`RM_DURACHANGE`；部分技能再施加区域防御/隐身、创建延迟爆炸或召唤生物。神兽召唤扣除5点耐久并验证可用位置后投递延迟召唤消息。
+- `TrainSkill`按快速修炼标志决定训练值增加1倍或3倍；施法末尾广播`RM_MAGICFIRE`，并按技能等级与角色等级需求决定是否训练。
+- `Operate`先调用Run并处理延迟队列：未到期消息重新入队，到期后分发魔法经验、受击、治疗、延迟魔法、透明状态和召唤等动作，最后释放消息节点。
+- 普通消息队列中，`CM_WALK/CM_RUN`由服务端WalkTo/RunTo判定并回送GOOD/FAIL；装备穿脱、查询背包、食用、快捷键变更、丢弃物品分别进入ServerGetTakeOnItem/TakeOffItem、SendBagItems、ServerGetEatItem、ServerGetMagicKeyChange、UserDropItem/UserDropGenItem等路径。客户端传来的物品标识先经6bit解码到固定小缓冲，再传入业务处理。
+- 固定小缓冲解码后以返回长度写终止符，后续仍需核对解码函数返回值是否保证不超过缓冲容量；CM_TAKEONITEM/TAKEOFFITEM/EAT/DROPITEM处理路径依赖pszData非空，但没有在此处进一步校验解码字段长度/格式。
+
+本轮仍未完成ObjectPlayer全文件理解：物品DB增删/耐久同步的所有调用点、索引合法性、编码容量与错误返回约定仍需继续追踪。
