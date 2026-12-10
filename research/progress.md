@@ -225,3 +225,28 @@
 - Actor销毁前向特效系统发出TargetInvalidated通知；选择明确策略：转为最后已知坐标继续飞行、立即结束、或切换无目标爆炸。
 - ActorRegistry删除和Magic update应在同一逻辑线程/确定的帧阶段串行化。
 - 回归测试覆盖：目标被移除、清场、换图、断线、魔法自然结束与目标销毁同帧等情况。
+
+ 
+## 2026-12-10 本轮：视野退出通知触发魔法目标失效
+
+### 新确认：SM_DISAPPEAR不是实体销毁
+本轮追踪到服务端真实发送链：
+1. `ProcessUserHuman`循环遍历在线玩家；`CUserInfo::Operate`在搜索周期到期时先调用`SearchViewRange`，随后调用`CPlayerObject::Operate`。
+2. `SearchViewRange`将既有可见对象标记为未确认，再扫描玩家当前视野；对象仍在视野就重新标记，新进入视野就加入可见列表。
+3. 旧可见对象若本轮未重新出现，服务端向该玩家的ProcessQ排入`RM_DISAPPEAR`，并删除该玩家自己的可见对象记录；没有从地图对象格删除真实实体。
+4. `CPlayerObject::Operate`把`RM_DISAPPEAR`编码为`SM_DISAPPEAR`发送给客户端。
+5. 客户端`ProcessDefaultPacket`收到后立即从本地Actor列表摘链并delete对象。若该目标重新进入视野，`ProcessPacket`会按身份ID创建一个新的客户端Actor实例。
+
+### 对上轮UAF风险的修正与升级
+上轮以目标实体销毁为条件的风险描述不够准确。现在已确认，**目标仅仅离开本地观察者视野就会触发本地Actor释放**，而服务端实体仍可能继续存活。活动`CMagic::m_pxTarget`不会自动解除或重绑，因此常规视野出入场就可能令魔法目标指针失效；目标重入视野后也会是新分配的Actor实例。这是比“目标死亡/销毁”更常见的触发条件，但仍属于静态源码确认，尚无运行时崩溃复现。
+
+### 协议常量交叉核验
+服务端符号为`SM_CLEAROBJECTS=633`，客户端符号为`SM_CLEAROBJECT=633`。名称不一致但数值相同，不构成协议消息编号不匹配。服务端SpaceMove对本人排入RM_CLEAROBJECTS，玩家Operate发出SM_CLEAROBJECTS；客户端以数值633处理全量清理。
+
+### 线程与调度
+`ProcessUserHuman`的游戏逻辑循环调用`CUserInfo::Operate`；同一次Operate先刷新视野，再执行玩家对象消息队列。IOCP的`ServerWorkerThread`接收网络数据并交给`ProcessUserMessage`，而在线玩家的世界对象更新/视野搜索由ProcessUserHuman循环驱动。不能将整个服务器误判为单线程，但本轮视野更新和对应玩家队列消费顺序已明确。
+
+### Android复刻要求
+- 客户端“离开视野”应销毁或隐藏Actor时，必须同步通知目标引用系统。
+- Actor重新出现即使身份ID相同，也应通过稳定句柄重新解析，而不是继续使用旧对象地址。
+- 魔法目标失效策略需明确：按最后坐标继续、立即转爆炸、或结束效果；不得静默保留裸指针。
