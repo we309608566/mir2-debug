@@ -4517,10 +4517,15 @@
       "path": "LegendOfMir2_Server/SelGate/ClientSockMsg.cpp",
       "blob_sha": "f529e92908729f57e2065561385259c63a0fc62a",
       "size_bytes": 2581,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 119
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读并理解。该文件是SelGate的异步Socket事件入口：FD_CONNECT检查连接、启动消息线程并设置5秒保活定时器；连接失败关闭socket并安排10秒重连；FD_CLOSE关闭socket并触发停止服务；FD_READ通过FIONREAD读取当前可读字节，recv后追加NUL并将原始字节包推入g_xMsgQueue。SendExToServer以memlen(pszPacket)-1作为WSABUF长度调用WSASend。此文件本身没有按协议ID分派CM_SELECTSERVER，也未见ktest/服务器名解析；真正业务处理位于消息线程/队列消费者及其他服务端文件，不能据此判断ktest为正式协议。风险：recv返回值未检查且可为SOCKET_ERROR，负值会参与索引；new[]分配后未delete[]；PushQ失败时仍未释放pszPacket；WSASend返回值及部分发送未处理；字符串长度依赖memlen约定。"
     },
     {
       "path": "LegendOfMir2_Server/SelGate/ConfigDlgFunc.cpp",
