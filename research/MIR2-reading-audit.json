@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T12:20:00+00:00",
+  "generated_at_utc": "2026-12-10T12:40:00+00:00",
   "file_count": 495,
   "files": [
     {
@@ -1408,19 +1408,29 @@
       "path": "LegendOfMir2_Client/GameProcess/WeatherEffect.cpp",
       "blob_sha": "f0f563c34f213291384bb40da9af6c9e2f1c0a69",
       "size_bytes": 15298,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 554
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "CMist以大尺寸四顶点billboard绘制mist.bmp，DrawMist每帧推进平移并使用低alpha和混合状态；Create加载mist.bmp但返回FALSE，Init/Destory为空。雨雪CRain/CSnow实现整段被注释，当前编译代码不提供雨雪类。CAirWave维护276×185双缓冲波场和512项位移查找表；UpdateAirWave以周围12点更新波高并用汇编右移阻尼；DropAirWaveMap向圆形区域注入波源；RenderAirWave锁定BackBuffer，根据相邻波高差查LUT采样偏移像素，再交换curr/new缓冲。风险：RenderAirWave的x+1/y+1在边缘访问越界；查表索引shDiff+256依赖波差始终[-256,255]；锁失败/无lpSurface时直接return但未见Unlock（无surface可能无需Unlock，需结合Lock返回值）；没有检查偏移后的采样坐标边界，可能读越界；UpdateAirWave边缘两圈不更新，依赖初始化为0；_asm为x86专用，Android需改写为可移植算术；CMist::Create成功后返回FALSE语义可疑，纹理生命周期依赖外部；m_bShowFog等状态需调用方核验。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/WeatherEffect.h",
       "blob_sha": "b92afe9e8d0e685052522d77a03fc97106505829",
       "size_bytes": 1394,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 91
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "头文件实际启用CMist与CAirWave；CRain和CSnow类声明被注释。CMist暴露活动/状态、billboard顶点、平移/缩放和创建/绘制/推进接口；CAirWave定义276×185波场维度、双缓冲索引及4位阻尼，提供初始化、波场更新、波源注入和BackBuffer扭曲绘制。该接口显示雨雪粒子系统当前不是此文件可编译的有效功能，而雾与空气/水面波纹是有效实现。"
     },
     {
       "path": "LegendOfMir2_Client/GFun.cpp",
