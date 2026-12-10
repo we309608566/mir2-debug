@@ -3581,3 +3581,19 @@ WHDXGraphic.cpp已完成1–6295行分段覆盖，但不等于全部函数已完
 - 在第二个`DrawWithShadowABlend(nX,nY,nXSize,nYSize,nPX,nPY,...)`重载中，RLE非透明段若跨越屏幕左边界、右边界，或完全落在左右边界之外，相关分支均为空；与第一个重载逐像素裁剪后绘制的行为不同。结果是靠屏幕水平边缘的部分阴影段被整段丢弃，而不是正确裁剪绘制。这是可由几何条件直接推导的画面缺失问题，尚未取得运行截图证明具体场景。
 - 此重载仍调用BackBuffer `Lock()`后只检查`lpSurface`，不检查HRESULT；若Lock失败且表面指针为空，直接return，未见Unlock。其他相邻绘图函数也存在同类模式。
 - `DrawWithShadowABlend`第二重载按每隔一行投影阴影，并以`nShadowCenterX + nLastWidth + (-nRealCenterY/2 - nYCnt/2)`计算目标X；Android重写需先明确原始阴影坐标变换，再实现统一矩形裁剪，不能照搬这些空分支。
+
+
+## 2026-12-10 追加核验：玩家池容量与RLE绘制后续分支
+
+### 常规源码线：玩家池问题升级为强证据
+
+- 对固定提交`23a64e435468ccbb198eff9c31d6dfcbc0c236ad`的`LegendOfMir2_Server/GameSvr/`目录46个`.cpp/.h`文件逐个抓取并检索`m_bEmpty`赋值：`CPlayerObject::m_bEmpty=true`只在`ObjectPlayer.cpp`构造函数；`false`只在`ProcessLogin.cpp`的两条`LoadPlayer()`路径。其他命中的`m_bEmpty`属于`CUserInfo`会话槽，不是玩家对象池槽。
+- `Global.cpp` SHA待记录（已读内容）：`g_xPlayerObjectArr(10000)`，玩家对象池固定10000槽。`StaticArray.h` SHA `0f6a9f65aae58a7ba95e9c9edeee1a268e72cfd4`：`GetFreeKey()`遍历找`IsEmpty()`，没有空槽返回-1。
+- `LoadPlayer()`在`GetFreeKey()<0`时返回FALSE；`ProcessLogin()`仅在成功时删除ReadyUserInfo节点，失败时不删除，外层线程循环末尾`SleepEx(1)`后继续重试。若不存在其他目录的回收入口，玩家槽会在累计10000次未回收的占用后耗尽，并导致后续角色无法进入游戏且持续重试。当前GameSvr目录证据足以判定高优先级疑似池回收缺陷，最终还要检查Server其他目录是否直接改写该字段。
+
+### 大文件专项线：WHDXGraphic.cpp 1985–2700
+
+- 复读`DrawWithImageForComp(…,RECT rcSrc,…)`及后续重载。DirectDraw `Lock()`调用后未检查HRESULT，仅检查`ddsd.lpSurface`；若空指针则直接return FALSE，没有Unlock，属于锁失败清理缺口。
+- `DrawWithImageForCompClipRgnBase()`也采用相同的Lock/指针检查结构；需要继续追后续重载确认是否复用同样缺陷。
+- 前一段`DrawWithImageForCompMemToMem()`没有Lock却在函数末尾Unlock，仍是独立的锁配对错误。当前都属于静态源码证据，未运行时复现。
+- 继续检查RLE行首长度、`0xC0`透明跳过、`0xC1`原色复制、`0xC2/0xC3`着色段的裁剪分支，重点关注源矩形偏移和屏幕目标偏移是否一致，暂不根据未核实调用约定定性坐标缺陷。
