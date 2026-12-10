@@ -4531,3 +4531,36 @@ ProcessUserHuman每轮（末尾SleepEx(1)）都会再次调用xSend；WSASend是
 
 ### 本轮统计基线
 常规审计仍为425/495完整阅读、372/495理解完成、53已读待理解、70未完整阅读、495条唯一路径。本轮没有新增完整阅读文件。
+
+
+## 2026-12-10 追加专项：服务端移动命令判定与GOOD/FAIL反馈闭环
+
+### 新核验文件及SHA
+- `LegendOfMir2_Server/Def/Protocol.h`：`7a7c2ac9222fa0b7fc3ef99548c2e877cc78d968`，完整493行；确认CM_WALK=3011、CM_RUN=3013，SM_WALK=11、SM_RUN=13。
+- `LegendOfMir2_Server/GameSvr/ObjectPlayer.cpp`：`b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`，完整3211行；重点复核2260–2348、2600–2675行。
+- `LegendOfMir2_Server/GameSvr/ObjectEngine.cpp`：`528852b610026b1a718c7427f510c9d2015885a8`，完整3344行；重点复核1605–1710行。
+- `LegendOfMir2_Client/GameProcess/GameProc.cpp`：`08160d7c150f58b2a0b597f02b4b21c5fb6c43e7`，复核2816–2878行。
+- `LegendOfMir2_Client/Common/ClientSocket.cpp`：`cef64015f3f15c76f1b54c187dd000cdffea0148`，前轮已核实SendPacket直接send且不检查返回值。
+
+### 完整移动确认链
+- 客户端协议CM_WALK/CM_RUN分别为3011/3013；服务端回广播动作SM_WALK/SM_RUN分别为11/13。
+- 服务端`CPlayerObject::Operate()`消费CM_WALK后调用`WalkTo(dir)`，CM_RUN后调用`RunTo(dir)`；若角色死亡直接判FAIL。
+- 两种命令均在处理分支中立即构造`+GOOD/`或`+FAIL/`，随后把`GetTickCount()`转成字符串追加到反馈后缀并调用`SendSocket(NULL, szEncodeMsg)`。
+- 客户端`OnSocketMessageRecieve()`识别以'+'开头的非编码反馈，转入`OnProcPacketNotEncode()`；只比较GOOD/FAIL前缀。GOOD仅清`m_bMotionLock`，FAIL调用`SetOldPosition()`；反馈携带的tick字符串未被解析。
+- 因此反馈后缀不是已证实的请求ID，不能用来关联某一条本地预测命令。请求ID、乱序保护均不存在于已核验客户端处理逻辑。
+- `WalkTo()`先根据方向计算相邻目标格，再调用`WalkXY(nX,nY,nDir)`；成功时还会处理固定隐身状态。
+- `RunTo()`普通角色检查连续2格，骑马检查连续3格；逐格调用`m_pMap->CanMove()`，任何一格不可走就返回FALSE；全部通过才调用`RunXY()`。
+- `ObjectPlayer.cpp`中原先按客户端坐标参数调用WalkXY/RunXY的代码被注释，活动路径使用服务器角色当前坐标与方向重新计算目标，避免直接信任客户端上报坐标。
+- 本轮尚未进一步拆解`WalkXY/RunXY`中地图占位移动、可见消息广播和失败回滚；后续需与此前MoveToMovingObject失败不恢复旧占位的研究合并核验。
+- 服务端反馈与动作广播的先后关系：Operate先调用WalkTo/RunTo并发送GOOD/FAIL；成功的WalkXY/RunXY内部是否已先排入RM_WALK/RM_RUN广播，需要继续从函数实现核验。因此暂不宣称客户端必然先收到GOOD再收到动作包。
+- GOOD/FAIL响应携带tick字符串，但客户端不读取；且响应无明确本地动作序号。若多个命令能在服务器队列积压期间连续排队，旧响应可能作用于新动作；需继续核对服务端输入队列节流与客户端本地MotionLock是否确保同一时刻只有一个在途请求。
+
+### Android复刻约束更新
+- 客户端移动输入不能只模拟“发命令后收到GOOD”；应实现服务器权威移动验证：普通步行验证相邻格，普通跑步验证连续2格，骑马跑步验证连续3格。
+- 反馈必须增加明确requestId或序列号；不能直接把原版tick后缀误当成序列号。
+- 服务端成功动作广播和GOOD确认应作为不同消息类型处理：前者驱动角色动作/位置同步，后者确认本地预测请求。确认顺序和重复消息必须幂等。
+- 失败需要按对应请求回滚，不得用一个全局OldPosition回滚可能已被新动作覆盖的状态。
+- 服务端目前对CM_WALK/CM_RUN以方向为核心计算位置，客户端发出的坐标参数在活动代码路径中未被使用（相关WalkXY/RunXY调用已注释）。
+
+### 本轮常规审计统计
+425/495完整阅读；372/495理解完成；53已读待理解；70未完整阅读；495条唯一路径。本轮新增跨文件理解，没有把这些文件再次计入常规新增阅读/理解数量。
