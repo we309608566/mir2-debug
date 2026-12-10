@@ -352,3 +352,39 @@
 - 本轮常规新增：1个文件、117行。
 - 本轮大文件专项复读：Actor.cpp 900–1199，实际300行。
 - Android独立复刻可执行度：0%；本轮无Android实现、构建或设备验收证据。
+
+
+## 本轮新增（2026-12-10 UTC）
+
+### 常规逐文件阅读
+
+新增完整阅读 `LegendOfMir2_Client/WindHorn/WHEngine.h`，实际69行，源SHA `c7caa5f9bad12f3e09fec8a6918f034d54ea3401`。确认WindHorn是Win32 DirectDraw/Direct3D/DirectSound/DirectShow组合引擎：固定800×600、16bpp；定义窗口/全屏、Primary/Secondary/D3D/ZBuffer设备模式、字体样式和SAFE_DELETE/SAFE_RELEASE宏；聚合窗口、图形、WIL图像/纹理、Surface、3D初始化、注册表和D3D工具模块。Android应替换平台设备与媒体后端，但保留资源、图像、渲染职责边界。
+
+### 大文件专项复读
+
+读取 `LegendOfMir2_Client/GameProcess/Actor.cpp` 请求1200–1499，实际300行，源SHA `c48e1469fca7c528b8d6a12bd1f35d32610c01d8`。该文件常规线此前已完整阅读，本段只计专项复读。
+
+- OnBackStep从服务端消息读取格坐标和方向，设置走路动作；将当前方向反转180度作为移动方向，速度设为走路速度，后退帧计数固定为6，再调用SetBackStepMoving。
+- OnStruck更新HP/MaxHP及血量百分比，解码受击者Feature并切换受击动作；部分怪物按Dress创建受击特效，最后清空m_stHitter。
+- OnLighting/OnFlyAxe解析目标坐标和目标ID，按怪物Dress创建僵尸、双斧、暗黑、魔弓等飞行/攻击特效并切换攻击动作。
+- OnHit切换攻击动作，并按怪物Dress触发对应攻击特效；部分怪物使用独立的剑光效果帧区间。
+- StruckMsgReassign在角色包队列中有多条消息时删除SM_STRUCK，其余消息重新入队，体现受击消息合并/丢弃策略。
+- UpdatePacketState只在当前动作是站立时取出队列消息，按消息类型分派到Walk/Turn/Death/BackStep/Struck/Hit/FlyAxe等处理器；队列积压达到3条时置m_bMsgHurryCheck。
+- 本次实际区间在UpdatePacketState的switch后半段结束，函数尚未完整读完。
+
+风险/待核验：
+1. OnStruck和OnHealthSpellChanged同样以MaxHP作除数，未见零值保护。
+2. OnLighting/OnFlyAxe解码后直接使用目标坐标/ID，未见解码成功长度校验。
+3. StruckMsgReassign读取一次队列长度再循环Pop/Push；并发入队或出队时可能出现计数与实际队列不一致，需核对队列线程安全。
+4. UpdatePacketState仅在站立状态取消息，意味着移动/攻击期间消息可能排队；需继续追踪动作结束后何时再次调度、队列积压如何处理。
+5. UpdatePacketState中SM_SKELETON复用OnWalk处理，需结合服务端该消息字段确认是否语义一致。
+
+### 当前累计（495个审计文件）
+
+- 常规完整阅读：194/495（39.19%）。
+- 源码理解完成：122/495（24.65%）。
+- 已完整阅读但理解未完成：72。
+- 尚未完整阅读：301；partial：0。
+- 本轮常规新增：1个文件、69行。
+- 本轮大文件专项复读：Actor.cpp 1200–1499，实际300行。
+- Android独立复刻可执行度：0%；本轮无Android实现、构建或设备验收证据。
