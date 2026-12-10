@@ -2775,3 +2775,14 @@ Android端应把网络动作队列准入、动作时钟、积压追帧、技能�
 - `DrawWithSurface` 使用带源色键的DirectDraw Blt进行裁剪拷贝，但忽略Blt HRESULT，调用方无法区分绘制失败和成功。
 
 复刻建议：建立统一裁剪矩形与显式像素格式/stride接口，区分透明逐像素绘制、整行拷贝和Surface色键Blit；锁定/解锁使用RAII式配对，检查所有HRESULT并验证输入尺寸乘法溢出。
+
+
+## DrawWithImage与Surface Blt错误路径复核（2026-12-10续）
+
+本轮继续分析 `WHDXGraphic.cpp` 1500–1730行（同此前覆盖区间，不增加全文件覆盖行数）。进一步整理：
+
+- 两个CPU写BackBuffer函数均调用Lock后不检查HRESULT；仅看 `lpSurface` 是否为空，无法区分锁定失败原因，也没有用可靠的成功锁定状态保证Unlock配对。
+- 目标写入使用 `lPitch >> 1` 作为WORD行跨度，这是尊重Surface pitch的正确方向，但仍隐含16bpp假设；需验证pitch非负、按2字节对齐及Surface像素格式。
+- 裁剪时对源图保持原始行跨度 `nXSize`，对目标使用Surface pitch；透明逐像素函数把像素值0视为透明，而逐行memcpy版本不执行透明判断，两者不可互换。
+- `DrawWithSurface` 忽略Blt结果，且接口参数源Surface未在函数入口判空；失败时仍返回TRUE，调用方得不到可靠结果。
+- Android复刻应将绘制结果状态向上传递，分离源缓冲stride和目标Surface stride，并对源Surface空指针、矩形边界、像素格式及锁失败进行显式处理。
