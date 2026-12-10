@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T16:05:00Z",
+  "generated_at_utc": "2026-12-10T16:25:00Z",
   "file_count": 495,
   "files": [
     {
@@ -4504,10 +4504,15 @@
       "path": "LegendOfMir2_Server/GameSvr/ObjectPlayerSaid.cpp",
       "blob_sha": "520cd0e3e33fd987eaabc8d14765beb3e2a1d9f0",
       "size_bytes": 2778,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 121
+        }
+      ],
+      "understood": true,
+      "notes": "完整覆盖1–121行；源SHA 520cd0e3e33fd987eaabc8d14765beb3e2a1d9f0。完整阅读用户聊天/喊话处理。InitUserCommandList从资源字符串加载命令并转窄字符保存；UnInit释放列表；ProcessForUserSaid先进行6-bit解码，再按@管理员命令、!全屏喊话、/私聊、普通地图聊天分流。风险：解码返回长度直接写终止符，需确保0..255；固定512字节聊天缓冲区多次memmove缺少总长度边界校验；命令字符串分配长度按TCHAR字节计算但窄字符转换容量策略需核验；私聊memchr长度依赖memlen；聊天广播携带栈缓冲区，需确认AddRefMsg是否立即复制数据。"
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/ObjectScripter.cpp",
@@ -4527,10 +4532,15 @@
       "path": "LegendOfMir2_Server/GameSvr/ObjectScripter.h",
       "blob_sha": "9f1690e7963734eda8daab0a94bf223183c0a2a3",
       "size_bytes": 226,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 14
+        }
+      ],
+      "understood": true,
+      "notes": "完整覆盖1–14行；源SHA 9f1690e7963734eda8daab0a94bf223183c0a2a3。完整阅读脚本角色类声明。CScripterObject继承CPlayerObject，持有FILE*脚本文件句柄和运行时间/下次运行tick字段，暴露Create与虚函数Operate。关键待核验：FILE*所有权、关闭时机、脚本执行线程归属、时间字段溢出与继承玩家对象带来的状态/网络职责耦合。该头文件只有接口声明，具体行为必须结合实现文件核对。"
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/ProcessEvents.cpp",
@@ -4702,10 +4712,15 @@
       "path": "LegendOfMir2_Server/GameSvr/StdAfx.cpp",
       "blob_sha": "bf3b856feb6fcd40141b50b0fe7aa2fd700cb22d",
       "size_bytes": 294,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 8
+        }
+      ],
+      "understood": true,
+      "notes": "完整覆盖1–8行；源SHA bf3b856feb6fcd40141b50b0fe7aa2fd700cb22d。完整阅读预编译头生成单元，仅包含stdafx.h并用于生成GameSvr.pch及预编译类型信息；无运行时业务逻辑。理解结论限于构建职责，实际包含依赖由StdAfx.h决定。"
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/StdAfx.h",
