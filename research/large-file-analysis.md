@@ -2200,3 +2200,27 @@ Android网络模块不应复刻Win32窗口消息驱动的WSAAsyncSelect或IOCP�
 - ConnectToServer的socket创建、异步注册及connect失败处理不一致；部分失败路径未关闭socket。
 - CheckSocketError未列举的错误码默认返回TRUE，调用方可能把未知错误当成功。
 - GameGate的ServerSockMsg线程入口由该模块创建；这里调用CreateIOCPWorkerThread(1)，意味着按每CPU一个worker创建，与ReadMe中“每CPU两倍worker”的说明存在差异，后续需核对其他宏分支/启动入口。
+
+
+## 2026-12-10 专项阅读：GameSvr/GameSvr.cpp（1–292，EOF）
+
+- 固定参考提交：`23a64e435468ccbb198eff9c31d6dfcbc0c236ad`
+- 源SHA：`ae2e86f52de8aef3b8f902a70bbb868106c86234`
+- 请求1–500，实际返回292行，确认EOF为292行；本轮唯一覆盖1–292，共292行，无重复。
+
+### 初始化与运行结构
+
+- WinMain依次调用InitApplication、InitInstance，再进入Win32消息循环。
+- InitApplication注册服务端主窗口类；InitInstance创建主窗口、工具栏、状态栏、日志ListView，并替换日志窗口过程。
+- 网络初始化使用WSAStartup 2.2；随机数种子使用当前时间。
+- 配置从HKLM注册表读取Installed和Device；ODBC连接使用固定公共数据库名与配置数据库名。
+- ODBC诊断回调把多字节错误文本转换为TCHAR并写入日志。
+
+### 风险与待追踪点
+
+- InitInstance在Winsock、OLE、窗口和数据库初始化中途失败时，没有在本文件中体现完整统一回滚。
+- jRegGetKey没有目标缓冲区容量参数，Device读取结果也未检查。
+- 数据库连接账号/口令硬编码在客户端程序中，存在安全和部署耦合问题。
+- InsertLogMsgParam使用固定栈缓冲区与_stprintf，格式串和参数长度必须受控。
+- 日志ListView限制为最多500条，属于展示层截断，不应误认为服务端日志持久化。
+- 服务的真正启动/关闭路径还需沿MainWndProc的菜单/命令消息继续追踪；当前文件不能证明地图、玩家和线程服务已启动。
