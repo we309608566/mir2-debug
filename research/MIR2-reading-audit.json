@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T12:08:00+00:00",
+  "generated_at_utc": "2026-12-10T12:xx:00+00:00",
   "file_count": 495,
   "files": [
     {
@@ -2185,19 +2185,29 @@
       "path": "LegendOfMir2_Client/WindHorn/RegHandler.cpp",
       "blob_sha": "d61fcfa8af9bf18f90bb3b3c146390db85a6fd1f",
       "size_bytes": 2118,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 82
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读82行。理解HKLM注册表键创建/写值、打开/查询值和枚举子键流程。风险：写操作KEY_ALL_ACCESS权限过宽；jRegGetKey第二次RegQueryValueEx结果未检查且调用者缓冲区无容量参数；枚举每次调用都重新打开/关闭键。"
     },
     {
       "path": "LegendOfMir2_Client/WindHorn/RegHandler.h",
       "blob_sha": "3fa9ebc10f912b075d86d322a2becb4b8a3e9b0e",
       "size_bytes": 861,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 23
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读23行。声明jRegSetKey/jRegGetKey/jRegEnumKey三个注册表辅助接口；示例表明目标为HKLM下的LoginGate配置，头文件未提供缓冲区容量参数。"
     },
     {
       "path": "LegendOfMir2_Client/WindHorn/Resource.aps",
