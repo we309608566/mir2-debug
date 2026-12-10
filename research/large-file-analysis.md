@@ -722,3 +722,15 @@ WHDXGraphic（Surface、纹理绘制与合成）
 - LoadEffect从SpriteInfo取效果图像索引、帧区间、光照半径/颜色，并按方向偏移帧范围；需继续阅读函数尾部及调用方。
 - 风险：UpdatePacketState对未知消息直接忽略但仍释放；StruckMsgReassign清理受击包可能影响视觉反馈顺序；魔法对象new后的生命周期依赖列表；解码目标坐标/ID需要校验。
 - 本轮专项新增300行，独立于常规阅读统计。
+
+
+## 本轮专项复读（2026-12-10 UTC）
+
+### GameProcess/Actor.cpp：1551–1850（300行）
+
+- `LoadEffect`尾部按效果图像类型（MAGIC/MONMAGIC）和帧区间逐帧调用纹理管理器 `AddTextr`，成功后返回TRUE。
+- `DrawEffect`仍直接依赖Direct3D 7：BeginScene/EndScene、保存并恢复WORLD矩阵、按当前效果帧选WIL图像、构建平移/缩放矩阵、取纹理并绘制TRIANGLESTRIP；混合状态通过SetBlendRenderState/ResetBlendenderState控制。
+- 普通效果与剑气效果分别计算动态光环半径，并写入LightFog；渲染失败返回E_FAIL。移植时需把场景/矩阵/纹理/混合状态纳入统一GPU渲染批次，避免Actor内部BeginScene破坏单一渲染窗口的批处理边界。
+- `UpdateMotionState`按nLoopTime累计帧延迟；死亡动画锁定末帧；移动期间优先UpdateMove并处理消息；非移动期间推进动作帧、播放动作音效、清理位移/特效状态并回到站立帧；石化状态下对指定外观触发特殊出现帧。
+- `UpdateMove`在本段开头处理WALK/PUSHBACK，按bIsMoveTime决定推进；函数尚未读完，下一轮从1851继续。
+- 待核验：效果帧与动作帧差值是否可能越界；纹理缓存缺失时的绘制行为；DrawEffect的设备场景嵌套/状态恢复风险；UpdateMove插值终止与坐标提交。
