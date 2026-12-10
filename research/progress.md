@@ -2,12 +2,12 @@
 
 - 来源仓库：`legend176/LegendOfMir2_VC`
 - 固定参考提交：`23a64e435468ccbb198eff9c31d6dfcbc0c236ad`
-- 统计时间（UTC）：2026-12-10T16:08:00Z
+- 统计时间（UTC）：2026-12-10T16:21:00Z
 - 文件清点：495/495
-- 常规完整阅读：259/495（52.32%）
-- 源码理解完成：187/495（37.78%）
+- 常规完整阅读：265/495（53.54%）
+- 源码理解完成：193/495（38.99%）
 - 已读但理解未完成：72
-- 尚未完整阅读：236
+- 尚未完整阅读：230
 - partial：0
 - Android 独立复刻可执行度：0%（本轮无新增Android实现、构建或模拟器/设备验收证据）
 
@@ -15,33 +15,32 @@
 
 | 文件 | 完整行数 | SHA |
 |---|---:|---|
-| `Def/dbmgr.cpp` | 272 | `63c93809594f783f9ad5e56598d6d793360bb3c9` |
-| `Def/List.h` | 256 | `5612e85c2e3af8b58cd9383a1c4271e7337b2f1c` |
-| `Def/List.cpp` | 236 | `3ae90eeaa8a4ae6ad391fd27cf59ed152ae236ef` |
-| `Def/StaticArray.h` | 80 | `0f6a9f65aae58a7ba95e9c9edeee1a268e72cfd4` |
-| `Def/TableColumn.h` | 14 | `32d652367dd4030d4dda1790c15699193867d1b0` |
-| `Def/ServerSockHandler.h` | 42 | `859ef3f2702f1ac83ffa283b46fa368f0057d529` |
+| `GameGate/ClientSockMsg.cpp` | 343 | `909963c13bf33fe41c1b3ef7dc8c04fe29f825d2` |
+| `GameGate/ServerSockMsg.cpp` | 214 | `40b12227a32985dfb1724e506230c0dbdd49155e` |
+| `GameGate/ThreadFuncForComm.cpp` | 47 | `5df1cd8f8d50df7d0d816b50dd1b3c825b5adb54` |
+| `GameGate/ThreadFuncForMsg.cpp` | 146 | `d1a9f938b60ae08ebdf50be18f3880791058605b` |
+| `GameGate/Abusive.cpp` | 72 | `edbf94ceb1f68e3ea89967722871b56a1d5a3ba2` |
+| `GameGate/Abusive.h` | 14 | `b02dbb32815696e12e8d0f603fa9f1c0f19f3d4c` |
 
-### 关键发现
+### 本轮分析结论
 
-- `dbmgr.cpp`的数据库管理器连接指针初始化/空值处理不足，记录集锁存在失败路径无法释放风险；SQL构造存在缓冲区溢出和注入风险。
-- `List.h`与`List.cpp`是接口不匹配的两套实现，且模板实现放在cpp；链表并发保护在头文件版中被注释。
-- `StaticArray.h`游标没有模数组长度回绕，且下标访问无边界检查、默认浅拷贝会造成重复释放风险。
-- `ServerSockHandler.h`的IOCP异步结构与平台绑定，且头文件线程创建函数签名和cpp内部实现不一致。
-- `TableColumn.h`是数据库字段名宏集合，不是独立业务逻辑。
+- GameGate客户端接收路径包含内部二进制消息头、残包缓存和`#...!`文本协议；残包缓存是全局共享，长度和帧头校验不足。
+- Gate服务端使用IOCP接入客户端并转发数据；发送函数把栈缓冲区交给异步WSASend，生命周期不成立，且未处理部分发送。
+- 消息线程负责队列转发、默认消息解码和CM_SAY敏感词处理；忙轮询、持锁发送、固定缓冲区和发送缓存清空策略均有风险。
+- 敏感词列表固定为100项、每项10字节，加载代码存在EOF、数组越界和字符串宽度问题；当前GameGate消息线程中加载调用被注释。
+- Android网络层应采用连接级帧解码器、显式长度验证、发送队列和部分发送状态机，不能照搬WinSock/IOCP接口。
 
 ## 本轮大文件专项阅读
 
-- 文件：`LegendOfMir2_Server/GameSvr/ObjectPlayerAdminSaid.cpp`
-- 源SHA：`7e587812410bbe1dc108c5742bf4bcd084ddbc4f`
-- 请求1–500，实际返回347行；确认EOF为346行。
-- 唯一覆盖：1–346，共346行，无重复。
-- 内容：加载AdminCmd.DLL资源命令表、解析以@开头的管理员聊天指令，按资源ID分派到怪物生成、移动、等级、地图、物品、技能、职业、性别、染色、发型、录制和脚本对象等处理。
-- 风险：命令表字符串分配长度按TCHAR字节数计算后又作为char缓冲区，UNICODE场景容量偏大但计算模型混乱；LoadString失败未处理；命令匹配memcmp使用命令长度，缺少输入剩余长度/终止边界；参数分割原地改写消息且最多四段，无引号/空格转义；m_pUserInfo/m_pMap等依赖对象未统一判空；等级仅限制上界40，负数未处理；地图消息memcpy缺少目标缓冲区容量和终止符；录制文件fopen失败仍可进入关闭路径，fclose空句柄风险；布尔状态用按位取反而非规范bool赋值。
-- Android移植意义：管理员聊天命令应从普通聊天解析器中隔离，使用明确权限、命令白名单、类型化参数和范围验证；资源字符串应由本地化层提供，不依赖DLL资源模块；脚本/召唤等操作应统一走服务端授权接口。
+- 文件：`LegendOfMir2_Server/GameGate/ClientSockMsg.cpp`
+- 源SHA：`909963c13bf33fe41c1b3ef7dc8c04fe29f825d2`
+- 请求区间：1–500；实际返回343行，确认EOF为343行。
+- 唯一专项覆盖：1–343，共343行，无重复。
+- 专项重点：客户端到Gate的GM内部消息处理、`#...!`帧编码、残包拼接、登录连接事件、WSA事件接收线程。
+- 风险：残包缓存全局共享、长度负值与abs处理不一致、缓冲区容量未校验、坏帧扫描消耗CPU、异步线程和socket清理不完整。
 
 ## 下一步
 
-- 常规线：继续阅读GameGate的ClientSockMsg.cpp、ServerSockMsg.cpp及线程处理文件，梳理Gate网络收发链。
-- 大文件线：下一候选转向GameGate/ClientSockMsg.cpp或GameSvr中尚未专项覆盖的大文件，先核对路径、源SHA和已有覆盖。
-- 交叉核验：追踪List.cpp、DynamicArray.cpp、Queue.cpp是否在项目文件中实际编译，确认头文件版与cpp旧版的有效性。
+- 常规线：继续阅读GameGate的主窗口、配置、会话结构与项目文件，确认消息线程、接收线程和IOCP线程的真实启动/停止路径。
+- 大文件线：继续专项阅读GameGate/ServerSockMsg.cpp，逐段核对Accept、IOCP完成事件、会话关闭和队列转发。
+- 交叉核验：追踪GameGate敏感词过滤实际启用路径，并核对SendSocketMsgS的调用方与消息缓冲区生命周期。
