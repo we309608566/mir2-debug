@@ -263,3 +263,15 @@
 - 重要细节：移动输入锁并非只由网络GOOD/FAIL确认清除。它同时依赖动作帧完成、MotionLock状态和不同动作分支；超时仅清MotionLock，后续帧完成路径才可能清InputLock。死亡状态刻意保持输入锁；`DestroyActor()/InitActor()`会重置状态，但是否在每条断线/切图路径及时执行，需要继续从GameProc销毁与场景切换调用点核验。未发现本轮足以证明“断线必然永久锁死”的证据。
 - Actor.h SHA `2ba7996fa943e437e0fa07c488bc75744132ba48`：`CMyHero`明确持有`m_bInputLock`与`m_bMotionLock`，声明SetMotionState、SetOldPosition、UpdateMotionState和UpdateMove；锁属于本地角色状态机，不是服务端UserInfo锁。
 - 常规审计统计未变化：495条记录/495唯一路径，425完整阅读、372理解完成、53待理解、70未完整阅读。Actor.cpp此前已记录完整阅读，本轮全文件检索和局部复核属于专项分析，不重复计数。Android独立复刻可执行度仍为0%，无新增实现/APK/设备验收证据。
+
+
+## 常规线新增理解完成（2026-12-10）：ExchangeWnd窗口职责闭环
+
+本轮不再重复既有大型服务端文件，而是从审计表中选取已读待理解文件，完成`ExchangeWnd.cpp/.h`两文件及其Interface调用链核验。
+
+- `ExchangeWnd.cpp` SHA `e50702e377a1520f3052d3e714fce3b2cf2bbb6b`，74行完整；`ExchangeWnd.h` SHA `3c33cbf30c71f4a3bb0f6a401b6eda0b47ff54eb`，29行完整。
+- `Interface.cpp` SHA `a176e4f964187bb27afb3b0aa2764fe7ef14643d`，全文件读取；确认Init/Destroy管理窗口生命周期，CreateInterface创建交换窗和按钮，RenderInterface通过ShowWndList绘制，鼠标输入由Interface根据窗口ID路由到ExchangeWnd。
+- ExchangeWnd的按钮只处理按下/抬起状态并返回命中；此类没有交易数据模型、物品列表、交易协议字段，也不发送交易网络消息。其职责明确为UI外壳，不能误认成完整交易实现。真实交易业务需另追物品拖放/服务器消息处理模块。
+- Create时按钮初始坐标为窗口起点+(255,291)，鼠标移动时重定位为窗口左上角+(567,413)。这是需要在原版窗口资源和拖动场景中进一步实测的坐标差异，当前不据此认定必然错位。
+- 已将两项审计记录从`understood:false`更新为`understood:true`，不新增read数量（此前已完整阅读）。
+- 常规统计预计：完整阅读425/495不变；理解完成374/495；待理解51；未完整70。大文件专项与此独立继续。
