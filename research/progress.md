@@ -1035,3 +1035,19 @@ Android迁移判断：必须把纯像素算法与DirectDraw设备/Surface、Win3
 - 已读但理解未完成：72。
 - 尚未完整阅读：270；partial：0。
 - Android独立复刻可执行度：0%；本轮没有Android实现、构建或设备/模拟器验收证据。
+
+
+## 本轮新增（2026-12-10 UTC）
+
+### 常规逐文件完整阅读
+- `LegendOfMir2_Server/Def/_OrzEx/pqueue.h`：210行，完整阅读并理解。`CPriorityQueue`基于`CVector`实现二叉堆，索引0为dummy；Enqueue上滤，Dequeue下滤，DequeueIndex删除后重建堆。风险：比较回调指针未在构造函数初始化；负索引未拒绝；`operator[]`无边界检查；`ClearAll`未同步重置队列计数；构造容量和底层vector边界依赖未核验。
+
+### 大文件专项阅读
+- `LegendOfMir2_Server/GameSvr/ObjectMonster.cpp`：请求301–600，实际300行，源SHA `a4ad2a88c8ecfd65dce09d5bcb0e3a7cf785f874`。覆盖死亡经验结算后半、掉落散落、怪物属性初始化、装备/金币/其他物品生成。发现dynamic_cast结果未检查、DropItemDown返回值忽略后仍移除节点、装备分配未检查、金币随机范围可能除零、物品索引未验证。
+
+### 本轮统计（以审计JSON为准）
+- 常规完整阅读：226/495（45.66%）。
+- 源码理解完成：154/495（31.11%）。
+- 已读但理解未完成：72。
+- 尚未完整阅读：269；partial：0。
+- Android独立复刻可执行度：0%；本轮没有Android实现、构建或设备/模拟器验收证据。
