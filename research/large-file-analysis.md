@@ -4939,3 +4939,16 @@ Interface.cpp交叉证据SHA：`a176e4f964187bb27afb3b0aa2764fe7ef14643d`；本�
 NPCWnd：全局ScriptList解析文本/换行/按钮/标签，绘制时折行并处理FCOLOR/NPCIMG，按钮抬起直接SendNPCMessage(CM_MERCHANTDLGSELECT)。ClickCommandProcess的旧编辑框/公会战/城堡金库逻辑整段块注释，不能误认为当前按钮执行路径。确认CScriptLine析构释放文本和命令代码被注释；普通文本分配nLineLen却写入[nLineLen]终止符；按钮/标签分配容量没有包含终止符；未闭合标签可能令解析指针变NULL后再次解引用；FCOLOR索引未校验；折行临时缓冲无充分边界检查。NPC脚本链表是cpp全局状态。
 
 StoreWnd：分类列表、详情请求和商品结构解码存在，但购买发送代码被注释，出售分类/列表函数均返回FALSE，不能将窗口外观等同于可交易功能。SetBuyItemLst中szLastMsg从Msg+nCurrLen定位，但nCurrLen却累加(szLastMsg-Msg)+1绝对偏移，第二条记录起游标跳跃过大；记录长度计算也使用Msg起始地址而非当前游标，构成确定的多记录解析错位。另有无界strcpy、空列表滚动上限为-1、二次ClickCheck未判空等风险。OnUpdateQueue每次ShowStoreWnd最多消费一个包，不匹配NPC的包重新排队。
+
+
+## 背包、腰带与物品结构理解闭环（2026-12-10）
+
+固定源码版本：legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad。常规阅读已完成InventoryWnd.cpp/.h与Item.cpp/.h四项理解闭环；这些文件此前均已完整读取，本轮不增加常规阅读数量。
+
+InventoryWnd：背包/腰带分别是固定ITEMSET数组，拖拽中的物品放在共享COMMONITEMSET；bWaitResponse阻止服务器确认前重复操作。点击空格放入、点击有物品格交换；双击及快捷键1–6可触发CM_EAT；穿戴来源的临时物品拖回背包会发CM_TAKEOFFITEM。SaveItemPos/CheckItemPos将ITEMSET原始内存写入/读出Data\\角色.itm，未检查ReadFile/WriteFile实际字节数、版本或布局。已确认SetBeltFromCommon用sizeof(LPCOMMONITEMSET)清理而非结构体大小；OnLButtonDown腰带格占用判断误索引m_stBeltItem[nInventoryNum]，而此处应为nBeltInventoryNum，背包命中为-1时可越界。指定格Add/Extract接口均未检查索引范围。
+
+Item：CItem按bStdMode映射装备位置，背包和装备分别使用不同WIL列表，wLooks定位帧。STANDARDITEM.szName在头文件中为15字节，但ShowItemStatus读取szName[20]，形成越界读取风险；项链/戒指/手镯说明分支分别写成互斥模式值的&&判断，条件恒假；数组名if判断恒真。DrawItem最终无条件返回TRUE，不能作为资源帧成功标志。
+
+## ObjectPlayer装备属性专项深化（同日）
+
+ObjectPlayer.cpp固定SHA b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162，本轮复核700–1120、1120–1450、1450–1900段；全文件行覆盖早已完成，因此不增加覆盖行数。RecalcAbilitys遍历U_DRESS至U_RINGR穿戴槽，按标准物品表ApplyItemParameters累加装备附加能力、手持/穿戴重量与武器强度；再计算背包总重、隐身状态、攻击速度/命中/技能指针、蜡烛光照、抗性恢复和工作能力，并把防御/魔防状态增益叠加到最终值。RecalcLevelAbilitys按职业等级重建基础属性并钳制HP/MP上限。CheckTakeOnItem核验衣服性别、手持重量、穿戴重量和等级/职业主属性需求；ServerGetTakeOnItem/TakeOffItem写/清角色穿戴索引，重算能力，向本人返回成功/失败并向可见对象广播外观变化。SendBagItems将普通装备和通用物品分别取标准属性/耐久/MakeIndex编码成客户端物品记录，再用斜杠分隔发送。装备/物品DB增删、索引边界、缓冲编码容量仍需继续追踪。
