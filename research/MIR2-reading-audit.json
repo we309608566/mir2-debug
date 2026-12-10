@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T17:16:00Z",
+  "generated_at_utc": "2026-12-10T17:30:00Z",
   "file_count": 495,
   "files": [
     {
@@ -4028,10 +4028,15 @@
       "path": "LegendOfMir2_Server/GameSvr/ConfigDlgFunc.cpp",
       "blob_sha": "5e2f293110fa70d2b510ab2f982ff251d6384ec7",
       "size_bytes": 3427,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 94
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读游戏服务器配置对话框。WM_INITDIALOG从注册表恢复DB服务器IP/端口、区号、地图目录和数据库设备；IDOK读取控件并逐项写回注册表。关键缺陷：GetWindowText传入sizeof(szServer/szPort等)作为字符数，Unicode下sizeof是字节数，可能按两倍容量写越界；jRegSetKey对REG_SZ传sizeof(buffer)/sizeof(TCHAR)作为字节长度，长度单位错误，可能截断/产生不完整字符串；IDOK处理后没有break而落入IDCANCEL并以取消结果关闭；没有验证端口、区号、IP和路径，注册表读失败时局部缓冲区未初始化仍用于显示。对话框居中和IP控件消息属于Win32 UI实现，Android应改为配置表单与校验。 源SHA 5e2f293110fa70d2b510ab2f982ff251d6384ec7。"
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/DataHandler.h",
@@ -4156,10 +4161,15 @@
       "path": "LegendOfMir2_Server/GameSvr/Global.cpp",
       "blob_sha": "9243d4080a89eda83695944b173e6a761935ee94",
       "size_bytes": 4227,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 144
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读GameSvr全局变量定义。定义窗口句柄、数据库连接、事件/NPC/商人/用户/Gate链表、10000槽用户与玩家静态数组、地图/魔法/怪物/物品/商人数据指针及计数、监听和连接socket、搜索表、经验表、线程句柄等。关键发现：全局对象初始化顺序依赖静态初始化；g_xUserInfoArr与g_xPlayerObjectArr各预分配10000而GameSvr.h中的_MAX_USER_NUM为5000，容量常量不一致；多组裸指针/计数需要成对维护，停止服务时要确认所有者和并发访问；NEEDEXPS含51个DWORD值，末尾经验阈值需注意DWORD无符号与平台宽度差异；线程句柄全局暴露但部分启动代码未保存或等待。 源SHA 9243d4080a89eda83695944b173e6a761935ee94。"
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/Global.h",
@@ -4220,19 +4230,29 @@
       "path": "LegendOfMir2_Server/GameSvr/ItemHandler.h",
       "blob_sha": "c8fa838ea4e712a21fae780b3152d4c2ec0cfc93",
       "size_bytes": 2190,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 98
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读物品模型头文件。定义物品类别、地图掉落物CMapItem、基础物品CItem、普通物品CStdItem和特殊物品CStdItemSpecial。数据模型包含名称、标准模式、外观、重量、耐久、来源、价格、装备属性上下限、元素属性、需求等级、库存和特征位；虚函数将服务器物品映射为客户端记录并应用强化。风险：CMapItem.pItem用LONG承载指针，在64位Android/LP64上截断；名称数组容量固定，复制边界须在实现中核验；属性字段以BYTE存放带w前缀成员，真实宽度仅8位；抽象基类接口参数均为裸指针，调用前需校验。 源SHA c8fa838ea4e712a21fae780b3152d4c2ec0cfc93。"
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/MagicHandler.h",
       "blob_sha": "6e5bce173b47276d391e02f5ac051f735f1169d5",
       "size_bytes": 2510,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 76
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读魔法模型头文件。定义33个技能编号及CMagicInfo字段，包括技能名称、效果类型/编号、法术威力、防御威力、职业、等级需求、训练阈值和延迟。内联MPow/GetPower以rand()%差值生成随机威力；差值为0或负数时走固定值分支，避免除零，但随机源全局共享。GetSpellPoint依赖ROUND宏与整数/浮点转换，需核对宏定义和输入等级范围。技能编号与注释韩文名称绑定，移植时应保留协议编号，不能按显示名称重新编号。 源SHA 6e5bce173b47276d391e02f5ac051f735f1169d5。"
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/MainWndProc.cpp",
