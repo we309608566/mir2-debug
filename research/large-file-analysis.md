@@ -3899,3 +3899,43 @@ Android ActorRegistry应以稳定实体ID管理对象实例；视野退出事件
 - 地图格对象占位更新应作为单个原子事务：验证目标格、取得格锁/地图写锁、移除旧占位、插入新占位，任一步失败必须回滚；更新逻辑坐标与地图索引必须在同一提交边界内完成。
 - Actor可见性关系应与Actor全局生命周期分离；每个观察者维护自己的可见集合，离开视野/换图产生观察者定向事件，Actor销毁时再对所有引用者做统一失效。
 - Android端不要直接照搬旧版裸指针和异步消息中的地址参数；使用稳定Actor ID/代次句柄，并在消息消费时解析存活对象。
+
+
+## GameSvr启动与IOCP线程边界专项（2026-12-10）
+
+### 服务启动与初始化线程
+
+源码：`MainWndProc.cpp` SHA `15b96bfb9f8f5eee6b8a8e7a8677d44304b43042`；`GameSvr.cpp` SHA `ae2e86f52de8aef3b8f902a70bbb868106c86234`。
+
+- UI菜单 `IDM_STARTSERVICE` 将 `g_fTerminated` 设为FALSE，调用 `InitDataInDatabase` 初始化魔法、怪物刷新、怪物种族、物品、商人和地图移动事件配置并取得地图信息指针。
+- 随后通过 `_beginthreadex` 启动 `InitializingServer`。该线程读取searchTable.tbl、逐项调用LoadMap、释放传入地图信息数组、初始化管理员命令、读取DB连接配置并调用ConnectToServer。
+- `_beginthreadex`返回值保存在局部变量 `hThreadForMsg`，没有检查是否为0，也没有保存为全局句柄供停止路径等待或关闭。
+- `IDM_STOPSERVICE`设置 `g_fTerminated=TRUE`，随后立即调用 `UnInitializingServer`释放配置数组；当前代码片段没有等待InitializingServer退出。若停止发生在地图加载/初始化线程仍读取配置期间，可能出现并发释放风险。需要确认UI状态/初始化完成信号是否在其他文件提供同步。
+
+### Gate网络线程与世界逻辑分层
+
+源码：`SockMsg_GateComm.cpp` SHA `3c46eec7ac51ca2f863e1ecccc36e2fa2b0dfb8b`。
+
+- `AcceptThread`调用WSAAccept接入Gate socket，使用CreateIoCompletionPort将socket关联到全局IOCP，创建GateInfo并启动首次Recv。
+- `ServerWorkerThread`阻塞于GetQueuedCompletionStatus，收到完成包后检查协议头并分发GM_OPEN、GM_CLOSE、GM_CHECKCLIENT、GM_DATA。
+- 游戏态GM_DATA校验socket后调用 `CUserInfo::ProcessUserMessage`；非游戏态则在用户锁内调用认证处理。
+- Gate断开时，worker遍历用户会话，标记空会话、从地图格移除玩家对象、移除用户/Gate节点并释放GateInfo。
+- 因此至少存在网络完成处理阶段与玩家世界逻辑处理阶段的职责分离；不能把ProcessUserMessage的执行等同于玩家角色的完整移动/AI更新。
+
+### NPC循环的真实调用关系
+
+源码：`ProcessNPC.cpp` SHA `e24a52ada2fe0b02ff212a46dc7ed2d21708537f`；`ProcessEvents.cpp` SHA `b93f190dab2ad7f4d05df2d3b02f8024a9ddd744`；`ProcessMerchants.cpp` SHA `1a09d7a7f952cd797a7dfc64cb84a3f90596e45a`。
+
+- `ProcessNPC`循环每轮依次执行脚本对象、`ProcessMerchants()`、`ProcessEvents()`，再遍历NPC列表并按各自节拍执行视野搜索。
+- `ProcessMerchants`负责首次创建商人对象并持续执行其视野搜索/RunRace；`ProcessEvents`负责事件、关闭事件延迟回收及结界对象清理。
+- 这两个函数是ProcessNPC循环内直接调用的处理步骤，不应误标为各自独立线程。
+
+### 尚未闭合的线程创建证据
+
+- `ProcessUserHuman`、`ProcessMonster`、`AcceptThread`、`ServerWorkerThread`的函数体/职责已读，但本轮检查的GameSvr启动路径尚未显示它们的创建调用。
+- `GameSvr.cpp`的WinMain主要建立UI窗口并运行消息循环；`MainWndProc.cpp`的服务启动菜单明确启动的是InitializingServer。
+- 不能由“函数存在”推断其线程一定启动，也不能由当前搜索范围未命中推断其从未启动。下一步要检查IOCP初始化、服务端socket监听初始化、项目文件入口和其他项目对这些入口的引用，确认真实线程数量、启动先后与退出同步。
+
+### Android架构启示
+
+将网络IO线程、会话认证/命令解析、世界模拟线程、怪物/NPC调度和渲染线程明确分层；网络线程只把验证后的命令投递到世界模拟队列，不直接修改Actor/地图状态。所有Actor、地图格和可见集合更新在明确的模拟线程或受控锁域内完成。
