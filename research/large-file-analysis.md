@@ -1170,3 +1170,24 @@ WHDXGraphic（Surface、纹理绘制与合成）
 3. PlayActorWav调用被注释，不能据此认定声音播放链路已启用。
 4. SetMoving的wFrmCnt及SetBackStepMoving的m_bBackStepFrameCnt作为除数，必须确保非0；还需检查帧索引上下界。
 5. 整数除法与逐帧插值可能带来舍入误差和速度不均；Android复刻应验证格位移闭合、八方向速度一致及帧率变化下的连续性。
+
+
+## 本轮专项复读（2026-12-10 UTC）
+
+### LegendOfMir2_Client/GameProcess/Actor.cpp：900–1199（300行）
+
+参考仓库固定提交 `legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`，源SHA `c48e1469fca7c528b8d6a12bd1f35d32610c01d8`。实际读取900–1199共300行；该文件常规线此前已完整阅读，本段仅计大文件专项复读。
+
+- SetMoved按八方向将m_bMoveSpeed换算为格坐标偏移，累加到m_wPosX/m_wPosY，并清零像素偏移。由此可区分格内像素插值（SetMoving/SetBackStepMoving）与格坐标提交（SetMoved）。
+- OnCharDescPacket解码CHARDESC并更新Feature/状态/血条开关；OnWalk读取方向与光照、刷新角色描述、设置走路动作/速度并开始像素移动；OnTurn直接设置格坐标并切换站立动作。
+- OnDigup/OnDigDown处理钻出/钻入动画和怪物特殊方向/反向表现；部分怪物会创建魔法特效对象加入全局列表。
+- OnDeath区分玩家死亡和怪物死亡；特定怪物创建各自的死亡/爆炸特效。
+- 同段还包含姓名/颜色/光照/血条开关/外观变更/HP与MP更新处理器。
+
+风险/待核验：
+1. OnUserName把fnDecode6BitBuf返回值直接作为m_szName的NUL终止下标，需验证负值与容量边界。
+2. OnHealthSpellChanged以m_wMAXHP作除数，未见零值保护。
+3. OnCharDescPacket未见解码长度/成功校验，随后直接读取CHARDESC。
+4. OnDigDown不调用OnCharDescPacket，依赖当前Feature与状态，需核对消息协议预期。
+5. OnDeath创建CMagic并加入全局列表，需核对列表所有权、并发访问与Actor销毁时序。
+6. SetMoved以m_bMoveSpeed作为格坐标增量，须结合速度常量、服务端消息频率及坐标协议确认实际单位。
