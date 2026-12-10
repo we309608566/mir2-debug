@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T10:20:00+00:00",
+  "generated_at_utc": "2026-12-10T10:35:00+00:00",
   "file_count": 495,
   "files": [
     {
@@ -1198,28 +1198,43 @@
       "path": "LegendOfMir2_Client/GameProcess/Particle.h",
       "blob_sha": "d8639baab152380a6cccf0776254c36422781915",
       "size_bytes": 11370,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 377
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "定义基础粒子状态和粒子系统抽象，以及CSnow、CRain、CFly、CBoom、CFlyingTail、CSmoke等派生系统；CParticle含寿命、位置/旧位置、速度、加速度、局部力、质量、尺寸、死亡标记、颜色/透明度和帧延迟状态；CParticleSystem管理粒子数组、边界、环境力、空气阻力和delta time，提供UpdateAirFiction/UpdateMove/UpdateCrash及虚接口；派生系统分别声明纹理加载、初始化、销毁、配置、渲染、更新和粒子重置。CElec独立管理2x10网格电弧顶点、索引和位置端点。宏_RAND_FLOAT依赖rand()%1000，随机分辨率千分之一且有模偏差；m_wCurrLife等寿命状态需在cpp确认；默认边界为零向量可能影响碰撞；WORD粒子数/寿命存在范围上限；渲染接口绑定D3D7，Android需抽离粒子模拟与GPU后端。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/PlayerChar.cpp",
       "blob_sha": "2463f2ee34e28c20059c8812a3449a4757bdf07e",
       "size_bytes": 795,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 23
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "构造函数和析构函数均为空；未对腰带物品链表显式初始化、清理或实现额外角色行为，所有实际角色行为依赖CCharacter基类及CDLList成员默认构造/析构。需追踪CCharacter构造析构和腰带链表访问调用方。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/PlayerChar.h",
       "blob_sha": "237763bee77bb60c57286b828f16b05a227bc29f",
       "size_bytes": 981,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 33
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "CPlayerChar继承CCharacter，只额外持有CDLList<CItem> m_xBeltItemList作为腰带物品链表；头文件包含ddraw.h和mmsystem.h但该类声明本身未暴露额外行为或协议。需要核验基类CCharacter及腰带列表的初始化/所有权和实际访问点。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/QuestWnd.cpp",
