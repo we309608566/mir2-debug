@@ -40,3 +40,14 @@
 - Gate断开时未见等待其它已提交I/O完成后再释放GateInfo的流程，保留为条件性生命周期风险，未动态复现。
 - 本轮常规完整阅读/理解计数不变：425/495完整阅读、372/495理解完成、53待理解、70未完整阅读。
 - Android独立复刻可执行度仍为0%：没有新增Android代码、APK、模拟器或真机验收证据。
+
+
+## 本轮补充（2026-12-10：Actor移动与主角输入状态机）
+
+- 继续读取固定源码提交中的`Actor.cpp`（SHA `c48e1469fca7c528b8d6a12bd1f35d32610c01d8`）行段1–2520、3600–5600，以及完整`Actor.h`（SHA `2ba7996fa943e437e0fa07c488bc75744132ba48`）。Actor.cpp总长6163行，中间2521–3599尚未读，不能标记全文件完成。
+- 已串联OnWalk→SetMotionFrame→SetMoving→UpdateMove→SetMoved→Map.ScrollMap/SetMovedTileBuffer的逻辑；确认格坐标和格内像素偏移分离，服务器动作包与客户端插值/地图滚动协同。
+- 新发现Run/HorseRun完成分支疑似参数笔误：SetMovedTileBuffer第二参数传m_shShiftTileX而非m_shShiftTileY；待核MapHandler消费逻辑和八方向动态测试。
+- 主角MotionLock超时只清MotionLock，SetOldPosition回滚调用被注释；移动完成分支才清InputLock并提交移动缓冲。需继续验证超时/丢包/断线状态，不提前判定永久卡锁。
+- 70条常规未读审计记录经类型复核均为IDE元数据/缓存、日志、版本辅助文件、图标/位图、EXE/OBJ二进制，本轮未发现遗漏源码；因此常规统计不变。
+- 常规阅读：425/495（85.86%）；理解：372/495（75.15%）；待理解53；未完整阅读70。Android独立复刻可执行度0%，本轮没有Android实现/APK/设备验收证据。
+- 本轮Actor分段阅读及详细分析见`research/large-file-analysis.md`对应章节。
