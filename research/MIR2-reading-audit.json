@@ -1764,10 +1764,17 @@
       "path": "LegendOfMir2_Client/Mir2Ex.dsw",
       "blob_sha": "9c97a419422c42b166135d95b62daba60e43e5c0",
       "size_bytes": 1010,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 52,
+          "lines": 52,
+          "sha": "9c97a419422c42b166135d95b62daba60e43e5c0"
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取52行。VC6 Workspace文件声明Mir2Ex主工程依赖WindHorn子工程，分别指向Mir2Ex.dsp和WindHorn/WindHorn.dsp；包含旧式SourceSafe绑定元数据。可确认WindHorn是客户端工程构建依赖，不是运行时插件。"
     },
     {
       "path": "LegendOfMir2_Client/Mir2Ex.ICO",
@@ -1818,10 +1825,17 @@
       "path": "LegendOfMir2_Client/Mir2Ex.sln",
       "blob_sha": "a90776b8d98f159a4feae5e6e4ca68e21de26879",
       "size_bytes": 1494,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 30,
+          "lines": 30,
+          "sha": "a90776b8d98f159a4feae5e6e4ca68e21de26879"
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取30行。VS Solution包含Mir2Ex和WindHorn两个VC++项目，Mir2Ex显式依赖WindHorn；Debug/Release均为Win32配置。它说明原客户端构建拓扑，不代表Android可直接复用该工程。"
     },
     {
       "path": "LegendOfMir2_Client/Mir2Ex.suo",
