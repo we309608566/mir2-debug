@@ -4564,3 +4564,20 @@ ProcessUserHuman每轮（末尾SleepEx(1)）都会再次调用xSend；WSASend是
 
 ### 本轮常规审计统计
 425/495完整阅读；372/495理解完成；53已读待理解；70未完整阅读；495条唯一路径。本轮新增跨文件理解，没有把这些文件再次计入常规新增阅读/理解数量。
+
+
+## 移动确认、预测锁与服务端地图占位（追加核验）
+固定源码：
+- `GameProc.cpp` SHA `08160d7c150f58b2a0b597f02b4b21c5fb6c43e7`
+- `Actor.cpp` SHA `c48e1469fca7c528b8d6a12bd1f35d32610c01d8`
+- `ObjectPlayer.cpp` SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`
+- `ObjectEngine.cpp` SHA `528852b610026b1a718c7427f510c9d2015885a8`
+
+1. 客户端发CM_WALK/CM_RUN后置`m_bMotionLock`和`m_bInputLock`。非编码反馈处理：GOOD只清MotionLock；FAIL调用SetOldPosition回到旧坐标/方向，并在成功切站立帧后清两锁。服务器附加的GetTickCount字符串被客户端忽略。
+2. Walk/HorseWalk、Run/HorseRun的UpdateMove在动作结束阶段检查`!m_bMotionLock && m_bInputLock`，满足后清InputLock、提交地图移动缓冲、清移动偏移并做位置校正。MotionLock超时只清MotionLock，回滚调用仍是注释；所以超时后要等动作结束分支才会清InputLock。
+3. 服务端WalkXY先检查门事件与CanMove；MoveToMovingObject成功后先排入RM_WALK，再更新角色坐标/方向。RunXY成功后先排入RM_RUN，再更新坐标/方向。二者均在占位移动成功后才广播动作。
+4. 服务端CM_WALK/CM_RUN调用WalkTo/RunTo并随后发送GOOD/FAIL文本确认；成功动作广播已在WalkXY/RunXY内部排入。两类消息用途不同，但网络实际到达先后仍取决于消息队列与发送实现，不能只凭函数调用顺序断言客户端接收顺序。
+5. FD_CLOSE未见直接调用Hero回滚/解锁；但不能断言必然永久输入锁死，因为本地动作帧/超时路径仍可能继续运行。更准确的问题是断线没有显式取消在途预测、回滚坐标和统一清理锁的状态机。
+6. 跑步结束分支调用`SetMovedTileBuffer(m_shShiftTileX, m_shShiftTileX)`，疑似将Y偏移误传为X；步行分支传入X/Y。需动态测试不同方向确认实际后果。
+
+Android实现约束：服务端动作广播与请求确认分离；确认增加requestId；断线、发送失败、超时和场景切换都必须进入明确的预测取消/回滚状态；输入锁、动画锁和网络确认锁分开维护。
