@@ -2762,3 +2762,16 @@ Android端应把网络动作队列准入、动作时钟、积压追帧、技能�
 - `GetRGBMaskInfoIN16Bits` 忽略 `GetPixelFormat` HRESULT，随后对R/G/B掩码逐位右移寻找最低有效位；若调用失败或掩码为0，首个寻找循环因0右移仍为0而无法终止，存在无限循环风险。应先检查HRESULT、DDPF_RGB标志和每个掩码非零，再计算shift/bit count。
 - `ConvertColor24To16` 使用此前缓存的掩码位数和位移将RGB分量量化成16位像素；其正确性依赖掩码信息已成功初始化且格式确为预期16位布局。Android实现应从实际目标像素格式构建转换参数，并对RGB565等格式显式验证。
 - `DrawWithGDI` 路径会检查GetDC HRESULT，但CreatePen/CreateSolidBrush及SelectObject结果未检查；后续LineTo/FrameRect/FillRect使用可能无效的GDI对象。该段与前面PutsHan/GetStrLength未检查GetDC形成对照，说明错误检查在同一图形层内不一致。
+
+
+## CPU像素绘制与Surface Blt路径复核（2026-12-10续）
+
+本轮继续阅读 `WHDXGraphic.cpp` 1500–1730行，属于此前全覆盖6295行内的理解深化，不增加覆盖行数。
+
+- `DrawWithImage` 和 `DrawWithImagePerLineClipRgn` 对BackBuffer调用Lock后忽略HRESULT，只检查 `ddsd.lpSurface`；Lock失败时可能读取未初始化描述结构，若lpSurface为空则直接返回而没有与潜在成功Lock配对Unlock。
+- 两个函数在裁剪计算中使用 `nX+nXSize-1`、`nY+nYSize-1` 等有符号INT运算，极端输入可能溢出；源图指针 `pwSrc`、尺寸与源缓冲容量未在函数入口验证。
+- 像素写入按 `lPitch >> 1` 计算目标行跨度，正确考虑了目标Surface pitch；但假设像素格式为16位WORD且pitch可整除2，需与Surface格式约束对应。
+- `DrawWithImage` 以0作为透明色，逐像素分支写入；`DrawWithImagePerLineClipRgn` 则直接逐行memcpy，不做透明色判断。两者语义不同，Android复刻不能将其合并成同一种blit而丢失透明处理差异。
+- `DrawWithSurface` 使用带源色键的DirectDraw Blt进行裁剪拷贝，但忽略Blt HRESULT，调用方无法区分绘制失败和成功。
+
+复刻建议：建立统一裁剪矩形与显式像素格式/stride接口，区分透明逐像素绘制、整行拷贝和Surface色键Blit；锁定/解锁使用RAII式配对，检查所有HRESULT并验证输入尺寸乘法溢出。
