@@ -43,3 +43,11 @@
 - CMagic::~CMagic 与 CMagic::DestoryMagic 均为空实现，不刷新该数组。GameProc.cpp魔法更新循环在对象结束时从链表摘除并delete对象，但Alt+Enter显示模式切换路径不会因为设备重建而销毁所有活动魔法对象。
 - 因此设备切换期间若存在活动魔法对象，Magic对象成员数组可能继续持有被D3DWILTextr_DestroyAllTextures释放的Surface指针。此为静态生命周期推导，实际DirectX运行时表现未复现。
 - 常规线仍为425/495完整阅读、358/495理解完成；本轮属于专项交叉理解，不修改审计JSON计数。剩余70项分类仍为IDE元数据、资源和构建产物，未发现可计入新增源码阅读的文件。
+
+## 本轮补充（2026-12-10，Alt+Enter与进程清理边界）
+
+- 再次核验 GameProc.cpp（SHA 08160d7c150f58b2a0b597f02b4b21c5fb6c43e7）126–190、880–940行及 WHDXGraphic.cpp（SHA 4e5c144e0f6e4723ff04b7af0a52777b4799f38e）350–420行。
+- 更精确的边界：CGameProcess::DeleteProc确实清空m_xMagicList/m_xGroundMagicList等对象链表，但Alt+Enter的CWHDXGraphicWindow::OnSysKeyDown不调用DeleteProc；DeleteProc属于进程销毁/流程切换清理，不可用它证明Alt+Enter会删除活动魔法。
+- Alt+Enter顺序为D3DTextr_InvalidateAllTextures、D3DWILTextr_InvalidateAllTextures、D3DWILTextr_DestroyAllTextures、ResetDXG、D3DTextr_RestoreAllTextures。普通纹理有恢复调用；WIL纹理没有对应的全局恢复调用。
+- GameProc逐帧循环继续更新和绘制未结束的m_xMagicList对象；Magic对象持有的m_lpddsMagicTextr数组没有被Alt+Enter重置流程刷新。该证据链支持活动魔法旧Surface风险。
+- ImageHandler::GetTextrImg命中索引后直接返回TEXTUREFILE.lpddsTextr；DelAllTextrFileList只在显式调用时清理二级列表，Alt+Enter代码段没有调用它。此前“新节点追加在旧节点之后，头部遍历先命中旧节点”的推导继续成立。
