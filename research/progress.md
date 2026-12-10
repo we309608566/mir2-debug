@@ -835,3 +835,23 @@ Android迁移判断：必须把纯像素算法与DirectDraw设备/Surface、Win3
 - 已读但理解未完成：72。
 - 尚未完整阅读：284；partial：0。
 - Android独立复刻可执行度：0%；本轮没有Android实现、构建或设备/模拟器验收证据。
+
+
+## 本轮新增（2026-12-10 UTC）
+
+### 常规逐文件完整阅读
+新增 `LegendOfMir2_Server/DBSvr/ConfigDlgFunc.cpp`：完整读取56行，源SHA `2e3e41688e3aefa53dc8e5a4fd43e2e14aa56655`。该文件实现DBSvr配置对话框：从注册表读取Device并显示，确认时写Installed与Device。发现：
+- `GetWindowText` 的长度参数单位是TCHAR字符数，但传入 `sizeof(szDatabase)` 字节数；Unicode下可能越界写。
+- `jRegGetKey`没有缓冲区容量参数且返回值未检查，读注册表失败时仍继续显示。
+- IDOK保存后因缺少break落入IDCANCEL，最终返回IDCANCEL，调用方无法区分确认和取消。
+- 注册表写入结果也未检查。此文件仅负责配置UI，不负责数据库连接或查询业务。
+
+### 大文件专项复读
+`LegendOfMir2_Client/WindHorn/WHDXGraphic.cpp` 请求901–1200，实际300行，源SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`。覆盖渲染状态/纹理阶段设置、字体创建、字符串辅助函数、PutsHan两个重载及GetStrLength。发现CreateGameFont可能在backbuffer为空时使用未初始化nYsize；StringPlus无容量参数地strcpy追加；PutsHan/GetStrLength未检查GetDC结果；GetStrLength使用vsprintf写1024字节固定缓冲区，存在溢出风险。
+
+### 本轮统计（以审计JSON计数）
+- 常规完整阅读：212/495（42.83%）。
+- 源码理解完成：140/495（28.28%）。
+- 已读但理解未完成：72。
+- 尚未完整阅读：283；partial：0。
+- Android独立复刻可执行度：0%；本轮无Android实现、构建或设备/模拟器验收证据。
