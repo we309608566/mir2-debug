@@ -2389,10 +2389,14 @@
         {
           "start_line": 1201,
           "end_line": 1500
+        },
+        {
+          "start_line": 1501,
+          "end_line": 1800
         }
       ],
       "understood": false,
-      "notes": "大文件专项复读新增1201–1500行，实际300行，SHA与blob_sha一致；status仍为pending，专项复读不计入常规完整文件阅读。覆盖StringDivide、GetRGBMaskInfoIN16Bits、ConvertColor24To16、DrawWithGDI及后续绘图代码开头。风险：StringDivide只检查输出缓冲区上限MAX_PATH，但调用接口未声明输出容量，调用方若缓冲区不足仍会越界；多字节字符判断使用signed char<0及nWordCheck奇偶推断，依赖特定代码页，不适用于UTF-8/Unicode。GetRGBMaskInfoIN16Bits忽略GetPixelFormat失败；若RGB mask为0，while寻找最低置位会移位至位宽后仍无终止条件，存在越界/无限循环风险，且后续连续位计数也未限制位宽。ConvertColor24To16依赖mask bit count/shift有效且非零，未做范围保护。DrawWithGDI检查GetDC，但CreatePen/CreateSolidBrush失败未检查；未知bKind仍返回成功与否需继续看函数尾部。"
+      "notes": "大文件专项复读新增1501–1800行，实际300行，SHA与blob_sha一致；status仍为pending。1501行起结束DrawWithGDI并进入DrawWithImage、DrawWithImagePerLineClipRgn、DrawWithSurface、DrawWithImageForCompMemToMem等绘图函数。前三类函数进行目标矩形裁剪后写入DirectDraw backbuffer或Blt表面；CompMemToMem按源图行宽表和0xC0/0xC1等RLE标记进行内存绘制/颜色替换。风险：DrawWithImage/PerLineClipRgn忽略Lock HRESULT，只以lpSurface判定；早退路径不Unlock（需结合Lock失败语义确认）；DrawWithSurface忽略Blt返回值；这些绘图函数缺少源指针和源尺寸/stride容量校验。CompMemToMem对RLE行宽表和0xC0分支后续读取缺少明显的源缓冲区边界参数，可能越界，需继续追踪完整解码循环及编码格式约束。"
     },
     {
       "path": "LegendOfMir2_Client/WindHorn/WHDXGraphic.h",
@@ -2794,10 +2798,15 @@
       "path": "LegendOfMir2_Server/DBSvr/DBSvr.h",
       "blob_sha": "9a795554cb328c538c4fe61c3e2cc5d6133103b3",
       "size_bytes": 2599,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 129
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取129行。定义DBSvr管理程序与Gate/Server通信所用结构及接口：CServerInfo保存SOCKET、OVERLAPPED、WSABUF、接收缓存和剩余缓存；CUserInfo保存客户端socket、账号/地址、版本/认证/选区状态；CGateInfo维护用户列表、接收缓存、队列，并声明用户上下线、角色查询/创建/删除/选择及转发函数。CGateInfo::Recv向Buffer+bufLen追加读取，容量为DATA_BUFSIZE-bufLen；HasCompletionPacket以'$'作为完整包结束标志；ExtractPacket按首个'$'切包并移动缓存剩余数据。GAMESERVERINFO保存服务器索引/名称/IP/连接数及CServerInfo指针；_TSENDBUFF和_TGATESENDBUFF承载异步发送数据；声明日志接口。风险：ExtractPacket未检查memchr是否返回NULL，调用前必须保证HasCompletionPacket为真，否则指针相减未定义；目标pPacket没有容量参数，可能溢出；Recv没有防止bufLen越界/负数的内部保护，且调用方必须在追加前处理满缓存和短读/错误；SendKeepAlivePacket用sizeof字符串字面量，会连同末尾NUL一起发送，协议是否要求该字节需核对对端；结构直接暴露socket/缓冲区和异步OVERLAPPED，生命周期与线程安全依赖调用方；固定长度账号/地址字段需验证终止符和输入长度。此头文件只定义数据结构与接口，不能单独证明消息处理实现。"
     },
     {
       "path": "LegendOfMir2_Server/DBSvr/DBSvr.ncb",
