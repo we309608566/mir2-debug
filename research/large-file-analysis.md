@@ -3297,3 +3297,28 @@ Particle.cpp SHA `304f17bb8fa30daeffa458fea38df812e1db92d8` 与Water.cpp SHA `0b
 
 - 常规源码线：已定位到角色查询、创建、删除、选角的真实DBSvr业务实现，但因客户端与服务端`SM_QUERYCHR`负载格式不一致，客户端角色选择流程仍保持`understood=false`，待继续追踪中间转换/版本错配。
 - 大文件线：`WHDXGraphic.cpp` 1–6295行专项阅读已覆盖；本轮再复核5401–6295行。整文件理解仍未完成，继续进行跨函数像素公式、缓冲区边界与裁剪语义统一核验。
+
+
+## 2026-12-10 追加核验：选角协议有效路径、可见对象机制与RLE着色变量
+
+### 选角协议冲突已从“疑似”提升为源码快照中的确定不一致
+
+重新阅读`CharacterProcess.cpp` 382–505、500–690行后确认：有效`OnMessageReceive`负责拆分`#...!`帧并调用`OnSocketMessageRecieve`；有效`SM_QUERYCHR`分支把6bit解码后的body当作斜杠文本，解析角色名/职业/外观/等级/性别，并识别可选`*`默认标记。文件后半段另有旧的`CHRINFO[]`二进制结构解码版本，但整段位于`/* ... */`块注释内，不参与编译执行。
+
+服务端`GateInfo::QueryCharacter`则把`_TQUERYCHR[]`（`btClass, btGender, btLevel, szName[20]`）直接6bit编码后作为`SM_QUERYCHR` body。GameGate`ProcMakeSocketStr`在GM_DATA路径只编码默认消息头，随后将内部消息体剩余字节原样memmove到客户端发送缓冲，不做角色列表格式转换。因此在当前固定源码快照中，客户端有效解析器与服务端发送体确实不匹配；不能再把它仅描述为“也许存在Gate转换”。仍保留的唯一外部可能性是实际部署端DBSvr/客户端二进制并非该仓库同一快照版本，或存在本次未覆盖的其他业务代理。
+
+### ObjectEngine.cpp：可见对象列表与步进移动语义补充
+
+固定源SHA `528852b610026b1a718c7427f510c9d2015885a`，复读1200–1800行：
+
+1. `SearchViewRange`以玩家坐标为中心，在X/Y各正负`m_nViewRange`的方形格范围内扫描地图对象；不是欧氏圆形距离。分别维护可见角色、地面物品、地图事件三张列表，并用标记0/1/2表达本轮未见、仍可见、新出现。
+2. 新出现的角色会向玩家队列加入`RM_TURN`或`RM_DEATH`以建立初始外观；消失角色加入`RM_DISAPPEAR`；物品出现/消失分别加入`RM_ITEMSHOW/RM_ITEMHIDE`；事件出现/消失加入`RM_SHOWEVENT/RM_HIDEEVENT`。这说明可见性变化是服务端按帧差分生成的消息，不是客户端自行扫描整个地图对象列表。
+3. `WalkNextPos`定义8方向单格位移。步行`WalkXY`先处理门事件，再检查`CanMove`，最后通过`MoveToMovingObject`原子提交格子占位并更新角色坐标/方向。
+4. 跑步`RunTo`普通角色检查同方向连续2格，骑马检查3格；每一格均调用`CanMove`，全部通过后一次性调用`RunXY`提交最终位置并广播`RM_RUN`。跑步与步行的门事件处理路径不同；不能假定跑步沿途触发与步行完全相同的门事件语义。
+5. 对Android客户端的含义：摇杆应持续输出方向意图，但世界坐标仍按服务器确认的离散格步进推进；跑步应按连续2/3格的路径可通行性规则处理。远端对象的可见/消失与地面物品、事件变化应由消息队列驱动。
+
+### WHDXGraphic.cpp 着色通道复核：撤销一个误报，提出更精确风险
+
+复读`WHDXGraphic.cpp` 4260–4700行后，撤销此前“约4326行红蓝移位反置”的疑似问题：该行附近属于前一个函数尾部，其像素写回按B/G/R各自mask shift正常打包；`DrawWithImageForCompClipRgnColor`后续着色写回也按RShift/GShift/BShift正确组合，当前没有证据证明通道移位颠倒。
+
+但在该函数的C2/C3颜色run分支中，计算亮度的表达式使用`bsRedColor`；该局部变量在普通C1 run路径中才会被赋值，C2/C3分支自身没有给它赋值，存在读取未初始化值或前一run残留值的风险。该路径应以C2/C3作为首run、C1与C2/C3不同排列的WIL资源样本进行验证。另保留原有裁剪宽度单位混用、源数据无长度参数、Surface Lock HRESULT未检查等风险。
