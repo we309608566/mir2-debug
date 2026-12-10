@@ -2742,3 +2742,13 @@ Android端应把网络动作队列准入、动作时钟、积压追帧、技能�
 - 图像交叠混合/裁剪路径：BackBuffer Lock未检查HRESULT，只检查lpSurface；锁定后临时数组分配失败未处理；裁剪交集宽高乘积可能在分配尺寸计算时溢出；逐行目标地址应考虑surface pitch，不能假设宽度紧密排列。
 - DirectDraw显示模式枚举：每新增一个模式都分配N+1数组并复制旧内容，呈O(n²)扩容；未检查分配失败。设备枚举按色深过滤并将结果写入全局设备数组，需进一步核实全局数组容量和零模式/异常返回处理。
 - 本轮用代码搜索尝试定位 `D3DWILTextr_InvalidateAllTextures` 与 `D3DWILTextr_RestoreAllTextures` 调用者，但仓库搜索未返回匹配项；因此没有新增调用链结论，后续应从纹理容器接口的实际引用文件逐个追踪。
+
+
+## GDI Surface文字绘制路径专项复核（2026-12-10续）
+
+本轮继续阅读 `WHDXGraphic.cpp` 1050–1270行，属于此前全覆盖6295行内的深入分析，不增加覆盖行数。
+
+- `PutsHan` 两个重载和 `GetStrLength` 调用 `pSurface->GetDC(&hDC)` 后没有检查HRESULT，随即对hDC调用SetBkMode/SelectObject/DrawText或GetTextExtentPoint32；GetDC失败时可能使用未初始化/无效HDC。
+- `GetStrLength` 使用固定1024字节栈缓冲区和无界 `vsprintf`，格式化参数长度超限可造成栈缓冲区溢出；之后以strlen计算长度，依赖格式化结果存在NUL终止符。
+- 三个函数均调用ReleaseDC，但未检查GetDC成功与否；PutsHan中SelectObject返回值也未验证，字体对象生命周期需要确认调用约定，避免删除仍被选中的字体或删除共享默认字体。
+- 这组路径表明旧客户端的文字绘制也存在独立于DirectDraw纹理系统的GDI资源与格式化安全问题；Android复刻应抽象文字绘制接口，不应移植这些固定缓冲区和GDI句柄管理方式。
