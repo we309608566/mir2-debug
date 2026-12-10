@@ -288,3 +288,11 @@
 - CBMWnd是登录流程窗口基类：维护active/focused/RECT状态，OpenWnd/CloseWnd切换激活状态；WPARAM/LPARAM鼠标消息拆为POINT并转发；默认鼠标、键盘处理及Render为空。IsInRect提供矩形命中检测。SetFocused仅在头文件声明，本轮未找到实现，需继续追焦点管理调用方。
 - 常规阅读累计123/495（24.85%）；理解完成56/495（11.31%）；已读未理解67；未完整阅读372；partial 0。
 - Android独立复刻可执行度仍为0%，本轮无Android实现、APK构建或模拟器/真机验收证据。
+
+
+## 本轮新增（2026-12-10 13:40 UTC）
+- 常规线完整阅读ChgPwd.cpp 256行、ChgPwd.h 47行，共2个文件303行；登记完整1–EOF和源SHA，understood=false。
+- 发现文件名为ChgPwd但实现类为CLogin，实际为账号/密码登录窗口：Create建立2个输入项、3个按钮和4个图像；Enter/Tab切换账号密码并可触发OnLogin；鼠标事件管理焦点和按钮状态；Render绘制WIL素材并显示账号/掩码密码；SetFocusBefore/After在自绘状态与Win32编辑控件间同步。未见真正的修改密码逻辑，需结合调用方确认命名与流程。
+- 风险：账号长度判断使用>=LIMIT_USERID，密码只判断非空；密码临时缓冲Pass[16]按输入长度填充但未显式写终止符；SetFocusBefore使用lstrcpy拷贝输入文本；输入状态索引依赖m_nUserState合法；按钮索引与按钮ID枚举映射需核验。
+- 常规阅读累计125/495（25.25%）；理解完成56/495（11.31%）；已读未理解69；未完整阅读370；partial 0。
+- Android独立复刻可执行度仍为0%，本轮无Android实现、APK构建或模拟器/真机验收证据。
