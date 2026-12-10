@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T03:49:08+00:00",
+  "generated_at_utc": "2026-12-10T03:50:00+00:00",
   "file_count": 495,
   "files": [
     {
@@ -428,19 +428,29 @@
       "path": "LegendOfMir2_Client/Common/MirMsgBox3D.cpp",
       "blob_sha": "48db967743b277bc65e1e91c92aef8235295eb60",
       "size_bytes": 9205,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start": 1,
+          "end": 318
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取1-318行。CMirMsgBox3D继承CMirMsgBox；Load为两个消息框帧创建/恢复纹理；CreateWnd设置窗口矩形和四顶点；ShowMessageBox选择帧并激活；RenderMessageBox按行数垂直排布文本、按消息类型布局按钮；RenderBox通过D3D世界矩阵绘制带焦点透明度差异的窗口，并恢复部分渲染状态；鼠标按下设置焦点/拖动偏移，移动更新窗口位置。待继续核验基类按钮命中和资源生命周期。"
     },
     {
       "path": "LegendOfMir2_Client/Common/MirMsgBox3D.h",
       "blob_sha": "14a2ea54861fd23e5b9294762dc0cc7a368c75f9",
       "size_bytes": 1214,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start": 1,
+          "end": 47
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取1-47行。声明CMirMsgBox3D的加载、创建、显示/隐藏/销毁、键盘鼠标事件、窗口拖动和3D绘制接口；持有窗口WIL指针、窗口/图像矩形、帧索引、焦点/可移动状态、鼠标抓取偏移及四顶点。与cpp逐项对应理解其状态和资源职责。"
     },
     {
       "path": "LegendOfMir2_Client/Common/MsgBox.cpp",
