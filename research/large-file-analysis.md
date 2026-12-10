@@ -3087,3 +3087,31 @@ Android复刻建议将RLE命令解码与绘制分离：先进行有长度约束�
 2. 设备重建后通过统一资源管理器按需重新创建WIL纹理，并原子更新缓存项。
 3. `AddTextr` 应检查已有条目并更新/替换，而非在缓存失效后简单追加重复节点；`GetTextrImg` 应验证容器状态。
 4. Android移植采用CPU资源缓存与GPU句柄分离的状态机，避免DirectDraw旧Surface指针模式。
+
+
+## WIL缓存重建仍被旧链表节点遮蔽；地图CPU路径与3D纹理路径分离（2026-12-10）
+
+### 新增证据
+
+- `Common/DblList.h`：CPDLList的AddNode将节点追加到尾部；MoveCurrentToTop定位头节点；MoveNextNode顺序向后；GetTextrImg从头开始按计数遍历。
+- `Common/ImageHandler.h`：`m_xTextrFileList`类型为 `CPDLList<TEXTUREFILE>`。
+- `Common/ImageHandler.cpp` SHA `71239961b0fd58afacdee6306c820eb315986d72`：AddTextr在创建全局WIL容器成功后将TEXTUREFILE加入列表；GetTextrImg从头开始匹配并直接返回lpddsTextr；DelTextr删除匹配项；DelAllTextrFileList清空全部节点；DeleteAllImage也在销毁图像后清空所有TEXTUREFILE列表。Alt+Enter不调用这些清理函数。
+
+### 二次验证：新条目不会覆盖旧条目
+
+Alt+Enter销毁全局WIL纹理容器后，旧TEXTUREFILE仍留在ImageHandler链表头部。后续AddTextr因全局容器已不存在，可成功创建新容器并追加新TEXTUREFILE到尾部。但GetTextrImg从链表头开始遍历，遇到旧的同索引TEXTUREFILE就立即返回其旧lpddsTextr，因而新节点被旧节点遮蔽。除非先DelTextr删除旧匹配项，或DelAllTextrFileList/InitAllImage/DeleteAllImage清空列表，否则简单重新AddTextr不能可靠修复。
+
+这使问题从“设备重置后旧裸指针可能被读”进一步明确为“即使重建新WIL纹理，旧缓存节点仍可能优先命中”。具体驱动层故障仍需Windows原版环境验证。
+
+### 地图CPU资源路径与3D Surface缓存分离
+
+`MapHandler.cpp` SHA `8f8f7ca6f7e1f15251139ba480eb82f882bc6838`，读取90–190、258–310、430–480行：
+- LoadMapImage将m_pxTileImg[]指向ImageHandler中的CWHWilImageData对象。
+- LoadNewMapBuffer/DrawBaseTile调用NewSetIndex，从WIL解出CPU图像数据，再调用DrawWithImageForCompMemToMem合成进m_wSavedMapBuffer。
+- 此路径依赖WIL图像数据对象和CPU缓冲，不依赖TEXTUREFILE.lpddsTextr，也不依赖全局WIL TextureContainer Surface。因此Alt+Enter单独销毁WIL TextureContainer不会直接令MapHandler的图像对象指针失效；若调用DeleteAllImage或资源重载则另当别论。
+
+Particle.cpp SHA `304f17bb8fa30daeffa458fea38df812e1db92d8` 与Water.cpp SHA `0b1f7537be55f3ec0135a007e81556b49b7c5821`的抽查显示，粒子/水面3D纹理通过普通 `D3DTextr_GetSurface` 获取，与WIL ImageHandler二级Surface缓存是不同资源管理路径。后续需单独核对普通D3DTextr在ResetDXG中的失效/恢复策略。
+
+### Android架构启示
+
+地图底图适合保留CPU解码缓存并通过CPU tile buffer/GPU upload管线更新；角色/魔法WIL纹理需要稳定资源键和可重建GPU对象，缓存表不能保存无法验证的裸GPU指针。普通特效纹理与WIL纹理应共用生命周期状态机接口，但保留各自的源资源解码器。
