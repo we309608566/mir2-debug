@@ -2154,3 +2154,24 @@ Android网络模块不应复刻Win32窗口消息驱动的WSAAsyncSelect或IOCP�
 - `WSASend`使用局部栈缓冲区且没有等待/持有缓冲区直到异步发送完成；部分发送和错误也未处理。
 - `accept`失败后没有先检查INVALID_SOCKET；会话分配结果、IOCP关联结果和首次Recv结果需要完整检查。
 - 会话字段初始化不完整，需结合构造函数与接收线程核对；会话槽复用和异步完成通知可能存在竞态。
+
+
+## 2026-12-10 专项阅读：GameGate/ServerSockMsg.cpp（121–214，EOF）
+
+- 固定参考提交：`23a64e435468ccbb198eff9c31d6dfcbc0c236ad`
+- 源SHA：`40b12227a32985dfb1724e506230c0dbdd49155e`
+- 请求121–280，实际返回94行，确认EOF为214行。本轮唯一新增覆盖121–214共94行；累计覆盖1–214，共214行，专项完成。
+
+### 本段结构与调用路径
+
+- Accept线程为会话设置登录标志、发送缓存长度，将socket关联IOCP，投递首次Recv，更新会话计数，并向上游发送GM_OPEN及客户端地址。
+- `CloseSession`释放会话槽、关闭socket并减少在线计数。
+- `ServerWorkerThread`等待IOCP完成事件；零字节完成时向上游发送GM_CLOSE并关闭会话；接收完成时累加bufLen、提取完整包、分配队列节点并压入发往上游的队列，最后重新投递Recv。
+
+### 风险与待核验
+
+- `GetQueuedCompletionStatus`的BOOL返回值未检查，错误完成、空OVERLAPPED和退出通知没有区分。
+- 零字节断开分支未检查会话指针有效性；重复完成/重复关闭可能导致重复释放或计数错误。
+- `bufLen`累加缺少可见的容量上限检查；`ExtractPacket`也没有目标缓冲区容量参数。
+- CloseSession没有在本函数中取消/排空挂起I/O；会话槽被立即复用时，旧IOCP完成包可能引用已重置的会话结构。
+- Worker只处理接收完成标志；发送队列的实际发送线程/完成路径需继续从ThreadFuncForMsg及ServerSockHandler追踪。
