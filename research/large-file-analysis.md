@@ -2886,3 +2886,12 @@ Android复刻建议将RLE命令解码与绘制分离：先进行有长度约束�
 - C2/C3分支的输出打包顺序为Red/Green/Blue各自使用对应shift，与前述部分亮化函数右裁路径的可疑红蓝位移交换不同；不能把前一函数的缺陷推断套用到本函数。
 - 本轮继续进入 `DrawWithImageForCompClipRgnGray`：它把普通C1源像素转换为灰度值，绿色通道使用约两倍亮度（`temp<<1`），并把C2/C3选色结果再次转为灰度/绿色状态效果。此函数使用固定的4/5/4位常量（0x0f/0x1f/0x0f）作为颜色掩码，和当前像素格式掩码配置之间存在需核对的一致性问题；后续继续分析灰度函数剩余分支。
 - 与前述相同，两个函数都以无长度参数的 `WORD* pwSrc` 解析RLE行头和段内容；Lock HRESULT未检查，clip尺寸与真实BackBuffer尺寸未在本函数内核对，窄整数边界表达式可能溢出。
+
+
+## WHDXGraphic.cpp专项补充（2026-12-10，4700–5450行）
+
+- 固定文件SHA仍为 `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`；本轮读取4700–5450行，继续分析灰度绘制及压缩图像解码到内存的入口。
+- `DrawWithImageForCompClipRgnGray`：C1普通像素按 `(R + G/2 + B)/3` 计算灰度，再生成R=B=temp、G=2*temp的偏绿色像素；C2/C3先按所选色与源像素RGB通道比例调制，再以同一公式灰度化。该函数有右边界C1裁剪循环上界写成 `sizeof(WORD)*(rc.right-nLastWidth)`，但循环变量 `i` 是像素索引且 `pwSrc[x+i]`/目标索引均按像素递增；与左边界及完整段路径的像素计数写法不一致，可能多处理一倍像素并跨出当前RLE段/裁剪区域。属于高置信度边界缺陷候选，需用右裁C1段验证。
+- `DrawWithGrayBackBuffer`：直接对BackBuffer原位逐像素灰度化，但裁剪矩形硬编码为800x500，没有读取Surface真实宽高；若实际BackBuffer更小，会越界写入；若更大则只处理固定区域。Lock HRESULT不检查，仅以 `lpSurface`判定，失败路径没有Unlock配对。
+- `DrawWithImageForCompColorToMem`：开始将RLE压缩图像的选定矩形转换到目标内存；C0透明段以memset清零，C1/C2/C3进入统一像素路径。函数只验证矩形非负、右下界不小于左上界及目标指针非空，没有源缓冲长度、目标容量和图像总宽高参数；调用方必须保证目标内存大小及RLE数据完整性，否则存在读写越界风险。后续需继续核对各段对目标行偏移和裁剪长度的计算。
+- Android移植建议：所有RLE循环的计数统一使用像素单位，不把 `sizeof(WORD)` 混入像素索引上界；目标内存接口增加源/目标容量及显式stride；灰度BackBuffer操作使用实际Surface尺寸并先求交裁剪矩形。
