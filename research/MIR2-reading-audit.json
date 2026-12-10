@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T06:00:00+00:00",
+  "generated_at_utc": "2026-12-10T06:20:00+00:00",
   "file_count": 495,
   "files": [
     {
@@ -820,19 +820,29 @@
       "path": "LegendOfMir2_Client/GameProcess/GroupPopWnd.cpp",
       "blob_sha": "51b60a30fa105a0db3551a0937dc0b0e703ba37c",
       "size_bytes": 1463,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 61
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "完整阅读。CGroupPopWnd构造/析构分别调用Init/Destroy；CreateGroupPopWnd直接转发CGameWnd::CreateGameWnd；显示函数转发ShowGameWnd。左右键按下/抬起处理均返回FALSE，鼠标移动为空；说明此类本身不消费鼠标点击，可能仅承载弹出组队菜单外观。头文件声明5个按钮和滚轮上下接口，但本cpp未见按钮初始化、显示、点击或滚轮实现，必须追踪其他定义/链接文件，不能据类名推断功能完成。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/GroupPopWnd.h",
       "blob_sha": "ef98a8b621b8f10aa7e72e3fbcdbb67ceec86537",
       "size_bytes": 641,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 31
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "完整阅读。继承CGameWnd，成员为5个CGameBtn；公开创建/显示、Init/Destroy、鼠标按键/移动和滚轮上下接口。当前实现文件只转发基类生命周期/显示，鼠标接口为空操作，按钮与滚轮接口定义位置待查。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/GroupWnd.cpp",
