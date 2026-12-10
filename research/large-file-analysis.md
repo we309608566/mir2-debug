@@ -1501,3 +1501,29 @@ WHDXGraphic（Surface、纹理绘制与合成）
 - 主角固定屏幕锚点与地图滚动是分离设计：移动时地图/视口滚动而不是让主角无限偏离屏幕中心；Android相机和摇杆移动需保持该关系。
 - DrawActor本身是按对象类型分派的薄层；底层角色/怪物绘制应保留独立职责，不宜将装备、怪物和主角绘制硬塞进单一流程。
 - 请求的5450行未被工具返回，故只记录实际50行5400–5449；不声称该行已覆盖。
+
+
+## 本轮专项复读（2026-12-10 UTC）
+
+### WindHorn/WHDXGraphic.cpp：DirectDraw窗口创建、设备生命周期与模式切换（请求1–600）
+
+源SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`。两次请求1–300、301–600，各实际返回300行，合计600个连续行号，无重叠。
+
+分析要点：
+1. CWHDXGraphicWindow构造时初始化DirectDraw/Direct3D、字体、设备和表面指针，保存分辨率/BPP，设置窗口/设备模式、清空矩形和掩码信息，并将自身赋给静态单例指针。
+2. 析构调用FreeDXGEnumModeResources与DestroyDXGObjects，清空默认处理器及静态窗口指针。
+3. Create先创建基类Win32窗口，再枚举DirectDraw设备，调用CreateDXG，成功后设置ready标记并创建默认字体。
+4. MainWndProcDXG将系统按键、移动、大小、销毁、光标消息分派到专用处理函数。
+5. Alt+Enter切换窗口/全屏前先使窗口不可用、使纹理失效并销毁WIL纹理，再ResetDXG，最后恢复D3D纹理。
+6. FindDriverAndDevice根据主设备/硬件加速标志挑选设备；DestroyDXGObjects负责显示模式、协作级别、设备、表面、D3D对象和字体清理；CreateDXG建立DirectDraw、主表面、D3D接口、设备和Viewport。
+
+明确风险：
+- Create中把SUCCEEDED宏结果存进HRESULT，导致原始失败码丢失，后续无法诊断具体错误。
+- `FAILED(hr == CreatePrimarySurface())`先执行HRESULT相等比较再调用FAILED，比较结果是0/1，FAILED宏无法按预期识别创建失败；且调用结果未赋给hr。
+- 全屏销毁路径在检查m_pDD空值前调用RestoreDisplayMode，可能空指针解引用。
+- Release引用计数仍大于0时提前返回，清理可能中断；成员指针归零顺序和幂等性需核验。
+- 设备枚举数为0或FindDriverAndDevice返回越界索引时，CreateDXG会直接索引数组；需显式校验。
+- 反向设备枚举循环使用CHAR计数器，类型符号性和边界行为依赖编译器定义，宜使用有符号整型。
+- UsedAndFreeMemoryCheck不检查m_pDD，调用方必须保证设备生命周期。
+
+Android复刻提示：此模块的职责是窗口/图形设备生命周期与资源失效恢复，不是游戏场景逻辑。Android应将Surface生命周期、GPU设备/上下文重建、纹理缓存失效与资源恢复分离实现；Alt+Enter本身是Win32交互，不应照搬，但模式切换前后资源恢复语义必须保留。
