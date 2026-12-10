@@ -347,3 +347,17 @@
 - 完整阅读336/495（67.88%）；理解完成263/495（53.13%）。
 - 已读待理解73；部分阅读0；尚未开始159。
 - Android复刻可执行度仍为0%，本轮无Android实现、APK、模拟器或真机验收证据。
+
+
+## 2026-12-10 本轮新增（审计时间 15:41 UTC）
+
+### 常规逐文件线
+- `LegendOfMir2_Server/LoginSvr/LoginSvr.h`：完整1–120行。梳理CUserInfo、CGateInfo、游戏/网关服务器信息、IOCP接收缓冲和`$`帧尾拆包；风险包括`ExtractPacket`未验证memchr、缓冲长度边界、构造状态未初始化、固定字段写入边界，以及心跳send结果未检查且sizeof字面量包含NUL。
+- `LegendOfMir2_Server/LoginSvr/resource.h`：完整1–65行。梳理字符串、窗口/菜单/工具栏、配置对话框、控件和命令资源ID；多个不同资源符号共用101/102，需与.rc交叉确认资源类型命名空间；IDC_EDIT1与IDC_PORT是同ID别名。
+- `LegendOfMir2_Server/LoginSvr/StdAfx.cpp`：完整1–7行，仅预编译头编译单元。
+- `LegendOfMir2_Server/LoginSvr/StdAfx.h`：完整1–62行。梳理UNICODE、Winsock/Win32/控件头、Def层协议/队列/链表依赖、登录服务窗口/注册表/消息ID；风险包括头内定义UNICODE、Winsock包含顺序和WM_USER消息冲突需核对。
+
+### 最新统计
+- 完整阅读340/495（68.69%）；理解完成267/495（53.94%）。
+- 已读待理解73；部分阅读0；尚未开始155。
+- Android复刻可执行度仍为0%，本轮无Android实现、APK或设备验收证据。
