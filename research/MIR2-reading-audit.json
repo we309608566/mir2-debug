@@ -6207,28 +6207,43 @@
       "path": "LegendOfMir2_Server/VirtualClient/RESOURCE.H",
       "blob_sha": "c9ae40227b58583703c85c6a92f9279606ce270d",
       "size_bytes": 1245,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 34
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1-34行。理解VirtualClient资源脚本对应的主菜单、登录/新用户对话框、账号/密码/安全问题/联系方式等控件ID，以及菜单命令ID和资源编辑器的下一默认编号。该文件是资源编译器生成的符号映射，不含运行时行为；需与VirtualClient.rc中的资源定义保持同步，重复ID会导致控件/命令路由错配。"
     },
     {
       "path": "LegendOfMir2_Server/VirtualClient/StdAfx.cpp",
       "blob_sha": "fc9d42770b18c92ef0f949b49f30a3df5ffa375e",
       "size_bytes": 300,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 9
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1-9行。仅包含stdafx.h，供VirtualClient预编译头编译；实际编译效果依赖工程是否启用预编译头及其配置。"
     },
     {
       "path": "LegendOfMir2_Server/VirtualClient/StdAfx.h",
       "blob_sha": "6b790d471dca66984eec5b36473a6846b203ffaa",
       "size_bytes": 1018,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 35
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1-35行。理解tchar、Winsock2、Windows、通用控件、时间、CRT调试头以及项目Misc/EnDecode/Protocol依赖；链接ws2_32和comctl32；定义socket窗口消息ID。风险：winsock2.h必须先于windows.h；消息宏`WM_USER + 1000`未加括号，组合表达式时需注意优先级；公共头直接注入链接依赖，需与工程配置一致。"
     },
     {
       "path": "LegendOfMir2_Server/VirtualClient/VirtualClient.aps",
