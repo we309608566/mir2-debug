@@ -3807,3 +3807,33 @@ Alt+Enter的恢复行为不是“所有WIL缓存都不清理”，也不是“�
 
 ### Android落地约束
 触摸摇杆应产生可持续方向意图，由移动调度器在“动画完成且上次请求已确认”时发送下一请求；服务端仍权威检查动态占位。角色逻辑坐标、动作帧偏移、相机偏移、地图缓存起点分离，移动结束时做一致性检查。本轮仅为静态源码研究，未实现或验证Android摇杆。
+
+ 
+## 2026-12-10 补充专项：Magic.cpp 全文件效果生命周期与资源绑定
+
+源码：`LegendOfMir2_Client/GameProcess/Magic.cpp`，SHA `24542eb7d73a3494119744ecdaa3cdf9e97c32f5`，全长1225行。已结合Magic.h、SprDfn.cpp/.h、SpriteInfo.cpp/.h、GameProc.cpp、ImageHandler和WIL纹理生命周期交叉核验。
+
+### 继承与职责
+- `CMagic`负责技能定义查询、目标解析、发射/目标坐标、帧区间、动画计时、飞行/碰撞、光照和Billboard绘制。
+- `CElecMagic`复用基类技能帧和纹理初始化，额外维护电弧终点与到达状态。
+- `CMagicStream`在指定延迟后把效果放到目标点/格偏移位置绘制，特殊火焰效果会按方向和格距多次绘制。
+- `CRepeatMagic`在固定目标位置循环帧，达到总持续时间后切换LIGHT状态，绘制时逐帧降低颜色。
+- GameProc持有魔法对象链表，主循环逐对象Update/Draw；效果结束时摘链并delete对象。魔法对象并不拥有WIL纹理Surface。
+
+### 资源与帧数据
+- `CSprite`静态表保存技能效果、飞行魔法、爆炸效果的帧范围、延迟、资源组、光照/颜色/Blend/Opacity参数；查询按ID线性扫描。
+- `CSpriteInfo`另存人物3种Race与怪物5种Race的动作帧定义。
+- CMagic从定义的`wImgIdx`选择WIL图像对象，逐帧调用ImageHandler AddTextr/GetTextrImg，将返回Surface保存到`m_lpddsMagicTextr[60]`；绘制时按当前帧偏移索引。
+- 数组中的Surface指针是借用引用；全局纹理容器才负责Surface释放。CMagic析构/DestroyMagic为空，不应该在每个魔法对象销毁时释放全局纹理。
+
+### 生命周期缺陷与跨模块影响
+1. 创建时没有验证`dwEndFrm-dwFstFrm<=60`，超过缓存容量会越界写指针数组；当前硬编码技能定义多数短于60帧，但需把边界作为输入不变量。
+2. Alt+Enter设备切换会Invalidate并Destroy全局WIL纹理容器；GameProc只对闪光纹理和ImageHandler二级列表做专项处理，活动CMagic对象的Surface数组未被刷新。对象后续DrawMagic可能访问已释放COM对象指针。Android不应让效果对象保存GPU句柄，应只保存资源ID/帧号和设备代次。
+3. `m_pxTarget`与`m_pxOwner`为Actor裸指针；移动魔法每帧会读取目标坐标，目标对象若提前从ActorList删除并释放，存在悬空指针风险。需继续核验删除Actor前是否清除关联魔法。
+4. `CMagicStream`和`CRepeatMagic`忽略基类CreateMagic的BOOL返回值；若效果ID查找失败，后续访问`m_pxMap`或目标坐标可空指针崩溃。CElecMagic有检查，是更安全的派生实现样例。
+5. CRepeatMagic的DrawLight失败分支在音效播放逻辑注释后仍保留`nMagicSndTbl[m_bMagicNum]`读取；表长31，怪物魔法编号超范围时越界读取。
+6. 纹理加载的`wFileType`只在`_IMAGE_MAGIC`或`_IMAGE_MONMAGIC`时赋值，配置表目前使用这两类资源组；应在Android配置加载时做显式枚举校验，而非依赖隐式默认值。
+7. SpriteInfo::Init按人物Race数3清零怪物数组，而数组实际5项；SetMonSpriteInfo写入全部5种怪物动作，因此要保证配置初始化在任何Actor查询之前完成。
+
+### Android复刻建议
+将技能元数据转为可校验的静态表；创建效果时验证资源组、帧范围、方向、持续时间和纹理数量。效果对象只持有Actor稳定ID/弱引用，不持有原始GPU句柄；纹理管理器负责缓存、设备丢失恢复和资源代次校验。特效更新与绘制分离，生命周期由游戏主循环统一管理。
