@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T15:18:00.501Z",
+  "generated_at_utc": "2026-12-10T15:19:29.134Z",
   "file_count": 495,
   "files": [
     {
@@ -4241,10 +4241,15 @@
       "path": "LegendOfMir2_Server/GameSvr/Handler_Map.cpp",
       "blob_sha": "a9db48abfd692d0e5fcae6cc77a6920c0c309a96",
       "size_bytes": 17965,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 752
+        }
+      ],
+      "understood": true,
+      "notes": "完整逐行阅读并分析。LoadMap/CMirMap负责地图文件加载、CELLINFO转换、地图列表注册、坐标格查询、移动阻挡、门/事件位域解析、对象增删查找、范围对象收集、掉落位置及安全行走检查。关键缺陷/风险：LoadMap对文件名memlen结果直接构造栈缓冲区且未验证长度；LoadMapData路径拼接lstrcpy/lstrcat无容量保护，ReadFile/SetFilePointer结果和实际读入字节数未核验，地图宽高乘积可能溢出；分配/读取失败路径存在句柄、临时数组和CMirMap清理不完整；FreeMapData先清零m_stMapFH再用宽高计算nMapSize，导致对象列表清理循环长度为0；IsValidObject把输入pCharObject覆盖为列表对象而非与其比较，实际判断可能退化为附近存在任意移动对象；地图格对象列表的临界区全部注释，移动线程并发访问存在竞态；GetObject/GetMapObject等路径对列表对象及pObject空值校验不一致；GetDropPosition依赖g_SearchTable长度与nRange匹配；GetMap字符串memcmp比较长度来自输入且缺少长度/终止符一致性校验。"
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/ItemHandler.h",
@@ -4693,10 +4698,15 @@
       "path": "LegendOfMir2_Server/GameSvr/SockMsg_DBSrv.cpp",
       "blob_sha": "4620b39f686b840d3dc2b2699454b556471de7b6",
       "size_bytes": 10788,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 349
+        }
+      ],
+      "understood": true,
+      "notes": "完整逐行阅读并分析。ProcReceiveBuffer负责DB服务器文本帧拆包、认证校验、6-bit数据解码及人物/装备/魔法/坐骑记录组装；处理制装消息并回发SM_ADDITEM；OnClientSockMsg处理连接成功后的线程启动、游戏监听服务初始化、断线重连和FD_READ收包。风险：szPacket[8096]在recv返回8096时写szPacket[nRecv]越界，recv=-1时同样不应写入并把负长度传入解析；g_nRemainBuffLen+nRecv+1可能超过szBuff容量，且全局残包缓存并发/多连接隔离不足；帧边界与memchr长度/剩余长度更新需严格验证；nRecog被当作对象指针反解引用，需证明消息来源和对象生命周期；记录数量驱动循环及pszData偏移未校验报文总长度；多处new对象及AddNewNode失败缺少回滚；连接线程启动只检查首线程返回值，后续线程失败未处理且句柄覆盖；FD_CLOSE/FD_READ与线程退出并发及套接字生命周期需核验。"
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/SockMsg_GateComm.cpp",
