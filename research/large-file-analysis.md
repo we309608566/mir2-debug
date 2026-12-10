@@ -599,3 +599,13 @@ WHDXGraphic（Surface、纹理绘制与合成）
 - AddWindowToList/删除函数操作窗口链表；WindowActivate先关闭所有窗口焦点，再按窗口当前Active状态执行链表增删和Active切换，后续窗口类型分支仍未读完。
 - 发现状态绘制潜在风险：ShowGameStatus以当前HP/MP/EXP/负重非零作为除法入口，但未见相应最大值为零保护；未知职业或昼夜枚举可能使wJobIcon/wImgNum未初始化。需结合角色初始化和状态协议确认最大值是否恒正。
 - 本轮专项新增350行；Interface.cpp专项累计1–1050共1050行，常规完整阅读1960行且understood=true的既有状态不变。
+
+
+## 本轮超大文件专项复读（2026-12-10，Interface.cpp 1051–1400）
+- 源文件SHA：a176e4f964187bb27afb3b0aa2764fe7ef14643d；实际读取1051–1400，共350行。
+- WindowActivate后续分支覆盖Option、Horse、GuildMaster、Guild、Group、GroupPop、ChatPop和NPCChat等窗口；ChatPop激活时移动系统编辑框到弹窗内并设置焦点，关闭时将编辑框移回主窗口位置。
+- MoveTopWindow只移动Z序链表尾部的最上层窗口，并按窗口ID分派MoveGameWnd；聊天弹窗移动时隐藏原生编辑框。
+- WindowFocusChangedAndSetReadyMove先关闭所有窗口焦点，再将被点击窗口从链表删除并追加到尾部，设置m_bMoveFocusedWnd，并为具体窗口设置Focused与SetReadyMove(ptMouse)；由此可见点击窗口既改变Z序，也建立拖动起始状态。
+- AllWindowsFocusOff遍历当前窗口链表，逐一清除各窗口Focused状态。
+- 这段进一步证实原版窗口管理至少有三种独立状态：Active（显示/存在于窗口链表）、Focused（键鼠焦点）、MoveFocusedWnd/ReadyMove（拖动准备）；不能把它们合并为一个visible布尔值。
+- 本轮专项新增350行；Interface.cpp专项累计1–1400共1400行，常规完整阅读1960行的既有理解状态不变。
