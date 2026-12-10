@@ -2431,10 +2431,17 @@
       "path": "LegendOfMir2_Client/WindHorn/WHSurface.cpp",
       "blob_sha": "d2e3884ebe4b2f34e3fc92c8c9b703d405a4a3d7",
       "size_bytes": 3344,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 127,
+          "lines": 127,
+          "sha": "d2e3884ebe4b2f34e3fc92c8c9b703d405a4a3d7"
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取127行。ReleaseSurface释放DirectDraw Surface并置空；CreateOffScreenSurface创建DDSCAPS_OFFSCREENPLAIN|DDSCAPS_SYSTEMMEMORY系统内存离屏面；CopyImageToSurface锁定Surface后按dwSrcWidth*dwSrcHeight直接CopyMemory，再Unlock并设置黑色范围(0..10)源色键。Android需按实际stride/pixel format逐行拷贝或上传纹理，验证目标Surface非空、源尺寸/容量、Lock pitch、Unlock结果；当前实现未检查pDD/m_pDDS/pwSrc、目标尺寸与pitch，且CreateSurface失败后未显式清空旧指针。"
     },
     {
       "path": "LegendOfMir2_Client/WindHorn/WHSurface.h",
