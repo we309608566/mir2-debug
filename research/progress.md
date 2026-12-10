@@ -130,3 +130,14 @@
 - SM_WALK/SM_RUN是对其他观察者广播的动作消息，与发给发起者的GOOD/FAIL文本确认属于不同消息用途。二者的网络先后关系仍待追踪。
 - Android应把服务器权威动作广播与本地请求确认分离，并加入真正requestId，不能把原版tick后缀误当序号。
 - 常规统计：425/495完整阅读，372/495理解完成，53待理解，70未完整阅读，唯一路径495。本轮无新增常规计数，Android可执行度仍0%。
+
+
+## 2026-12-10 追加：移动锁释放条件与服务端占位广播顺序复核
+- 客户端 `CGameProcess::OnProcPacketNotEncode`：GOOD只执行`m_bMotionLock=FALSE`；FAIL调用`CMyHero::SetOldPosition()`，恢复旧坐标/方向，并在站立帧切换成功时同时清除MotionLock/InputLock。
+- 客户端`CMyHero::UpdateMove`：Walk/HorseWalk及Run/HorseRun在动画结束阶段，只有`!m_bMotionLock && m_bInputLock`时才清InputLock、提交地图移动缓冲并校正坐标。MotionLock超时分支只清MotionLock；因此超时不是InputLock的直接释放点，后续动画结束才是正常释放点。
+- 服务端`CCharObject::WalkXY`：先检查门事件，再CanMove；MoveToMovingObject成功后先AddRefMsg(RM_WALK,...)，再更新服务器角色坐标/方向并返回TRUE。RunXY成功后同样先AddRefMsg(RM_RUN,...)，再更新坐标/方向。
+- 因此在服务端单线程该函数内部，观察者动作消息入队发生在角色坐标字段更新之前；但这不代表客户端一定先收到动作包还是GOOD文本，两个消息走向和发送队列还需继续追踪。
+- 先前“断线可能永久InputLock”的表述需要收窄：目前证据只表明FD_CLOSE没有显式调用Hero解锁/回滚；若本地主循环和动作帧仍继续推进，MotionLock超时后动画结束分支仍可释放InputLock。尚不能据此断言断线必然永久锁死。明确缺陷是缺少网络状态变化时主动取消预测/回滚/清理请求的收敛流程。
+- 服务端`+GOOD/+FAIL`反馈后缀的GetTickCount仍未被客户端解析，不是请求序号。GOOD/FAIL仅以前缀匹配，缺少请求关联与乱序保护。
+- Actor.cpp跑步完成分支再次核实`SetMovedTileBuffer(m_shShiftTileX, m_shShiftTileX)`第二参数疑似误用X代替Y；步行分支使用X/Y两个独立值。仍需动态测试确认视觉影响。
+- 常规审计统计不变：425/495完整阅读，372/495理解完成，53待理解，70未完整阅读，495条唯一路径。本轮为已读文件跨模块分析，无新增常规文件计数。Android独立复刻可执行度0%。
