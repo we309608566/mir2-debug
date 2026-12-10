@@ -4176,10 +4176,15 @@
       "path": "LegendOfMir2_Server/LoginSvr/GateInfo.cpp",
       "blob_sha": "912864cf3f80f8652851af0a2b23fdbdd200dc5a",
       "size_bytes": 15787,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 593
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读593行。CGateInfo承担LoginSvr业务侧会话/网关数据处理：维护用户会话、组装%socket/#packet!$回包、账号登录查询并下发SM_PASSOK_SELECTSERVER及编码区服列表；ProcSelectServer以wServerIndex匹配g_xGameServerList.index，取游戏服务器IP、connCnt++、记录nServerID并将SM_SELECTSERVER_OK+6bit编码IP经Gate转发。确认wParam语义为区服索引。风险：pServerIP未初始化即在未命中时判空；未验证用户会话/区服索引和连接计数边界；选服成功后从xUserInfoList移除会话，需核对生命周期；SQL使用sprintf拼接账号字段；ParseUserEntry switch缺break导致连续字段覆盖，属明确严重缺陷。"
     },
     {
       "path": "LegendOfMir2_Server/LoginSvr/LoginSvr.aps",
