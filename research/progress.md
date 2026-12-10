@@ -81,7 +81,7 @@
 
 | 文件 | SHA | 覆盖 | 理解状态 |
 |---|---|---:|---|
-| `LegendOfMir2_Client/GameProcess/ClientSysMsg.cpp` | `b39ce7e76cf715d68eafd2ffb8ea36aa84129f95` | 1–118 | 待链表/调用点核验 |
+| `LegendOfMir2_Client/GameProcess/ClientSysMsg.cpp` | `b39ce7e76cf715d68eafd2ffb8ea36aa84129f95` | 1–104 | 待链表/调用点核验 |
 | `LegendOfMir2_Client/GameProcess/ClientSysMsg.h` | `a324d1d5b8c80b1814471706e74f3cc9dfc3567d` | 1–31 | 待链表/调用点核验 |
 
 `ClientSysMsg`管理最多10条客户端系统提示：追加时淘汰链表头旧消息，绘制时按队列顺序逐行输出；消息较多时缩短显示周期，延时达到阈值后移除头部消息。已确认固定`MAX_PATH`文本数组配合无界`strcpy`的越界风险；`WORD`延时累加`INT`帧时长存在溢出/窄化风险；绘制函数有局部变量遮蔽。由于`CPDLList`所有权、实际调用频率和消息来源尚未交叉核验，本轮两文件只计完整阅读，不计理解完成。
