@@ -979,3 +979,18 @@ WHDXGraphic（Surface、纹理绘制与合成）
 - `RecalcLevelAbilitys`按职业（道士、法师、战士）和等级计算最大HP/MP、负重、穿戴/手持负重以及DC/MC/SC/AC/MAC成长，并将当前HP/MP限制到新上限。
 
 专项风险：装备记录的`nStdIndex`直接索引标准物品表；`SendBagItems`对编码器返回长度和每次追加分隔符/终止符的剩余容量保护不足，需核验编码器是否保证永不超界；`SendMyMagics`也依赖编码器对4096字节缓冲的容量约束；`SendBagItems`对前缀名使用strcpy，目标字段容量依赖数据源约束；属性累加存在BYTE/WORD字段溢出可能，需结合结构体类型和服务端数值范围继续核验。
+
+
+## 2026-12-10 12:08 UTC 专项复读：GameSvr/ObjectPlayer.cpp 551–850
+
+参考仓库 `legend176/LegendOfMir2_VC` 固定提交 `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。读取`LegendOfMir2_Server/GameSvr/ObjectPlayer.cpp`第551–850行，源SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`，实际返回300行。本文件已在常规线完整阅读，本段只计专项复读。
+
+- `WeightChanged`从用户记录重算背包重量并排队重量变化消息。
+- `Whisper`按目标角色名查找玩家，构造“发送者=>消息”后向目标对象排队私聊；目标不存在时生成系统提示。此实现未见旧Pascal逻辑中的玩家是否在线、是否屏蔽私聊等完整策略。
+- `CalcGetExp`按玩家与目标等级差削减经验，经验最低为1。
+- `WinExp`累计经验，达到升级阈值后扣除一次MaxExp、等级加1并调用HasLevelUp；若一次经验跨越多个等级，本段只看到单次if而非while，需要结合调用约束确认是否可能漏升多级。
+- `HasLevelUp`更新MaxExp、重算等级属性与总属性，并排队等级提升消息。
+- `RecalcHitSpeed`重置攻击技能指针和攻击参数，遍历玩家魔法记录，按技能等级登记烈火、半月、刺杀、攻杀等技能指针与攻击增益；道士职业基础速度加3。
+- 本段末尾进入`RecalcAbilitys`，后续属性重算细节位于下一段。
+
+风险：`Whisper`将发送者名和消息拼接进512字节栈缓冲区，未见长度上限；目标不存在分支的memmove长度依赖输入字符串；`WinExp`只用if处理升级一次，跨级经验可能不完整；`RecalcHitSpeed`中的攻击技能计数由技能等级计算后用于rand取模，需确认技能等级范围保证计数非零。
