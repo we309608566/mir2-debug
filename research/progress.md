@@ -321,3 +321,13 @@
 - 风险发现：RenderIntro的静态计时累计值超过100后不归零；选服响应IP通过strcpy写入全局缓冲区；邮箱校验空指针判定顺序有问题；身份证/日期校验使用的局部字符串缓冲区缺少明确终止符。
 - 大文件专项新增：`GameProcess/Actor.cpp` 1851–2150，共300行；完成UpdateMove尾部和DrawActor/DrawHPBar/DrawName/ChatMsgAdd开头分析。
 - Android独立复刻可执行度仍为0%，本轮无Android实现、APK或设备验收证据。
+
+
+## 本轮追加（2026-12-10 UTC）
+
+- 常规线：重新核验已阅读的 `Login/Login.cpp`（294行）并完成职责理解，常规完整阅读文件数不变（131/495），理解完成由58增至59。
+- 登录输入细节：四按钮（登录/新用户/改密/退出）与两个输入框；账号、密码共用一个Win32 Edit控件，通过SetFocusBefore/After在原生输入控件与自绘状态之间同步；Enter/Tab切换焦点；账号至少LIMIT_USERID字符且密码非空时调用ClientSocket.OnLogin。
+- 新用户/改密按钮在本类只关闭输入面板，没有直接调用注册/改密接口；需追其他进程/窗口。
+- 重要风险：Pass[16]按输入长度填星号但没有显式终止符；SetFocusBefore存在lstrcpy无边界拷贝；Create未见初始化m_nUserState，需追基类/调用方初始化。
+- 大文件专项新增：`GameProcess/Actor.cpp` 2151–2450，共300行；覆盖玩家聊天气泡尾部、NPC绘制、NPC转向/受击和消息分发开头。
+- Android独立复刻可执行度仍为0%，本轮无Android实现、APK构建或设备验收证据。
