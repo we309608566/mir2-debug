@@ -80,3 +80,14 @@
 - 建议将LoadNewMapBuffer从LoadMapData移出，在资源绑定及SetStartViewTile之后统一构建；仍需追踪其它调用方确认兼容性。
 - 当前常规统计经审计文件实测：425/495完整阅读，372/495理解完成，53待理解，70未完整阅读，唯一路径495；本轮不增加常规阅读计数。
 - Android独立复刻可执行度仍为0%，本轮无Android代码、APK或设备验收证据。
+
+
+## 本轮补充与前次结论修正（2026-12-10：实际地图加载入口）
+
+- 完整读取并筛查GameProc.cpp全部m_xMap调用，核实CGameProcess::Load先LoadAllImage再LoadMapImage；OnSvrMsgNewMap与SM_CHANGEMAP均先SetStartViewTile再LoadMapData。
+- LoadMapData内部LoadNewMapBuffer在实际主路径上运行时，Tile图像组已绑定、视口起点已设置。因此此前把LoadMapHandler内部错误顺序推断为实际游戏必现空指针/出生视口错误，属于过度外推，本轮明确撤回。
+- LoadMapHandler自身仍有初始化顺序缺陷，但完整GameProc调用筛查没有找到其调用点，GitHub代码搜索也未命中；未做全仓所有源文件全文扫描，故只能标记为“未证实被调用的封装函数缺陷”。
+- 真实主路径已建立闭环：LoadAllImage→LoadMapImage绑定14组Tile图→SetStartViewTile→LoadMapData读MAP并构建m_wSavedMapBuffer→m_bRender允许主循环绘制该缓冲及动态对象层。
+- 保留风险：GetTileAttribute/GetNextTileCanMove缺少本地边界检查，条件性越界待审调用方；Run/HorseRun仍重复传X作为Y偏移，静态疑点待动态验证。
+- 常规审计统计：425/495完整阅读，372/495理解完成，53待理解，70未完整阅读，唯一记录路径495。本轮为已审计文件跨函数链路理解，不重复增加常规阅读数。
+- Android独立复刻可执行度仍0%，无新Android实现/APK/设备验收证据。
