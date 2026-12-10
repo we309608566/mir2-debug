@@ -3153,10 +3153,15 @@
       "path": "LegendOfMir2_Server/Def/_OrzEx/database.h",
       "blob_sha": "53faff3cc2f88040aa5a7a8a4bf7f487e37f4839",
       "size_bytes": 2289,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 139
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取139行，并与database.cpp交叉核对。定义ODBC封装层的类边界和所有权：CDatabase公开Init/Uninit、DSN枚举、连接工厂及静态诊断接口；CConnection构造/析构和Init/Uninit为private，由CDatabase friend管理，负责创建/销毁CRecordset；CRecordset同样由CConnection friend管理，封装SQL执行、Fetch、列数/行数、按名称/序号取值及列元数据；列元数据固定字段缓冲DB_MAXBUF=256，列数据为char*及长度。关键语义：Connection/Recordset不能由外部直接构造销毁，体现工厂式生命周期；Destroy方法由拥有者执行。与cpp实现对照发现：析构函数均未自动调用Uninit，必须依赖显式Destroy/Uninit；CDatabase析构为空使调用者容易遗漏环境释放；CRecordset::Fetch的bool接口无法区分SQL_NO_DATA与错误；列数据一律SQL_C_CHAR，类型转换能力有限；固定列名缓冲与ODBC描述列长度需要检查截断；原始char*接口无const及生命周期约束；接口没有事务、参数化查询或连接池抽象。"
     },
     {
       "path": "LegendOfMir2_Server/Def/_OrzEx/datatype.h",
