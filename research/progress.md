@@ -528,3 +528,35 @@ Sound.h定义DirectSound设备、3D Listener/Buffer、连续播放、设备能�
 - 本轮新增常规完整阅读1087行、2个文件。
 - 大文件专项本轮另增服务端 `GameSvr/ObjectPlayer.cpp` 1451–1750，实际300行；该文件常规线已读，不重复计入常规统计。
 - Android独立复刻可执行度仍为0%；本轮没有Android实现、APK构建或模拟器/真机验收证据。
+
+
+## 2026-12-10 07:34 UTC 继续阅读：DirectDraw 与 WIL/WIX 纹理路径
+
+参考仓库 `legend176/LegendOfMir2_VC`，固定提交 `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。本轮常规线完整阅读并理解：
+
+| 文件 | SHA | 覆盖 | 行数 |
+|---|---|---:|---:|
+| `LegendOfMir2_Client/WindHorn/D3DCommon/ddutil.h` | `1f7735948824326995d87cd14ff80fc8608d761a` | 1–29 / 29 | 29 |
+| `LegendOfMir2_Client/WindHorn/D3DCommon/ddutil.cpp` | `f3c4f494fde5a5a9b9c6dd1941bc9b541e1a7780` | 1–560 / 560 | 560 |
+| `LegendOfMir2_Client/WindHorn/WHWilTexture.h` | `c6e239b0b90c6d63170f19ad5ccc2c1025c9dc0e` | 1–54 / 54 | 54 |
+| `LegendOfMir2_Client/WindHorn/WHWilTexture.cpp` | `5f09fc611de63fe70805662e5449fcc02be6c196` | 1–694 / 694 | 694 |
+
+合计新增常规完整阅读4个文件、1337行，均标记理解完成。
+
+### 关键架构辨析
+- `ddutil.cpp`是早期GDI/DirectDraw辅助路径：BMP资源/文件、调色板、颜色键，以及自定义surface裸数据、8位BMP、旧式WIL顺序读取；它不等同于WIL/WIX映射纹理缓存。
+- `WHWilTexture.cpp`通过`CMappedWilFile`提供的图像数据建立纹理缓存，缓存键为WIL文件名+图像索引；保留外部`WORD*`压缩数据，按设备caps选择16bpp格式、POT/最大尺寸约束，解释`0xC0`透明跳过段与`0xC1`像素复制段，再写入DirectDraw surface。
+- 纹理生命周期包括创建空缓存、按需Restore、Invalidate、GetSurface和Destroy；资源数据解析/映射与GPU surface创建是不同职责层。
+
+### 已核实风险
+- `ddutil.cpp`多处未检查CreateSurface/Lock/ReadFile；CreateFile句柄判断误用`if(handle)`；8位BMP路径遗漏最后一行且未按BMP行对齐规则读取，成功路径有资源泄漏；多个new[]/free不匹配；surface复制忽略lPitch。
+- `WHWilTexture.cpp`文件名固定80字符并使用lstrcpy；压缩流解码缺少输入长度和目标宽度边界检查；Restore忽略部分COM接口、复制和颜色键错误；外部像素指针所有权不明确；管理器析构只释放链表头。
+- `D3DWILTextr_RestoreAllTextures`循环条件是`ptcWILTexture && ptcWILTexture->m_pddsSurface`，一旦遇到第一个surface为空的节点就提前停止；若先调用InvalidateAllTextures，批量恢复将无法遍历缓存。
+- 头文件声明`D3DWILTextr_SetTexturePath`，本实现文件中未见定义，需继续搜索全仓库，暂不判断其缺失。
+
+### 累计统计（以本轮更新后的审计文件为准）
+- 常规完整阅读：169/495（34.14%）。
+- 理解完成：97/495（19.60%）。
+- 已读但理解未完成：72；待完整阅读：326；partial：0。
+- 本轮新增常规完整阅读1337行、4个文件。
+- Android独立复刻可执行度仍为0%；本轮没有Android代码、APK构建或模拟器/真机验收证据。
