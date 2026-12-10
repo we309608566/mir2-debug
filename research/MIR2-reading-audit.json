@@ -484,19 +484,29 @@
       "path": "LegendOfMir2_Client/Common/NoticeBox.cpp",
       "blob_sha": "228839285dc27ac1e912ad8d8049f032ba5cb730",
       "size_bytes": 7064,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start": 1,
+          "end": 317
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取1-317行。CNoticeBox加载按钮图像并创建确认按钮；SetBoxImage读取WIL帧并按窗口居中；ShowMessageBox设置消息、按50字节阈值拆行并定位按钮；OnButtonDown确认按钮命中后发送SendNoticeOK，否则记录窗口拖动偏移；RenderMessageBox绘制底图、逐行文本和按钮；MoveWnd拖动时同步按钮位置。StringDivideLen按旧式双字节负值判断及换行控制符拆分文本。风险：SetMsg对8196字节缓冲区使用无界strcpy；StringDivideLen有复杂的字节回退/分配长度分支，需用多语言边界用例验证；Destroy仅清节点而未见逐项释放字符串。"
     },
     {
       "path": "LegendOfMir2_Client/Common/NoticeBox.h",
       "blob_sha": "ba89cf17c8e74dfd9bab6daa94fb36d7f27ee697",
       "size_bytes": 2062,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start": 1,
+          "end": 63
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取1-63行。声明CNoticeBox状态查询、WIL按钮资源加载、图像/文本设置、显示隐藏销毁、鼠标按键/拖动及渲染接口；保存8196字节消息缓冲区、当前帧像素/尺寸、窗口矩形、拖动偏移、消息行链表、游戏按钮及WIL资源指针。与cpp逐项核对，理解其状态字段和职责边界。"
     },
     {
       "path": "LegendOfMir2_Client/Common/NPCTxtAnalysis.cpp",
