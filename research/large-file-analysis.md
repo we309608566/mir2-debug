@@ -1757,3 +1757,14 @@ Android复刻提示：此模块的职责是窗口/图形设备生命周期与资
 分析：InheritedRun在恢复治疗法术返回成功时触发Die，随后调用基类Run。CMonsterObject::Run先检查并清理死亡、幽灵、超距离或过期目标；处理圣光束缚、Think、攻击节拍、任务点、主人跟随、逃跑计时和目标移动。主人距离过远时SpaceMove到主人地图。ComeOut/ComeDown处理显形隐藏；ComeDown清理可见对象。CheckComeOut判断附近是否存在合法可见目标。普通怪物定期重新搜索敌人；鸡没有Run行为；雕像初始石化，MeltStoneAll唤醒附近同类石像。
 
 风险：目标、主人、地图等裸指针依赖外部生命周期；SpaceMove/GetObject缺少本地空值/坐标保护；ComeDown删除可见对象后移除节点，所有权需确认；CheckComeOut未检查pVisibleObject->pObject；MeltStoneAll依赖_OBJECT_MONSTER标志与CMonsterObject类型一致；InheritedRun调用Die后仍调用基类Run，需验证死亡态安全性。
+
+
+## 本轮大文件专项复读（2026-12-10 UTC）
+
+### GameSvr/ObjectMonster.cpp（请求1501–1800）
+
+源SHA `a4ad2a88c8ecfd65dce09d5bcb0e3a7cf785f874`。请求1-based inclusive 1501–1800，实际返回300行，新增专项覆盖300行；该文件专项累计覆盖1–1800行。
+
+分析：CScultureObject在石化状态下定时检查目标并群体唤醒；CScultureKingObject按血量危险等级召唤奴仆、解除石化并清理死亡/幽灵奴仆；CBeeQueen按攻击节拍生成延迟孵化消息，Operate处理RM_ZEN_BEE并创建蜜蜂；CDualAxeObject开始实现飞斧伤害、延迟受击消息及飞斧广播。
+
+风险：石像王HP/MaxHP计算可能MaxHP为0且整数除法失真；奴仆列表GetData结果未判空；CallSlave依赖种族索引有效；蜂后PushQ返回值未检查；多个消息参数将对象指针转int，在64位下可能截断；FlyAxeAttack未检查目标指针；飞斧命中延迟对X/Y距离采用不对称公式，需核验意图。
