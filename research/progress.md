@@ -87,4 +87,16 @@
 - `LegendOfMir2_Server/GameSvr/GameSvr.rc`：296行，游戏服务控制菜单、服务器/DBMS配置字段，以及连接、地图/怪物/物品加载、战斗模式和玩家命令提示。
 - `LegendOfMir2_Server/DBSvr/DBSvr.rc`：184行，DB服务配置、连接/重连、账号记录加载和创建提示。资源标题存在“登录服务器”文案，不能据此误判模块职责。
 
-常规线最新统计：完整阅读369/495，理解完成296/495，待理解73，尚未完整阅读126。
+常规线最新统计：完整阅读374/495，理解完成301/495，待理解73，尚未完整阅读121。
+
+
+## 本轮新增（2026-12-10，AdminCmd与DBSvr工程结构）
+
+新增完整阅读并理解5个工程/说明文件：
+- `LegendOfMir2_Server/AdminCmd/AdminCmd.dsp`：124行。确认AdminCmd为VC6 Win32 x86 DLL，非MFC/MBCS；编译单元集中于AdminCmd.cpp、RC和StdAfx。
+- `LegendOfMir2_Server/AdminCmd/ReadMe.txt`：42行。确认DLL入口与预编译头说明，并提醒默认DLL不导出符号，需检查实际导出/动态加载约定。
+- `LegendOfMir2_Server/DBSvr/DBSvr.dsp`：321行。确认DBSvr为Win32 GUI程序，直接编译共享Def中的数据库、协议、编码、socket和工具库实现。
+- `LegendOfMir2_Server/DBSvr/DBSvr.dsw`：30行。工作区仅包含DBSvr项目。
+- `LegendOfMir2_Server/DBSvr/ReadMe.txt`：36行。交叉核验DBSvr.cpp主入口和DSP/PCH职责。
+
+常规线最新统计：完整阅读374/495，理解完成301/495，待理解73，尚未完整阅读121。
