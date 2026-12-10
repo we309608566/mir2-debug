@@ -4581,3 +4581,23 @@ ProcessUserHuman每轮（末尾SleepEx(1)）都会再次调用xSend；WSASend是
 6. 跑步结束分支调用`SetMovedTileBuffer(m_shShiftTileX, m_shShiftTileX)`，疑似将Y偏移误传为X；步行分支传入X/Y。需动态测试不同方向确认实际后果。
 
 Android实现约束：服务端动作广播与请求确认分离；确认增加requestId；断线、发送失败、超时和场景切换都必须进入明确的预测取消/回滚状态；输入锁、动画锁和网络确认锁分开维护。
+
+
+## 观察者移动消息到Gate发送队列（追加）
+固定源码SHA：
+- `ObjectEngine.cpp` `528852b610026b1a718c7427f510c9d2015885a8`
+- `ProcessUserHuman.cpp` `9fc896a8d16b56caf85c913d4971c69667b1e46a`
+- `GateInfo.cpp` `b03512a96b5e6e0f41c02bb3a561a2993d06689e`
+
+### 逐层链路
+1. `WalkXY/RunXY`成功时调用`AddRefMsg(RM_WALK/RM_RUN,...)`。
+2. `AddRefMsg`按角色当前位置周围±12格扫描地图对象，找非Ghost人类角色，对每个观察者调用观察者的`AddProcess(this,...)`。它不是直接向Gate发包，也不是对所有在线用户广播。
+3. `AddProcess`复制消息字段和可选字符串，压入观察者自己的`m_ProcessQ`。外层对象锁代码被注释；队列自身同步语义要看Queue实现。
+4. 观察者消息被处理后，`SendSocket`构造Gate协议头（Gate索引、用户索引、Socket等）和消息体，推入该用户所属Gate的`m_xSendBuffQ`。
+5. `ProcessUserHuman`循环处理在线UserInfo，再尝试遍历Gate并调用`xSend`；`xSend`从Gate发送队列聚合数据到共享`OverlappedEx[1].Buffer`，然后提交WSASend。
+
+### 新的遍历缺陷候选
+`ProcessUserHuman.cpp` Gate循环从`g_xGateList.GetHead()`取头节点，取当前Gate数据也用`g_xGateList.GetData(pListNode)`，但循环推进错误地写成`g_xUserInfoList.GetNext(pListNode)`。这不是同一容器的迭代。若两全局列表使用不同节点链/不同节点布局，可能提前终止、错取节点或破坏遍历；需要继续核验全局列表定义和GetNext实现。不能仅凭命名断言必然崩溃，但该行是明确高优先级代码疑点。
+
+### 与已有Gate发送风险的关联
+`xSend`在每次调用时都复用同一个发送Buffer和OVERLAPPED，并且活动路径没有检查WSASend结果或设置在途门闩。ProcessUserHuman循环每轮都可能再次调用xSend，因此前次发送尚未完成时存在共享Buffer/OVERLAPPED被重置和覆盖的候选风险；仍需结合完成通知与网络时序动态验证。
