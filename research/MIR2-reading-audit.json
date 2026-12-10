@@ -2678,10 +2678,15 @@
       "path": "LegendOfMir2_Server/AdminCmd/AdminCmd.dsp",
       "blob_sha": "de1b1311aca5b2c1d9641688a56e6d7d703b9b36",
       "size_bytes": 4442,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 124
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1-124行。确认AdminCmd为VC6 Win32 x86 DLL，Release/Debug均非MFC、MBCS、静态运行库；Debug输出到../_Bin/Debug，目标为DLL。工程仅编译AdminCmd.cpp、AdminCmd.rc、StdAfx.cpp，说明命令实现集中在单个DLL入口文件，服务端通过DLL接口加载/调用需进一步与导出定义及加载点核对。"
     },
     {
       "path": "LegendOfMir2_Server/AdminCmd/AdminCmd.plg",
@@ -2710,10 +2715,15 @@
       "path": "LegendOfMir2_Server/AdminCmd/ReadMe.txt",
       "blob_sha": "5bdf03896a550b4a603ab2d8e63fba0705cd69bc",
       "size_bytes": 1625,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 42
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1-42行。AppWizard说明AdminCmd.cpp为DLL主源文件，StdAfx构建预编译头；文档提醒初始DLL不导出符号，因此不能仅凭DLL构建成功推断它提供了可供外部链接的静态导出库。实际命令入口应检查AdminCmd.cpp中的导出/动态加载约定。"
     },
     {
       "path": "LegendOfMir2_Server/AdminCmd/resource.h",
@@ -2798,19 +2808,29 @@
       "path": "LegendOfMir2_Server/DBSvr/DBSvr.dsp",
       "blob_sha": "e34640a8fbce575a485adcfd1eccb4ab89cef83d",
       "size_bytes": 7849,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 321
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1-321行。确认DBSvr是VC6 Win32 x86 GUI Application，非MFC、MBCS；Release/Debug分别输出到../_Bin/DBSvr与../_Bin/Debug，使用独立Obj目录。编译单元包括DBSvr自身配置/窗口/网络消息/账号列表/表管理代码，并直接编译共享Def中的dbmgr.cpp、Misc.cpp、EnDecode.cpp、RegstryHandler.cpp、ServerSockHandler.cpp及Orz工具库；头文件依赖包含Protocol、Queue、List、ServerSockHandler、dbmgr等。由此DBSvr不是孤立数据库包装器，而是直接复用公共协议、socket和数据访问层。"
     },
     {
       "path": "LegendOfMir2_Server/DBSvr/DBSvr.dsw",
       "blob_sha": "ef74cfda0a6d5910bc7b06d4caeec7ff9863b0c4",
       "size_bytes": 533,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 30
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1-30行。VC6 Workspace仅包含DBSvr一个项目，项目路径为当前目录DBSvr.dsp，没有额外子项目依赖或多项目构建编排。"
     },
     {
       "path": "LegendOfMir2_Server/DBSvr/DBSvr.h",
@@ -3027,10 +3047,15 @@
       "path": "LegendOfMir2_Server/DBSvr/ReadMe.txt",
       "blob_sha": "75d4de7dac407c9e4b99915b1bfb9703847d9865",
       "size_bytes": 1203,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 36
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1-36行。AppWizard说明DBSvr.cpp为主程序入口，DBSvr.dsp定义工程构建，StdAfx用于预编译头；与DSP编译单元列表相互印证。"
     },
     {
       "path": "LegendOfMir2_Server/DBSvr/Res/MIR2.ICO",
