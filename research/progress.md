@@ -1,12 +1,24 @@
-# MIR2 源码研究自动化状态
+# MIR2 源码研究进度（人工核验基准）
 
-- 来源仓库：legend176/LegendOfMir2_VC
-- 固定提交：23a64e435468ccbb198eff9c31d6dfcbc0c236ad
-- 统计时间（UTC）：2026-12-10T19:45:57.639721+00:00
-- 文件清点率：100%（495/495）
-- 完整阅读率：0.00%（0/495）
-- 理解率：75.15%（372/495）
-- 独立复刻可执行度：0%（尚无 Android 运行验收证据）
-- 下一批队列：10 个文件
+- 来源仓库：`legend176/LegendOfMir2_VC`
+- 固定源码提交：`23a64e435468ccbb198eff9c31d6dfcbc0c236ad`
+- 研究仓库：`we309608566/mir2-debug`，分支`main`
+- 审计文件：`research/MIR2-reading-audit.json`，495条记录、495个唯一路径。
+- 常规完整阅读：425/495（85.86%）；理解完成：372/495（75.15%）；已读待理解53；未完整阅读70。
+- 本轮没有新增常规完整阅读或理解完成文件；本轮为已读文件的跨文件深入核验，不重复计数。
+- Android独立复刻可执行度：0%（没有新增Android实现、APK和设备验收证据）。
+- 注意：自动化清点/队列工作流不负责AI阅读或理解标记。不得将其自动生成的0/495阅读率覆盖人工审计统计；本文件此前尾部的0/495状态区块已被本轮替换，以审计文件为唯一统计依据。
 
-本工作流只清点文件、校验 Blob SHA、维护审计记录和生成队列；不会自动标记阅读/理解，也不执行无人值守 AI 分析。
+
+## 本轮补充（2026-12-10：IOCP完成包与GateInfo生命周期）
+
+- 固定源码提交：`23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+- `LegendOfMir2_Server/GameSvr/SockMsg_GateComm.cpp` SHA `3c46eec7ac51ca2f863e1ecccc36e2fa2b0dfb8b`：AcceptThread为每个Gate创建CGateInfo，将socket关联IOCP，随后提交一次Recv；CGateInfo内嵌两个OVERLAPPED，索引0为接收，索引1为发送。ServerWorkerThread收到完成包后先检查`dwBytesTransferred==0`，在此之前没有检查`GetQueuedCompletionStatus`的BOOL返回值，也没有先区分接收/发送操作类型；该分支会移除Gate并delete pGateInfo。
+- `LegendOfMir2_Server/GameSvr/GameSvr.h` SHA `30cc2a95b456c817df0755420814051208446d5c`：CGateInfo把`OverlappedEx[2]`直接内嵌在对象中，完成包的OVERLAPPED地址因此指向GateInfo对象内部。
+- `LegendOfMir2_Server/GameSvr/GateInfo.cpp` SHA `b03512a96b5e6e0f41c02bb3a561a2993d06689e`：Recv把OverlappedEx[0]提交给WSARecv；Send/xSend使用OverlappedEx[1]提交WSASend。删除GateInfo时没有可见的CancelIoEx/CancelIo/等待所有完成包排空步骤。
+- `LegendOfMir2_Server/Def/ServerSockHandler.h` SHA `859ef3f2702f1ac83ffa283b46fa368f0057d529`：_TOVERLAPPEDEX结构将OVERLAPPED和缓冲区放在同一对象中；但GameSvr实际使用的是GameSvr.h内的OVERLAPPEDEX定义。
+- 由上述结构可确定一个待验证的IOCP生命周期风险：同一Gate的接收和发送操作各有独立OVERLAPPED；若一个完成包触发零字节分支并删除GateInfo，而另一个已提交操作仍会产生完成包，后续worker可能收到指向已释放GateInfo内部OVERLAPPED的地址。当前没有运行时复现，且Windows关闭socket后挂起I/O完成包的具体时序需要实测，因此定性为高优先级UAF候选，不写成已证实UAF。
+- ServerWorkerThread对`GetQueuedCompletionStatus`返回值未作判断；当API因失败返回FALSE但仍提供非NULL OVERLAPPED时，代码仍可能沿`dwBytesTransferred==0`分支把I/O错误当作连接关闭。需要后续区分`lpOverlapped==NULL`的completion-port退出包、失败完成包和正常零字节接收。
+- `LegendOfMir2_Server/Def/List.h` SHA `5612e85c2e3af8b58cd9383a1c4271e7337b2f1c`：CWHList节点统一为同一LINKEDLIST布局，`GetNext(pListNode)`只把参数转换为LINKEDLIST并返回该节点的next指针；因此ProcessUserHuman中对Gate列表节点调用另一CWHList实例的GetNext，虽然风格可疑，但不构成已证实错误，撤销此前将其列为可疑缺陷的判断。
+- 同一List.h中CWHList所有临界区保护代码均被注释。Gate worker、AcceptThread和ProcessUserHuman等线程并发读写`g_xGateList`、`g_xUserInfoList`时没有该容器自身的同步保障。需进一步核实上层锁覆盖范围；不能仅凭此断言必然竞争，但它放大了Gate删除、列表摘链和UserInfo槽复用的并发审计优先级。
+- 本轮没有增加审计文件的完整阅读/理解计数。审计仍为495条/495唯一路径，425完整阅读、372理解完成、53待理解、70未完整阅读。
