@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T11:40:00+00:00",
+  "generated_at_utc": "2026-12-10T12:00:00+00:00",
   "file_count": 495,
   "files": [
     {
@@ -1352,19 +1352,29 @@
       "path": "LegendOfMir2_Client/GameProcess/StoreWnd.cpp",
       "blob_sha": "90e2f04b3e46e412be8a361ec7900ed59b98a348",
       "size_bytes": 17952,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 621
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "CStoreWnd是NPC商店窗口。构造函数初始化分类/商品文本按钮、列表滚动位置和点击矩形；ShowStoreWnd绘制分类、商品、选中商品预览，并从包队列更新数据。SetBuyKinds解析斜线分隔的分类名/子菜单数/价格/库存，按是否有子菜单设置颜色；SetBuyItemLst把6bit编码的CLIENTITEMRCD解码到m_xItems并构建价格文本。OnLButtonUp分类点击时有子菜单就SendGetDetailItem；商品点击调用SendButThisITme。OnUpdateQueue只处理当前NPC的SM_SENDGOODSLIST、SM_SENDDETAILGOODSLIST、SM_BUYITEM_FAIL，NPC ID不匹配则把包放回队列。销售路径不完整：SetSellKinds空实现并返回FALSE；SetSellItemLst有构建库存列表的残缺代码且返回FALSE；SendButThisITme的实际购买发送代码被注释，循环内直接return，未发送购买请求。重要风险：SetBuyKinds把Msg无界strcpy到20KB缓冲，Count未校验；多个new[]缓冲区未检查分配；szTemp仅15字节但sprintf可能截断/溢出，szGName等MAX_PATH长度解析依赖GetValidStr；SetBuyItemLst计算memcpy长度使用strlen(Msg)-strlen(szLastMsg)，每轮未清零szDetailitem，需核验偏移/剩余长度，且解码长度/记录边界未检查；m_xItems中存放new CLIENTITEMRCD但本函数未见释放；ShowStoreWnd直接解引用NewSetIndex后图像元数据；OnScrollUp在最大行数为0时将top置为-1；OnLButtonUp对第二次ClickCheck结果直接解引用tBtn，存在空指针可能。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/StoreWnd.h",
       "blob_sha": "777ee0e2e1d56a385aa021664a989cfcd2d9c29d",
       "size_bytes": 2362,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 106
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "声明CStoreWnd继承CGameWnd。保存NPC ID、分类/商品滚动索引与总数、两个文本按钮集合、分类/商品点击矩形、CLIENTITEMRCD指针列表、选中状态、商店状态（出售/购买/修理/特殊修理）、5个按钮和商品目录/品质列表。对外接口包括买卖列表设置、鼠标/滚轮事件、NPC绑定和包队列；私有接口负责请求商品详情和购买。头文件声明的ARTICLEINFO/QUALITYINFO列表与当前cpp实际买卖逻辑未形成完整闭环。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/Water.cpp",
