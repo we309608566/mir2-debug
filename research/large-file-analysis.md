@@ -966,3 +966,16 @@ WHDXGraphic（Surface、纹理绘制与合成）
 - `MakeFeature`从用户角色记录组装性别、衣服、头发、武器和坐骑外观字段。
 - `CheckTakeOnItem`按装备槽校验性别、负重和等级/攻击/魔法/道术需求；`ServerGetTakeOnGenItem`与`ServerGetTakeOnItem`按物品索引查找物品，将索引写入角色装备槽，重算属性并排队属性与外观同步，向客户端返回成功/失败消息。
 - 风险：装备槽参数`wWhere`直接用于`szTakeItem[wWhere]`，本段未见范围检查；`nStdIndex`直接索引标准物品表，依赖上游合法性；对象初始化仅在地图查找成功后排入登录和属性消息，地图缺失时后续对象状态如何处理需追踪调用方；骑马接口当前恒失败，不能把客户端骑马动作视为服务端已支持。
+
+
+## 2026-12-10 11:33 UTC 专项复读：GameSvr/ObjectPlayer.cpp 851–1150
+
+参考仓库 `legend176/LegendOfMir2_VC` 固定提交 `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。读取`LegendOfMir2_Server/GameSvr/ObjectPlayer.cpp`第851–1150行，源SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`，实际返回300行。该文件已在常规线完整阅读，本段只计专项复读，不计常规新增文件/行数。
+
+- 本段前半部分是玩家属性重算尾部：遍历装备槽读取标准物品属性、累加手持/穿戴负重和武器强度；根据隐身状态切换角色状态消息；根据右手物品耐久更新照明范围；合并装备附加属性与基础HP/MP/AC/MAC/DC/MC/SC，并应用防御/魔防状态加成。
+- `ServerGetMagicKeyChange`按魔法ID遍历角色魔法列表并更新快捷键。
+- `SendMyMagics`将角色魔法列表编码为6-bit消息负载，构造`SM_SENDMYMAGIC`后发送。
+- `SendBagItems`分别遍历普通物品和通用物品，生成客户端物品结构并6-bit编码，以斜杠分隔，最终发送`SM_BAGITEMS`；消息参数包含玩家对象指针值和普通/通用物品总数。
+- `RecalcLevelAbilitys`按职业（道士、法师、战士）和等级计算最大HP/MP、负重、穿戴/手持负重以及DC/MC/SC/AC/MAC成长，并将当前HP/MP限制到新上限。
+
+专项风险：装备记录的`nStdIndex`直接索引标准物品表；`SendBagItems`对编码器返回长度和每次追加分隔符/终止符的剩余容量保护不足，需核验编码器是否保证永不超界；`SendMyMagics`也依赖编码器对4096字节缓冲的容量约束；`SendBagItems`对前缀名使用strcpy，目标字段容量依赖数据源约束；属性累加存在BYTE/WORD字段溢出可能，需结合结构体类型和服务端数值范围继续核验。
