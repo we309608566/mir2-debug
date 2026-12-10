@@ -161,3 +161,33 @@
 - 本轮常规新增：1个文件、18行。
 - 本轮大文件专项新增：ObjectPlayer.cpp 2351–2650，300行（独立统计，不计入常规线）。
 - Android独立复刻可执行度：0%；本轮没有Android实现、构建或设备验收证据。
+
+
+## 本轮新增（2026-12-10 UTC）
+
+### 常规逐文件阅读
+
+新增完整阅读并理解2个文件，共51行：
+
+| 文件 | SHA | 覆盖 | 行数 |
+|---|---|---:|---:|
+| `LegendOfMir2_Client/ReadMe.txt` | `ade79eaa4af0275166bd92080b4a715fd1ef87a7` | 1–35 | 35 |
+| `LegendOfMir2_Client/resource.h` | `d1d3896154a10c9825265fdfc8b50574c9c2d32e` | 1–16 | 16 |
+
+理解结论：ReadMe是VC AppWizard模板说明，指出Mir2Ex.cpp为主程序源文件、Mir2Ex.dsp为工程文件、StdAfx.h/.cpp用于预编译头；resource.h仅定义IDI_ICON=102和AppStudio自动生成资源/命令/控件/符号ID的默认起始值，不包含游戏素材编号或WIL索引。
+
+### 大文件专项复读
+
+读取 `LegendOfMir2_Server/GameSvr/ObjectPlayer.cpp` 2651–2950，实际返回300行，源SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`。该文件常规线此前已完整阅读，本段仅计专项复读。补全了RM_RUN等移动广播以及RM_BUTCH、RM_HIT、RM_LONGHIT、RM_WIDEHIT、RM_FIREHIT、RM_POWERHIT、RM_SPELL/RM_SPELL2、RM_MAGICFIRE等动作消息的客户端协议映射；还涉及受击后的HP/外观状态、击退/冲刺消息（当前发送路径部分注释）、消失/清空对象、换地图、开门、能力值、死亡/骷髅/升级和生命魔法变化等通知。
+
+专项风险：大量消息编码后直接以返回值写NUL，需核验编码器边界契约；多条RM消息直接解引用pCharObject，需确保队列对象生命周期；RM_RUSH/RM_PUSH的区分发送逻辑被注释但仍无条件SendSocket，DefMsg可能沿用未初始化或上一个分支的内容，需检查循环内初始化位置；RM_MAGICFIRE将DWORD原始字节编码，客户端协议端必须按同一字段宽度和字节序解释。
+
+### 当前累计（495个审计文件）
+
+- 常规完整阅读：186/495（37.58%）。
+- 源码理解完成：114/495（23.03%）。
+- 已完整阅读但理解未完成：72。
+- 尚未完整阅读：309；partial：0。
+- 本轮常规新增：2个文件、51行。
+- 本轮大文件专项复读：ObjectPlayer.cpp 2651–2950，300行（独立统计）。
+- Android独立复刻可执行度：0%；本轮无Android实现、构建或设备验收证据。
