@@ -150,3 +150,12 @@
 - `ProcessUserHuman`主循环先遍历UserInfo并Operate，再遍历Gate并调用xSend。Gate循环取节点来自`g_xGateList.GetHead()`，但推进节点却调用`g_xUserInfoList.GetNext(pListNode)`，与当前迭代容器不匹配。若两链表的节点体系/节点所有权不同，这是明确的遍历错误候选，可能提前终止或传入错误节点；需核验两个全局列表实际容器类型与GetNext实现后定性。源码上下文中未见特殊适配。
 - `CGateInfo::xSend`检查发送队列GetCount后弹出多条缓冲，拼入同一个`OverlappedEx[1].Buffer`，上限约8192字节，清零同一个OVERLAPPED后提交WSASend；未见活动路径的在途发送门闩/返回值处理。此处与此前单OVERLAPPED重入风险相互印证。
 - 本轮只读既有文件的跨函数链路，无新增常规完整阅读或理解完成文件数；常规统计仍425/495、372/495、待理解53、未读70，495条唯一路径。Android可执行度0%。
+
+
+## 2026-12-10 追加：Gate链表推进误判纠正及容器同步核验
+- 撤回上一条将g_xUserInfoList.GetNext(pListNode)定性为Gate遍历错误的判断。服务端CWHList<T>::GetNext是inline：只将传入PLISTNODE转换成LINKEDLIST*并读取该节点的next字段，不访问*this的head/tail，因此对同一节点调用UserInfoList或GateList的GetNext结果相同。Gate循环当前代码虽然写法不一致，但不能据此认定遍历跳错。
+- Global.h/Global.cpp确认g_xGateList为CWHList<CGateInfo*>，g_xUserInfoList为CWHList<CUserInfo*>，二者各自保存LINKEDLIST节点；GetData调用也来自GateList，因此读取Gate节点数据正确。
+- CWHList实际定义在LegendOfMir2_Server/Def/List.h；所有Enter/LeaveCriticalSection及Initialize/DeleteCriticalSection均被注释，节点插入、删除、遍历、GetCount均无内部同步。列表被多个线程读写时存在节点释放/链表指针竞争风险；需要追踪实际写入线程和并发摘链时序，不能仅凭结构声明判定已发生。
+- Gate发送队列CWHQueue继承CList<BYTE>并以CIntLock包裹PushQ/PopQ；底层Enqueue/Dequeue因此受同一临界区保护。但GetCount/IsEmpty来自CList且不加锁，是并发快照；xSend最终仍以PopQ结果循环，计数只用于初始判断。
+- CWHList和CWHQueue是不同容器：前者无锁双链表，后者Push/Pop有锁队列。不可把Queue的锁语义套用到Gate/UserInfo列表。
+- 常规阅读统计不变425/495完整阅读、372/495理解完成、53待理解、70未读，审计495条路径唯一。Android复刻可执行度仍0%。
