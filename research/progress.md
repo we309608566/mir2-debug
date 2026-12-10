@@ -22,3 +22,12 @@
 - `LegendOfMir2_Server/Def/List.h` SHA `5612e85c2e3af8b58cd9383a1c4271e7337b2f1c`：CWHList节点统一为同一LINKEDLIST布局，`GetNext(pListNode)`只把参数转换为LINKEDLIST并返回该节点的next指针；因此ProcessUserHuman中对Gate列表节点调用另一CWHList实例的GetNext，虽然风格可疑，但不构成已证实错误，撤销此前将其列为可疑缺陷的判断。
 - 同一List.h中CWHList所有临界区保护代码均被注释。Gate worker、AcceptThread和ProcessUserHuman等线程并发读写`g_xGateList`、`g_xUserInfoList`时没有该容器自身的同步保障。需进一步核实上层锁覆盖范围；不能仅凭此断言必然竞争，但它放大了Gate删除、列表摘链和UserInfo槽复用的并发审计优先级。
 - 本轮没有增加审计文件的完整阅读/理解计数。审计仍为495条/495唯一路径，425完整阅读、372理解完成、53待理解、70未完整阅读。
+
+
+## 本轮补充（2026-12-10：Gate实际发送调用链）
+
+- 在固定参考提交`23a64e435468ccbb198eff9c31d6dfcbc0c236ad`中，确认`ProcessUserHuman.cpp`每轮遍历Gate列表并调用`CGateInfo::xSend()`，循环末尾`SleepEx(1, TRUE)`；`ObjectEngine.cpp`把待发送消息放入Gate发送队列，直接`Send()`调用被注释。
+- `xSend()`在没有检查前一异步发送是否完成的情况下，周期性复用同一`OverlappedEx[1].Buffer`和`OverlappedEx[1].Overlapped`提交WSASend，构成高优先级异步缓冲区/OVERLAPPED重入风险候选；尚未动态复现。
+- 因此修正上一轮“Send标志卡住导致全局队列停滞”的表述：当前主路径为xSend，核心候选问题是没有单发送在途门闩，而非Send标志必然卡住。
+- 本轮常规阅读与理解计数未增加：495条记录、495个唯一路径；完整阅读425、理解372、待理解53、未完整阅读70。Android独立复刻可执行度仍为0%，没有新增Android实现/APK/设备验收证据。
+- 详细源码证据与风险边界见`research/large-file-analysis.md`的“Gate实际发送调用链与单OVERLAPPED重入风险”。
