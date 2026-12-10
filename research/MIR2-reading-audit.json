@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T04:54:00+00:00",
+  "generated_at_utc": "2026-12-10T05:12:00+00:00",
   "file_count": 495,
   "files": [
     {
@@ -652,19 +652,29 @@
       "path": "LegendOfMir2_Client/GameProcess/ChatPopWnd.cpp",
       "blob_sha": "1726cd6964a3371018fba3672a313e9f58b61d77",
       "size_bytes": 4922,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 179
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取全部源码。CChatPopWnd负责聊天弹窗生命周期、窗口/编辑框区域、消息分行缓存、最多5行临时分割、滚动起始行、绘制遍历及按钮鼠标事件。MsgAdd先将输入复制到MAX_PATH栈缓冲，再StringDivide并用sscanf拆入5个MAX_PATH缓冲；长输入、分隔符/格式异常及复制无界均有溢出/截断风险。ShowChatPopWnd遍历链表并推进当前节点，但实际文字绘制调用被注释，因此当前实现仅遍历不显示聊天文字；按钮仍绘制。滚动上界依赖消息计数与_MAX_CHATLINE_POPUP，短列表时需核验负数边界。OnLButtonUp移动聊天编辑框到窗口坐标，耦合全局窗口/编辑框句柄。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/ChatPopWnd.h",
       "blob_sha": "a0e41ccb4de6cb1f9b1506ab8e26f1607c1f5fdf",
       "size_bytes": 1134,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 50
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取全部头文件。CHATSTRING保存前景/背景色与string文本；CChatPopWnd继承CGameWnd，持有分行聊天双向链表、弹窗按钮、聊天区矩形、当前首行索引和可滚动计数，公开创建/显示/重置按钮状态、追加消息及鼠标/滚动接口。头文件未定义容量上限与链表策略，需与CDLList及_MAX_CHATLINE_POPUP定义结合核验。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/ClientSysMsg.cpp",
