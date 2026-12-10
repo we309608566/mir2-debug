@@ -641,3 +641,9 @@ WHDXGraphic（Surface、纹理绘制与合成）
 - 新读QuestWnd.cpp/.h并与已读GuildMasterWnd、HorseWnd对照：QuestWnd同样只有一个CGameBtn，使用WIL帧630/631和(+567,+413)偏移；三者均未在各自类内实现对应的任务/公会主控/骑乘业务状态与协议。
 - QuestWnd滚轮方法在头文件声明但当前cpp未实现；需要全仓定义搜索，不能直接认定链接缺失。
 - 本轮没有追加大文件专项分段复读行数；专项累计Interface.cpp 1–1960保持不变。
+
+
+## 本轮跨模块资源映射核验（2026-12-10 11:05 UTC）
+- SprDfn把逻辑动作映射到资源帧区间/帧数/延迟；效果表进一步绑定图像类型、效果编号、光照半径/颜色、魔法染色、混合模式和透明度。它是Actor/魔法/特效播放层的重要配置数据源，不是资源文件解码器。
+- SetWeaponOrder从weapon.ord读取固定长度帧排序数组，但未检查ReadFile返回的实际字节数；CSprite::InitSpriteInfo没有清空m_bWOrder。Android移植应将文件读取长度校验、默认排序策略和动作配置数据分离，避免未初始化字节影响装备帧映射。
+- 本轮常规阅读新读2个文件；大文件专项新增复读行数0，Interface.cpp专项累计仍为1960/1960。
