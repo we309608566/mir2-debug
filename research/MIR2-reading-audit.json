@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T16:xx:xxZ",
+  "generated_at_utc": "2026-12-10T16:37:00Z",
   "file_count": 495,
   "files": [
     {
@@ -6594,6 +6594,71 @@
       "read_ranges": [],
       "understood": false,
       "notes": ""
+    },
+    {
+      "path": "LegendOfMir2_Server/LoginGate/ReadMe.txt",
+      "blob_sha": "bff76fc45f2c6956d8404fa52925ad46a4d06317",
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 75
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读LoginGate说明文档。确认模块包含客户端消息接收队列、通信/消息线程、客户端与服务器socket、按SOCKET索引的用户信息map及临界区；文档记录2001-09-25网关到登录服务器协议由字符串改为TGateToSvrHeader。该文档是作者维护的模块索引，不能替代实现代码。"
+    },
+    {
+      "path": "LegendOfMir2_Server/LoginSvr/ReadMe.txt",
+      "blob_sha": "52d79287ee7c73fa1eaff8367e5468a8f08da11d",
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 39
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读LoginSvr说明文档。确认GateCommSockMsg经ThreadFuncForMsg解码Gate协议并进入DecodeUserData的处理链；列出服务端配置、区服列表、消息线程等源文件。文档本身未说明完整消息格式和错误处理，需以实现为准。"
+    },
+    {
+      "path": "LegendOfMir2_Server/ManConsole/ManConsole.dsw",
+      "blob_sha": "29f84c2020b5cab66c82826a823d634eb33393f1",
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 29
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读30行VC6工作区文件。工作区仅包含ManConsole一个工程，没有额外项目依赖或构建顺序声明。"
+    },
+    {
+      "path": "LegendOfMir2_Server/ManConsole/ReadMe.txt",
+      "blob_sha": "0799e0981820f51becd80a3e349e2155201164d3",
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 88
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读MFC AppWizard说明。确认ManConsole为MFC对话框式管理控制台工程模板，列出主应用类、对话框类、资源脚本、PCH及资源头文件；内容主要是模板说明，不能据此推断实际管理员命令或服务端协议。"
+    },
+    {
+      "path": "LegendOfMir2_Server/SelGate/ReadMe.txt",
+      "blob_sha": "3223e0488c1a867f9dbeff821088ff2f1da0302d",
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 35
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读SelGate工程说明。确认SelGate为Win32应用程序，入口实现位于SelGate.cpp，使用StdAfx预编译头；说明未描述具体网络协议或选区业务状态机。"
     }
   ]
 }
