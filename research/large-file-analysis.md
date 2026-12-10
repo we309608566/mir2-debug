@@ -1862,3 +1862,40 @@ ObjectMonster.cpp 本轮完成剩余尾段阅读，专项覆盖推进至EOF。�
 ### 专项进展
 
 ObjectPlayer.cpp此前已专项覆盖251–3211；本轮补读开头1–300，重复核验251–300，现可合并为1–3211连续唯一覆盖。该专项线对此文件到达EOF，但常规逐文件完整阅读审计仍需单独完成。
+
+
+## 2026-12-10 专项阅读：Handler_Map.cpp 全文件（1–752）
+
+- 文件：`LegendOfMir2_Server/GameSvr/Handler_Map.cpp`
+- 固定参考提交：`23a64e435468ccbb198eff9c31d6dfcbc0c236ad`
+- 源文件 SHA：`a9db48abfd692d0e5fcae6cc77a6920c0c309a96`
+- 请求区间及实际返回：1–300（300行）、301–600（300行）、601–900（实际601–752，共152行）。文件在752行结束。
+- 专项唯一覆盖：752行，连续1–752，无重复。
+- 本文件专项到EOF；不自动代表常规完整阅读已完成。
+
+### 模块职责与执行语义
+
+1. **地图对象与地图加载**：`LoadMap`从`CMapInfo`复制地图文件名/显示名、系列值，生成`.map`文件名并调用`LoadMapData`。地图加载从注册表取得MapFileLoc，读取MAPFILEHEADER，跳过TILEINFO区，读取CELLINFO数组，将格子阻挡标记和Light/Event字段复制到运行时`CMapCellInfo[]`，最后把地图对象加入全局地图列表。
+2. **地图查询**：`GetMap`遍历全局地图链表按地图名查找；`GetMapCellInfo`由地图坐标映射格子；`CanMove`先检查格子0x01可走标志，再检查占格的活动对象，按fFlag决定是否允许穿越。
+3. **门与事件**：`CheckDoorEvent`从LightNEvent位域解析门事件编号和前/后向地图移动类型；`CheckEvent`提取事件编码。
+4. **对象占位**：`AddNewObject`为可占位格创建对象列表节点，保存对象类型、裸指针和加入tick；`RemoveObject`按对象指针+类型移除；`GetObject/GetMapObject/GetAllObject/GetDupCount`查询格子内移动对象；`GetItem/GetEvent`按类型检索物品和事件对象。
+5. **移动与安全格**：`MoveToMovingObject`先移除旧格对象，再向新格插入；`GetDropPosition`用搜索表寻找没有地面物品的格子；`CanSafeWalk`检查格子内事件伤害值。
+
+### 高风险缺陷与证据
+
+- **FreeMapData 清理尺寸错误**：函数开头先对`m_stMapFH`执行`ZeroMemory`，随后再以`m_stMapFH.shWidth * shHeight`作为释放对象列表的循环上限，结果始终为0；因此各格子`m_xpObjectList`不会逐个delete，随后只释放数组本身，格子列表泄漏。应先保存尺寸再清零头信息，或把分配数量作为独立成员保存。
+- **LoadMapData 文件校验不足**：未验证文件头ReadFile实际字节数、宽高合法性、乘法溢出、跳过TILEINFO后的偏移范围和CELLINFO读取长度；损坏/恶意地图可能触发超大分配、越界或使用未完整初始化数据。
+- **LoadMapData 失败路径泄漏**：CELLINFO临时数组分配成功但运行时格子数组分配失败时，临时数组的delete位于后续成功分支内；该失败路径可能泄漏临时数组。读取失败也没有完整清理/检查。
+- **LoadMap路径缓冲区风险**：`szFullName[15]`接收文件名加`.map`，未验证nLen最大值；空字符串时`memlen()-1`可能下溢。LoadMapData的路径由128字符注册表缓冲区与256字符文件路径拼接，注册表返回值、终止符和总长度均未检查。
+- **GetMap前缀匹配**：用请求名长度执行memcmp，没有检查两个字符串长度完全相等，较短请求名可能命中更长地图名的前缀。
+- **IsValidObject疑似逻辑错误**：`if (pCharObject = (CCharObject*)pOSObject->pObject)`是赋值而非与传入参数比较；只要对象指针非空就返回TRUE，传入的pCharObject参数被覆盖，函数语义需核对是否原意为对象存在性或排除自身。
+- **对象插入失败不回滚**：`MoveToMovingObject`先成功RemoveObject再AddNewObject；新格不可用或内存分配失败时旧格已删除，地图对象占位丢失，缺少事务式回滚。
+- **AddNewObject分配检查不完整**：若格子列表new失败，后续仍可能通过空指针调用AddNewNode；节点分配成功但AddNewNode失败时没有释放节点。
+- **并发保护缺失**：CMapCellInfo构造/析构中的临界区初始化与销毁，以及多个读写函数的Enter/LeaveCriticalSection均被注释。若对象管理和地图查询跨线程并行，链表遍历、增删可能竞争甚至悬空访问；实际线程模型需追踪后判断。
+- **对象指针有效性**：GetObject/GetMapObject/GetAllObject等从列表取裸指针后直接读取死亡/幽灵标志，依赖对象销毁前先从所有格子列表移除；必须核验对象生命周期顺序。
+- **GetDropPosition搜索表边界**：循环次数`4*nRange*(nRange+1)`依赖`g_SearchTable`长度及nRange上限，当前函数没有范围校验。
+- **CanSafeWalk返回值**：在函数返回BOOL的上下文中，格子不可占位时返回NULL（数值等价FALSE），虽可编译但语义不清；事件指针也未显式判空。
+
+### Android移植意义
+
+地图运行时数据模型至少需要区分：静态地图格子属性（阻挡、门/事件位域）、动态对象占位列表、地面物品/事件对象，以及地图坐标到格子索引的转换。不能只解码MAP图像就视为地图系统完成。Android端应以明确尺寸和边界校验解析MAP文件，以稳定对象ID/句柄代替裸指针跨队列传递，并为格子对象增删提供原子/事务式更新；线程保护策略需根据实际更新线程模型制定。
