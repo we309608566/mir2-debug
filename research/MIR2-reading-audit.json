@@ -1871,10 +1871,10 @@
       "path": "LegendOfMir2_Client/Patch.lst",
       "blob_sha": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
       "size_bytes": 0,
-      "status": "pending",
+      "status": "read",
       "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "understood": true,
+      "notes": "文件为0字节空文件；已核实为空，无可读取文本内容。"
     },
     {
       "path": "LegendOfMir2_Client/ReadMe.txt",
@@ -5470,10 +5470,15 @@
       "path": "LegendOfMir2_Server/ManConsole/ManConsole.clw",
       "blob_sha": "c1c65362f1e70055aa61890d84106479e7adbd29",
       "size_bytes": 1363,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 66
+        }
+      ],
+      "understood": true,
+      "notes": "MFC ClassWizard索引已完整阅读。确认ManConsole包含CManConsoleApp、CManConsoleDlg、CAboutDlg、CConsoleSocket四类，主对话框含ListView和Edit控件，CConsoleSocket继承CAsyncSocket；这是IDE类向导元数据，不能代替实际socket实现分析。"
     },
     {
       "path": "LegendOfMir2_Server/ManConsole/ManConsole.cpp",
@@ -5599,10 +5604,15 @@
       "path": "LegendOfMir2_Server/ManConsole/res/ManConsole.rc2",
       "blob_sha": "8c6cd43afefa7df8b92871f111123f97c970965f",
       "size_bytes": 402,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 14
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读。文件仅为手工资源扩展占位模板，未定义实际资源项。"
     },
     {
       "path": "LegendOfMir2_Server/ManConsole/resource.h",
@@ -6555,10 +6565,15 @@
       "path": "README.md",
       "blob_sha": "b0c42e85e3460028f88d367b33a6bf5a71dd4ab1",
       "size_bytes": 177,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 6
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读。仓库说明称其为传奇2客户端与服务器源码，并称封包解析部分曾做过验证；属于仓库作者说明，不作为协议正确性的独立证据。"
     },
     {
       "path": "LegendOfMir2_Server/LoginGate/ReadMe.txt",
