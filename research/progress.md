@@ -255,3 +255,30 @@
 - 本轮常规新增：2个文件、37行。
 - 本轮大文件专项复读：Actor.cpp 1–300，实际300行（独立统计）。
 - Android独立复刻可执行度：0%；本轮没有Android实现、构建或设备验收证据。
+
+
+## 本轮新增（2026-12-10 UTC）
+
+### 常规逐文件阅读
+
+新增完整阅读 `LegendOfMir2_Client/Mir2Ex.dsp`，648行，源SHA `976d7e08789aa517ced369ebea5be0c76cb960f5`。
+
+工程证据：VC6项目类型为Win32 x86 Application；Debug/Release均使用MBCS与stdafx预编译头，输出分别指向 `C:\\Mir2EI\\Mir2EI.exe` 与 `C:\\Mir2EI\\Mir2EIRlz.exe`。项目文件将源码按Login Process、Game Process、Common、Character Select、Sound、AVI等分组，Game Process明确列出Actor、GameProc、GameWnd、Interface、MapHandler、Magic等模块；Common列出ClientSocket、EnDecode、ImageHandler、Protocol、Queue。由此获得可核对的原版客户端模块清单和依赖边界；该文件是Win32工程描述，不是Android构建方案。
+
+### 大文件专项复读
+
+读取 `LegendOfMir2_Client/GameProcess/Actor.cpp` 301–600，实际300行，源SHA `c48e1469fca7c528b8d6a12bd1f35d32610c01d8`。该文件常规线此前已完整阅读，本段仅计专项复读。
+
+本段补全Create的怪物/NPC分支：怪物根据Dress选择图集组、子类帧和方向，少数怪物ID强制方向；NPC方向先加1再除3以映射有限朝向。随后保存Feature、位置、动作帧与图像列表指针。CheckFeatureValidate、ChangeFeature和SetMotionFrame分别校验外观、切换外观、切换动作/方向帧；怪物切动作时再次按特殊Dress修正方向，NPC沿用三向映射；SetMotionFrame将方向为8的动作帧切换阈值设为2，其余为5。
+
+风险：CheckFeatureValidate、ChangeFeature、SetMotionFrame多处仍使用无符号值的`<0 && >=上限`判断，条件不可成立；SetMotionFrame对bMtn的上限检查被注释，可能越界访问HeroSpr/MonSpr/NPCSpr数组；Create/ChangeFeature通过m_bActorImgIdx索引图像数组，需确认Dress映射及资源图集加载数量；特殊怪物switch存在有意/无意fall-through（31/67/73/104最终会落到106标签把bDir设为1，104先设0再落下改成1），必须以原版动画素材验证朝向是否符合预期；ChangeFeature重复强制人类发型为2，可能覆盖服务端Feature数据；SetMotionFrame中方向检查同样是逻辑无效条件。
+
+### 当前累计（495个审计文件）
+
+- 常规完整阅读：191/495（38.59%）。
+- 源码理解完成：119/495（24.04%）。
+- 已完整阅读但理解未完成：72。
+- 尚未完整阅读：304；partial：0。
+- 本轮常规新增：1个文件、648行。
+- 本轮大文件专项复读：Actor.cpp 301–600，实际300行（独立统计）。
+- Android独立复刻可执行度：0%；本轮无Android实现、构建或设备验收证据。
