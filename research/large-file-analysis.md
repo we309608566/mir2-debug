@@ -2855,3 +2855,14 @@ Android复刻建议将RLE命令解码与绘制分离：先进行有长度约束�
 - 第二重载中BackBuffer Lock仍未检查HRESULT；`pwSrc`和`pwShadowClrSrc`均为裸指针，无容量参数。Y越界时有显式Unlock后返回，但若Lock失败且返回的lpSurface非空/未定义，仍缺少可靠错误路径。RLE逐行跳过时只根据行头长度推进指针，未校验行头与数据段剩余长度。
 - 本区段进入 `DrawWithABlendCompDataWithLightedColor`：初始亮度系数 `fBright=0.3f`，后续继续核对其C1/C2/C3分支与颜色映射。该函数与前述染色/混合函数有相似RLE框架，但亮色映射策略独立，需保留独立语义。
 - Android移植建议：将影子类型49/50的几何投影策略独立建模；阴影源色带与RLE源分别携带显式容量；裁剪使用宽整数计算并与真实帧缓冲尺寸求交；混合权重语义统一命名为destinationWeight/sourceWeight，避免bOpa歧义。
+
+
+## WHDXGraphic.cpp专项补充（2026-12-10，3700–4450行）
+
+- 文件SHA：`4e5c144e0f6e4723ff04b7af0a52777b4799f38e`；本轮连续读取3700–4450行，覆盖亮色增强函数 `DrawWithABlendCompDataWithLightedColor` 的主体与后续函数入口。全文件6295行此前已覆盖，本轮不重复增加覆盖行数。
+- 该亮色增强函数将源像素按RGB通道归一化到各自通道最大值，再以 `src + src*rate*fBright` 提亮，初始 `fBright=0.3f`，并钳制到各通道最大值。C2/C3段先将源像素亮度比例映射到调用者选择的颜色，再执行同样的亮化；因此它不是简单的全图加亮，而是保留纹理明暗的选色染色。
+- `bBlend=true` 时使用固定权重 `(50*dst + 50*stateColor)/100`，即与BackBuffer颜色和状态颜色各占一半；不是前一函数的可变bOpa权重。Android端需区分可变混合和固定50/50混合。
+- 发现明确的通道位移不一致：在该函数的右边界裁剪分支（C1普通段与C2/C3选色段均可见），重组目标像素时将蓝色写为 `bBlue << bRShift`、红色写为 `bRed << bBShift`；而左边界分支、完整段分支及后续同类函数均使用 `bBlue << bBShift`、`bRed << bRShift`。这是高置信度的复制/粘贴缺陷候选，会导致右边界裁剪路径的红蓝通道映射错误，建议用RGB565测试向量分别覆盖左裁、右裁和不裁剪三种情况。
+- 该函数仍以裸 `WORD* pwSrc` 解析行头和RLE段，无输入容量；BackBuffer Lock HRESULT未检查，只看 `lpSurface` 是否为空；空指针时直接返回FALSE，缺少可靠Unlock配对。clip宽高来自调用参数，且 `nX+nXSize-1` 等INT表达式存在溢出风险。
+- 同一函数中RGB通道最大值来自掩码右移结果，若像素格式掩码未初始化或某通道掩码为零，归一化存在除零风险。其当前逻辑隐含16-bit packed RGB格式，不能直接假设Android Surface格式与之相同。
+- 后续进入 `DrawWithImageForCompClipRgnColor`，其焦点状态路径根据源像素亮度生成灰度/状态色，且可选择与BackBuffer做固定50/50混合；下一轮继续研究选色段、裁剪和边界路径。
