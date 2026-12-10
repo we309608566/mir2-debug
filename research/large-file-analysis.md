@@ -4698,3 +4698,24 @@ Gate连接和会话对象由单一网络事件循环拥有；跨线程只传不�
 - 不能只修外层Unlock而不修在线列表残留；也不能只摘链而忽略ProcessUserHuman可能已经取得用户指针并进入Operate的并发访问。
 - Android端采用会话状态机串行化：LOGOFF请求→停止接收新操作→从可遍历会话集合摘除/标记关闭→等待当前Operate退出→持久化和释放角色资源→归还槽位；不复用可被其他线程观察到的对象地址。
 
+
+
+## 正常登出与角色运行循环并发清理窗口（2026-12-10）
+
+源码固定提交：`23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+### 调用链证据
+
+1. `SockMsg_GateComm.cpp`（SHA `3c46eec7ac51ca2f863e1ecccc36e2fa2b0dfb8b`）的GM_CLOSE分支取得静态数组中的CUserInfo指针，直接写`m_btCurrentMode=USERMODE_LOGOFF`，并把指针加入`g_xLoginOutUserInfo`。该代码没有先Lock该对象。
+2. `ProcessUserHuman.cpp`（SHA `9fc896a8d16b56caf85c913d4971c69667b1e46a`）由独立线程遍历`g_xUserInfoList`，读取模式；若为PLAYGAME即调用`pUserInfo->Operate()`。判断与调用之间没有锁保护。
+3. `UserInfo.cpp`（SHA `47a1558ae6454acf102d57ade63b22b457fce7d6`）的`CUserInfo::Operate()`直接访问`m_pxPlayerObject`并调用PlayerObject::Operate，没有Lock/Unlock。
+4. 同一UserInfo.cpp中的`CloseUserHuman()`则取得CUserInfo锁，保存角色坐标/方向/地图/等级/经验，调用SaveHumanToDB，清理可见对象链表，从地图移除PlayerObject，标记角色死亡，清理物品/通用物品/魔法记录，关闭账号并将UserInfo置空闲。
+5. `ProcessLogin.cpp`（SHA `48460959b4948773e3a59564ca1fc00519392bcf`）在独立线程中消费登出队列并调用CloseUserHuman。
+
+### 结论边界
+
+- **确定的代码事实**：模式写入没有和ProcessUserHuman的模式读取/Operate调用建立锁同步；Operate本身不取得CUserInfo锁；CloseUserHuman会销毁/摘除Operate所依赖的PlayerObject相关状态。
+- **可推导的并发窗口**：若ProcessUserHuman已经通过PLAYGAME判断并进入Operate，ProcessLogin可并行进入CloseUserHuman，两个线程可能同时访问角色对象、地图占位、可见对象或角色数据。
+- **未证实事项**：尚无动态压力测试证明该窗口一定导致崩溃、数据竞争或数据库记录损坏；因此记为高可信并发缺陷候选，不声称每次GM_CLOSE必然故障。
+- **与锁泄漏的关系**：ProcessLogin登出分支外层Lock后调用CloseUserHuman；CloseUserHuman内部递归Lock/Unlock仅释放内层，随后ProcessLogin的continue跳过外层Unlock。Operate不取得此锁，因此外层锁泄漏不会自动串行化Operate与清理。
+- **Android复刻约束**：单一会话执行器串行化Operate、网络命令和登出；登出先切换不可接收新操作的状态，再等待当前操作完成、从活动集合摘除，最后保存和释放角色资源。不能依赖一个只被部分路径遵守的对象锁。
