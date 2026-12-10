@@ -2554,19 +2554,33 @@
       "path": "LegendOfMir2_Client/WindHorn/WindHorn.dsp",
       "blob_sha": "2837747066141b17139a0b66df784815b602a349",
       "size_bytes": 4885,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 213,
+          "lines": 213,
+          "sha": "2837747066141b17139a0b66df784815b602a349"
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取213行。VC6工程定义WindHorn为Win32 x86静态库，Debug/Release均为非MFC、预编译头stdafx.h，Release优化/O2、Debug调试/Od；资源编译器语言0x412(韩语)。编译单元含RegHandler、WHDefProcess、WHDXGraphic、WHImage、WHSurface、WHWilImage、WHWilTexture、WHWindow及D3DCommon数学/纹理/工具/DirectDraw辅助。它明确WindHorn是可独立复用的静态引擎层，但强依赖Win32/D3D/DirectDraw，Android应保留模块职责而替换平台后端。"
     },
     {
       "path": "LegendOfMir2_Client/WindHorn/WindHorn.dsw",
       "blob_sha": "db7a3cd4e71d41d24c0d10e3a7e13815b6d10d0b",
       "size_bytes": 834,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 44,
+          "lines": 44,
+          "sha": "db7a3cd4e71d41d24c0d10e3a7e13815b6d10d0b"
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取44行。VC6工作区包含EngineTest和WindHorn两个项目，EngineTest显式依赖WindHorn；这是引擎独立测试宿主的工程证据。后续可借鉴EngineTest的测试边界，为Android资源解析、帧解码、坐标变换和绘制建立独立测试模块；工作区本身不是可移植构建脚本。"
     },
     {
       "path": "LegendOfMir2_Client/WindHorn/WindHorn.ncb",
