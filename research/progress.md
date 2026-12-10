@@ -388,3 +388,37 @@
 - 本轮常规新增：1个文件、69行。
 - 本轮大文件专项复读：Actor.cpp 1200–1499，实际300行。
 - Android独立复刻可执行度：0%；本轮无Android实现、构建或设备验收证据。
+
+
+## 本轮新增（2026-12-10 UTC）
+
+### 常规逐文件阅读
+
+新增完整阅读 `LegendOfMir2_Client/WindHorn/WHSurface.h`，实际26行，源SHA `8edd58188ddfac1ebb1555182579377f2498b86a`。CWHSurface是DirectDraw7离屏Surface薄封装：构造时置空或创建离屏面，析构调用ReleaseSurface；支持从WORD像素缓冲或CWHImage复制图像到Surface，并提供释放和底层Surface访问接口。Android应保留离屏图像目标、像素复制和资源生命周期抽象，底层替换为Bitmap/纹理或GPU framebuffer，并强化尺寸、像素格式和创建失败检查。
+
+### 大文件专项复读
+
+读取 `LegendOfMir2_Client/GameProcess/Actor.cpp` 请求1500–1799，实际300行，源SHA `c48e1469fca7c528b8d6a12bd1f35d32610c01d8`。该文件常规线此前已完整阅读，本段只计专项复读。
+
+- 补全UpdatePacketState后半段：对队列消息进行类型分派，处理后释放消息；当消息不是当前动作允许处理的类型时，重新压回队列，保持动作状态与消息时序约束。
+- LoadEffect从SpriteInfo取效果图集、首末帧、方向偏移和灯光参数，并逐帧调用AddTextr预加载对应纹理。
+- DrawEffect在D3D BeginScene/EndScene内设置世界变换、纹理、材质与混合状态绘制效果；同步更新环形动态光照半径。效果和剑光效果使用不同的帧/光照计算路径。
+- UpdateMotionState按nLoopTime累加延迟；处理动作混合结束、死亡动作完成、移动更新、动作帧推进、音效触发和消息队列消费。队列积压标志会把m_wDelay减半以加快动作帧推进。当前区间结束在UpdateMotionState重置效果状态的中段，函数未完整读完。
+
+风险/待核验：
+1. LoadEffect仅在图集索引等于_MAGIC或_MONMAGIC时赋wFileType，其他索引可能导致wFileType未初始化后传入AddTextr。
+2. LoadEffect按方向以bDir*10偏移效果帧，需验证SpriteInfo区间与方向帧布局；并需核验帧末端是否越界。
+3. DrawEffect在BeginScene成功后执行绘制，但未见逐个D3D调用结果检查；SetTexture取得空Surface时仍继续设置纹理。
+4. DrawEffect中材质/混合/世界矩阵恢复路径依赖bIndexSetted分支，异常或提前失败时需确认状态不会污染后续绘制。
+5. UpdateMotionState在m_wDelay被积压逻辑减半时，需核对最小延迟是否可能降为0以及帧推进是否仍保持稳定。
+6. UpdatePacketState与UpdateMotionState的调用关系表明消息消费和动作帧更新耦合；必须结合完整函数尾部与GameProc主循环确认单帧可能消费几条消息及队列饥饿风险。
+
+### 当前累计（495个审计文件）
+
+- 常规完整阅读：195/495（39.39%）。
+- 源码理解完成：123/495（24.85%）。
+- 已完整阅读但理解未完成：72。
+- 尚未完整阅读：300；partial：0。
+- 本轮常规新增：1个文件、26行。
+- 本轮大文件专项复读：Actor.cpp 1500–1799，实际300行。
+- Android独立复刻可执行度：0%；本轮无Android实现、构建或设备验收证据。
