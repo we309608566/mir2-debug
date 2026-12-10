@@ -715,8 +715,8 @@
           "end_line": 74
         }
       ],
-      "understood": false,
-      "notes": "完整逐行阅读74行。CExchangeWnd继承CGameWnd，Init初始化基类和单个CGameBtn，CreateExchangeWnd创建窗口并用图像索引280/281创建交换按钮，Show绘制窗口和按钮；鼠标移动时根据窗口左上角重算按钮矩形偏移(567,413)，按下/抬起转发给按钮，SetStatusBtnInit复位按钮状态。类本身不包含物品交换数据或网络协议逻辑，只负责交换窗口及按钮外壳；Destroy仅调用基类Destroy，按钮自身资源释放语义需与CGameBtn析构/基类生命周期核验。"
+      "understood": true,
+      "notes": "完整逐行阅读74行。CExchangeWnd继承CGameWnd，Init初始化基类和单个CGameBtn，CreateExchangeWnd创建窗口并用图像索引280/281创建交换按钮，Show绘制窗口和按钮；鼠标移动时根据窗口左上角重算按钮矩形偏移(567,413)，按下/抬起转发给按钮，SetStatusBtnInit复位按钮状态。类本身不包含物品交换数据或网络协议逻辑，只负责交换窗口及按钮外壳；Destroy仅调用基类Destroy，按钮自身资源释放语义需与CGameBtn析构/基类生命周期核验。\n本轮完成跨文件闭环理解：Interface::Init/Destroy负责该窗口对象生命周期；CreateInterface创建窗口并使用_WNDIMGIDX_EXCHANGE及按钮图像280/281；RenderInterface经ShowWndList按窗口Z序绘制；OnLButtonDown/Up和OnMouseMove由Interface按_WND_ID_EXCHANGE转发；窗口按钮事件只改变按钮状态并由OnLButtonUp返回命中，不发送交易协议，也不持有交易物品/会话模型。该类职责是交换窗口的UI壳层，真实物品交换/确认逻辑不在此类，不能把它误认为完整交易实现。CreateExchangeWnd传入初始按钮位置nStartX+255/nStartY+291，后续OnMouseMove改为窗口左上角+(567,413)，两套坐标来自不同调用/重定位时机，具体视觉位置应结合图像尺寸与窗口拖动实测；类析构调用Destroy但Destroy只调用基类Destroy，成员按钮为值成员并由其自身析构负责资源。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/ExchangeWnd.h",
@@ -729,8 +729,8 @@
           "end_line": 29
         }
       ],
-      "understood": false,
-      "notes": "完整逐行阅读29行。声明CExchangeWnd继承CGameWnd，持有一个CGameBtn；公开Init/Destroy、创建/显示/按钮状态复位和鼠标按下/抬起/移动接口。头文件确认该窗口没有独立交易物品模型、交易状态或Socket字段，业务应位于其他窗口/消息处理层；需追踪调用方与按钮事件消费点后再标记完全理解。"
+      "understood": true,
+      "notes": "完整逐行阅读29行。声明CExchangeWnd继承CGameWnd，持有一个CGameBtn；公开Init/Destroy、创建/显示/按钮状态复位和鼠标按下/抬起/移动接口。头文件确认该窗口没有独立交易物品模型、交易状态或Socket字段，业务应位于其他窗口/消息处理层；需追踪调用方与按钮事件消费点后再标记完全理解。\n本轮完成跨文件闭环理解：Interface::Init/Destroy负责该窗口对象生命周期；CreateInterface创建窗口并使用_WNDIMGIDX_EXCHANGE及按钮图像280/281；RenderInterface经ShowWndList按窗口Z序绘制；OnLButtonDown/Up和OnMouseMove由Interface按_WND_ID_EXCHANGE转发；窗口按钮事件只改变按钮状态并由OnLButtonUp返回命中，不发送交易协议，也不持有交易物品/会话模型。该类职责是交换窗口的UI壳层，真实物品交换/确认逻辑不在此类，不能把它误认为完整交易实现。CreateExchangeWnd传入初始按钮位置nStartX+255/nStartY+291，后续OnMouseMove改为窗口左上角+(567,413)，两套坐标来自不同调用/重定位时机，具体视觉位置应结合图像尺寸与窗口拖动实测；类析构调用Destroy但Destroy只调用基类Destroy，成员按钮为值成员并由其自身析构负责资源。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/GameBtn.cpp",
