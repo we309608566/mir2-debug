@@ -4024,3 +4024,33 @@ ProcessUserHuman在终止分支会逐用户调用CloseUserHuman并从用户列�
 ### Android移植约束
 
 停止世界模拟前必须先禁止新tick，再向世界线程发出停止请求并等待当前tick结束；随后由世界线程或受控清理阶段销毁怪物Actor、从地图格移除占位、清空刷新组引用，最后释放刷新配置。配置数组不能由UI线程在模拟线程可能仍读取时直接释放。
+
+
+## 2026-12-10追加：NPC线程内商人初始化与事件生命周期
+
+### ProcessMerchants的真实职责和配置依赖
+
+`ProcessMerchants.cpp`完整82行。`ProcessNPC`每轮在脚本列表之后调用它。若`g_fInitMerchant`为FALSE，函数按`g_nNumOfMurchantInfo`遍历`g_pMerchantInfo`，查找对应地图，创建`CMerchantObject`，复制商人外观/坐标/朝向/名称，将对象插入地图格并加入`g_xMerchantObjList`；初始化循环后设置`g_fInitMerchant=TRUE`。不论是否首次初始化，函数随后都会遍历商人对象列表，按节拍执行视野搜索与`RunRace()`。
+
+`Global.cpp`把`g_fInitMerchant`初值设为FALSE。当前检查到的`UnInitializingServer`会delete[] `g_pMerchantInfo`，但不清空`g_xMerchantObjList`也不重置`g_fInitMerchant`。因此停止发生在NPC线程已越过本轮终止检查、商人初始化尚未结束的窗口时，UI线程可能释放商人配置而NPC线程仍读取它。若商人已经初始化，常规循环后半段主要使用商人对象列表而非配置数组；但当前停止路径没有显示对象列表/地图占位清理。
+
+服务重启方面，已确认初值只在全局静态初始化时设FALSE，ProcessMerchants将其设TRUE；尚未完成所有源文件引用穷举，故不能断言仓库不存在其他重置点。应继续核验重启时该标志是否复位、商人对象是否销毁、旧地图是否保留。若无其他复位点，进程内Stop→Start会跳过商人重建并沿用旧对象列表，是高优先级待证风险。
+
+### ProcessEvents和事件对象生命周期
+
+`ProcessEvents.cpp`完整100行。它遍历`g_xEventList`并对活动且到期事件调用Run；事件标记关闭后移到`g_xEventCloseList`，关闭列表对象延迟5分钟回收。随后遍历结界列表，移除失效/死亡/幽灵/脱离结界的怪物引用；结界结束时清空引用列表、调用最多8个关联事件的Close并删除结界对象。
+
+`ObjectEvent.cpp`完整104行。`CEvent::Create`初始化计时、类型、地图、坐标和Active状态；可见事件调用地图`AddNewObject`。`Close`将事件从地图格移除并把`m_pMap`置NULL。`Run`到期时设置关闭标志并调用Close。`CFireBurnEvent::Run`在调用基类Run前使用`m_pMap`查找格内对象，并使用`m_pOwnObject`判断目标关系；其Owner指针生命周期仍需追踪。
+
+ProcessNPC在本轮顶部检查终止标志后才调用ProcessEvents。若标志中途置位，UI释放资源时它仍可能完成本轮事件处理。停止分支直接return，当前检查的UnInitializingServer没有对事件列表、关闭事件列表或结界列表作清理；但这些是动态事件对象/列表，不等于被释放的`g_pMoveMapEventInfo`配置，不能混为同一条UAF结论。
+
+### 工程包含关系
+
+`GameSvr.dsp`明确包含`ProcessEvents.cpp`和`ProcessMerchants.cpp`，确认它们属于实际GameSvr工程编译单元。
+
+### 后续验证
+
+1. 全仓穷举`g_fInitMerchant`赋值，确认Stop→Start是否复位。
+2. 查找`g_xMerchantObjList`、`g_xEventList`、`g_xEventCloseList`、`g_xHolySeizeList`的所有清理点及地图对象析构顺序。
+3. 追踪`CEvent::m_pOwnObject`在玩家/怪物死亡、退出、地图切换时如何失效。
+4. 追踪`g_pMoveMapEventInfo`真正读取点，确认它与地图传送事件实例的构造/运行生命周期。
