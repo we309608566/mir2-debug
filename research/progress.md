@@ -61,3 +61,11 @@
 - 常规完整阅读：69/495（13.94%）；理解完成：54/495（10.91%）；已读未理解：15；未完整阅读：426。
 - 超大文件专项本轮补读701–1050行，分别覆盖ObjectEngine.cpp、ObjectPlayer.cpp、WHDXGraphic.cpp；详见专项报告。本轮不改变常规阅读统计。
 - Android独立复刻可执行度仍为0%，本轮无Android代码、构建或设备验收证据。
+
+
+## 2026-12-10 继续阅读（05:12 UTC）
+- 常规线完整阅读 `LegendOfMir2_Client/GameProcess/ChatPopWnd.cpp`（179行，SHA `1726cd6964a3371018fba3672a313e9f58b61d77`）和 `LegendOfMir2_Client/GameProcess/ChatPopWnd.h`（50行，SHA `a0e41ccb4de6cb1f9b1506ab8e26f1607c1f5fdf`），均覆盖完整文件。
+- 理解结论：聊天弹窗缓存带颜色的分行字符串，MsgAdd执行StringDivide并将结果拆成最多5个片段；ShowChatPopWnd按当前起始行遍历链表，但聊天文字绘制代码被注释，当前代码路径不会实际绘制聊天内容。按钮绘制仍执行；鼠标释放时重定位全局聊天编辑框。
+- 风险：输入使用无界strcpy复制到MAX_PATH缓冲；sscanf目标数组同样缺少宽度限制；滚动上界需检查短列表边界；聊天绘制调用被注释需确认是否由其他层补绘。
+- 常规完整阅读：71/495（14.34%）；理解完成：56/495（11.31%）；已读未理解：15；未完整阅读：424。
+- 本轮尚未推进Android代码、构建或设备验收；独立复刻可执行度仍为0%。
