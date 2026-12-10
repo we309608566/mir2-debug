@@ -316,3 +316,39 @@
 - 本轮常规新增：1个文件、8行。
 - 本轮大文件专项复读：Actor.cpp 601–899，实际299行。
 - Android独立复刻可执行度：0%；本轮无Android实现、构建或设备验收证据。
+
+
+## 本轮新增（2026-12-10 UTC）
+
+### 常规逐文件阅读
+
+新增完整阅读 `LegendOfMir2_Client/StdAfx.h`，实际117行，源SHA `7bb822ee32b9af5f037ebc197e46738f4289c218`。该头文件集中聚合Win32、AVI/Video for Windows、DirectShow、Winsock及WindHorn引擎依赖；并集中纳入音频、协议/图像/队列、地图/角色/魔法/窗口、登录、选区、角色创建等模块，最后引入Extern.h。定义四种处理器编号（登录、选区、角色选择、游戏）及WM_USER+1005自定义消息。它体现原客户端以预编译头和全局头文件组织跨模块依赖的方式；Android应保留模块职责与接口边界，而非复制Win32全局聚合依赖。
+
+### 大文件专项复读
+
+读取 `LegendOfMir2_Client/GameProcess/Actor.cpp` 请求900–1199，实际300行，源SHA `c48e1469fca7c528b8d6a12bd1f35d32610c01d8`。该文件常规线此前已完整阅读，本段只计专项复读。
+
+- SetMoved按八方向将m_bMoveSpeed转换为格坐标偏移，累加到m_wPosX/m_wPosY，并清零像素偏移；因此SetMoving/SetBackStepMoving负责格内像素插值，SetMoved负责格坐标提交与像素偏移归零。
+- OnCharDescPacket对编码数据解码为CHARDESC，提取FEATURE和状态位，更新开血条状态并调用ChangeFeature。
+- OnWalk从消息取方向/光照，更新角色描述，设置走路动作和速度后调用SetMoving；坐标更新并不在该处理器内直接完成。OnTurn则直接更新格坐标并设置站立动作。
+- OnDigup/OnDigDown处理钻出/钻入状态、反向动画和特定怪物分支；部分怪物会创建骨骼/特效魔法对象并加入全局魔法列表。
+- OnDeath区分玩家与怪物死亡表现；部分怪物死亡时创建专属爆炸/死亡魔法效果。
+- 本段还读取姓名、姓名颜色、光照、开关血条、外观变化和HP/MP变化消息处理器。
+
+风险/待核验：
+1. OnUserName直接把fnDecode6BitBuf返回值作为m_szName下标写NUL，需核对返回值是否可能为负或达到缓冲区容量。
+2. OnHealthSpellChanged计算HP/MAXHP比例，未见MAXHP为0的保护；需检查服务器是否保证非0。
+3. OnCharDescPacket对解码结果未见长度/成功校验，随后直接使用CHARDESC字段。
+4. OnDigDown没有调用OnCharDescPacket，而是沿用当前Feature/状态；需确认这是协议语义还是遗漏更新。
+5. OnDeath创建CMagic后直接加入全局列表，所有权、线程安全及目标Actor销毁时序需要结合MagicList和渲染循环核验。
+6. SetMoved将m_bMoveSpeed直接作为格坐标增量；必须结合速度常量、消息频率和服务端坐标协议核验，不能误将其解释为单格固定步长。
+
+### 当前累计（495个审计文件）
+
+- 常规完整阅读：193/495（38.99%）。
+- 源码理解完成：121/495（24.44%）。
+- 已完整阅读但理解未完成：72。
+- 尚未完整阅读：302；partial：0。
+- 本轮常规新增：1个文件、117行。
+- 本轮大文件专项复读：Actor.cpp 900–1199，实际300行。
+- Android独立复刻可执行度：0%；本轮无Android实现、构建或设备验收证据。
