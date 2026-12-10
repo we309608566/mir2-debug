@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T12:40:00+00:00",
+  "generated_at_utc": "2026-12-10T13:00:00+00:00",
   "file_count": 495,
   "files": [
     {
@@ -1436,19 +1436,29 @@
       "path": "LegendOfMir2_Client/GFun.cpp",
       "blob_sha": "057282490163247ca1bf650fc94927510004d532",
       "size_bytes": 1642,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 47
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "本文件定义GetChatColor和GetUserNameColor两个纯映射函数，将聊天颜色枚举及玩家名字颜色枚举映射为RGB DWORD；未命中枚举返回0（黑色）。没有资源加载、渲染或协议处理。颜色值是客户端UI表现约定，移植时需与聊天消息色号、名字阵营/状态颜色来源保持一致。"
     },
     {
       "path": "LegendOfMir2_Client/GFun.h",
       "blob_sha": "d50486dd11733c13d1aaf09b7e2a779bdd8dbe39",
       "size_bytes": 476,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 31
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "定义CHAT结构（字体色、背景色、MAX_PATH文本缓冲区）与TEXTUREFILE结构（WIL文件索引、图像索引、DirectDraw Surface指针），并声明两个颜色映射函数。注意CHAT文本容量固定为MAX_PATH，调用方必须限制输入长度；TEXTUREFILE是旧DirectDraw纹理引用结构，Android端不能直接照搬COM指针语义。"
     },
     {
       "path": "LegendOfMir2_Client/harrow.cur",
