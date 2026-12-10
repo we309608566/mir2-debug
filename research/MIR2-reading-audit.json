@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T15:37:45.126Z",
+  "generated_at_utc": "2026-12-10T15:39:06.238Z",
   "file_count": 495,
   "files": [
     {
@@ -5042,19 +5042,29 @@
       "path": "LegendOfMir2_Server/LoginGate/StdAfx.cpp",
       "blob_sha": "9a7374fc1135be8f2d79e602eeffd935ae18ed98",
       "size_bytes": 296,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 8
+        }
+      ],
+      "understood": true,
+      "notes": "完整覆盖1–8行并确认EOF。仅作为预编译头stdafx.h的编译单元，没有额外逻辑。"
     },
     {
       "path": "LegendOfMir2_Server/LoginGate/StdAfx.h",
       "blob_sha": "f07e422ba8cbf7d6c385b8ee2979969d6d9eefd7",
       "size_bytes": 1956,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 66
+        }
+      ],
+      "understood": true,
+      "notes": "完整覆盖1–66行并确认EOF。定义UNICODE/_UNICODE，包含Winsock2/Windows/控件/CRT及LoginGate、编码、socket handler、队列、链表等项目头；定义登录网关窗口、注册表路径、socket消息、工具栏/状态栏和定时器ID。风险：UNICODE宏在公共头内定义可能与项目编译配置不一致；头文件包含顺序依赖Winsock2先于Windows；消息ID均基于WM_USER偏移，需核对不与控件通知冲突；预编译头会放大头文件宏污染。"
     },
     {
       "path": "LegendOfMir2_Server/LoginGate/ThreadFuncForComm.cpp",
@@ -5561,10 +5571,15 @@
       "path": "LegendOfMir2_Server/SelGate/MainWndProc.cpp",
       "blob_sha": "9494a401c4444d2b0ef8be9e6facdd52cd8732e9",
       "size_bytes": 6960,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 245
+        }
+      ],
+      "understood": true,
+      "notes": "完整覆盖1–245行并确认EOF。理解选区网关服务启动/停止、监听本地端口默认7100、连接上游默认5100、日志颜色配置、定时/Socket消息分发、窗口尺寸和关闭清理。风险：InitServerSocket/ConnectToServer结果未检查即切换UI到运行态；RemoteIP读取失败后dwIP可能为0；停止服务时终止线程/等待代码被注释，直接ClearSocket并CloseHandle IOCP可能与线程并发使用；_SOCKET_ASYNC_IO宏下g_hIOCP引用条件编译不一致需核对；窗口退出仅根据工具栏状态推断服务状态；LoadString长度单位和窗口控件句柄检查问题。"
     },
     {
       "path": "LegendOfMir2_Server/SelGate/ReadMe.txt",
@@ -6098,10 +6113,15 @@
       "path": "LegendOfMir2_Server/VirtualClient/VirtualClient.cpp",
       "blob_sha": "1768c8c085198dd49f618e9949f343431e53b064",
       "size_bytes": 5928,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 233
+        }
+      ],
+      "understood": true,
+      "notes": "完整覆盖1–233行并确认EOF。理解虚拟客户端GUI入口、命令行服务器IP、日志ListView、Winsock启动、7000端口连接及登录/新用户对话框路由。风险：WinMain对lpCmdLine使用无界lstrcpy写入15字节g_szServerIP；ConnectServer结果未检查；GetMessage错误未区分；窗口/控件创建和common controls结果缺检查；ANSI char标签与UNICODE工程下控件文本类型可能不匹配；socket清理只见WSACleanup，未见明确关闭g_sock。"
     },
     {
       "path": "LegendOfMir2_Server/VirtualClient/VirtualClient.dsp",
