@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T14:28:08.308Z",
+  "generated_at_utc": "2026-12-10T14:40:00Z",
   "file_count": 495,
   "files": [
     {
@@ -3399,10 +3399,15 @@
       "path": "LegendOfMir2_Server/Def/_OrzEx/syncobj.cpp",
       "blob_sha": "d791a9f56470788003789c3561a78299b091ade2",
       "size_bytes": 410,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 30
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取30行，源SHA d791a9f56470788003789c3561a78299b091ade2，与固定参考提交一致。CCriticalSection构造/析构分别调用Win32 InitializeCriticalSection/DeleteCriticalSection，Lock/Unlock直接封装EnterCriticalSection/LeaveCriticalSection；syncobj.h定义m_csAccess为公开成员，并将CIntLock typedef为同一类型。Win32临界区具递归进入语义，调用者必须保持每次成功Lock与Unlock配对，析构前不得仍被线程持有。风险：Windows专属依赖不可直接移植Android；没有RAII锁守卫、所有权/配对检查或复制禁用声明；临界区成员公开可被绕过封装直接操作；构造初始化失败行为依赖目标Windows版本/API契约；未使用的error.h包含不构成错误处理。"
     },
     {
       "path": "LegendOfMir2_Server/Def/_OrzEx/syncobj.h",
