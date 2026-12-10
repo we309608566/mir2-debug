@@ -2853,10 +2853,17 @@
       "path": "LegendOfMir2_Server/DBSvr/GlobalUserList.cpp",
       "blob_sha": "8f9c34e1b5ae05ce88145aeaaeba10c3007a0d3c",
       "size_bytes": 1427,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start": 1,
+          "end": 82,
+          "lines": 82,
+          "sha": "8f9c34e1b5ae05ce88145aeaaeba10c3007a0d3c"
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取82行。全局静态CGlobalUserList实例使用固定内存池与哈希表保存用户ID到IP的映射；构造时初始化哈希表并注册key回调；Insert检查ID/IP长度、从内存池分配、复制字段、加锁插入，失败时释放；Search加锁查找后返回CUserInfo指针；Remove加锁移除并归还内存池；析构销毁哈希表。风险：Search在解锁后返回内部对象指针，调用者使用期间可能与Remove并发导致悬空指针；Insert在锁外分配和写入节点字段，当前节点尚未发布因此可行，但全局固定池本身线程安全性需核实；strlen要求输入指针有效且NUL终止；ID比较/哈希大小写语义需与登录账号规则一致。"
     },
     {
       "path": "LegendOfMir2_Server/DBSvr/GlobalUserList.h",
