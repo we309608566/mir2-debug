@@ -170,3 +170,16 @@
 - Gate发送：ProcessUserHuman每轮都调用xSend。xSend每次从有锁CWHQueue取出队列数据，复制进同一个OverlappedEx[1].Buffer，清零同一个OVERLAPPED并直接WSASend；该路径不检查m_fDoSending，也不等待上次OVERLAPPED_SEND完成。ServerWorkerThread处理OVERLAPPED_SEND完成分支中，原本清m_fDoSending并续发的代码被注释。若WSASend异步挂起且下一轮xSend再次进入，就可能覆盖在途Buffer/重用OVERLAPPED。该风险由活跃调用路径支持，仍需运行时确认具体触发。
 - Gate列表Add/Remove/遍历没有互斥；Queue的Push/Pop有锁并不保护Gate列表或WSASend在途缓冲。
 - 常规统计未变化：425/495完整阅读，372/495理解完成，53待理解，70未读，495唯一路径。Android复刻可执行度0%。
+
+
+## 本轮补充（2026-12-10：正常登出与在线用户链表生命周期）
+
+- 固定源码提交：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+- `LegendOfMir2_Server/GameSvr/UserInfo.cpp` SHA `47a1558ae6454acf102d57ade63b22b457fce7d6`，完整文件1,150行；本轮重新核验Operate和CloseUserHuman的尾段（870–1030）。
+- `CUserInfo::CloseUserHuman()`自身先Lock，保存角色坐标/方向/地图/等级/经验并SaveHumanToDB，清理可见对象、从地图移除玩家、释放物品/魔法记录，调用CloseAccount，最后设置`m_bEmpty=true`并Unlock。该函数没有清理`g_xUserInfoList`的代码，也没有把`m_pxPlayerObject`置NULL。
+- `ProcessLogin.cpp`正常登出分支（USERMODE_LOGOFF）调用CloseUserHuman后，只从`g_xLoginOutUserInfo`移除当前节点；该分支本身没有从`g_xUserInfoList`摘除用户节点。
+- `ProcessLogin::LoadPlayer`成功路径会把同一个`CUserInfo*`加入`g_xUserInfoList`。因此如果没有其他尚未定位的全局清理点，正常登出后旧在线链表节点可能残留；静态UserInfo槽因`m_bEmpty=true`可被复用，新登录再次AddNewNode时可能把同一对象指针重复挂入在线列表。此处先记为高优先级“残留节点/重复入链候选”，尚未完成全仓所有Add/Remove调用点排查，不能定为最终已证实缺陷。
+- 异常Gate断线路径则在`SockMsg_GateComm.cpp`中直接从`g_xUserInfoList`摘除节点，但没有调用CloseUserHuman；正常登出和异常断线因此不仅清理入口不同，在线链表摘除顺序也不同。
+- `ProcessUserHuman.cpp`游戏循环遍历`g_xUserInfoList`并调用Operate，没有对CUserInfo加锁；CloseUserHuman内部Lock只能保护进入该函数后的字段/资源操作，不能保护外层链表节点。CWHList自身临界区代码此前已核验为注释状态。
+- 后续必须完成：全仓检索`g_xUserInfoList.AddNewNode/RemoveNode/RemoveNodeByData`；确认是否有其他正常登出摘链点；检查静态数组槽复用时旧节点是否被清除；核验m_pxPlayerObject在CloseUserHuman后如何失效/复用。
+- 本轮不增加常规完整阅读/理解计数：UserInfo.cpp此前已有审计记录，本轮是生命周期交叉核验，不重复计数。
