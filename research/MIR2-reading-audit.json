@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T22:35:00+00:00",
+  "generated_at_utc": "2026-12-10T23:05:00+00:00",
   "file_count": 495,
   "files": [
     {
@@ -1163,8 +1163,8 @@
           "end_line": 74
         }
       ],
-      "understood": false,
-      "notes": "COptionWnd继承CGameWnd；Init初始化基类和单个CGameBtn；CreateOptionWnd创建窗口并以WIL帧764/765、相对位置(+220,+11)创建按钮；ShowOptionWnd绘制窗口和按钮；鼠标按下/抬起仅转发该按钮；鼠标移动根据窗口当前矩形重定位按钮；SetStatusBtnInit复位按钮状态。未见选项项目、音量/画质设置状态或设置持久化逻辑，OnScrollDown/Up仅在头文件声明，当前cpp无实现。需追踪按钮回调和调用方，确认选项功能是否位于其他模块。"
+      "understood": true,
+      "notes": "COptionWnd继承CGameWnd；Init初始化基类和单个CGameBtn；CreateOptionWnd创建窗口并以WIL帧764/765、相对位置(+220,+11)创建按钮；ShowOptionWnd绘制窗口和按钮；鼠标按下/抬起仅转发该按钮；鼠标移动根据窗口当前矩形重定位按钮；SetStatusBtnInit复位按钮状态。未见选项项目、音量/画质设置状态或设置持久化逻辑，OnScrollDown/Up仅在头文件声明，当前cpp无实现。需追踪按钮回调和调用方，确认选项功能是否位于其他模块。\n2026-12-10理解闭环：完整阅读并与OptionWnd.h、Interface.cpp交叉核验：窗口Init调用基类Init并初始化单个CGameBtn；Create时使用图像帧764/765，按钮初始坐标窗口左上角+(220,11)，显示时绘制窗口和按钮；鼠标按下/抬起只转发按钮状态，移动时按窗口当前坐标重定位。按钮点击本身没有执行配置保存/切换，只由Interface中交互区按钮打开/关闭Option窗口。头文件滚轮接口在该cpp无实现。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/OptionWnd.h",
@@ -1177,8 +1177,8 @@
           "end_line": 34
         }
       ],
-      "understood": false,
-      "notes": "COptionWnd仅持有一个CGameBtn，公开窗口创建/显示、按钮状态复位和鼠标事件；另声明OnScrollDown/OnScrollUp但本类cpp未实现。未见设置模型或选项字段。"
+      "understood": true,
+      "notes": "COptionWnd仅持有一个CGameBtn，公开窗口创建/显示、按钮状态复位和鼠标事件；另声明OnScrollDown/OnScrollUp但本类cpp未实现。未见设置模型或选项字段。\n2026-12-10理解闭环：完整阅读并与cpp/Interface路由对照：OptionWnd只持有一个CGameBtn，提供窗口生命周期、创建显示、按钮重置及鼠标接口；声明OnScrollDown/Up但cpp未实现，Interface滚轮路由也未转发到OptionWnd。当前不能视为完整设置面板。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/Particle.cpp",
@@ -1219,8 +1219,8 @@
           "end_line": 23
         }
       ],
-      "understood": false,
-      "notes": "构造函数和析构函数均为空；未对腰带物品链表显式初始化、清理或实现额外角色行为，所有实际角色行为依赖CCharacter基类及CDLList成员默认构造/析构。需追踪CCharacter构造析构和腰带链表访问调用方。"
+      "understood": true,
+      "notes": "构造函数和析构函数均为空；未对腰带物品链表显式初始化、清理或实现额外角色行为，所有实际角色行为依赖CCharacter基类及CDLList成员默认构造/析构。需追踪CCharacter构造析构和腰带链表访问调用方。\n2026-12-10理解闭环：完整阅读cpp并与PlayerChar.h对照：构造/析构均为空实现，无角色逻辑、资源或消息处理。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/PlayerChar.h",
@@ -1233,8 +1233,8 @@
           "end_line": 33
         }
       ],
-      "understood": false,
-      "notes": "CPlayerChar继承CCharacter，只额外持有CDLList<CItem> m_xBeltItemList作为腰带物品链表；头文件包含ddraw.h和mmsystem.h但该类声明本身未暴露额外行为或协议。需要核验基类CCharacter及腰带列表的初始化/所有权和实际访问点。"
+      "understood": true,
+      "notes": "CPlayerChar继承CCharacter，只额外持有CDLList<CItem> m_xBeltItemList作为腰带物品链表；头文件包含ddraw.h和mmsystem.h但该类声明本身未暴露额外行为或协议。需要核验基类CCharacter及腰带列表的初始化/所有权和实际访问点。\n2026-12-10理解闭环：完整阅读并与CCharacter声明关系核验：CPlayerChar仅继承CCharacter并新增CDLList<CItem> m_xBeltItemList；本文件未声明腰带容量、索引、装备规则或网络同步接口。腰带列表具体操作需在物品/角色模块追踪。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/QuestWnd.cpp",
@@ -1443,8 +1443,8 @@
           "end_line": 47
         }
       ],
-      "understood": false,
-      "notes": "本文件定义GetChatColor和GetUserNameColor两个纯映射函数，将聊天颜色枚举及玩家名字颜色枚举映射为RGB DWORD；未命中枚举返回0（黑色）。没有资源加载、渲染或协议处理。颜色值是客户端UI表现约定，移植时需与聊天消息色号、名字阵营/状态颜色来源保持一致。"
+      "understood": true,
+      "notes": "本文件定义GetChatColor和GetUserNameColor两个纯映射函数，将聊天颜色枚举及玩家名字颜色枚举映射为RGB DWORD；未命中枚举返回0（黑色）。没有资源加载、渲染或协议处理。颜色值是客户端UI表现约定，移植时需与聊天消息色号、名字阵营/状态颜色来源保持一致。\n2026-12-10理解闭环：完整阅读：仅提供GetChatColor与GetUserNameColor两个索引到RGB颜色值的switch映射；未知索引返回0。未发现边界/数组访问问题；函数不访问资源或状态。"
     },
     {
       "path": "LegendOfMir2_Client/GFun.h",
@@ -1457,8 +1457,8 @@
           "end_line": 31
         }
       ],
-      "understood": false,
-      "notes": "定义CHAT结构（字体色、背景色、MAX_PATH文本缓冲区）与TEXTUREFILE结构（WIL文件索引、图像索引、DirectDraw Surface指针），并声明两个颜色映射函数。注意CHAT文本容量固定为MAX_PATH，调用方必须限制输入长度；TEXTUREFILE是旧DirectDraw纹理引用结构，Android端不能直接照搬COM指针语义。"
+      "understood": true,
+      "notes": "定义CHAT结构（字体色、背景色、MAX_PATH文本缓冲区）与TEXTUREFILE结构（WIL文件索引、图像索引、DirectDraw Surface指针），并声明两个颜色映射函数。注意CHAT文本容量固定为MAX_PATH，调用方必须限制输入长度；TEXTUREFILE是旧DirectDraw纹理引用结构，Android端不能直接照搬COM指针语义。\n2026-12-10理解闭环：完整阅读并与cpp对照：定义CHAT（字体色、背景色、MAX_PATH文本）与TEXTUREFILE（文件/图像索引、DirectDraw Surface指针）两个共享结构，并声明两种颜色映射函数；结构声明本身不拥有/释放Surface，所有权需由使用方负责。"
     },
     {
       "path": "LegendOfMir2_Client/harrow.cur",
