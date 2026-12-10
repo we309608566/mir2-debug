@@ -2499,3 +2499,13 @@ Android网络模块不应复刻Win32窗口消息驱动的WSAAsyncSelect或IOCP�
 - 本轮实际新增覆盖781–2340行；按260行分段读取。累计专项连续覆盖1–2340行；尚未确认EOF，下一段从2341行继续。
 - 新增理解：DirectDraw surface与clipper初始化收尾；窗口显示区域更新；ZBuffer格式枚举/创建/附加；D3D视图、材质、渲染状态和纹理状态初始化；字体创建与默认字体替换；GDI文本输出/测量；字符串拼接和数字转换；RGB像素mask提取与24→16位颜色转换；GDI线框/矩形绘制；普通像素图、逐行裁剪、surface Blt；压缩像素流的透明/复制/染色段处理（0xC0/0xC1/0xC2/0xC3）。
 - 新增风险：CreateZBuffer和Init3DDeviceObjects未检查多项COM调用结果；Init3DDeviceObjects在判空m_pd3dDevice前已调用SetMaterial；CreateGameFont在backbuffer为空时nYsize未赋值；StringPlus的strcpy无目标容量参数；GetStrLength用vsprintf写固定1024字节数组；PutsHan/GetStrLength未可靠检查GetDC结果；绘图Lock未检查HRESULT，lpSurface为空时可能直接返回而不Unlock；Unlock结果未检查；压缩像素流缺少源长度、每行宽度和命令长度校验，染色通道分母依赖RGB mask非零；DirectDraw pitch、裁剪坐标、源/目标缓冲容量之间需要建立统一边界约束。
+
+
+## 本轮大文件专项续读（2026-12-10 15:36 UTC）
+
+### Client/WindHorn/WHDXGraphic.cpp（续读）
+- 固定参考提交：`23a64e435468ccbb198eff9c31d6dfcbc0c236ad`
+- 源SHA：`4e5c144e0f6e4723ff04b7af0a52777b4799f38e`
+- 本轮实际新增覆盖2341–3380行；累计连续覆盖1–3380行，尚未确认EOF，下一段从3381行继续。
+- 新增模块：带裁剪区域的压缩图绘制；压缩像素流alpha混合；投影阴影绘制。解码控制标记：0xC0透明run、0xC1复制run、0xC2/0xC3两种染色run；alpha混合通道公式以bOpa控制目标/背景权重；阴影类型48不绘制、49斜向压缩投影、50矩形投影，支持直接着色或混合。
+- 新增风险：BYTE通道差值可能在无符号运算阶段下溢；bOpa未约束0..100；pwShadowClrSrc未判空即读取首元素；surface Lock HRESULT未检查，lpSurface为空的早退路径未Unlock；压缩流每行长度和命令数据长度无校验；阴影memcpy的源数据长度依赖调用者；裁剪宽高、目标surface实际尺寸、pitch和投影坐标边界仍需验证。
