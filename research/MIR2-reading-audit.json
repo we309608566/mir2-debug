@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T16:00:34.867619+00:00",
+  "generated_at_utc": "2026-12-10T16:xx:xxZ",
   "file_count": 495,
   "files": [
     {
@@ -6104,10 +6104,15 @@
       "path": "LegendOfMir2_Server/Tools/test_encode.cpp",
       "blob_sha": "84c07614c54d9806740dcd6c9dda3d59520157be",
       "size_bytes": 2994,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 139
+        }
+      ],
+      "understood": true,
+      "notes": "固定源码提交下重新核验完整读取1-139行。理解6-bit编码/解码位拼接、默认消息结构封装及测试入口。风险：memlen假定输入NUL终止；解码未验证源字符上界/长度；tmp在特定分组路径可能先读后写；解码不报告失败，消息包装忽略实际解码长度；输出不追加NUL。"
     },
     {
       "path": "LegendOfMir2_Server/Tools/test_encode.exe",
@@ -6131,28 +6136,43 @@
       "path": "LegendOfMir2_Server/VirtualClient/DlgFunc.cpp",
       "blob_sha": "b35d09b0e6ec6053dc0759522f43b1b1200df3db",
       "size_bytes": 1484,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 91
+        }
+      ],
+      "understood": true,
+      "notes": "固定源码提交下重新核验完整读取1-91行。理解SendPacket的序号、可变参数拼接、帧尾与发送日志，以及登录/新用户对话框消息处理。风险：wsprintf/lstrcat对2048字节缓冲无容量保护；可变参数依赖NULL哨兵；send未处理部分发送/错误；静态序号并发不安全。"
     },
     {
       "path": "LegendOfMir2_Server/VirtualClient/InitClient.cpp",
       "blob_sha": "0f9ad280b3ba35cd0950933e94a7b05e37ae6457",
       "size_bytes": 1423,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 74
+        }
+      ],
+      "understood": true,
+      "notes": "固定源码提交下重新核验完整读取1-74行。理解socket重建、WSAAsyncSelect、非阻塞connect和FD_CONNECT/FD_CLOSE/FD_READ事件分派。风险：socket创建结果未检查；connect其他错误仍落到FALSE；recv错误或缓冲区满时szMsg[nLen]可能越界；没有处理TCP粘包/拆包；FD_CLOSE未关闭socket。"
     },
     {
       "path": "LegendOfMir2_Server/VirtualClient/InitClient.h",
       "blob_sha": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
       "size_bytes": 0,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": null
+        }
+      ],
+      "understood": true,
+      "notes": "固定源码提交下确认文件为空（0字节、0行），已完整核验；无声明可供进一步理解。"
     },
     {
       "path": "LegendOfMir2_Server/VirtualClient/ReadMe.txt",
