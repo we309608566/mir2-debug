@@ -2445,3 +2445,16 @@ Android网络模块不应复刻Win32窗口消息驱动的WSAAsyncSelect或IOCP�
 ### GameSvr/ObjectMonster.h（常规线声明核对）
 - 源SHA：`4a03a5aeb32d2c6b7c2ae4b60a0a235eaaa90c9c`，完整阅读1–334行。
 - 将怪物基类状态字段与派生类接口对应到已专项覆盖的ObjectMonster.cpp，标记声明理解完成；种族常量与实际怪物配置映射仍需跨文件核验。
+
+
+## 2026-12-10 大文件专项新增
+
+### GameSvr/ProcessMonster.cpp
+- 固定源提交：`23a64e435468ccbb198eff9c31d6dfcbc0c236ad`；源SHA：`e2e77e5e43c071bff4c65f2e05b91d63836fff37`。
+- 文件总长213行，完整覆盖1–213行，确认EOF。
+- 专项理解：RaceIndex到具体怪物派生类的工厂映射；Initialize/地图注册/广播顺序；刷新区域随机采样及3秒时间预算；AI线程按RunNextTick调度视野搜索和Operate；幽灵对象超时删除。
+- 重要发现：怪物刷新主代码整段注释，当前线程主体只执行怪物AI调度；`i < g_nNumOfMonGenInfo + 1`疑似数组越界；删除怪物的地图格、刷新列表、主人列表和延迟消息引用清理必须结合析构与移除流程核验；缺少明显的刷新列表同步保护。
+
+### GameSvr/ObjectPlayerAdminSaid.cpp（常规线）
+- 源SHA：`7e587812410bbe1dc108c5742bf4bcd084ddbc4f`，完整覆盖1–347行。
+- 理解管理员命令从DLL资源表加载、@命令参数拆分、命令匹配和功能分派；识别参数边界、前缀误匹配、capture文件句柄及脚本对象创建风险。
