@@ -2880,10 +2880,17 @@
       "path": "LegendOfMir2_Server/DBSvr/ProcessDBMsg.cpp",
       "blob_sha": "7a866757276d25428950114be6df3db989ea7ba3",
       "size_bytes": 19709,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start": 1,
+          "end": 590,
+          "lines": 590,
+          "sha": "7a866757276d25428950114be6df3db989ea7ba3"
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取590行。文件提供SendSocket封装、角色/马匹/物品/魔法/普通物品记录读取、角色数据加载与序列化、角色/魔法/普通物品保存、装备生成，以及ProcessDBMsg队列线程按DB_LOADHUMANRCD/DB_SAVEHUMANRCD/DB_MAKEITEMRCD/DB_MAKEITEMRCD2分发。GetLoadHumanRcd聚合角色主记录、装备、魔法、普通物品、马匹并编码返回GameServer。重要风险：多个SQL通过sprintf拼接外部名称，SQL注入与缓冲区溢出；多个strcpy无容量检查；SendSocket固定8096缓冲区未检查累积编码长度，send未处理短写/错误；记录集CreateRecordset返回空未检查；GetHumanItemRcd等分配后未检查new结果；MakeNewItem物品属性参数映射疑似错位/重复btValue[5]，日期计数静态变量并发安全及索引唯一性需核验；保存流程先删除后逐条插入缺少事务，部分失败可丢数据；SaveHumanRcd失败返回值在ProcessDBMsg调用处被忽略；编码长度、nCount与输入缓存边界依赖上游。"
     },
     {
       "path": "LegendOfMir2_Server/DBSvr/ProcessDBMsg.h",
