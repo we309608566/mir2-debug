@@ -680,3 +680,11 @@ WHDXGraphic（Surface、纹理绘制与合成）
 - 再处理玩家命令队列：CM_TURN/WALK/RUN/HIT/RIDE/SPELL均检查死亡状态并回GOOD/FAIL及tick；CM_TAKEONITEM/TAKEOFFITEM解码6bit数据后调用装备服务端处理函数。Walk/Run走WalkTo/RunTo；技能走SpellXY。
 - 风险待核验：延迟消息中的pCharObject/pTargetObject生命周期及空指针；队列PopQ与PushQ并发同步；6bit解码返回长度写入szDecodeData前未见范围检查；Operate中某些命令消息字段/缓冲长度依赖上游约定；MakeSlave召唤物寿命参数在当前片段传入但未看到实际应用。
 - 本轮专项新增350行，独立于常规阅读统计。
+
+
+## ObjectPlayer.cpp 专项复读（2026-12-10，2451–2800）
+- 源文件SHA：b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162；本轮实际读取2451–2800，共350行。
+- Operate队列后续覆盖吃药、快捷键变更、丢弃/拾取物品、屠宰；RM_LOGON向客户端发送角色登录、外观扩展、地图名和地图描述；聊天消息按不同RM类型映射为SM_HEAR/WHISPER/SYSMESSAGE/GUILDMESSAGE等，并将文本6bit编码。
+- 观察者广播链路：RM_TURN/WALK/RUN向其他玩家发送移动消息和角色外观/状态；RM_HIT等攻击消息广播攻击者与坐标/动作；RM_SPELL/RM_SPELL2发送施法目标/效果和MagicID；RM_MAGICFIRE发送魔法效果位置/参数；RM_STRUCK/RM_STRUCK_MAG同步生命与受击信息。自身对象通常通过pCharObject!=this过滤，避免把自己的动作作为他人广播。
+- 待核验：多处6bit解码/编码返回长度直接用于数组终止位置；发送缓冲区容量与消息长度依赖编码函数契约；CM_PICKUP要求角色坐标与请求坐标完全相同；BackBuffer/对象指针生命周期仍需跨模块检查。
+- 本轮专项新增350行，独立于常规完整阅读统计。
