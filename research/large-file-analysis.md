@@ -697,3 +697,11 @@ WHDXGraphic（Surface、纹理绘制与合成）
 - RM_MAGSTRUCK/RM_MAGSTRUCK_MINE计算伤害并更新生命魔法值，再加入RM_STRUCK_MAG消息形成受击同步链。
 - 待核验：RM_RUSH/RM_PUSH注释分支后DefMsg初始化来源；多处消息对象指针解引用；6bit编码长度及输出缓冲容量；地图切换时SendMapName与地图数据消息先后次序；对象清理与客户端生命周期。
 - 本轮专项新增350行，独立于常规阅读统计。
+
+
+## ObjectPlayer.cpp 专项复读（2026-12-10，3151–3209）
+- 源文件SHA：b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162；本轮实际读取3151–3209，共59行，为文件尾部。
+- 该尾段继续处理延迟/进程消息队列，包含RM_ITEMUPDATE（SM_ITEMUPDATE）、RM_USERNAME（SM_USERNAME）和RM_CHANGEFACE（SM_CHANGEFACE）等协议映射；文本/结构数据经6bit编码后发送。
+- 每条消息处理结束时释放pszData并删除lpProcessMsg，体现该队列消息对象及其动态字符串由消费端负责清理的所有权约定。RM_CHANGEFACE还从角色对象读取Feature与Status构造CharDesc。
+- 风险：编码函数返回nPos后直接写szEncodeMsg[nPos]='\\0'，需确认返回值在输出缓冲区范围内；RM_CHANGEFACE依赖pCharObject有效；队列清理路径需核验异常/提前退出时是否仍能释放。
+- 本轮专项新增59行，独立于常规阅读统计；ObjectPlayer.cpp本轮专项尾段至EOF覆盖完成，但不代表整文件理解完成。
