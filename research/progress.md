@@ -31,3 +31,12 @@
 - 因此修正上一轮“Send标志卡住导致全局队列停滞”的表述：当前主路径为xSend，核心候选问题是没有单发送在途门闩，而非Send标志必然卡住。
 - 本轮常规阅读与理解计数未增加：495条记录、495个唯一路径；完整阅读425、理解372、待理解53、未完整阅读70。Android独立复刻可执行度仍为0%，没有新增Android实现/APK/设备验收证据。
 - 详细源码证据与风险边界见`research/large-file-analysis.md`的“Gate实际发送调用链与单OVERLAPPED重入风险”。
+
+
+## 本轮补充（2026-12-10：Gate 活动发送路径复核）
+
+- 复核固定参考提交中的 `GateInfo.cpp`、`SockMsg_GateComm.cpp`、`ProcessUserHuman.cpp`，记录其文件SHA与异步发送链路结论，详见 `research/large-file-analysis.md` 对应章节。
+- 新增结论：活动xSend路径每轮主循环都可能再次提交；没有发送在途门闩；WSASend返回值被忽略；pending时存在复用同一Buffer/OVERLAPPED的条件性风险；立即失败时消息已出队释放而无恢复路径。
+- Gate断开时未见等待其它已提交I/O完成后再释放GateInfo的流程，保留为条件性生命周期风险，未动态复现。
+- 本轮常规完整阅读/理解计数不变：425/495完整阅读、372/495理解完成、53待理解、70未完整阅读。
+- Android独立复刻可执行度仍为0%：没有新增Android代码、APK、模拟器或真机验收证据。
