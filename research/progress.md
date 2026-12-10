@@ -467,3 +467,24 @@ Sound.h定义DirectSound设备、3D Listener/Buffer、连续播放、设备能�
 - 本轮新增常规完整阅读108行、2个文件；专项新增行数0（复核既有112行尾段，不重复累计）。
 - Android独立复刻可执行度：0%；本轮无Android实现、构建或模拟器/真机验收证据。
 
+
+
+## 2026-12-10 06:10 UTC 继续阅读：Direct3D数学辅助模块
+
+参考仓库 `legend176/LegendOfMir2_VC`，固定提交 `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。本轮完整阅读并理解：
+
+| 文件 | SHA | 覆盖 | 行数 |
+|---|---|---:|---:|
+| `LegendOfMir2_Client/WindHorn/D3DCommon/d3dmath.h` | `1d877d5baeeeed8b51b1099a5d6b35fcf8221527` | 1–81 / 81 | 81 |
+| `LegendOfMir2_Client/WindHorn/D3DCommon/d3dmath.cpp` | `af57f4ea6a29e5fd681034040b0d730986a03382` | 1–324 / 324 | 324 |
+
+实现涵盖矩阵乘法/求逆、齐次向量与顶点变换、轴角/欧拉角/四元数互转、四元数乘法和SLERP。发现矩阵求逆未检查行列式为零；RotationFromQuaternion在零角附近存在除零风险；QuaternionFromMatrix的else分支为空，后续代码却重建并覆盖输入矩阵而非生成四元数，非正迹路径可能留下未初始化输出；SLERP未钳制点积与插值参数。矩阵约定为平移位于矩阵第4行，移植时必须明确行/列向量约定。
+
+### 本轮统计
+- 常规完整阅读：161/495（32.53%）。
+- 理解完成：89/495（17.98%）。
+- 已读未完成理解：72；待完整阅读：334；partial：0。
+- 本轮新增完整阅读405行、2个文件。
+- 大文件专项：另行复读服务端 `GameSvr/ObjectPlayer.cpp` 2801–3100，覆盖300行；该文件已在常规线完整阅读，不重复计入常规文件数。
+- Android独立复刻可执行度仍为0%，本轮无Android实现、构建或模拟器/真机验收证据。
+
