@@ -2440,10 +2440,17 @@
       "path": "LegendOfMir2_Client/WindHorn/WHSurface.h",
       "blob_sha": "8edd58188ddfac1ebb1555182579377f2498b86a",
       "size_bytes": 785,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 26,
+          "lines": 26,
+          "sha": "8edd58188ddfac1ebb1555182579377f2498b86a"
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取26行。CWHSurface是DirectDraw7离屏Surface RAII薄封装：构造时置空或创建离屏面，析构调用ReleaseSurface；提供从WORD像素缓冲或CWHImage复制图像到Surface及释放接口。Android可保留离屏图像目标/复制/生命周期抽象，底层替换为Bitmap/纹理或GPU framebuffer，并补齐尺寸、像素格式、创建失败和资源释放校验。"
     },
     {
       "path": "LegendOfMir2_Client/WindHorn/WHWilImage.cpp",
