@@ -2133,3 +2133,24 @@ Android网络模块不应复刻Win32窗口消息驱动的WSAAsyncSelect或IOCP�
 ### Android移植意义
 
 以每个连接独立的FrameDecoder维护残包，先验证消息头、长度符号、最大帧长和消息类型，再解码业务包。发送侧使用有界队列和明确的部分写状态机；连接断开时统一取消任务、清理缓存和释放资源。不能将WinSock事件/IOCP结构直接搬入Android。
+
+
+## 2026-12-10 专项阅读：GameGate/ServerSockMsg.cpp（1–120）
+
+- 固定参考提交：`23a64e435468ccbb198eff9c31d6dfcbc0c236ad`
+- 源SHA：`40b12227a32985dfb1724e506230c0dbdd49155e`
+- 请求区间1–120，实际返回120行；本轮新增唯一覆盖120行，尚未读到EOF。
+
+### 本段结构
+
+- 建立GameGate会话数组`g_UserInfoArray`和发往上游的队列`g_SendToServerQ`。
+- `UpdateStatusBar`以原子增减方式更新在线会话数。
+- 两个`SendSocketMsgS`重载将消息头、数据块拼入1024字节栈缓冲，再调用`WSASend`发送至上游socket。
+- `AcceptThread`循环accept客户端，分配会话槽，初始化部分字段，关联IOCP并投递首次接收，随后发送GM_OPEN通知上游。
+
+### 风险
+
+- 两个发送重载没有验证消息头加数据长度是否超过1024字节；还在栈缓冲末尾额外写NUL。
+- `WSASend`使用局部栈缓冲区且没有等待/持有缓冲区直到异步发送完成；部分发送和错误也未处理。
+- `accept`失败后没有先检查INVALID_SOCKET；会话分配结果、IOCP关联结果和首次Recv结果需要完整检查。
+- 会话字段初始化不完整，需结合构造函数与接收线程核对；会话槽复用和异步完成通知可能存在竞态。
