@@ -2816,10 +2816,17 @@
       "path": "LegendOfMir2_Server/DBSvr/GameGateSockMsg.cpp",
       "blob_sha": "716dda68f14b9fc4e8bd4c6fee02e9a21374ee46",
       "size_bytes": 23,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start": 1,
+          "end": 2,
+          "lines": 2,
+          "sha": "716dda68f14b9fc4e8bd4c6fee02e9a21374ee46"
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取2行。文件仅包含#include \"stdafx.h\"及空行，无函数、类型或消息处理逻辑；属于空实现/占位源文件。不能据文件名推断其处理GameGate Socket消息，实际逻辑应在其他文件或回调中查找。"
     },
     {
       "path": "LegendOfMir2_Server/DBSvr/GateCommSockMsg.cpp",
