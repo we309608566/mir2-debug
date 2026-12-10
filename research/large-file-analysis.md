@@ -1784,3 +1784,19 @@ Android复刻提示：此模块的职责是窗口/图形设备生命周期与资
 4. AroundAttack临时列表遍历时RemoveNode返回新节点，需确认列表节点和对象数据所有权，避免误删共享对象。
 5. 多种Run实现直接解引用m_pTargetObject，安全性依赖目标生命周期和地图对象移除时清理逻辑。
 
+
+
+## 本轮大文件专项续读（2026-12-10 UTC）
+
+### GameSvr/ObjectMonster.cpp（请求2101–2400）
+源SHA `a4ad2a88c8ecfd65dce09d5bcb0e3a7cf785f874`。请求1-based inclusive 2101–2400，实际返回300行，新增唯一覆盖300行；该文件专项累计覆盖1–2400行。
+
+分析：食人草延续隐藏/显形及攻击流程；沙怪按血量阈值、显形持续时间和目标距离决定潜回地下；白骨怪首次运行时出土并重置移动时间；精灵及精灵战士支持首次出场、战斗触发变身、克隆另一形态并发送显隐/换脸消息；本段末尾开始CSpitSpiderMonster的吐息攻击实现。
+
+风险：
+1. 多处Run逻辑依赖m_pTargetObject、m_pMasterObject裸指针，需核对对象删除时的引用清理。
+2. CElfWarriorMonster通过RM_CHANGEFACE把this和克隆对象指针强转int，64位存在截断风险。
+3. MakeClone失败、KickException自我销毁/移除以及后续基类Run的先后关系需要结合对象管理器核实。
+4. 沙怪距离判断使用X和Y同时超过阈值才潜回，需确认是否为有意的矩形距离定义。
+5. 蜘蛛SpitAttack仅读到函数开头，伤害计算、路径、广播和目标有效性检查留待后续。
+
