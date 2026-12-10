@@ -5935,19 +5935,29 @@
       "path": "LegendOfMir2_Server/SQL_Scripts/create_tbl_account.sql",
       "blob_sha": "395b6ddef026464af47b01c2b5666614d7fdb97b",
       "size_bytes": 664,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 32
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1-32行。独立账号主表仅含FLD_LOGINID CHAR(10)、FLD_PASSWORD CHAR(10)、FLD_USERNAME CHAR(20)和FLD_CERTIFICATION INT DEFAULT(0)，登录ID为主键。与旧版create_tbl.sql中把证件、生日、电话、地址、邮箱、密保字段全部放在TBL_ACCOUNT的设计不同，说明仓库存在不同代际/部署方案；必须结合DBSvr实际查询判断使用哪一版。CREATE TABLE最后一个字段后多余逗号，可能导致DDL执行失败。密码字段以明文CHAR存储的设计有严重安全风险，不应在新实现沿用。"
     },
     {
       "path": "LegendOfMir2_Server/SQL_Scripts/create_tbl_accountadd.sql",
       "blob_sha": "878d8e8cb6eb6ad7dba5a65a14c172d45733295e",
       "size_bytes": 1017,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 43
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1-43行。账号附加信息表以FLD_LOGINID CHAR(10)为主键，保存证件号、生日、电话、手机、地址、邮箱及两组密保问答；证件号另建升序索引。其字段集合与早期create_tbl.sql中的TBL_ACCOUNT扩展字段高度对应，支持账号基础信息与个人资料拆表的结构演进。需核对DBSvr是否实际访问该表及NULL/定长填充语义。"
     },
     {
       "path": "LegendOfMir2_Server/SQL_Scripts/create_tbl_character.sql",
@@ -5995,28 +6005,43 @@
       "path": "LegendOfMir2_Server/SQL_Scripts/create_tbl_guard.sql",
       "blob_sha": "0121afcc4d4d2282dc67b3992d2810026f15510d",
       "size_bytes": 730,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 35
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1-35行。守卫静态表包含索引、ID、地图名、X/Y坐标、朝向和描述；脚本没有启用主键约束，尾部注释还错误引用TBL_MERCHANT/PK_MOVEMAPEVENT，疑似复制粘贴遗留。守卫位置与朝向应与服务器地图对象初始化和守卫生成代码逐字段对照。字段列表尾逗号可能导致DDL失败。"
     },
     {
       "path": "LegendOfMir2_Server/SQL_Scripts/create_tbl_horse.sql",
       "blob_sha": "9f3e10b3c4d09a779b02869443634e5934d8ed83",
       "size_bytes": 716,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 35
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1-35行。坐骑表以(FLD_CHARNAME CHAR(20), FLD_HORSEINDEX CHAR(11))为复合主键，保存坐骑类型TINYINT、等级TINYINT、价格INT、HP TINYINT；未包含账号ID，角色名是否全局唯一需从服务端查询和账号隔离机制核实。HP/等级等窄类型有溢出边界，不能在移植时默认扩大或有符号化。"
     },
     {
       "path": "LegendOfMir2_Server/SQL_Scripts/create_tbl_magic.sql",
       "blob_sha": "d8a1248380e85b248067fc7906d8c175f452b972",
       "size_bytes": 1099,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 47
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1-47行。魔法静态表以FLD_INDEX INT为主键，含名称、效果类型/效果、法术、基础和最大威力、职业、三档学习等级与训练值、延迟、短描述及长描述；数值大多SMALLINT，训练值INT。与角色技能进度表分工不同：此表描述技能定义/学习门槛，角色魔法表保存玩家进度和快捷键。尾部字段多余逗号可能导致DDL失败。"
     },
     {
       "path": "LegendOfMir2_Server/SQL_Scripts/create_tbl_mapinfo.sql",
