@@ -3440,3 +3440,10 @@ WHDXGraphic.cpp已完成1–6295行分段覆盖，但不等于全部函数已完
 ### 大文件专项线：WHDXGraphic.cpp 右边界裁剪颜色通道错误
 
 固定源SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`。在`DrawWithImageForCompClipRgnColor(..., bFocused, bBlend)`右边界裁剪分支，写回时蓝通道使用`bRShift`、红通道使用`bBShift`；与同函数左边界裁剪及完整段路径的通道移位相反。该错误限定在右边界裁剪路径，可能导致红蓝颜色异常，源码可确认。
+
+
+### 本轮追加核验：ObjectPlayer施法入口与绘制裁剪分支
+
+- `ObjectPlayer.cpp` 固定SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`，定向复读1450–2117行。`CPlayerObject::Run`先执行恢复与召唤物列表清理，再调用`CCharObject::Run`；`SpellXY/DoSpell`按技能ID将即时效果与延迟效果分开，典型延迟包括治疗800ms、雷电1400ms、火球900ms、神兽召唤1200ms。技能切换型开关（远攻/半月/烈火）不走普通MP扣除分支。该段进一步补充延迟消息的真实生产场景。
+- `WHDXGraphic.cpp` 固定SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`，复读4010–4325行。`DrawWithImageForCompClipRgnColor(...,bFocused,bBlend)`的右边界裁剪分支写回时确实把蓝色移位设为`bRShift`、红色移位设为`bBShift`，而同函数左边界和完整run路径均按B/G/R各自shift写回。错误被限制在右边界run裁剪路径；仍需真实WIL样本/目标像素格式测试确定可见影响。
+- 该函数调用`Lock`后只检查`ddsd.lpSurface`，没有检查HRESULT；空指针分支直接返回且未见对应Unlock。RLE扫描依赖调用者保证源数据完整，函数签名没有源长度。
