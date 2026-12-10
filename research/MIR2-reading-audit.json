@@ -1957,19 +1957,29 @@
       "path": "LegendOfMir2_Client/Sound/SBuffer.cpp",
       "blob_sha": "fb1c401985a170202731ee65d5584b14f4c71b13",
       "size_bytes": 16439,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 722
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读722行。实现从Sound目录读取WAV，读入内存并解析RIFF/WAVE/fmt/data块，创建DirectSound静态缓冲或流式缓冲，可复制多个缓冲实现并发音效；支持播放空闲缓冲选择、Pan/音量/频率调整、3D位置/锥体/距离/速度、流式块循环填充与播放位置更新。发现安全/稳定性风险：文件路径使用strcpy/strcat固定MAX_PATH；RIFF块解析缺少文件长度边界验证；Load对fread返回字节数未校验；CreateSoundBuffer部分失败后资源清理不完整；Release只有m_ID非0才释放，需追踪ID赋值；Pause/Continue/Stop(index)缺少索引范围校验；UpdateStream使用块索引状态与文件游标，需压力验证。"
     },
     {
       "path": "LegendOfMir2_Client/Sound/SBuffer.h",
       "blob_sha": "a38fce3a21b640f5122ac32a83014ce4f8449f7b",
       "size_bytes": 2784,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 81
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读81行。CSBuffer声明音效缓冲管理接口：文件/FILE/内存/资源加载，多缓冲复制，播放、带Pan/Volume/Frequency参数播放、3D位置播放，停止、音量、声像、暂停/继续、播放计数、锥体和3D属性、流式填充/更新、资源释放。状态包含DirectSound buffer数组、3D buffer数组、流式块与文件游标、最后使用时间。该类是音效缓存/播放实例层，区别于CSound设备层。"
     },
     {
       "path": "LegendOfMir2_Client/Sound/Sound.cpp",
