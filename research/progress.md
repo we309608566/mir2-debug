@@ -422,3 +422,34 @@
 - 本轮常规新增：1个文件、26行。
 - 本轮大文件专项复读：Actor.cpp 1500–1799，实际300行。
 - Android独立复刻可执行度：0%；本轮无Android实现、构建或设备验收证据。
+
+## 本轮新增（2026-12-10 UTC）
+
+### 常规逐文件阅读
+
+新增完整阅读 LegendOfMir2_Client/WindHorn/WHSurface.cpp，实际127行，源SHA d2e3884ebe4b2f34e3fc92c8c9b703d405a4a3d7。ReleaseSurface释放DirectDraw Surface并置空；CreateOffScreenSurface创建系统内存离屏Surface；CopyImageToSurface锁定目标后按源宽高直接CopyMemory，解锁并设置黑色范围0–10的源色键。Android替代时必须考虑Bitmap/纹理的实际stride、像素格式和逐行复制，不能照搬连续内存假设。
+
+### 大文件专项复读
+
+读取 LegendOfMir2_Client/GameProcess/Actor.cpp 请求1800–2099，实际300行，源SHA c48e1469fca7c528b8d6a12bd1f35d32610c01d8。该文件常规线此前已完整阅读，本段只计专项复读。
+
+- 补全UpdateMotionState尾部：移动动作由UpdateMove接管；普通动作按延迟推进帧并播放动作音效；动作帧到达末尾时清理位移偏移、特效帧状态和反向标志，恢复站立动作；特定石化/钻入状态会调整最终表现。
+- UpdateMove在走路或后退动作期间推进帧；达到动作指定的提交帧时调用SetMoved一次性提交格坐标，随后继续像素插值；动作结束时清理偏移和特效状态、重置后退计数并恢复站立动作。
+- DrawActor根据地图视口、格坐标和像素偏移计算屏幕坐标；按反向/后退状态映射动画帧，读取WIL帧的锚点、阴影和尺寸，计算角色矩形与目标命中区域；再绘制怪物阴影、透明混合角色本体和特效。
+
+风险/待核验：
+1. UpdateMove在移动结束时把m_dwCurrFrame重置为m_dwFstFrame并设置站立动作，需确认SetMotionFrame是否同步重置动作帧区间和移动标志。
+2. DrawActor阴影图集通过m_bActorImgIdx+_MAX_MONSTER_IMAGE索引图像列表，需核对索引范围与玩家/怪物分类，防止越界或错误阴影。
+3. DrawActor中透明度边界检查写成 bOpaRate < 0 && bOpaRate > 100，对BYTE变量不可能成立，疑似应为范围外条件；焦点偏移还可能发生无符号下溢/溢出。
+4. 目标命中矩形由角色图像尺寸裁剪到格尺寸加间隙，需与鼠标选取/攻击命中逻辑核对，Android应复用同一逻辑矩形而非只按格坐标命中。
+5. DrawActor在成功设置WIL帧后直接调用DrawEffect；需验证特效绘制与角色绘制的D3D场景边界、状态恢复和渲染线程约束。
+
+### 当前累计（495个审计文件）
+
+- 常规完整阅读：196/495（39.60%）。
+- 源码理解完成：124/495（25.05%）。
+- 已完整阅读但理解未完成：72。
+- 尚未完整阅读：299；partial：0。
+- 本轮常规新增：1个文件、127行。
+- 本轮大文件专项复读：Actor.cpp 1800–2099，实际300行。
+- Android独立复刻可执行度：0%；本轮无Android实现、构建或设备验收证据。
