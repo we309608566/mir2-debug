@@ -995,8 +995,8 @@
           "end_line": 1391
         }
       ],
-      "understood": false,
-      "notes": "完整阅读1391行。CInventoryWnd负责背包与6格快捷带的格子几何、物品绘制/提示、存取位置文件(.itm)、格位命中、增删/提取/交换，以及鼠标拖放和数字键1-6使用物品。拖放共享状态COMMONITEMSET含等待服务器响应、来自装备/快捷带、隐藏等标记；键位使用物品最终调用SendItemIndex(CM_EAT)，卸装调用SendTakeOnOffItem。CheckItemPos按物品makeIndex/name耐久匹配旧本地布局与服务器物品后重排。发现SetBeltFromCommon用sizeof(LPCOMMONITEMSET)清零，疑似只清指针大小而非结构体；OnLButtonDown的快捷带占用检查使用m_stBeltItem[nInventoryNum]而非nBeltInventoryNum，变量可能未初始化或错误索引；多个数组访问函数不做索引边界检查；CheckItemPos未检查ReadFile实际读取长度；SaveItemPos未检查WriteFile长度。滚动范围、Add失败和本地/服务端一致性需继续追踪。"
+      "understood": true,
+      "notes": "完整阅读1391行。CInventoryWnd负责背包与6格快捷带的格子几何、物品绘制/提示、存取位置文件(.itm)、格位命中、增删/提取/交换，以及鼠标拖放和数字键1-6使用物品。拖放共享状态COMMONITEMSET含等待服务器响应、来自装备/快捷带、隐藏等标记；键位使用物品最终调用SendItemIndex(CM_EAT)，卸装调用SendTakeOnOffItem。CheckItemPos按物品makeIndex/name耐久匹配旧本地布局与服务器物品后重排。发现SetBeltFromCommon用sizeof(LPCOMMONITEMSET)清零，疑似只清指针大小而非结构体；OnLButtonDown的快捷带占用检查使用m_stBeltItem[nInventoryNum]而非nBeltInventoryNum，变量可能未初始化或错误索引；多个数组访问函数不做索引边界检查；CheckItemPos未检查ReadFile实际读取长度；SaveItemPos未检查WriteFile长度。滚动范围、Add失败和本地/服务端一致性需继续追踪。\n2026-12-10理解闭环：完成1392行全文件理解并与InventoryWnd.h、Item.cpp及公共鼠标物品状态联读。CInventoryWnd管理固定数组背包格与快捷腰带格，鼠标拖动时把格内CItem取到COMMONITEMSET作为唯一临时持有状态；服务器确认前用bWaitResponse锁定，食用发CM_EAT，装备脱下发CM_TAKEOFFITEM。CheckItemPos/SaveItemPos将ITEMSET数组原样写入本地.itm文件，再按名称/耐久等信息恢复背包和腰带位置；读写均不验证实际字节数/版本，文件是编译器布局相关的原始结构快照。确认缺陷：SetBeltFromCommon末尾ZeroMemory(pstCommonItemSet,sizeof(LPCOMMONITEMSET))只清指针大小而非COMMONITEMSET结构；OnLButtonDown判断腰带格是否占用时误用m_stBeltItem[nInventoryNum]而非nBeltInventoryNum，点击腰带且背包坐标为-1时会越界访问；AddInvenItem/AddBeltItem在指定格模式及Extract/Delete接口均不做索引范围检查；滚动条拖动用11*fScrlRate硬编码。双击物品会直接触发CM_EAT，不只是选中。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/InventoryWnd.h",
@@ -1009,8 +1009,8 @@
           "end_line": 93
         }
       ],
-      "understood": false,
-      "notes": "完整阅读93行。定义ITEMSET和COMMONITEMSET两种打包结构，后者是鼠标拖拽期间跨背包/快捷带/装备窗口共享的临时物品状态，含bWaitResponse等同步标记；CInventoryWnd暴露库存/快捷带数组，提供本地保存恢复、格位操作、物品交换和输入事件接口。#pragma pack(1)会影响结构布局，.itm文件直接写入ITEMSET数组，因此格式与CItem二进制布局及编译器ABI绑定。"
+      "understood": true,
+      "notes": "完整阅读93行。定义ITEMSET和COMMONITEMSET两种打包结构，后者是鼠标拖拽期间跨背包/快捷带/装备窗口共享的临时物品状态，含bWaitResponse等同步标记；CInventoryWnd暴露库存/快捷带数组，提供本地保存恢复、格位操作、物品交换和输入事件接口。#pragma pack(1)会影响结构布局，.itm文件直接写入ITEMSET数组，因此格式与CItem二进制布局及编译器ABI绑定。\n2026-12-10理解闭环：完成头文件理解并与InventoryWnd.cpp对照。ITEMSET是bSetted+CItem；COMMONITEMSET额外保存等待服务器响应、来源是装备/腰带、隐藏鼠标物品等状态，CInventoryWnd拥有固定背包/腰带数组和滚动条/按钮。物品拖拽不是每个格子各自持有临时对象，而是集中在Interface共享的COMMONITEMSET；背包与腰带移动先本地重排，服务器响应状态由外部消息处理复位。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/Item.cpp",
@@ -1023,8 +1023,8 @@
           "end_line": 584
         }
       ],
-      "understood": false,
-      "notes": "完整阅读584行。CItem::SetItem复制CLIENTITEMRCD并按STANDARDITEM.bStdMode映射装备槽；DrawItem按背包/装备类型选择WIL资源与wLooks帧，计算居中或装备偏移后调用压缩图裁剪绘制；ShowItemStatus按bStdMode显示名称、重量、耐久、攻魔道、防御、准确/攻速/幸运/诅咒、职业和等级需求，以及药水、技能书、毒粉、火把、矿石等描述。发现：SetItem未先重置m_bAttr，重复设置到未覆盖的bStdMode会残留旧装备槽；ShowItemStatus多处访问szName[20]，而Item.h定义szName[15]，形成越界读；多组分类条件写成同一字段同时等于两个不同常量（如19&&20、22&&23、24&&26），分支逻辑不可达；if(szName)对数组退化指针恒真；多个sprintf/strcpy向固定缓冲追加，未验证累计长度；DrawItem即使未绘制也返回TRUE。装备槽映射中部分mode归属需与服务端标准物品表核对。"
+      "understood": true,
+      "notes": "完整阅读584行。CItem::SetItem复制CLIENTITEMRCD并按STANDARDITEM.bStdMode映射装备槽；DrawItem按背包/装备类型选择WIL资源与wLooks帧，计算居中或装备偏移后调用压缩图裁剪绘制；ShowItemStatus按bStdMode显示名称、重量、耐久、攻魔道、防御、准确/攻速/幸运/诅咒、职业和等级需求，以及药水、技能书、毒粉、火把、矿石等描述。发现：SetItem未先重置m_bAttr，重复设置到未覆盖的bStdMode会残留旧装备槽；ShowItemStatus多处访问szName[20]，而Item.h定义szName[15]，形成越界读；多组分类条件写成同一字段同时等于两个不同常量（如19&&20、22&&23、24&&26），分支逻辑不可达；if(szName)对数组退化指针恒真；多个sprintf/strcpy向固定缓冲追加，未验证累计长度；DrawItem即使未绘制也返回TRUE。装备槽映射中部分mode归属需与服务端标准物品表核对。\n2026-12-10理解闭环：完成585行全文件理解并与Item.h、InventoryWnd.cpp对照。SetItem复制CLIENTITEMRCD并按bStdMode映射装备槽属性；DrawItem按背包/装备两套WIL资源取wLooks并按资源中心点/锚点绘制；ShowItemStatus按标准物品模式拼接名称、耐久、攻击防御属性和职业/等级需求。确认结构不一致风险：Item.h中STANDARDITEM.szName声明15字节，但ShowItemStatus多处读取szName[20]判断前缀分隔，存在越界读取候选；多个装备分支使用bStdMode==19 && ==20、22 && ==23、24 && ==26这种互斥值同时成立条件，分支永远不会执行，后续落入通用属性显示。if(m_stItemInfo.stStdItem.szName)是数组地址判断，恒为真而非检查字符串非空。DrawItem即使NewSetIndex失败或类型不支持也最终返回TRUE，返回值不能表示绘制成功。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/Item.h",
@@ -1037,8 +1037,8 @@
           "end_line": 76
         }
       ],
-      "understood": false,
-      "notes": "完整阅读76行。定义#pragma pack(1)的STANDARDITEM（名称15字节、模式/形状/重量/动画、特殊属性、外观、耐久上限、AC/MAC/DC/MC/SC、需求和价格）、CLIENTITEMRCD（标准物品+makeIndex+当前/最大耐久）、GROUNDITEM（识别码、地图格坐标、外观、40字节名称）；随后恢复#pragma pack(8)。CItem持有装备属性m_bAttr、格位m_shCellNum和CLIENTITEMRCD。该打包结构直接影响旧客户端物品文件/协议二进制兼容，Android需明确字段宽度、端序和对齐，不能直接依赖平台原生结构布局。"
+      "understood": true,
+      "notes": "完整阅读76行。定义#pragma pack(1)的STANDARDITEM（名称15字节、模式/形状/重量/动画、特殊属性、外观、耐久上限、AC/MAC/DC/MC/SC、需求和价格）、CLIENTITEMRCD（标准物品+makeIndex+当前/最大耐久）、GROUNDITEM（识别码、地图格坐标、外观、40字节名称）；随后恢复#pragma pack(8)。CItem持有装备属性m_bAttr、格位m_shCellNum和CLIENTITEMRCD。该打包结构直接影响旧客户端物品文件/协议二进制兼容，Android需明确字段宽度、端序和对齐，不能直接依赖平台原生结构布局。\n2026-12-10理解闭环：完成结构定义与实现对照。STANDARDITEM采用pack(1)，包含15字节名称、模式/外形/重量/属性需求和价格；CLIENTITEMRCD再附加makeIndex与当前/最大耐久；GROUNDITEM保存地面对象识别码、地图格坐标、外观和名称。CItem自身仅有属性槽位、格索引和客户端物品记录，无动态资源指针，资源通过全局WIL列表按wLooks索引访问。与实现核验发现szName[15]和cpp读取szName[20]不一致。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/LightFog.cpp",
