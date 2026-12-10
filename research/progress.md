@@ -156,3 +156,17 @@
 发现部署风险：脚本文件名不总与DROP/CREATE的表名一致；多个表末尾字段逗号可能导致DDL失败；区服NCHAR定长字段要处理填充空格；NPC/出生点表索引未显式主键。
 
 常规线最新统计：完整阅读394/495，理解完成321/495，已读待理解73，尚未完整阅读101。
+
+
+## 本轮新增（2026-12-10，标准物品与用户权限SQL）
+
+常规线新增完整阅读并理解5个SQL脚本：
+- `create_tbl_stditem_etc.sql`（36行）：通用物品静态字段含标准模式、形状、外观、重量、价格和VAL1/VAL2扩展值。
+- `create_tbl_stditemarmor.sql`（50行）：防具静态属性表，索引为IDENTITY(1,1)，含耐久和各项攻防属性。
+- `create_tbl_stditemweapon.sql`（50行）：武器静态属性表，字段与防具表基本一致；与另一个脚本重复创建TBL_STDITEMWEAPON。
+- `create_tbl_useritem.sql`（48行）：角色物品实例、标准索引、耐久和VALUE1–VALUE14扩展字节，以FLD_MAKEINDEX为主键。
+- `create_usr.sql`（30行）：创建MIR_DBA及MIR_USER_0至MIR_USER_9并授权；GO批次与IF/END IF结构疑似不符合标准T-SQL，重复执行也未逐一防重。
+
+跨表理解：标准物品表保存类别定义和属性模板，TBL_USERITEM保存角色持有的实例数据；VALUE1–VALUE14的具体位义、STDTYPE编码及外观索引仍须对照服务端读写路径确认，不从字段名猜测。多份标准物品DDL仍有末尾字段逗号风险；同名武器表存在重复DROP/CREATE脚本，部署顺序必须明确。
+
+常规线最新统计：完整阅读399/495，理解完成326/495，已读待理解73，尚未完整阅读96。
