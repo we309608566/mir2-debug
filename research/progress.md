@@ -1012,8 +1012,8 @@ Android迁移判断：必须把纯像素算法与DirectDraw设备/Surface、Win3
 `WHDXGraphic.cpp`请求3601–3900，实际299行，源SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`。此段落在已有3151–6295专项覆盖范围内，故是重复复核，不增加唯一覆盖行数。检查`DrawWithABlendCompDataWithLightedColor`的RLE亮度增强路径，发现右边界裁剪分支中蓝通道使用红色shift、红通道使用蓝色shift，与其他分支不一致，疑似红蓝通道交换；另有mask归一化分母为零风险、RLE边界缺失及Lock失败后未Unlock风险。该疑点需用真实RGB565/其他像素格式样本验证。
 
 ### 本轮统计（以审计JSON为准）
-- 常规完整阅读：${counts.read}/${counts.total}（${(counts.read/counts.total*100).toFixed(2)}%）。
-- 源码理解完成：${counts.understood}/${counts.total}（${(counts.understood/counts.total*100).toFixed(2)}%）。
-- 已读但理解未完成：${counts.ununderstood}。
-- 尚未完整阅读：${counts.pending}；partial：${counts.partial}。
+- 常规完整阅读：222/495（44.85%）。
+- 源码理解完成：150/495（30.30%）。
+- 已读但理解未完成：72。
+- 尚未完整阅读：273；partial：0。
 - Android独立复刻可执行度：0%；本轮没有Android实现、构建或设备/模拟器验收证据。
