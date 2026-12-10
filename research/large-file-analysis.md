@@ -771,3 +771,16 @@ WHDXGraphic（Surface、纹理绘制与合成）
 - `CHero::Create`先调用CActor::Create，随后当前代码强制把坐骑置0、服装颜色和头发颜色设为0xFF；FEATUREEX的memcpy被注释。按性别选择男女头发与武器图像组，校验头发/武器/坐骑编号后绑定对应图像资源。
 - `PlayActSound`按受击动作帧、武器编号、性别、攻击动作类型及半月/二段剑气状态映射音效编号；说明动作帧事件与音效并非独立定时，而是由当前动作帧驱动。
 - 风险：NPC队列每次只处理一条且拥塞时改变动作推进节奏；消息释放必须覆盖未知消息；CHero::Create忽略传入FEATUREEX并强制外观扩展值，可能导致坐骑/染色数据无法还原；性别值非法会在创建部分资源后返回FALSE，需确认调用方回收；音效映射需按帧同步移植。
+
+
+## 本轮专项复读（2026-12-10 UTC）
+
+### GameProcess/Actor.cpp：2751–3350（600行）
+
+- 2751–约2850：补齐CHero动作音效映射；当前实际播放Actor音效的调用被注释。ShowShield依据状态位选择护盾帧（受击850系/普通853系），从Magic图像组取帧、加入纹理缓存并通过D3D billboard绘制，随后重置混合状态。
+- CHero::UpdateMove按动作类型分别推进普通/骑马行走奔跑、冲刺和后退帧；在动作到达移动触发帧时SetMoved；动作结束时清空位移偏移和技能特效状态，按是否骑马/战斗模式切回站立或攻击待机。
+- OnCharDescPacket/OnFeatureChanged/OnCharStatusChanged解码6bit角色描述或FEATURE，更新状态位、血条显示和外观；OnRush/OnBackStep直接更新坐标并设置冲刺/击退动作。
+- OnDeath、OnWalk、OnRun、OnTurn根据消息字段和6bit编码更新坐标、方向、光照、FEATURE、坐骑动作及死亡状态。OnTurn还可解析扩展外观和名字颜色。
+- OnStruck更新HP/最大HP/百分比、受击动作及部分怪物专属命中特效；OnHit按协议消息ID选择半月、烈火、刺杀等攻击动作并预加载对应技能特效。
+- OnMagicFire按技能ID创建雷电或火焰投射物/魔法流，目标ID由6bit数据解码；火焰路径按8方向计算逐格推进。
+- 风险：HP百分比计算存在最大HP为0的除零风险；OnTurn使用strlen判定编码尾部长度，需核对协议缓冲区终止符；ShowShield改变设备材质/混合状态，需确保统一状态恢复；OnMagicFire需核对魔法对象失败路径、目标ID长度及投射物生命周期；移动触发帧、位移偏移清理和骑马状态切换必须与帧数据同步移植。
