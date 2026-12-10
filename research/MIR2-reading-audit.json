@@ -2424,7 +2424,7 @@
         }
       ],
       "understood": false,
-      "notes": "专项复读新增3001–3300行，实际300行，源SHA与blob_sha一致；status仍为pending。继续核对DrawWithABlendCompDataWithBackBuffer染色段：此处公式为(dst-wanted)*bOpa/100+wanted，bOpa=0得到wanted色，bOpa=100保留目标背景，证实bOpa更像背景保留权重。随后进入DrawWithShadowABlend：bShadowType==48直接不绘制；49生成斜向压缩投影（隔行跳过，y按nYCnt-nYCnt/2+nY，x额外加行偏移），50为矩形投影；影子颜色取pwShadowClrSrc[0]；bBlend决定是否绘制纯色或进入混合分支。风险：pwShadowClrSrc未检查空指针；bShadowType除48/49/50外未见默认处理，可能未初始化目标坐标；投影矩形计算和裁剪边界需继续读后续；Lock HRESULT未检查且失败分支可能未Unlock；RLE行长度/源总长度缺乏边界验证；混合参数bOpa未限幅。 本轮另对3301–3600行作了300行重复复核（源SHA 4e5c144e0f6e4723ff04b7af0a52777b4799f38e）；该区间已包含在large-file-analysis.md此前记录的3151–6295覆盖中，因此不重复写入read_ranges，也不增加专项唯一覆盖行数。复核确认DrawWithShadowABlend：pwShadowClrSrc[0]在空指针检查前读取；Lock后若ddsd.lpSurface为空直接return而未Unlock；bBlend分支对横向跨界片段的左/右边界条件留空，片段可能被整段跳过而非裁剪；RLE宽度表/控制字/像素段均无总长度参数约束；非blend路径memcpy长度由解码出的nCntCopyWord决定，需确认pwShadowClrSrc实际容量。函数随后开始DrawWithABlendCompDataWithLightedColor。 本轮专项读取WHDXGraphic.cpp 1–300行，实际300行，源SHA与blob_sha一致。分析模块静态设备枚举数组及CWHDXGraphicWindow全局单例指针；构造函数初始化DirectDraw/Direct3D/前后缓冲/clipper/状态字段并将this写入静态m_pxDXGWnd；析构释放枚举资源与DXG对象后无条件清空静态指针。Create先调用基类创建Win32窗口，再枚举DirectDraw设备并创建DXG对象，成功后标记ready并创建默认字体；MainWndProcDXG转发系统键、移动、尺寸、销毁、光标消息。风险：`hr = SUCCEEDED(...)`把BOOL结果而非原HRESULT赋给HRESULT，丢失真实错误码；Create失败路径未见回滚基类窗口/已建资源；全局单例在多实例构造/析构时可能被覆盖或提前清空；UsedAndFreeMemoryCheck未检查m_pDD及GetAvailableVidMem返回值；构造/析构和DXG资源清理需结合后续段落确认完整性。 本轮新增专项读取301–600行，实际300行，源SHA与blob_sha一致。分析OnMove/OnDestroy、Alt+Enter式全屏切换、FindDriverAndDevice、DestroyDXGObjects、CreateDXG。风险：OnSysKeyDown先Invalidate/Destroys纹理，ResetDXG失败仅弹窗但仍无条件RestoreAllTextures并把ready设TRUE；FindDriverAndDevice用CHAR作递减索引，依赖设备数小于CHAR范围且设备枚举数组已初始化；DestroyDXGObjects在fullscreen分支先调用m_pDD->RestoreDisplayMode再检查m_pDD，空指针风险，且多个FAILED路径提前返回会遗留后续COM资源；CreateDXG中`FAILED(hr == CreatePrimarySurface())`把HRESULT比较结果(bool)传入FAILED宏，失败结果也变成0/1，FAILED永远为false，主表面创建失败检查失效；创建步骤中途失败直接return，已创建DirectDraw/表面/D3D对象可能未释放。"
+      "notes": "专项复读新增3001–3300行，实际300行，源SHA与blob_sha一致；status仍为pending。继续核对DrawWithABlendCompDataWithBackBuffer染色段：此处公式为(dst-wanted)*bOpa/100+wanted，bOpa=0得到wanted色，bOpa=100保留目标背景，证实bOpa更像背景保留权重。随后进入DrawWithShadowABlend：bShadowType==48直接不绘制；49生成斜向压缩投影（隔行跳过，y按nYCnt-nYCnt/2+nY，x额外加行偏移），50为矩形投影；影子颜色取pwShadowClrSrc[0]；bBlend决定是否绘制纯色或进入混合分支。风险：pwShadowClrSrc未检查空指针；bShadowType除48/49/50外未见默认处理，可能未初始化目标坐标；投影矩形计算和裁剪边界需继续读后续；Lock HRESULT未检查且失败分支可能未Unlock；RLE行长度/源总长度缺乏边界验证；混合参数bOpa未限幅。 本轮另对3301–3600行作了300行重复复核（源SHA 4e5c144e0f6e4723ff04b7af0a52777b4799f38e）；该区间已包含在large-file-analysis.md此前记录的3151–6295覆盖中，因此不重复写入read_ranges，也不增加专项唯一覆盖行数。复核确认DrawWithShadowABlend：pwShadowClrSrc[0]在空指针检查前读取；Lock后若ddsd.lpSurface为空直接return而未Unlock；bBlend分支对横向跨界片段的左/右边界条件留空，片段可能被整段跳过而非裁剪；RLE宽度表/控制字/像素段均无总长度参数约束；非blend路径memcpy长度由解码出的nCntCopyWord决定，需确认pwShadowClrSrc实际容量。函数随后开始DrawWithABlendCompDataWithLightedColor。 本轮专项读取WHDXGraphic.cpp 1–300行，实际300行，源SHA与blob_sha一致。分析模块静态设备枚举数组及CWHDXGraphicWindow全局单例指针；构造函数初始化DirectDraw/Direct3D/前后缓冲/clipper/状态字段并将this写入静态m_pxDXGWnd；析构释放枚举资源与DXG对象后无条件清空静态指针。Create先调用基类创建Win32窗口，再枚举DirectDraw设备并创建DXG对象，成功后标记ready并创建默认字体；MainWndProcDXG转发系统键、移动、尺寸、销毁、光标消息。风险：`hr = SUCCEEDED(...)`把BOOL结果而非原HRESULT赋给HRESULT，丢失真实错误码；Create失败路径未见回滚基类窗口/已建资源；全局单例在多实例构造/析构时可能被覆盖或提前清空；UsedAndFreeMemoryCheck未检查m_pDD及GetAvailableVidMem返回值；构造/析构和DXG资源清理需结合后续段落确认完整性。 本轮新增专项读取301–600行，实际300行，源SHA与blob_sha一致。分析OnMove/OnDestroy、Alt+Enter式全屏切换、FindDriverAndDevice、DestroyDXGObjects、CreateDXG。风险：OnSysKeyDown先Invalidate/Destroys纹理，ResetDXG失败仅弹窗但仍无条件RestoreAllTextures并把ready设TRUE；FindDriverAndDevice用CHAR作递减索引，依赖设备数小于CHAR范围且设备枚举数组已初始化；DestroyDXGObjects在fullscreen分支先调用m_pDD->RestoreDisplayMode再检查m_pDD，空指针风险，且多个FAILED路径提前返回会遗留后续COM资源；CreateDXG中`FAILED(hr == CreatePrimarySurface())`把HRESULT比较结果(bool)传入FAILED宏，失败结果也变成0/1，FAILED永远为false，主表面创建失败检查失效；创建步骤中途失败直接return，已创建DirectDraw/表面/D3D对象可能未释放。 本轮对WHDXGraphic.cpp 3601–3900进行了299行复核（请求1-based inclusive 3601–3900，源SHA 4e5c144e0f6e4723ff04b7af0a52777b4799f38e）。此段位于large-file-analysis.md既有3151–6295专项复读范围内，属于重复复核，不增加唯一覆盖行数。重点检查DrawWithABlendCompDataWithLightedColor：对RLE 0xC0透明跳过、0xC1原像素、0xC2/0xC3指定色染色执行亮度增强，亮度因子fBright=0.3；颜色分量先按mask/shift提取，再按通道最大值归一化并增强。发现右边界裁剪分支的像素重组移位疑似交叉：蓝通道使用bRShift、红通道使用bBShift，与左边界和完整片段分支不一致，可能造成红蓝通道互换；需用RGB565及其他mask样本做像素级验证。多处分母`mask >> shift`未检查为零；源RLE仍无总长度边界；Lock失败只检查lpSurface空值且直接return，可能未Unlock；裁剪宽高与目标pitch寻址需继续核对。"
     },
     {
       "path": "LegendOfMir2_Client/WindHorn/WHDXGraphic.h",
@@ -3221,10 +3221,15 @@
       "path": "LegendOfMir2_Server/Def/_OrzEx/fsa.h",
       "blob_sha": "4e8a23816bd57e95725394149d34a5160089e3c2",
       "size_bytes": 1735,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 103
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取103行，源SHA与blob_sha一致。CFixedSizeAllocator<T>以new CMemBlock[nCapacity]预分配固定槽位，CMemBlock内含T对象及pNext链表指针；ConstructFreeList建立空闲单链表，Alloc弹出头结点并将CMemBlock*强转为T*，Free将传入T*强转回CMemBlock*并压回链表。风险：nCapacity未验证负数/零；零容量时ConstructFreeList仍取&m_pMemory[0]并写pNext，可能越界；普通new失败会抛异常，后续if(!m_pMemory)不是有效失败处理；Free不验证指针是否属于池、是否已释放，外部错误指针/重复Free会破坏链表并造成重复分配；Alloc/Free未表达T对象构造、析构和槽位占用状态，T非平凡类型的生命周期语义不清；把CMemBlock*转换为T*依赖T成员与块对象的地址布局/标准布局条件，接口更稳妥的做法是返回&block->tData并通过容器元数据回收；非线程安全。"
     },
     {
       "path": "LegendOfMir2_Server/Def/_OrzEx/indexmap.h",
