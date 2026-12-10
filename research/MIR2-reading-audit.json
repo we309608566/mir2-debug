@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T13:40:00+00:00",
+  "generated_at_utc": "2026-12-10T14:00:00+00:00",
   "file_count": 495,
   "files": [
     {
@@ -1529,19 +1529,29 @@
       "path": "LegendOfMir2_Client/LoginProcess/Common/define.h",
       "blob_sha": "f39c59d6c661a0b3c71899b6b12249d57bc9aa19",
       "size_bytes": 5126,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 169
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "完整读取1–169行；集中定义登录按钮ID、WIL图像索引、按钮尺寸、登录/选区/新账号界面坐标、连接状态、流程状态、账号限制、服务端地址端口和素材文件路径。发现LIMIT_USERID定义为1，结合CLogin中的>=判断意味着账号至少1字符；Mir2Ei.ini常量实际文件名字符串为Mir3.ini；LOGIN_GATE_SERVER_IP和端口为硬编码默认值。"
     },
     {
       "path": "LegendOfMir2_Client/LoginProcess/Common/typedef.h",
       "blob_sha": "4d6d955c627ab16073e26eaaed12dc32ff6735e9",
       "size_bytes": 679,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 41
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "完整读取1–41行；定义ServerList、_LOGINIMAGEINFO、_SERVERBUTTON、INPUTSTATE。INPUTSTATE以MAX_PATH固定数组保存输入，包含控件ID/位置/尺寸/提示/长度。结构体是登录UI和选区列表的数据契约，需核验调用方的拷贝和字符编码。"
     },
     {
       "path": "LegendOfMir2_Client/LoginProcess/Intro/LoginAvi.cpp",
