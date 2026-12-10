@@ -783,3 +783,35 @@ Android迁移判断：必须把纯像素算法与DirectDraw设备/Surface、Win3
 - 已读但理解未完成：72。
 - 尚未完整阅读：286；partial：0。
 - Android独立复刻可执行度：0%；没有新增Android实现、构建或设备验收证据。
+
+
+## 本轮新增（2026-12-10 UTC）
+
+### 常规逐文件完整阅读
+新增 `LegendOfMir2_Server/DBSvr/TableList.cpp`：完整读取73行，源SHA `695e33af5be6937596a5056970a9d6f2ae5ff690`。该文件实现静态单例`CTblStartPoint`，从数据库`TBL_STARTPOINT`加载地图名、出生坐标及描述，按mapName建立可搜索链表，并通过`GetTblStartPoint()`暴露实例。
+
+风险：数据库字符串经`strcpy`写入固定数组，没有长度约束；`Get(char *mapName)`将字符串指针强转为TABLE指针，依赖TABLE布局/首字段偏移；SQL Execute失败仍返回true；重复Init可能累积节点；new失败判断在默认抛异常的new语义下无效。该表是服务端地图出生点数据，不应与客户端地图资源索引混淆。
+
+### 大文件专项复读
+启动`LegendOfMir2_Client/WindHorn/WHDXGraphic.cpp`前段专项复读：
+- 请求1–300，实际300行，源SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`。
+- 请求301–600，实际300行，同一源SHA。
+- 合计本轮实际复读600行，区间连续，无重叠。
+
+已确认职责：CWHDXGraphicWindow持有DirectDraw/Direct3D设备、前后缓冲和Z缓冲；构造初始化设备指针、显示参数及全局单例指针；Create创建Win32窗口、枚举设备、创建DXG并创建默认字体；窗口消息处理大小、移动、销毁和Alt+Enter模式切换；CreateDXG创建DirectDraw对象、协作级别、主表面、D3D设备及Viewport。
+
+关键风险：
+- Create中将`SUCCEEDED(...)`布尔值写入HRESULT变量，虽可作为布尔判断，但丢失真实HRESULT错误码。
+- CreateDXG中`if ( FAILED(hr == CreatePrimarySurface()) )`将HRESULT与函数返回值先比较，得到bool再传给FAILED；该判断无法正确捕获CreatePrimarySurface失败，且hr未接收该调用的HRESULT。
+- DestroyDXGObjects在全屏模式下先调用`m_pDD->RestoreDisplayMode()`，后面才检查m_pDD是否为空，存在空指针风险。
+- DirectDraw/D3D Release返回引用计数大于0时提前返回，可能留下部分资源未清理且成员指针状态不一致。
+- FindDriverAndDevice依赖设备枚举数量及数组索引有效，未见零设备/索引范围保护；反向BYTE/CHAR循环边界也需核验。
+- CreateDXG直接使用FindDriverAndDevice返回值索引设备数组，需保证枚举成功且数量非零。
+- UsedAndFreeMemoryCheck直接调用m_pDD，调用契约必须保证设备已创建。
+
+### 本轮统计
+- 常规完整阅读：210/495（42.42%）。
+- 源码理解完成：138/495（27.88%）。
+- 已读但理解未完成：72。
+- 尚未完整阅读：285；partial：0。
+- Android独立复刻可执行度：0%；本轮仅源码阅读与专项分析，无Android实现、构建或设备验收证据。
