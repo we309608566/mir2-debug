@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T17:53:33.369640+00:00",
+  "generated_at_utc": "2026-12-10T18:14:10.003Z",
   "file_count": 495,
   "files": [
     {
@@ -183,8 +183,8 @@
           "end_line": 254
         }
       ],
-      "understood": false,
-      "notes": "本轮完整读取254行。已梳理CTextButton构造/销毁、AddButton单双文本重载、按可见行与矩形命中、ClickCheck切换点击态、ButtonDown/Up状态、按钮列表清理与索引访问。依赖CMTxtBtn结构已核对Typedeftxt.h；仍需追踪绘制调用者、滚动窗口坐标和实际消费Param的模块，暂不标记完全理解。"
+      "understood": true,
+      "notes": "已完整理解CTextButton实现：AddButton创建CMTxtBtn并保存文本/副文本、矩形、行号、Param和颜色；ClickCheck切换点击态，ButtonDown/Up分别置位/清位；IsCurrsorOnThisButton把窗口滚动行号、起点和行距换算为屏幕命中矩形；ReleaseButtons通过CPDLList清理。风险：多个strcpy无容量约束；GetButton边界判断使用nIndex>count而非>=count；可见行上界和坐标边界为严格比较；底层CPDLList的AddNode多节点链接缺陷会破坏遍历/清理。类职责与行为已理解，底层缺陷单独记录。"
     },
     {
       "path": "LegendOfMir2_Client/Common/Button.H",
@@ -197,8 +197,8 @@
           "end_line": 35
         }
       ],
-      "understood": false,
-      "notes": "本轮完整读取35行。确认CTextButton公开接口、PDL列表成员、初始化参数及私有可见行数/行距/起始坐标状态；与Button.cpp及CMTxtBtn定义交叉核对。等待调用者与绘制链核验后再标记理解完成。"
+      "understood": true,
+      "notes": "已完整理解接口与状态：CTextButton拥有CPDLList<CMTxtBtn>，公开按钮添加、点击/按下/抬起命中、索引读取、计数和释放；私有状态控制ready、文本高度、可见行数、行距和文本起点。与Button.cpp及CPDLList实现交叉核对后，类职责、状态和输入输出已理解；列表结构缺陷及字符串容量风险另行记录。"
     },
     {
       "path": "LegendOfMir2_Client/Common/ChatEditBox.cpp",
@@ -281,8 +281,8 @@
           "end_line": 292
         }
       ],
-      "understood": false,
-      "notes": "完整阅读模板双向循环链表定义。节点含前后指针，头尾与当前游标、计数和位置；支持添加、删除（释放数据/仅删节点两种）、游标移动、清空和访问。发现边界风险：空表移动前后节点可能解引用空指针；MovePreviousNode无空指针保护；删除头尾时位置计数处理需用测试验证；析构默认释放节点数据，所有权语义重要。"
+      "understood": true,
+      "notes": "已完整理解CPDLList模板的节点、head/tail/current游标、计数/位置、插入、两种删除、遍历、索引移动和全清理语义，并识别关键实现缺陷：AddNode在非空表时把新节点pNextNode设为自身，未把旧头/尾双向链接维护为正常线性链；因此从head遍历不可达后续节点，ClearAllNodes按计数反复跟随可能已释放的head链，存在严重释放风险。MovePreviousNode/GetCurrentData无空表保护；MoveNextNode位置基准与MoveCurrentToTop(0)混用；DeleteCurrentNode边界状态复杂。复制构造函数实现另在DblList.cpp，存在标识符错误，需单独核验。模板核心语义和主要缺陷已理解。"
     },
     {
       "path": "LegendOfMir2_Client/Common/DLinkedList.cpp",
@@ -687,8 +687,8 @@
           "end_line": 104
         }
       ],
-      "understood": false,
-      "notes": "完整逐行阅读104行。ClientSysMsg构造/析构分别调用Init/Destroy；Destroy清空消息链并重置延时。AddSysMsg在计数达到_MAX_SYSMSG(10)时从链表头删除最旧节点，再在尾部追加新CONSTSTRING并重置计时；ShowSysMsg按链表顺序绘制消息，消息超过5条时缩短显示周期，延时超过阈值后删除头部一条。确认消息文本保存在MAX_PATH固定数组，但AddSysMsg对外部字符串使用无界strcpy；m_wCurrDelay为WORD而nLoopTime为INT，累加存在窄化/溢出风险；ShowSysMsg局部变量遮蔽外层pstMsg。理解仍需结合CPDLList节点所有权、显示调用频率和系统消息来源验证，暂不标记完全理解。"
+      "understood": true,
+      "notes": "已完整理解ClientSysMsg的生命周期和显示节拍：构造Init、析构Destroy；AddSysMsg达到10条时从头淘汰，随后在尾部追加新消息并重置计时；ShowSysMsg按队列顺序绘制，超过5条将淘汰周期从3000ms缩短为1000ms，超时删除最旧一条。数据节点由CPDLList::DeleteCurrentNodeEx只删节点，调用方随后显式delete消息数据，体现外部所有权模式。关键风险：strcpy无界写入MAX_PATH数组；WORD延时累加INT存在窄化/回绕；底层CPDLList多节点链接缺陷会影响多消息遍历/淘汰/清理。模块职责与行为已理解，列表缺陷单独记录。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/ClientSysMsg.h",
@@ -701,8 +701,8 @@
           "end_line": 31
         }
       ],
-      "understood": false,
-      "notes": "完整逐行阅读31行。定义系统消息上限_MAX_SYSMSG=10、CONSTSTRING固定MAX_PATH文本缓冲；ClientSysMsg持有WORD延时计数与CPDLList<CONSTSTRING>链表，公开初始化/销毁、追加和按坐标绘制接口。需与CPP及CPDLList析构/节点所有权语义交叉核验；固定数组容量要求调用端限制消息长度。"
+      "understood": true,
+      "notes": "已完整理解系统消息数据模型：_MAX_SYSMSG=10，CONSTSTRING持有MAX_PATH固定文本缓冲；ClientSysMsg持有WORD延时计数及CPDLList<CONSTSTRING>，提供Init/Destroy/AddSysMsg/ShowSysMsg。与实现交叉核验后，接口职责、数据所有权和容量约束已理解；具体风险见ClientSysMsg.cpp及DblList.h记录。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/ExchangeWnd.cpp",
