@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T16:48:00Z",
+  "generated_at_utc": "2026-12-10T17:02:00Z",
   "file_count": 495,
   "files": [
     {
@@ -3662,10 +3662,15 @@
       "path": "LegendOfMir2_Server/Def/RegstryHandler.cpp",
       "blob_sha": "d61fcfa8af9bf18f90bb3b3c146390db85a6fd1f",
       "size_bytes": 2118,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 82
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读Windows注册表适配实现：jRegSetKey创建HKLM子键并写值，jRegGetKey先查询长度再读取，jRegEnumKey枚举子键。关键风险：jRegGetKey没有接收调用方缓冲区容量，第二次RegQueryValueEx返回值未检查，可能缓冲区越界或错误数据仍返回TRUE；第一次查询后值可变导致长度竞态；始终使用HKEY_LOCAL_MACHINE与KEY_ALL_ACCESS，权限过宽且Android无注册表等价物，应抽象为受限配置存储。 源SHA d61fcfa8af9bf18f90bb3b3c146390db85a6fd1f。"
     },
     {
       "path": "LegendOfMir2_Server/Def/ServerSockHandler.cpp",
@@ -4009,10 +4014,15 @@
       "path": "LegendOfMir2_Server/GameSvr/capture.txt",
       "blob_sha": "11f62aecaf27fc52de1ae9a9a41c674bad84e23e",
       "size_bytes": 220,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 10
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读10行捕获/测试文本数据，包含数字记录和韩文聊天样例。它不是代码，无法单独证明字段协议或运行语义；可作为服务器捕获日志/测试样本线索，需结合解析这些记录的消息处理代码才能确认字段含义。文本中有韩文字符和重复记录，不能将其误认作地图或配置格式。 源SHA 11f62aecaf27fc52de1ae9a9a41c674bad84e23e。"
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/ConfigDlgFunc.cpp",
@@ -4027,19 +4037,29 @@
       "path": "LegendOfMir2_Server/GameSvr/DataHandler.h",
       "blob_sha": "76d69f3e9b96835214d6381cdedd477923b2a7ea",
       "size_bytes": 2507,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 106
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读GameSvr数据结构头：定义MAPFILEHEADER、TILEINFO、CELLINFO的紧凑磁盘布局，地图对象类型枚举、格子对象链表，以及CMirMap地图数据与移动/对象/事件查询接口。关键点：文件头pack(1)，随后恢复pack(8)；CELLINFO字段包含阻挡标志、两层动画、素材索引、对象编号及灯光/事件字段；格子索引按x*height+y。风险：SHORT尺寸/负值验证、结构体字节序与文件长度校验、m_pMapCellInfo分配尺寸溢出、原始对象指针和链表生命周期、GetMapCellInfo只检查坐标范围但未验证地图数据指针。 源SHA 76d69f3e9b96835214d6381cdedd477923b2a7ea。"
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/FrontEngine.h",
       "blob_sha": "6bcabfd04860134ced392418b48f6a65064732a6",
       "size_bytes": 682,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 38
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读前端玩家加载准备结构：CReadyUserInfo保存新建标志、用户指针、准备时间和关闭标志；CReadyUserInfo2保存生成物品/物品/魔法计数、人物记录和8096字节数据缓冲区；提供两个LoadPlayer重载。风险：固定8096字节缓冲没有容量字段，计数与序列化长度需要上游校验；原始用户指针所有权不清；准备时间DWORD存在回绕语义；字段注释掉的旧网络身份信息表明该结构经历过职责收缩。 源SHA 6bcabfd04860134ced392418b48f6a65064732a6。"
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/GameSvr.aps",
