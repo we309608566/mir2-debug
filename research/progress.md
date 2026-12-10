@@ -352,3 +352,14 @@
 本轮核验确认：`CImageHandler::AddTextr` 先调用 `NewSetIndex`，再把 `m_pbCurrImage` 转为 `WORD*` 传给 `D3DWILTextr_CreateEmptyTexture`，随后调用 `D3DWILTextr_RestoreEx` 并将Surface登记到按文件类型分组的纹理链表。 `DeleteAllImage` 先销毁所有WIL图像数据，再清理纹理文件链表；但该顺序是否安全取决于纹理容器/Surface销毁是否会继续访问 `m_pwData`，需结合容器析构函数确认。 `DelAllTextrFileList` 仅清理ImageHandler侧的TEXTUREFILE节点，不等同于销毁全局WIL纹理容器。 `NewSetIndex` 越界检查顺序错误仍被原始代码直接证实。
 
 设备恢复缺陷进一步确认：`InvalidateAllTextures` 会将所有节点Surface释放为空；`RestoreAllTextures` 的循环条件却要求当前节点Surface非空，故链表头Surface为空时无法遍历恢复。该函数还忽略单项Restore返回值并固定返回S_OK。
+
+
+## 本轮补充（2026-12-10，纹理容器析构与借用指针核验）
+
+重新解析主审计JSON，统计仍为495条/495唯一路径、完整阅读425项、理解完成352项；本轮没有新增常规线完整阅读文件。
+
+本轮读取原始源码 `LegendOfMir2_Client/WindHorn/WHWilTexture.cpp` 第1–140行及125–220行，SHA `5f09fc611de63fe70805662e5449fcc02be6c196`。确认 `WILTextureContainer::~WILTextureContainer()` 只释放 `m_pddsSurface` 并从全局纹理链表摘链，不释放或读取 `m_pwData`。因此，`CImageHandler::DeleteAllImage` 先销毁WIL图像数据、后清理ImageHandler侧TEXTUREFILE节点，不能单凭析构过程断言发生了悬空访问；但若全局纹理容器节点在WIL数据销毁后仍被Restore/上传/绘制，保存的借用指针可能已失效。该风险取决于全局调用时序，继续待核验。
+
+同时确认 `CD3DWILTextureManager` 是静态全局对象，其析构函数在全局纹理链表非空时执行 `delete g_ptcWILTextureList`。但当前 `WILTextureContainer` 析构函数没有递归删除后继节点；全局链表的最终清理是否完整，需继续结合 `DestroyAllTextures` 与静态析构行为核对，不能把单节点析构误认为整链表释放。
+
+Android可执行度仍为0%，本轮没有Android实现、APK或设备验收证据。
