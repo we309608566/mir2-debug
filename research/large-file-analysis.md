@@ -3093,7 +3093,7 @@ Android复刻建议将RLE命令解码与绘制分离：先进行有长度约束�
 
 ### 新增证据
 
-- `Common/DblList.h`：CPDLList的AddNode将节点追加到尾部；MoveCurrentToTop定位头节点；MoveNextNode顺序向后；GetTextrImg从头开始按计数遍历。
+- `Common/DblList.h` SHA `99624ff11c4d589907a60b8c52a1a9972a6f9ff6`：CPDLList的AddNode将节点追加到尾部；MoveCurrentToTop定位头节点；MoveNextNode顺序向后；GetTextrImg从头开始按计数遍历。
 - `Common/ImageHandler.h`：`m_xTextrFileList`类型为 `CPDLList<TEXTUREFILE>`。
 - `Common/ImageHandler.cpp` SHA `71239961b0fd58afacdee6306c820eb315986d72`：AddTextr在创建全局WIL容器成功后将TEXTUREFILE加入列表；GetTextrImg从头开始匹配并直接返回lpddsTextr；DelTextr删除匹配项；DelAllTextrFileList清空全部节点；DeleteAllImage也在销毁图像后清空所有TEXTUREFILE列表。Alt+Enter不调用这些清理函数。
 
