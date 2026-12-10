@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T15:01:00Z",
+  "generated_at_utc": "2026-12-10T15:35:00Z",
   "file_count": 495,
   "files": [
     {
@@ -4526,10 +4526,15 @@
       "path": "LegendOfMir2_Server/GameSvr/ProcessEvents.cpp",
       "blob_sha": "b93f190dab2ad7f4d05df2d3b02f8024a9ddd744",
       "size_bytes": 2382,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 99
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读99行。ProcessEvents遍历活动事件，按间隔调用Run；关闭事件移入延迟关闭列表，超过5分钟后删除。随后清理圣域/结界中的死亡、幽灵或已解除束缚怪物；列表为空或超时后关闭关联的8个事件并删除结界对象。风险：事件Run/Close可能重入或修改列表，需确认节点迭代安全；事件指针在活动表与关闭表之间转移的所有权需验证；结界清理时Close回调是否修改事件/结界列表需核验；裸指针及怪物列表指针需防止对象已销毁后访问。"
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/ProcessLogin.cpp",
@@ -4549,10 +4554,15 @@
       "path": "LegendOfMir2_Server/GameSvr/ProcessMerchants.cpp",
       "blob_sha": "1a09d7a7f952cd797a7dfc64cb84a3f90596e45a",
       "size_bytes": 2217,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 81
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读81行。ProcessMerchants首次运行时按商人配置查地图、创建商人对象、设置外观/坐标/方向/地图，插入地图对象格与全局商人列表，并设置初始化标志；后续按运行和搜索节拍执行视野搜索及RunRace。风险：new结果未判空；地图AddNewObject与列表插入结果未检查；配置名称memcpy长度需确认目标字段容量；g_fInitMerchant可能与地图/配置加载线程存在竞态；初始化标志即使部分商人创建失败仍置TRUE，可能导致不再重试。"
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/ProcessMonster.cpp",
