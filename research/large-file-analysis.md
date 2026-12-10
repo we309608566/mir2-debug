@@ -1152,3 +1152,21 @@ WHDXGraphic（Surface、纹理绘制与合成）
 3. 怪物特殊Dress的switch存在fall-through：31/67/73/104先进入一个标签，随后落入106标签把bDir改成1；104原本赋0也会被覆盖。需结合原始动画素材验证是否为有意行为。
 4. ChangeFeature与Create都覆盖人物Feature.bHair=2，可能改变调用方传来的外观信息。
 5. 本段只读到PlayActSound函数开头，音效触发时机与动作帧同步仍待后续区间分析。
+
+
+## 本轮专项复读（2026-12-10 UTC）
+
+### LegendOfMir2_Client/GameProcess/Actor.cpp：601–899（实际299行）
+
+参考仓库固定提交 `legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`，源SHA `c48e1469fca7c528b8d6a12bd1f35d32610c01d8`。请求601–900，工具实际返回299行，按实际内容登记601–899；该文件常规线此前已完整阅读，本段仅计大文件专项复读。
+
+- PlayActSound通过100项怪物声音映射表，将怪物Dress编号、动作类别与当前动画帧组合为声音编号；人物受击声音按武器类型分组。但实际PlayActorWav调用处于注释状态，本函数当前只计算编号，不执行播放。
+- SetMoving按八方向计算X/Y偏移，以当前动画帧在动作帧范围内的进度插值移动像素；SetBackStepMoving使用反向帧计数执行类似插值。
+- 本段末尾进入SetMoved，尚未读取其完整函数体。
+
+风险：
+1. 条件`m_bCurrMtn == _MT_MON_STAND || _MT_MON_WALK`把枚举常量当布尔值，若_WALK非0，条件将恒真；疑似遗漏第二个相等比较。
+2. nActorSndTbl以Dress直接索引100项数组，未见范围检查；表项-1仍参与音效编号运算。
+3. PlayActorWav调用被注释，不能据此认定声音播放链路已启用。
+4. SetMoving的wFrmCnt及SetBackStepMoving的m_bBackStepFrameCnt作为除数，必须确保非0；还需检查帧索引上下界。
+5. 整数除法与逐帧插值可能带来舍入误差和速度不均；Android复刻应验证格位移闭合、八方向速度一致及帧率变化下的连续性。
