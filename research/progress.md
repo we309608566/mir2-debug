@@ -312,3 +312,11 @@
 - 大文件专项：从 WHDXGraphic.cpp 扩展到其头文件 WHDXGraphic.h 和引擎公共头 WHEngine.h，完成设备枚举→模式筛选→设备选择→DirectDraw/D3D创建链核验。
 - 新确认风险：设备回调无数组上限保护；无受支持模式的回调分支泄漏已分配模式数组；显示模式逐项扩容且未检查分配失败；CreateDXG 的 FAILED(hr == CreatePrimarySurface()) 恒不成立，导致Surface创建失败被忽略；ResetDXG覆盖真实HRESULT；空设备枚举时缺少有效设备索引检查。
 - Android独立复刻可执行度仍为0%，没有新增Android实现、APK或设备验收证据。
+
+
+## 本轮进度（2026-12-10，WIL纹理恢复与Surface写入链）
+
+- 常规线：495条唯一审计记录；完整阅读425/495（85.86%），理解完成352/495（71.11%），已读待理解73，未完整阅读70。本轮没有新增常规线文件。剩余待处理项抽查包含VC IDE位置状态文件（.positions，二进制结构化工作区元数据）和构建日志（.plg），不计作源码阅读进度。
+- 大文件专项：继续沿DirectDraw设备创建后的纹理恢复链，阅读WHWilTexture.cpp、WHWilTexture.h、WHSurface.cpp/头文件，核验纹理Surface创建、RLE上传、失效与恢复入口。
+- 新确认问题：Restore未检查RenderTarget/DD接口获取结果且忽略上传返回值；纹理上传锁定失败路径不完整；RestoreAllTextures在Surface已失效为空时会直接跳过全部纹理；上传结果可能错误地报告S_OK；CWHSurface连续拷贝未按Surface pitch逐行处理。pwData所有权尚无充分证据，暂列待核验。
+- Android独立复刻可执行度仍为0%，无Android实现、APK或设备验收证据。
