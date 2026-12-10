@@ -1100,3 +1100,19 @@ Android迁移判断：必须把纯像素算法与DirectDraw设备/Surface、Win3
 - 已读但理解未完成：72。
 - 尚未完整阅读：265；partial：0。
 - Android独立复刻可执行度：0%；本轮无Android实现、构建或模拟器/设备验收证据。
+
+
+## 本轮新增（2026-12-10 UTC）
+
+### 常规逐文件完整阅读
+- `LegendOfMir2_Server/Def/_OrzEx/stack.h`：50行，完整阅读并理解。CStack继承CList，Push尾插、PushHead头插、Pop从尾部移除，常规Push/Pop形成LIFO。风险：所有权依赖基类、空数据不检查、继承接口可绕过栈纪律、无锁，PushHead端点语义需调用方明确。
+
+### 大文件专项阅读
+- `LegendOfMir2_Server/GameSvr/ObjectMonster.cpp`：请求1501–1800，实际300行，源SHA `a4ad2a88c8ecfd65dce09d5bcb0e3a7cf785f874`。覆盖石像/石像王行为、奴仆召唤与清理、蜂后延迟孵化蜂群、飞斧攻击入口。发现MaxHP除零/整数比例精度、奴仆指针空值、消息队列Push失败未处理、指针转int在64位截断等风险。
+
+### 本轮统计（以审计JSON为准）
+- 常规完整阅读：231/495（46.67%）。
+- 源码理解完成：159/495（32.12%）。
+- 已读但理解未完成：72。
+- 尚未完整阅读：264；partial：0。
+- Android独立复刻可执行度：0%；本轮无Android实现、构建或模拟器/设备验收证据。
