@@ -1854,10 +1854,17 @@
       "path": "LegendOfMir2_Client/ReadMe.txt",
       "blob_sha": "ade79eaa4af0275166bd92080b4a715fd1ef87a7",
       "size_bytes": 1209,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 35,
+          "lines": 35,
+          "sha": "ade79eaa4af0275166bd92080b4a715fd1ef87a7"
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取35行。VC AppWizard生成的Mir2Ex Win32应用说明；Mir2Ex.cpp为主应用源文件，Mir2Ex.dsp为项目文件；StdAfx.h/.cpp用于生成预编译头。属于工程模板说明，不包含运行时逻辑。"
     },
     {
       "path": "LegendOfMir2_Client/Resource.aps",
@@ -1872,10 +1879,17 @@
       "path": "LegendOfMir2_Client/resource.h",
       "blob_sha": "d1d3896154a10c9825265fdfc8b50574c9c2d32e",
       "size_bytes": 457,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 16,
+          "lines": 16,
+          "sha": "d1d3896154a10c9825265fdfc8b50574c9c2d32e"
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取16行。Resource.rc的资源ID头文件，仅定义IDI_ICON=102及Visual Studio AppStudio自动生成资源/命令/控件/符号ID的下一个默认值；不包含游戏资源索引或WIL素材编号。"
     },
     {
       "path": "LegendOfMir2_Client/Resource.rc",
