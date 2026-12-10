@@ -4858,3 +4858,37 @@ ProcessLogin的USERMODE_LOGOFF分支：
 - 会话槽位在清理和所有在途Operate/网络回调退出前不能重新分配。
 - 会话对象从活动集合摘除、角色地图占位移除、存档完成和槽位回收必须有明确顺序。
 - 服务停止先阻止新连接/新命令，再等待登出和持久化任务结束，最后释放会话集合；不得依赖遗留临界区或进程结束清理。
+
+
+## UserInfo/PlayerObject回收与Actor输入锁状态机交叉核验（2026-12-10）
+
+### UserInfo关闭路径
+
+源码：
+- `LegendOfMir2_Server/GameSvr/UserInfo.cpp` SHA `47a1558ae6454acf102d57ade63b22b457fce7d6`（1150行）
+- `LegendOfMir2_Server/GameSvr/GateInfo.cpp` SHA `b03512a96b5e6e0f41c02bb3a561a2993d06689e`
+- `LegendOfMir2_Server/GameSvr/SockMsg_GateComm.cpp` SHA `3c46eec7ac51ca2f863e1ecccc36e2fa2b0dfb8b`
+
+`CloseUserHuman()`先保存角色当前格坐标、方向、地图名、等级和经验并发起SaveHumanToDB；随后清空PlayerObject可见对象链表，从地图移除PlayerObject并将其`m_fIsAlive=FALSE`；再删除UserInfo持有的物品、泛物品、魔法记录，最后CloseAccount，置`m_bEmpty=true`并Unlock。没有看到此函数把`m_pxPlayerObject`清NULL，也没有看到它释放或重新标记PlayerObject静态数组槽位。因此PlayerObject槽位回收缺失候选得到进一步支持，但仍需查全局数组所有写入和其他回收路径才能判定全仓范围。
+
+`OpenNewUser()`在取得UserInfo空闲槽后会立即Lock，并在初始化新会话字段时设置`m_pxPlayerObject=NULL`，所以正常复用同一个UserInfo槽时会清除旧PlayerObject指针。异常断线Worker路径不同：它先将UserInfo标空并Unlock，再读取旧PlayerObject并调用地图RemoveObject，最后摘除在线列表节点；因此槽位有机会在旧Worker继续访问时被重新分配。该时序是条件性并发复用风险，未动态复现。
+
+### Actor输入锁全文件赋值核验
+
+源码：
+- `LegendOfMir2_Client/GameProcess/Actor.cpp` SHA `c48e1469fca7c528b8d6a12bd1f35d32610c01d8`（6163行）
+- `LegendOfMir2_Client/GameProcess/Actor.h` SHA `2ba7996fa943e437e0fa07c488bc75744132ba48`
+
+对Actor.cpp全文件搜索锁变量赋值并结合相关函数上下文：
+1. InitActor将InputLock/MotionLock初始化为FALSE。
+2. SetMotionState在Walk/Run、攻击、施法、转向、切割/坐下、特殊冲刺等动作请求路径设置锁；服务器动作消息处理SM_STRUCK、SM_RUSH、SM_BACKSTEP也会设置InputLock。
+3. UpdateMotionState中的死亡路径持续保持InputLock TRUE；MotionLock超时只将MotionLock清FALSE，原本调用SetOldPosition回滚的语句被注释。
+4. 普通动作完成分支按动作类型清锁；Walk/Run还要等待MotionLock解除后，才在UpdateMove完成分支清InputLock并提交地图偏移。MOODEPO/PUSHBACK有独立完成分支。
+5. SetOldPosition可恢复旧坐标/方向并同时清两个锁，但超时分支不调用它。
+6. DestroyActor调用InitActor重置锁，但需继续核验断线、切图、角色替换是否每次都经过DestroyActor；目前不能推断断线必然锁死。
+
+### Android设计约束
+
+- 将动作播放、服务器确认、输入节流和场景切换拆成不同状态，不用两个BOOL混合表达全部等待原因。
+- 每个移动请求携带requestId；成功确认提交预测位置，失败/超时按策略回滚或重同步；断线和角色销毁统一取消未决请求。
+- 服务端UserInfo会话槽与PlayerObject实体采用独立稳定ID/代次；槽释放前完成旧会话退出和对象解绑，旧回调不得访问已复用槽。
