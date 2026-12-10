@@ -671,3 +671,12 @@ WHDXGraphic（Surface、纹理绘制与合成）
 - 多个符咒技能先经CanUseBujuk校验，再扣除耐久并通过RM_DURACHANGE同步；召唤技能检查可用坐标或前方位置。DoSpell末尾发送RM_MAGICFIRE，并在技能等级未满时根据角色等级门槛增加训练值；TrainSkill支持快速训练倍率。
 - 观察到需后续核验的逻辑点：多个技能分支对pTargetObject/目标合法性的检查不一致；火球分支此处直接排入延迟魔法，目标有效性可能在延迟消息处理中二次校验；杀不死系技能调用MagTurnUndead后无条件设置fTrain；技能训练阈值访问sNeed[btLevel]依赖等级索引范围；召唤兽race 94/161为硬编码ID。
 - 本轮专项新增350行，独立于常规完整阅读统计；DoSpell函数及后续MakeSlave等函数尚未全部读完。
+
+
+## ObjectPlayer.cpp 专项复读（2026-12-10，2101–2450）
+- 源文件SHA：b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162；本轮实际读取2101–2450，共350行。
+- MakeSlave主体确认：AddCreatureSysop创建怪物后设置m_pMasterObject并加入主人召唤物链表；成功返回TRUE，失败返回FALSE。当前可见片段没有完成注释掉的等级/能力/生命补正和主人所有权时长设置，后续需核验创建函数默认值和召唤物清理逻辑。
+- Operate先处理火焰攻击技能超时、地图事件传送，再调用Run；随后按延迟队列到期时间分派RM_MAGIC_LVEXP、RM_MAGHEALING、RM_DELAYMAGIC、RM_TRANSPARENT、RM_MAKESLAVE等。RM_DELAYMAGIC会在延迟生效时重新取目标、计算抗魔伤害并检查目标与施法坐标距离后发RM_MAGSTRUCK，解释了部分技能在Spell阶段未完全做目标距离验证的原因。
+- 再处理玩家命令队列：CM_TURN/WALK/RUN/HIT/RIDE/SPELL均检查死亡状态并回GOOD/FAIL及tick；CM_TAKEONITEM/TAKEOFFITEM解码6bit数据后调用装备服务端处理函数。Walk/Run走WalkTo/RunTo；技能走SpellXY。
+- 风险待核验：延迟消息中的pCharObject/pTargetObject生命周期及空指针；队列PopQ与PushQ并发同步；6bit解码返回长度写入szDecodeData前未见范围检查；Operate中某些命令消息字段/缓冲长度依赖上游约定；MakeSlave召唤物寿命参数在当前片段传入但未看到实际应用。
+- 本轮专项新增350行，独立于常规阅读统计。
