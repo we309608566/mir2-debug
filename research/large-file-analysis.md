@@ -2660,3 +2660,18 @@ Android端应把网络动作队列准入、动作时钟、积压追帧、技能�
 ### Android复刻启示
 
 不要移植DirectDraw接口形状，而要保留其明确的资源生命周期语义：Surface/纹理设备丢失状态、恢复结果、重新绑定渲染目标、CPU/GPU同步边界、锁成功与解锁配对、pitch/像素格式。Android端应以RAII或作用域锁保证每次成功锁定必定解锁；呈现失败需分类处理，不可忙等；设备恢复后必须重建失效纹理与渲染状态。
+
+
+## WHDXGraphic.cpp 锁配对与设备恢复路径复核（2026-12-10，续）
+
+全文件检索所有`Lock`/`Unlock`调用，并抽查多个绘制实现、灰度缓冲处理、窗口/全屏切换路径后，得到以下更细结论：
+
+1. 多数BackBuffer绘制方法调用`Lock`后忽略HRESULT，仅检查`ddsd.lpSurface`。例如约1540–1660行的普通图像复制/逐行裁剪方法，在空指针时直接返回；没有统一清理出口。必须以HRESULT成功作为“持有锁”的判断，不能用lpSurface是否非空替代。
+2. 同类早退模式出现在压缩图像、颜色混合、阴影、灰度等多种绘制路径。部分方法在正常结束时调用Unlock，但空surface或后续错误返回可能跳过Unlock。具体是否已形成驱动层锁泄漏取决于Lock失败时驱动的状态，但当前代码没有建立可证明的锁/解锁配对不变量。
+3. `DrawWithShadowABlend`有显式边界早退并调用Unlock，说明部分函数已手工维护锁释放；然而不同绘制函数风格不统一，维护时容易漏掉分支。
+4. `DrawWithGrayBackBuffer`也忽略Lock HRESULT，空surface时直接返回；其正常路径使用Unlock。所有这类代码应迁移到统一的作用域锁封装，封装只在Lock成功后标记持有，并在析构/退出时Unlock。
+5. `Present`的surface丢失恢复只调用front/back两个surface的Restore，忽略返回值；不执行Blt重试，也不调用统一的纹理恢复入口。当前实现对`DDERR_WASSTILLDRAWING`采用忙等循环。
+6. `RestoreSurfaces`只调用`RestoreAllSurfaces`，不负责D3D纹理。Alt+Enter路径先Invalidate普通D3D纹理，再ResetDXG，最后调用`D3DTextr_RestoreAllTextures`；与此同时对`D3DWILTextr`执行Invalidate和Destroy，但此路径没有显式Restore，需确认后续是否靠惰性加载重建，避免WIL纹理在模式切换后失效。
+7. 因此设备恢复不是单一的surface Restore：至少包含DirectDraw surfaces、D3D纹理、WIL纹理缓存、clipper/窗口绑定和渲染状态。Android移植需定义统一的GraphicsDeviceLost -> RecreateTargets -> ReuploadTextures -> RebindState -> ResumePresent状态序列。
+
+本轮仍属已覆盖文件的理解深化，不增加6295行专项覆盖总数。
