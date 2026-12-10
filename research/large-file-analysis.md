@@ -1550,3 +1550,20 @@ Android复刻提示：此模块的职责是窗口/图形设备生命周期与资
 - Init3DDeviceObjects在检查m_pd3dDevice空值前调用SetMaterial，存在空指针解引用风险。
 - ResetDXG失败后没有看到明确恢复旧模式/窗口样式的回滚；后续需追踪调用方如何处理半初始化状态。
 - 固定800×600投影纵横比，Android适配屏幕时需保留逻辑坐标系与实际视口的映射，而不是直接改动原始逻辑比例。
+
+
+## 本轮专项复读（2026-12-10 UTC）
+
+### WindHorn/WHDXGraphic.cpp：渲染状态、字体和文本绘制（请求901–1200）
+
+源SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`。请求1-based inclusive 901–1200，实际返回300行。与已记录的601–900段相邻衔接；本文件其他区间尚有缺口，不报告全文件覆盖比例。
+
+分析要点：该段完成Init3DDeviceObjects中的render state与texture stage state设置；实现CreateGameFont/CreateDefFont、StringPlus、IntToStr、PutsHan两个重载及GetStrLength。文本绘制通过DirectDraw surface GetDC进入GDI，设置背景/字体/文字颜色，调用TextOut或DrawText，再恢复字体并ReleaseDC。
+
+风险：
+- CreateGameFont仅在backbuffer非空时赋值nYsize；backbuffer为空时仍调用CreateFont，nYsize未初始化。
+- GetDC的HRESULT未检查，失败后仍使用hDC；GetStrLength同样存在该问题。
+- StringPlus使用strcpy向szResult追加，没有目标容量参数，且依赖调用方事先NUL初始化。
+- GetStrLength使用vsprintf写入固定1024字节szBuf，格式化输入可导致栈缓冲区溢出。
+- PutsHan在非默认字体时主动DeleteObject，要求调用者交付可销毁字体句柄；字体所有权边界不清晰。
+- 多处GDI/DirectDraw状态设置和释放调用未检查返回值。
