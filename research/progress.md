@@ -191,3 +191,35 @@
 - 本轮常规新增：2个文件、51行。
 - 本轮大文件专项复读：ObjectPlayer.cpp 2651–2950，300行（独立统计）。
 - Android独立复刻可执行度：0%；本轮无Android实现、构建或设备验收证据。
+
+
+## 本轮新增（2026-12-10 UTC）
+
+### 常规逐文件阅读
+
+新增完整阅读并理解2个工程文件，共82行：
+
+| 文件 | SHA | 覆盖 | 行数 |
+|---|---|---:|---:|
+| `LegendOfMir2_Client/Mir2Ex.dsw` | `9c97a419422c42b166135d95b62daba60e43e5c0` | 1–52 | 52 |
+| `LegendOfMir2_Client/Mir2Ex.sln` | `a90776b8d98f159a4feae5e6e4ca68e21de26879` | 1–30 | 30 |
+
+理解结论：旧VC6 Workspace与VS Solution都把Mir2Ex主工程和WindHorn子工程组合起来，Mir2Ex依赖WindHorn；Solution中的Debug/Release均为Win32配置。由此明确WindHorn是原客户端构建依赖，不能误判为可独立替换的运行时模块；这些工程配置也不能直接视为Android构建方案。
+
+### 大文件专项复读
+
+读取 `LegendOfMir2_Server/GameSvr/ObjectPlayer.cpp` 2951–3211。工具实际返回259行，源SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`，到文件EOF 3211。该文件常规线此前已完整阅读，本段只计专项复读。
+
+本段补全Operate消息队列尾部：关闭血条、发送使用物品/魔法列表、昼夜亮度变化、魔法受击扣血、角色状态/光照变化、挖矿动作、地面物品显示/隐藏/耐久/更新、负重金币经验变化、事件显示/隐藏、名字颜色、飞斧和雷电效果、角色变脸等消息。循环尾部统一释放消息携带的pszData（delete[]）并delete消息对象。
+
+风险：RM_FLYAXE/RM_LIGHTING把lParam3当角色对象指针解引用，且不同字段还将其按整数拆分，需核实参数编码与指针有效期；RM_ITEMSHOW/RM_ITEMUPDATE/RM_USERNAME等对pszData编码后以返回长度写NUL，必须核验容量与空指针约束；RM_MAGSTRUCK路径从消息取攻击对象指针再排入RM_STRUCK_MAG，生命周期依赖消息队列；所有消息负载在循环末尾统一delete[]，要求生产者必须用new[]分配且不能重复持有；本段仅在循环正常处理路径释放，异常/提前退出路径需另行检查。
+
+### 当前累计（495个审计文件）
+
+- 常规完整阅读：188/495（37.98%）。
+- 源码理解完成：116/495（23.43%）。
+- 已完整阅读但理解未完成：72。
+- 尚未完整阅读：307；partial：0。
+- 本轮常规新增：2个文件、82行。
+- 本轮大文件专项复读：ObjectPlayer.cpp 2951–3211，实际259行（独立统计）。至此已覆盖该文件末尾，未越过EOF。
+- Android独立复刻可执行度：0%；本轮没有Android实现、构建或设备验收证据。
