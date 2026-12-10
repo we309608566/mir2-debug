@@ -609,3 +609,13 @@ WHDXGraphic（Surface、纹理绘制与合成）
 - AllWindowsFocusOff遍历当前窗口链表，逐一清除各窗口Focused状态。
 - 这段进一步证实原版窗口管理至少有三种独立状态：Active（显示/存在于窗口链表）、Focused（键鼠焦点）、MoveFocusedWnd/ReadyMove（拖动准备）；不能把它们合并为一个visible布尔值。
 - 本轮专项新增350行；Interface.cpp专项累计1–1400共1400行，常规完整阅读1960行的既有理解状态不变。
+
+
+## 本轮超大文件专项复读（2026-12-10，Interface.cpp 1401–1750）
+- 源文件SHA：a176e4f964187bb27afb3b0aa2764fe7ef14643d；实际读取1401–1750，共350行，并以1401–1575、1576–1750两个区间复核。
+- IsTopWindow直接检查窗口Z序链表尾部ID。
+- OnLButtonDown优先处理模态消息框，其次聊天滚动条、主界面按钮，再按GetWindowInMousePos命中的窗口ID分派各窗口鼠标按下；窗口未消费事件时进入WindowFocusChangedAndSetReadyMove；点击空白区域清除全部窗口焦点。
+- OnLButtonUp先清除拖动标志；模态消息框拦截普通界面输入。主界面按钮抬起事件负责打开任务/选项/坐骑/交易/队伍/聊天弹窗/背包、请求公会主页、切换技能栏、展开快捷带、退出确认和状态窗口的技能/装备页；随后按命中窗口分派窗口自身OnLButtonUp。
+- 发现GuildMaster窗口OnLButtonUp返回TRUE时却调用WindowActivate(_WND_ID_EXCHANGE)，与其他窗口关闭自身的分派不一致，疑似复制粘贴错误，需追踪实际返回语义。
+- OnMouseMove开头先MoveTopWindow，再处理聊天滚动条，后续主界面按钮和窗口移动/悬停路由尚待下一段。
+- 本轮专项新增350行；Interface.cpp专项累计1–1750共1750行，常规完整阅读1960行的既有understood状态不变。
