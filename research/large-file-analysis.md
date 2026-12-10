@@ -3420,3 +3420,23 @@ WHDXGraphic.cpp已完成1–6295行分段覆盖，但不等于全部函数已完
 ### 大文件专项线：WHDXGraphic.cpp C2/C3着色缺陷再次确认
 
 固定源SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`。在`DrawWithImageForCompClipRgnColor`的C2/C3分支中，像素通道比例取自当前`wPixel`并存入`bRedSrc/bGreenSrc/bBlueSrc`，但随后灰度计算却读取`bsRedColor`、`bGreenWantedColor`、`bBlueWantedColor`。其中`bsRedColor`等变量只在前面的C1分支赋值，C2/C3分支没有赋值。因此该分支的着色亮度依赖未初始化值或上一C1段残留值，源码层面可确认。
+
+
+## 2026-12-10 追加核验：增量恢复错误与消息队列生产端
+
+### 常规源码线：ObjectEngine.cpp 901–1850行
+
+固定源SHA `528852b610026b1a718c7427f510c9d2015885a`。
+
+- 已追到`IncHealthSpell(nHP,nMP)`：两个参数分别写入HP与MP。因此`RestoreHealSpell()`把`m_IncSpell`对应的`m_btPerSpell`加到`nHP`是明确错误，会把魔法恢复量计入HP，MP端不获得这部分恢复。
+- `UpdateDelayProcessCheckParam1`按消息标识和`lParam1`去重延迟队列旧消息，再添加新消息。
+- `UpdateProcess`按消息标识去重普通队列，再重新添加。
+- `AddProcess`将消息写入`m_ProcessQ`，`dwDeliveryTime=0`；`AddDelayProcess`写入`m_DelayProcessQ`，投递时间为`GetTickCount()+nDelay`。消息还携带目标对象、参数和字符串副本。
+- `SearchViewRange`维护人物、地面物品和事件的可见集合，并按进入/离开视野排入相应消息。
+- 移动规则进一步核验：`WalkTo`单格；`RunTo`普通两格、骑马三格，逐格检查`CanMove`；`WalkXY`另检查门事件和对象占位；`RunXY`执行最终地图移动。
+
+当前只确认队列生产、去重和入队，消费者、延迟消息到期处理及释放路径仍待追踪。
+
+### 大文件专项线：WHDXGraphic.cpp 右边界裁剪颜色通道错误
+
+固定源SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`。在`DrawWithImageForCompClipRgnColor(..., bFocused, bBlend)`右边界裁剪分支，写回时蓝通道使用`bRShift`、红通道使用`bBShift`；与同函数左边界裁剪及完整段路径的通道移位相反。该错误限定在右边界裁剪路径，可能导致红蓝颜色异常，源码可确认。
