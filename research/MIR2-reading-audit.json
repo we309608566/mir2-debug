@@ -1687,19 +1687,29 @@
       "path": "LegendOfMir2_Client/LoginProcess/Select Srv/SelectSrv.cpp",
       "blob_sha": "c668c1723596564b49230aa3529c8794e43d78f6",
       "size_bytes": 9014,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 246
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读246行并完成职责分析。Create按服务器链表创建按钮，8个一列、按列横向排列；保存服务器Name/C caption、矩形及普通/焦点/按下颜色；鼠标按下/抬起命中后调用g_xClientSocket.OnSelectServer(Name)，Render绘制边框和服务器文字。Draw3DBorder通过D3D billboard四边形绘制半透明底板。风险：Name/Caption使用strcpy；m_nSrvCount=列表计数+1但迭代次数和链表末节点语义需与服务器列表解析核对；布局高度表达式疑似错误；Draw3DBorder只恢复WORLD矩阵，VIEW/PROJECTION与部分渲染状态未完整恢复；每个边框都单独BeginScene/EndScene。"
     },
     {
       "path": "LegendOfMir2_Client/LoginProcess/Select Srv/SelectSrv.h",
       "blob_sha": "536ddff9ae98d9febda54b90c946c6c7b4012a94",
       "size_bytes": 1313,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 44
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读44行。CSelectSrv继承CBMWnd，声明服务器列表创建、鼠标命中、渲染及Draw3DBorder；持有按钮数组指针、服务器数量、WIL图像指针、按键状态和D3D billboard顶点。结合cpp确认服务器按钮命中后向客户端Socket发送服务器Name；pxImage在当前cpp中保存但未参与按钮图像绘制。"
     },
     {
       "path": "LegendOfMir2_Client/Mir2Ei.ini",
