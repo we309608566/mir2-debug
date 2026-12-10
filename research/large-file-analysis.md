@@ -1527,3 +1527,26 @@ WHDXGraphic（Surface、纹理绘制与合成）
 - UsedAndFreeMemoryCheck不检查m_pDD，调用方必须保证设备生命周期。
 
 Android复刻提示：此模块的职责是窗口/图形设备生命周期与资源失效恢复，不是游戏场景逻辑。Android应将Surface生命周期、GPU设备/上下文重建、纹理缓存失效与资源恢复分离实现；Alt+Enter本身是Win32交互，不应照搬，但模式切换前后资源恢复语义必须保留。
+
+
+## 本轮专项复读（2026-12-10 UTC）
+
+### WindHorn/WHDXGraphic.cpp：ResetDXG与表面/Z缓冲初始化（请求601–900）
+
+源SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`。请求1-based inclusive 601–900，实际返回300行，连续无重叠；与此前1–600段相接。本文件总行数尚未在本轮重新完整确认，故不报告全文件专项覆盖比例。
+
+分析要点：
+1. CreateDXG尾部在D3D模式下创建ZBuffer，随后读取16位RGB mask信息并调用Init3DDeviceObjects。
+2. ResetDXG先比较显示/设备模式参数；参数变化时销毁旧DXG对象，更新分辨率和模式标志，调整窗口样式，再调用CreateDXG并重建默认字体。
+3. CreatePrimarySurface区分窗口模式（独立前后缓冲表面）和全屏模式（带flip的主表面及attached backbuffer），随后创建clipper并关联窗口。
+4. UpdateBoundsWnd按窗口/全屏模式计算屏幕边界。
+5. CreateZBuffer查询设备能力和表面尺寸，枚举深度格式，创建并附加ZBuffer，设置render target。
+6. Init3DDeviceObjects初始化固定800×600投影参数、材质和世界/视图/投影矩阵。
+
+风险：
+- `if ( hr = FAILED(CreateDXG()) )`将bool写入HRESULT，判断可能有效但丢失原始错误码。
+- CreatePrimarySurface在SetHWnd/SetClipper失败时释放clipper但未统一清空成员指针；重试与析构路径需核验所有权和幂等性。
+- CreateZBuffer未检查GetCaps、GetSurfaceDesc、AddAttachedSurface、SetRenderTarget等返回值，且依赖设备和表面指针有效。
+- Init3DDeviceObjects在检查m_pd3dDevice空值前调用SetMaterial，存在空指针解引用风险。
+- ResetDXG失败后没有看到明确恢复旧模式/窗口样式的回滚；后续需追踪调用方如何处理半初始化状态。
+- 固定800×600投影纵横比，Android适配屏幕时需保留逻辑坐标系与实际视口的映射，而不是直接改动原始逻辑比例。
