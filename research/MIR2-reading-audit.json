@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T09:05:00+00:00",
+  "generated_at_utc": "2026-12-10T09:35:00+00:00",
   "file_count": 495,
   "files": [
     {
@@ -1072,19 +1072,29 @@
       "path": "LegendOfMir2_Client/GameProcess/Magic.cpp",
       "blob_sha": "24542eb7d73a3494119744ecdaa3cdf9e97c32f5",
       "size_bytes": 36639,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 1225
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "完整阅读1225行（分段核验1–300、301–600、601–900、901–1225）。CMagic::CreateMagic从SpriteInfo取得效果定义，解析目标Actor，计算起点/目标点屏幕坐标、方向和距离；按技能/怪物魔法编号设定移动/固定、循环、光照等策略；加载帧区间纹理并配置四顶点Billboard、混合/透明度和光照参数。DrawLight按200ms节拍调整光照摇摆或衰减，并调用CLightFog环形光照；DrawMagic通过D3D场景、世界矩阵、纹理、材质和Blend状态绘制特效四边形。UpdateMagic推进帧与生命周期，跟踪动态目标或按速度移动，判定碰撞后切换爆炸帧区间，固定效果跟随目标或固定在目标格。CElecMagic增加电弧路径；CMagicStream延迟启动并支持火焰/射线沿格偏移多次绘制；CRepeatMagic由事件ID和总持续时间管理持续效果。风险：纹理缓存固定60项，但帧区间写入时未检查数量；wFileType只在_IMAGE_MAGIC/_IMAGE_MONMAGIC分支赋值，其他wImgIdx可能未初始化；帧范围、图像索引和方向数组ptArr[16]缺少边界检查；CreateMagic部分字段依赖构造函数初值，复用对象需核查；DestroyMagic为空，纹理引用释放可能依赖ImageHandler引用计数；坐标速度和帧延迟基于SHORT/WORD及时间累加，溢出风险需结合调用频率核对；D3D状态API返回值多未检查。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/Magic.h",
       "blob_sha": "2397e47b62dd15371159d37c04aabe615acae598",
       "size_bytes": 4740,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 156
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "完整阅读156行。CMagic保存效果生命周期状态（ACTIVE/LIGHT/FINISH）、重复/固定/技能编号、Owner/Target/Map指针、屏幕/地图/起点/目标坐标、帧延迟与总寿命、双层光照半径/颜色、特效颜色/帧区间、Blend/Opacity/Swing/方向、移动距离与前次距离、光照开关、四顶点、WIL图像数据指针及最多60个DirectDraw纹理指针。派生类：CMagicStream增加延迟开始时间和格偏移；CElecMagic增加电弧位置/到达状态及CElec；CRepeatMagic增加事件ID和总持续时间。接口明确创建、更新、绘制、光照绘制和销毁职责。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/MapHandler.cpp",
