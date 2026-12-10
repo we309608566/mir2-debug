@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T15:34:42.123Z",
+  "generated_at_utc": "2026-12-10T15:36:03.346Z",
   "file_count": 495,
   "files": [
     {
@@ -2381,15 +2381,15 @@
       "path": "LegendOfMir2_Client/WindHorn/WHDXGraphic.cpp",
       "blob_sha": "4e5c144e0f6e4723ff04b7af0a52777b4799f38e",
       "size_bytes": 233623,
-      "status": "partial",
+      "status": "read",
       "read_ranges": [
         {
           "start_line": 1,
-          "end_line": 5720
+          "end_line": 6295
         }
       ],
       "understood": false,
-      "notes": "固定参考commit 23a64e435468ccbb198eff9c31d6dfcbc0c236ad，源SHA 4e5c144e0f6e4723ff04b7af0a52777b4799f38e。累计连续覆盖1–5720行，尚未确认EOF。新增4941–5720：完成DrawWithImageForCompClipRgnGray后半段并阅读DrawWithGrayBackBuffer、DrawWithImageForCompColorToMem和DrawWithImageForCompToMem的主体。确认灰度压缩图的右边界分支循环已按像素数计数，之前发现的sizeof(WORD)乘2问题出现在前面另一绘制函数的多个边界分支，需要单独追踪。新发现DrawWithGrayBackBuffer固定处理800x500，未核对surface实际尺寸/锁定pitch高度；Lock成功但lpSurface空时直接返回，未Unlock。ToMem函数把压缩流解码为目标矩形，C0写零、C1复制像素、C2/C3按颜色比率染色；需继续检查输出偏移nNewCurrWidth在跨run和行边界时是否与目标宽一致、rcWanted边界与源流尺寸是否匹配。代码中存在调试残留if(nCheck==17) int b=0。比例计算仍可能除零，压缩流长度与指针缺少显式边界。下一段5721行。"
+      "notes": "固定参考commit 23a64e435468ccbb198eff9c31d6dfcbc0c236ad，源SHA 4e5c144e0f6e4723ff04b7af0a52777b4799f38e。累计连续覆盖1–6295行，额外请求6296–6400返回空，确认文件EOF为6295行。专项完整阅读完成，但理解状态仍待进一步梳理与跨函数核验。新增5721–6295：阅读DrawWithABlendForIntersectCompData、Present、RestoreSurfaces及DirectDraw/Direct3D设备枚举回调。混合函数先按源/目标裁剪矩形求交，再将压缩源和目标解码到临时WORD缓冲，逐像素对非透明区域按bOpa混合，focused状态增强源色并将透明度改为40；Present使用FrontBuffer->Blt，遇surface lost执行Restore后循环重试；枚举显示模式、设备和Z-buffer格式。新风险：临时缓冲new[]后未检查分配失败；两缓冲长度及行宽不同却以源交集宽高循环并按目标宽索引，需证明两个交集尺寸严格相等；Lock后lpSurface为空直接返回未Unlock；Present的surface lost恢复结果未检查，且Blt其他错误直接返回；枚举回调中模式数组/设备模式数组分配未检查，设备全局数组g_stDXGEnumDeviceInfo[g_bNumDevices]缺容量验证，g_bNumDevices递增时机及非硬件设备过滤逻辑需核对。另需回溯此前绘制函数中BYTE运算、裁剪索引和pitch/尺寸校验。"
     },
     {
       "path": "LegendOfMir2_Client/WindHorn/WHDXGraphic.h",
@@ -4878,10 +4878,15 @@
       "path": "LegendOfMir2_Server/LoginGate/IOCPFunc.h",
       "blob_sha": "ea41db0a92e44281e6fac3a588f06de43b657788",
       "size_bytes": 137,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 4
+        }
+      ],
+      "understood": true,
+      "notes": "完整覆盖1–4行并确认EOF。仅声明CheckAvailableIOCP()及CreateIOCPWorkerThread(HANDLE, LPDWORD, LPTHREAD_START_ROUTINE)，头文件不含实现。后续需在调用方/实现文件核实IOCP句柄有效性、工作线程创建失败处理、线程ID输出和线程生命周期。"
     },
     {
       "path": "LegendOfMir2_Server/LoginGate/LoginGate.aps",
