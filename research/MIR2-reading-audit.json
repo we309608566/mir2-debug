@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T11:51:16.052Z",
+  "generated_at_utc": "2026-12-10T12:xx:xxZ",
   "file_count": 495,
   "files": [
     {
@@ -2425,19 +2425,29 @@
       "path": "LegendOfMir2_Client/WindHorn/WHWindow.cpp",
       "blob_sha": "a63279ee7e91559f58147035224beca0f1aa6705",
       "size_bytes": 7931,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start": 1,
+          "end": 253
+        }
+      ],
+      "understood": true,
+      "notes": "实现WindHorn Win32窗口封装：构造时设置全局g_pWHApp，WndProc转发到虚拟MainWndProc；RegisterClassEx注册固定类名/图标/光标/灰色背景；Create按固定_SCREEN_WIDTH/_SCREEN_HEIGHT计算窗口尺寸并CreateWindowEx；WM_DESTROY调用PostQuitMessage。"
     },
     {
       "path": "LegendOfMir2_Client/WindHorn/WHWindow.h",
       "blob_sha": "e237f56ba1cc6e289baf703172c30dfb9675fe18",
       "size_bytes": 1572,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start": 1,
+          "end": 49
+        }
+      ],
+      "understood": true,
+      "notes": "声明CWHApp/CWHWindow：应用实例句柄、全局消息过程入口、窗口类注册与创建、HWND访问、WM_DESTROY虚函数处理。"
     },
     {
       "path": "LegendOfMir2_Client/WindHorn/WindHorn.dsp",
