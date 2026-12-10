@@ -51,3 +51,12 @@
 - Alt+Enter顺序为D3DTextr_InvalidateAllTextures、D3DWILTextr_InvalidateAllTextures、D3DWILTextr_DestroyAllTextures、ResetDXG、D3DTextr_RestoreAllTextures。普通纹理有恢复调用；WIL纹理没有对应的全局恢复调用。
 - GameProc逐帧循环继续更新和绘制未结束的m_xMagicList对象；Magic对象持有的m_lpddsMagicTextr数组没有被Alt+Enter重置流程刷新。该证据链支持活动魔法旧Surface风险。
 - ImageHandler::GetTextrImg命中索引后直接返回TEXTUREFILE.lpddsTextr；DelAllTextrFileList只在显式调用时清理二级列表，Alt+Enter代码段没有调用它。此前“新节点追加在旧节点之后，头部遍历先命中旧节点”的推导继续成立。
+
+## 本轮补充（2026-12-10，修正Alt+Enter二级缓存清理结论）
+
+- 进一步核验 GameProc.cpp 1797–1820行：CGameProcess::OnSysKeyDown在调用图形窗口切换后，会重建10帧物品闪光纹理并更新m_lpddsShineTextr[10]，随后调用m_xImage.DelAllTextrFileList()清空ImageHandler二级列表。因此此前“整个Alt+Enter流程完全不清理二级列表”的表述应修正：图形窗口子流程不清理，但上层游戏进程处理函数在恢复后会清理。
+- GameProc.h定义m_lpddsShineTextr[10]；GameProc.cpp绘制时直接使用该数组。Alt+Enter上层处理函数会逐帧重建并更新该数组，闪光纹理有专门恢复路径。
+- Actor.cpp（SHA c48e1469fca7c528b8d6a12bd1f35d32610c01d8）1533–1568行显示角色效果初始化时预先对全部帧调用AddTextr；绘制时仅GetTextrImg，不再次AddTextr。Alt+Enter后上层清空二级列表，但未见角色效果对象的批量重新AddTextr，因此活动角色特效可能在恢复后GetTextrImg返回NULL，表现为特效不显示，而不是必然继续命中旧TEXTUREFILE节点。
+- Actor.cpp护盾ShowShield路径则每次绘制前调用AddTextr，再GetTextrImg，和普通角色效果路径不同；清空列表后它可以按帧重新建立条目。
+- CMagic对象仍是另一类：其CreateMagic阶段把Surface指针保存到m_lpddsMagicTextr数组，Alt+Enter没有清空或重建这些活动对象的数组。二级列表清空不能自动修复对象内部旧指针，仍存在旧Surface指针风险。
+- 因此需将恢复后表现拆分为三类：GameProc闪光纹理有显式重建；Actor常规效果缓存列表清空后缺少显式重载路径，可能取到NULL；CMagic活动对象数组保留旧裸指针。运行时表现均待Windows DirectX环境实测。
