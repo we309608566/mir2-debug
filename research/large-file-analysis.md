@@ -1686,3 +1686,19 @@ Android复刻提示：此模块的职责是窗口/图形设备生命周期与资
 3. `DestroyDXGObjects`在fullscreen分支中先调用`m_pDD->RestoreDisplayMode()`，之后才检查m_pDD是否为空；空指针时会崩溃。多个FAILED分支直接return，可能跳过其余COM对象释放。
 4. `CreateDXG`中的`FAILED(hr == CreatePrimarySurface())`把HRESULT相等比较的布尔结果传给FAILED宏，比较结果为0/1，FAILED判断永远为false，主表面创建失败检测失效。
 5. CreateDXG后续QueryInterface/CreateDevice/SetViewport失败时直接return，未在当前函数中回滚此前创建的DirectDraw、surface和D3D对象；需检查外层失败清理是否覆盖。
+
+
+## 本轮专项重复复核（2026-12-10 UTC；不增加唯一覆盖量）
+
+### WindHorn/WHDXGraphic.cpp：压缩图像亮度增强绘制（请求3601–3900）
+
+源SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`。请求1-based inclusive 3601–3900，实际返回299行（请求范围内实际返回299行；按内容计数，不将缺失行补算）。该段落在此前large-file-analysis.md记录的3151–6295专项复读范围内，因此只登记为重复复核，不增加唯一覆盖行数。
+
+分析要点：复核`DrawWithABlendCompDataWithLightedColor`，按RLE 0xC0透明跳过、0xC1原像素、0xC2/0xC3指定颜色染色路径读取源数据；对RGB通道提取、归一化和亮度增强，fBright为0.3，再写入backbuffer。不同横向裁剪情况使用不同循环分支。
+
+风险：
+1. 右边界裁剪分支写回像素时，蓝通道左移使用`bRShift`、红通道左移使用`bBShift`，与左边界和完整片段分支的通道shift对应关系不一致，疑似红蓝通道交换；必须用实际RGB565及其他掩码格式做像素级样本验证后才能定性为确定缺陷。
+2. 多处按`mask >> shift`作为通道最大值分母，没有检查结果是否为0，异常掩码配置可能产生除零/无效浮点结果。
+3. RLE源缓冲区仍没有显式总长度参数，宽度表、命令字、计数和像素段无法在函数内证明不越界。
+4. BackBuffer Lock后仅检查`ddsd.lpSurface`，空指针时直接return；没有看到对应Unlock，需结合DirectDraw锁失败语义和调用约束确认。
+5. 目标写入地址依赖裁剪坐标、nX/nY和lPitch，必须通过负坐标、边界贴合、窄裁剪和奇数pitch样本测试。
