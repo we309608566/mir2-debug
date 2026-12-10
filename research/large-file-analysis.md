@@ -1069,3 +1069,16 @@ WHDXGraphic（Surface、纹理绘制与合成）
 3. 普通消息队列PopQ周围的EnterCriticalSection/LeaveCriticalSection被注释；若其他线程同时入队，需确认队列自身是否线程安全。
 4. 到期判断采用`GetTickCount() < dwDeliveryTime`，需核对32位计时器回绕时的时间比较正确性。
 5. RM_DELAYMAGIC使用坐标差与半径参数判断命中范围，需与施法端参数编码保持一致；客户端只应表现最终服务端结果。
+
+
+## 本轮专项复读（2026-12-10 UTC）
+
+### LegendOfMir2_Server/GameSvr/ObjectPlayer.cpp：2351–2650（300行）
+
+参考仓库固定提交 `legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`，源SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`。实际返回2351–2650共300行；该文件常规线此前已完整阅读，本段只计大文件专项复读。
+
+- 补全Operate普通消息队列命令分派：CM_RIDE调用DoRideHorse并返回成功/失败与tick；CM_SAY转入ProcessForUserSaid；CM_SPELL调用SpellXY；CM_SITDOWN按死亡状态返回；CM_TAKEONITEM/CM_TAKEOFFITEM解码物品标识并调用装备处理；CM_QUERYUSERNAME/CM_QUERYBAGITEMS、CM_EAT、CM_MAGICKEYCHANGE、CM_DROPITEM、CM_PICKUP、CM_BUTCH分别处理查询、吃物品、技能快捷键、丢弃、拾取和剥取。
+- RM_LOGON发送新地图、登录角色Feature/FeatureEx、查询附近用户名和地图名；聊天类RM消息按消息类型设置协议与颜色，再对文本做6-bit编码；RM_TURN/RM_WALK为其他角色构造位置、方向、光照、外观及玩家扩展外观数据并发送。
+- CM_PICKUP还检查当前玩家坐标与消息坐标匹配后才调用PickUp；CM_RIDE虽然存在消息分派，但此前已确认DoRideHorse实现恒返回FALSE，因此不能据客户端命令存在就认定服务端骑马可用。
+
+风险：多个6-bit解码路径将返回值直接作为固定数组的NUL终止位置，缺少本段可见的负值/容量校验；多个编码路径直接写`szEncodeMsg[nPos]`，需要核对编码器容量契约；RM_LOGON、RM_TURN/RM_WALK直接解引用消息中的角色对象指针，依赖消息生产者与对象销毁同步；聊天文本长度与编码输出必须受缓冲区容量约束；命令处理与广播共享Operate线程上下文，需继续追踪消息队列所有权及异常命令处理策略。
