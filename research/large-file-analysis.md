@@ -4930,3 +4930,12 @@ ProcessLogin的USERMODE_LOGOFF分支：
 本轮理解6个此前已完整读取但未完成理解的文件。CPlayerChar仅继承CCharacter并新增`CDLList<CItem> m_xBeltItemList`；其cpp构造/析构为空，未见腰带业务规则，需沿调用方追踪。COptionWnd仅持有一个CGameBtn，使用帧764/765，按钮锚点为窗口左上角+(220,11)；Interface.cpp负责窗口激活/关闭，OptionWnd按钮自身只更新按钮状态，不执行设置应用/保存。OnScrollDown/Up在头文件声明但cpp无实现，且Interface滚轮路由未分发给OptionWnd。GFun.cpp仅实现GetChatColor/GetUserNameColor两张索引到RGB的switch表，未命中返回0；GFun.h的TEXTUREFILE包含DirectDraw Surface裸指针，但结构本身不定义资源所有权。
 
 Interface.cpp交叉证据SHA：`a176e4f964187bb27afb3b0aa2764fe7ef14643d`；本轮没有增加任何大文件行覆盖量。
+
+
+## NPC对话与商店窗口理解闭环（2026-12-10）
+
+固定源码版本：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。本轮完成NPCWnd.cpp/.h和StoreWnd.cpp/.h四项理解闭环，未增加大文件行覆盖。
+
+NPCWnd：全局ScriptList解析文本/换行/按钮/标签，绘制时折行并处理FCOLOR/NPCIMG，按钮抬起直接SendNPCMessage(CM_MERCHANTDLGSELECT)。ClickCommandProcess的旧编辑框/公会战/城堡金库逻辑整段块注释，不能误认为当前按钮执行路径。确认CScriptLine析构释放文本和命令代码被注释；普通文本分配nLineLen却写入[nLineLen]终止符；按钮/标签分配容量没有包含终止符；未闭合标签可能令解析指针变NULL后再次解引用；FCOLOR索引未校验；折行临时缓冲无充分边界检查。NPC脚本链表是cpp全局状态。
+
+StoreWnd：分类列表、详情请求和商品结构解码存在，但购买发送代码被注释，出售分类/列表函数均返回FALSE，不能将窗口外观等同于可交易功能。SetBuyItemLst中szLastMsg从Msg+nCurrLen定位，但nCurrLen却累加(szLastMsg-Msg)+1绝对偏移，第二条记录起游标跳跃过大；记录长度计算也使用Msg起始地址而非当前游标，构成确定的多记录解析错位。另有无界strcpy、空列表滚动上限为-1、二次ClickCheck未判空等风险。OnUpdateQueue每次ShowStoreWnd最多消费一个包，不匹配NPC的包重新排队。
