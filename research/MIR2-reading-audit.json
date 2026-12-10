@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T15:02:00Z",
+  "generated_at_utc": "2026-12-10T15:18:00Z",
   "file_count": 495,
   "files": [
     {
@@ -3114,10 +3114,15 @@
       "path": "LegendOfMir2_Server/DBSvr/StdAfx.cpp",
       "blob_sha": "d980aa8f5d10a1752b0d0c2c60215259118d152a",
       "size_bytes": 292,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 9
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取9行，源SHA d980aa8f5d10a1752b0d0c2c60215259118d152a，与固定参考提交一致。仅为DBSvr预编译头stdafx.h的编译单元占位文件，包含stdafx.h并留有TODO注释；没有独立业务逻辑。其价值在于确认项目采用预编译头编译组织，不能把此文件误认为DBSvr启动/业务实现。"
     },
     {
       "path": "LegendOfMir2_Server/DBSvr/StdAfx.h",
