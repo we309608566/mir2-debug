@@ -72,3 +72,17 @@
 1. 常规线继续CharacterProcess.cpp及Particle.h等剩余待理解文件；CharacterProcess需继续核对SelectChr实现、消息协议和角色列表解析，不提前标记完成。
 2. 大文件线继续ObjectPlayer.cpp的物品DB更新、删除、耐久及索引/编码边界，并与UserInfo物品记录实现交叉核验。
 3. 保持常规理解与大文件专项两套独立统计；本轮没有新增大文件行覆盖区间。
+
+
+## 本轮实际推进（2026-12-10 23:00 UTC）
+
+- 再次拉取审计并按记录逐项重算：495条记录，完整阅读425，理解完成406，已读待理解19，未完整阅读70。本轮没有完成新的常规文件理解闭环，常规计数不变。
+- 角色选择协议复核：重新读取CharacterProcess.cpp（886行）、DBSvr/GateInfo.cpp及ProcessGateMsg.cpp。服务端QueryCharacter构造_TQUERYCHR[3]，写入职业、性别、角色名，整体按结构体数组6bit编码；只有角色数1或2才回SM_QUERYCHR，0或3则回SM_QUERYCHR_FAIL。客户端有效分支仍按斜线文本解析name/job/face/level/sex，并读取服务端当前构造路径未生成的星号默认角色标记；ProcessGateMsg没有转换负载。协议差异得到进一步证据，CharacterProcess.cpp继续保持已读待理解，未错误标记理解完成。
+- 大文件专项：重新读取ObjectPlayer.cpp 2501–2800行（固定SHA b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162）。补核RM_LOGON对象特征/扩展特征编码、聊天/系统消息编码、RM_TURN/RM_WALK/RM_RUN观察者广播与自身对象过滤，以及攻击/施法事件的SM消息转换。该区间此前已覆盖，本轮新增行覆盖仍为0；理解状态仍部分完成。
+- Android复刻可执行度仍为0%：本轮没有APK构建、模拟器/真机截图或连续移动验收证据。
+
+## 下一批
+
+1. 继续追踪CharacterProcess协议是否存在DBSvr之外的代理转换；若无转换，保留客户端/服务端协议不兼容结论并整理最小修复映射方案，不擅自改原始仓库。
+2. 常规线从其余已读待理解项中选择有可验证调用链的模块完成闭环；不为增加数字而降低理解标准。
+3. 大文件线继续ObjectPlayer物品DB增删、耐久同步、MakeIndex合法性及6bit编码容量边界；不把重复复读计为新增覆盖。
