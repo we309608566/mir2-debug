@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T15:48:00Z",
+  "generated_at_utc": "2026-12-10T15:33:39.482Z",
   "file_count": 495,
   "files": [
     {
@@ -2385,11 +2385,11 @@
       "read_ranges": [
         {
           "start_line": 1,
-          "end_line": 4420
+          "end_line": 4940
         }
       ],
       "understood": false,
-      "notes": "固定参考commit 23a64e435468ccbb198eff9c31d6dfcbc0c236ad，源SHA 4e5c144e0f6e4723ff04b7af0a52777b4799f38e。累计连续覆盖1–4420行，尚未确认EOF。新增3901–4420：继续完成DrawWithABlendCompDataWithLightedColor的裁剪分支，并分析DrawWithImageForCompClipRgnColor两组重载。前者存在RGB通道打包移位疑似交叉：特定路径蓝通道左移RShift、红通道左移BShift；需核对像素格式。后者将压缩图像转为选中/聚焦状态色：wColor为0时取灰度并按焦点增加0.6亮度；非零时以指定颜色乘原像素各通道比例，可选择与目标缓冲区按50%混合或直接覆盖；支持C0透明和C1/C2/C3数据段。风险：BYTE先转换再钳位可能溢出；RGB通道移位疑似错位；mask通道范围为0时比例除零；Lock HRESULT未检查、空surface早退未Unlock；压缩流和每行长度未验证；边界裁剪与pitch访问仍需核验。下一段4421行。"
+      "notes": "固定参考commit 23a64e435468ccbb198eff9c31d6dfcbc0c236ad，源SHA 4e5c144e0f6e4723ff04b7af0a52777b4799f38e。累计连续覆盖1–4940行，尚未确认EOF。新增4421–4940：继续读取DrawWithImageForCompClipRgnColor的颜色选择染色路径，并进入DrawWithImageForCompClipRgnGray。灰度路径按源像素通道计算亮度，再重组为灰度像素（绿色通道按2倍扩展）；C2/C3段分别应用两种指定颜色并根据源像素比例着色。发现右边界裁剪分支中多个循环条件使用i < sizeof(WORD)*(rc.right-nLastWidth)，但i是像素/WORD索引，乘以2后疑似多读源数据并越界写目标；左边界/整段分支的循环界限则显式除以2或直接按像素数，形成明显不一致，需核对原始数据格式与边界样例。其他风险：颜色通道移位/临时变量疑似错误复用；BYTE截断；mask除零；Lock与解锁路径；压缩流行长度和pitch边界。下一段4941行。"
     },
     {
       "path": "LegendOfMir2_Client/WindHorn/WHDXGraphic.h",
@@ -4744,10 +4744,15 @@
       "path": "LegendOfMir2_Server/GameSvr/StdAfx.h",
       "blob_sha": "bf265937af47d0a582c4b3ec2658cdaefbd13f9c",
       "size_bytes": 3098,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 113
+        }
+      ],
+      "understood": true,
+      "notes": "完整覆盖1–113行并确认EOF。该头文件定义UNICODE、Winsock/Win32及常用CRT/控件头，包含GameSvr和AdminCmd资源头；定义ROUND、_MAX、_MIN宏、服务器窗口/注册表/消息ID、搜索表结构与最大960格、物品动作常量；聚合包含Def层协议/队列/列表/静态数组/数据库同步组件及游戏对象、魔法、物品、怪物、全局头文件，并链接ws2_32/comctl32。风险：ROUND/_MAX/_MIN宏参数未加括号，复杂表达式可能产生优先级错误且重复求值；_MAX/_MIN可能与标准宏命名冲突；头文件包含链较重且循环依赖风险需结合预编译头/工程设置确认；UNICODE定义在项目头内可能与编译器全局定义不一致；_MAX_SEARCHTABLE=960需与实际搜索表初始化/地图视野访问边界核对。"
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/Tables.h",
