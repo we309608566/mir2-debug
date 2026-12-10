@@ -2385,10 +2385,17 @@
       "path": "LegendOfMir2_Client/WindHorn/WHDXGraphic.h",
       "blob_sha": "58a7a82d7c7a2ef74091d5e8018f3bba55f95f6a",
       "size_bytes": 13084,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 245,
+          "lines": 245,
+          "sha": "58a7a82d7c7a2ef74091d5e8018f3bba55f95f6a"
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取245行。CWHDXGraphicWindow继承CWHWindow，持有Direct3D7/DirectDraw7设备、前后缓冲/Z缓冲/Clipper、显示模式与RGB掩码、字体及CWHDefProcess渲染过程指针；包含设备枚举、DXG创建/销毁、主Surface/ZBuffer初始化、ResetDXG、Present/RestoreSurfaces。接口将绘制分成普通WORD图像、压缩/染色图像、裁剪、内存到内存、交叉区域Alpha混合、背缓冲混合、亮化、阴影、灰度等路径；并承载韩文字体、字符串测量/拆行及窗口消息处理。Android迁移应把纯像素算法和平台设备/Surface/窗口事件分层，不能把DirectDraw接口原样移植。头文件暴露大量原始指针和设备接口，所有权需在cpp析构/重置路径确认。"
     },
     {
       "path": "LegendOfMir2_Client/WindHorn/WHEngine.h",
