@@ -1725,10 +1725,17 @@
       "path": "LegendOfMir2_Client/Mir2Ei.ini",
       "blob_sha": "5c3935c75a831c15fd94e53b665668fd1865634b",
       "size_bytes": 368,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 18,
+          "lines": 18,
+          "sha": "5c3935c75a831c15fd94e53b665668fd1865634b"
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取18行。INI包含[Initial]启动配置与[Server]服务器列表：ServerAddr为空；Param1=7001；Param2/Param3分别为注册与改密URL；Param4/Param5为本地化文本；ServerCount=4并列出server1至server4的caption/name。当前工具显示的韩文/本地化字段存在字符集显示异常，未擅自推断其准确译文。"
     },
     {
       "path": "LegendOfMir2_Client/Mir2Ex.cpp",
