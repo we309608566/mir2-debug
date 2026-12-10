@@ -279,3 +279,12 @@
 - 新确认的高风险缺陷候选：`DrawWithImageForCompClipRgnColor` 的C2/C3分支计算亮度时使用外层局部变量 `bsRedColor`，而不是当前像素的 `bRedSrc`；C2/C3分支本身没有给 `bsRedColor`赋值，可能读到未初始化或前一像素残值，造成染色亮度错误。建议列入优先测试项。
 - 新进入 `DrawWithImageForCompClipRgnGray`，确认C1普通像素转换为灰度/偏绿色状态色，C2/C3选色结果也会再灰度化。其硬编码通道常量需与真实像素格式配置核对。
 - Android独立复刻可执行度仍为0%：本轮仅研究源码，无新增Android代码、APK、模拟器或真机验收证据。
+
+
+## 本轮进度（2026-12-10，灰度路径和内存解码入口）
+
+- 常规线：审计仍为495条唯一路径；完整阅读425/495（85.86%），理解完成352/495（71.11%），已读待理解73，未完整阅读70。本轮未新增常规线文件，数字不变。
+- 大文件专项：继续读取 `WHDXGraphic.cpp` 4700–5450行；文件SHA核验一致。此前全文件6295/6295行覆盖不变，本轮为理解深化。
+- 新增缺陷候选：`DrawWithImageForCompClipRgnGray` 的右边界C1裁剪循环把像素数乘以 `sizeof(WORD)`，但循环索引及源/目标访问都以WORD像素为单位，疑似多处理一倍数据；`DrawWithGrayBackBuffer` 硬编码800x500，可能与实际Surface尺寸不符。
+- 新分析入口：`DrawWithImageForCompColorToMem` 将RLE图像矩形写入目标内存，但接口没有源数据长度和目标容量参数，当前只能依赖调用方保证边界。
+- Android独立复刻可执行度仍为0%，本轮无Android实现、APK或设备验收证据。
