@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T06:15:00+00:00",
+  "generated_at_utc": "2026-12-10T06:20:00+00:00",
   "file_count": 495,
   "files": [
     {
@@ -2092,19 +2092,29 @@
       "path": "LegendOfMir2_Client/WindHorn/D3DCommon/d3dtextr.cpp",
       "blob_sha": "cbbc634cbe55f6482e8b89a308a0589c7956bb08",
       "size_bytes": 34116,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 1025
+        }
+      ],
+      "understood": true,
+      "notes": "完整实现全局单链表纹理容器、BMP/TGA加载、设备纹理格式枚举、DirectDraw表面创建/恢复、像素拷贝/格式转换、设备失效和销毁。TGA支持未压缩/ RLE true-color并按像素通道构造RGBA；Restore按设备能力调整POT/最大尺寸/方形约束并枚举格式。风险：纹理名写入80字符数组、路径拼接512/256缓冲均无长度检查；TGA fread/fseek/getc未检查短读，未校验像素深度/尺寸乘法/RLE packet边界，可能越界；m_pRGBAData由new[]分配却用SAFE_DELETE标量delete；CopyRGBADataToSurface对GetDDInterface/GetSurfaceDesc/Lock/Blt结果检查不足，目标纹理尺寸调整后仍按目标宽高索引原始RGBA数组，可能越界；Restore取RenderTarget及DD接口未检查空指针/失败；全局管理器析构只delete链表头，TextureContainer析构并不递归释放后继节点，存在剩余纹理泄漏；DestroyTexture找不到对象时安全删除空指针但仍返回S_OK。"
     },
     {
       "path": "LegendOfMir2_Client/WindHorn/D3DCommon/d3dtextr.h",
       "blob_sha": "a52dc2007dbf40c6e8d2aae071ad199be16da5cb",
       "size_bytes": 2458,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 62
+        }
+      ],
+      "understood": true,
+      "notes": "定义基于名称的DirectDraw纹理表面查询、失效/恢复、批量恢复、从文件创建、创建空纹理、销毁和纹理搜索路径设置接口；flags包括透明黑/白、16/32位和带alpha创建。该头文件体现纹理管理器的命名索引及设备丢失恢复契约。"
     },
     {
       "path": "LegendOfMir2_Client/WindHorn/D3DCommon/d3dutil.cpp",
