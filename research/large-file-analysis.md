@@ -4756,3 +4756,48 @@ ServerWorkerThread在`dwBytesTransferred==0`分支中遍历并摘除该Gate的�
 ### Android约束
 
 Gate连接使用明确Closing状态：停止新发送/接收投递→取消或关闭底层连接→等待两个方向所有在途操作回调归零→从活动Gate集合摘除→释放对象。发送端保证单飞行写入，完成回调才释放当前Buffer并启动下一包；完成键使用稳定连接ID/代次，不使用可提前释放的裸对象指针。
+
+
+## IOCP停止路径、完成失败分支与Gate发送函数分流（2026-12-10）
+
+固定参考提交：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+### 本轮新增源码与SHA
+
+- `LegendOfMir2_Server/GameSvr/SockMsg_GateComm.cpp`：`3c46eec7ac51ca2f863e1ecccc36e2fa2b0dfb8b`，246行。
+- `LegendOfMir2_Server/GameSvr/GateInfo.cpp`：`b03512a96b5e6e0f41c02bb3a561a2993d06689e`，257行。
+- `LegendOfMir2_Server/Def/ServerSockHandler.cpp`：`877461768c7f6c2ae1e554f1529f657b9e0152b0`，285行。
+- `LegendOfMir2_Server/GameSvr/MainWndProc.cpp`：`15b96bfb9f8f5eee6b8a8e7a8677d44304b43042`，281行。
+- `LegendOfMir2_Server/GameSvr/GameSvr.cpp`：`ae2e86f52de8aef3b8f902a70bbb868106c86234`，293行。
+
+### 1. 活动发送路径与Send()分流
+
+1. `ProcessUserHuman`主循环每轮遍历Gate并调用`CGateInfo::xSend()`。`SendGateCheck()`与`CloseOpenedUser()`构造发送节点后只Push进队列；ObjectEngine中直接调用`Send(lpSendBuff)`的代码是注释状态。
+2. `xSend()`检查队列计数，Pop一批节点、复制到`OverlappedEx[1].Buffer`后delete节点，随后清零同一`OverlappedEx[1].Overlapped`并调用WSASend。它不检查`m_fDoSending`，不在提交前置位，也不检查WSASend返回值。
+3. 同文件的另一个`Send()`实现确实检查`m_fDoSending`，提交后设置TRUE；但这不等于活动路径获得了该保护，因为主循环调用的是xSend。完成分支里清标志并续发的代码仍被注释。
+4. 所以当前活动路径缺陷应准确表述为：xSend在前一异步发送仍在途时可能重写共享Buffer和OVERLAPPED；若WSASend立即失败，已出队并释放的节点也没有恢复队列的错误路径。静态调用链成立，是否在特定网络负载下触发仍待压力测试。
+
+### 2. GetQueuedCompletionStatus失败路径
+
+ServerWorkerThread直接调用`GetQueuedCompletionStatus`，没有保存/判断BOOL返回值，也没有先判断`lpOverlapped`是否为空。接下来立即按`dwBytesTransferred==0`进入Gate断线清理分支。若API因失败返回FALSE且OVERLAPPED为空，代码仍可能把错误完成当作正常零字节关闭，并使用空/无效完成键指针。正确状态机至少要区分：
+- 返回TRUE且有效OVERLAPPED的成功完成；
+- 返回FALSE但OVERLAPPED非空的失败I/O完成（读取GetLastError并按该操作回收）；
+- 返回FALSE且OVERLAPPED为空的端口等待失败/退出信号。
+
+当前源码未做该区分；尚未运行注入I/O错误测试。
+
+### 3. 服务停止和线程唤醒
+
+- `CreateIOCPWorkerThread(1)`按CPU核心数创建worker；每个线程句柄创建后立即CloseHandle，句柄没有保存用于Wait/join。
+- Worker阻塞在`GetQueuedCompletionStatus(..., INFINITE)`，仅在收到某个完成包返回后才检查`g_fTerminated`。
+- 菜单`IDM_STOPSERVICE`仅置`g_fTerminated=TRUE`、切菜单状态并调用`UnInitializingServer`；没有关闭监听socket，也没有关闭IOCP或向完成端口投递退出包。
+- 窗口`WM_CLOSE`在停止服务后调用`ClearSocket(g_ssock)`。这会设置linger并关闭监听socket，可促使阻塞的AcceptThread从accept返回；但没有发现它会向IOCP worker投递唤醒包。
+- 未发现`PostQueuedCompletionStatus`调用，也未见IOCP句柄CloseHandle。故停止菜单后worker可能仍永久等待；关闭窗口也没有明确的worker join/退出确认。不能仅凭静态代码断言进程退出一定挂死，因为进程终止会回收线程和句柄，但服务生命周期本身缺少有序停机协议。
+
+### 4. 与Gate对象提前释放风险的合并判断
+
+零字节分支仍然立即关闭socket、从Gate列表摘除并delete GateInfo；没有等待Recv和Send两方向已提交操作的完成通知全部回调。即使关闭socket导致挂起I/O随后完成，完成包仍可能携带原完成键和内嵌OVERLAPPED地址。因此保留“GateInfo可能早于另一方向完成包释放”的条件性UAF候选，未动态复现。
+
+### 5. Android架构约束
+
+连接关闭采用显式状态机：停止新投递→标记Closing→取消/关闭连接→分别等待Recv/Send操作完成或失败回调→完成计数归零→从连接集合摘除→释放资源。IOCP/协程网络循环停止时必须先停止accept，再向事件循环发停止事件，等待所有worker/actor退出后释放共享状态。发送端每连接单飞行写入，WSASend/Socket写失败时保留或明确丢弃消息并记录原因，不复用仍在途的Buffer。
