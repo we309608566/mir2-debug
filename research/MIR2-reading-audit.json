@@ -3042,10 +3042,17 @@
       "path": "LegendOfMir2_Server/DBSvr/TableList.cpp",
       "blob_sha": "695e33af5be6937596a5056970a9d6f2ae5ff690",
       "size_bytes": 1302,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start": 1,
+          "end": 73,
+          "lines": 73,
+          "sha": "695e33af5be6937596a5056970a9d6f2ae5ff690"
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取73行。实现静态CTblStartPoint：构造时设置按mapName的比较回调，析构时清空链表；Init创建recordset并查询TBL_STARTPOINT，逐行读取FLD_INDEX/MAPNAME/POSX/POSY/DESCRIPTION，trim字符串后插入有序表；Get按地图名查找；全局GetTblStartPoint返回静态单例。风险：new TABLE后检查空指针在常规throwing new下无效；strcpy未校验数据库字段长度；Get将char*强转TABLE*依赖mapName布局/偏移且有严格别名/对象布局风险；Init在Execute失败时仍返回true，Fetch/Insert错误未报告，重复Init可能累积重复节点；CreateRecordset失败时正确返回false，recordset正常路径销毁。"
     },
     {
       "path": "LegendOfMir2_Server/DBSvr/TableList.h",
