@@ -2224,3 +2224,27 @@ Android网络模块不应复刻Win32窗口消息驱动的WSAAsyncSelect或IOCP�
 - InsertLogMsgParam使用固定栈缓冲区与_stprintf，格式串和参数长度必须受控。
 - 日志ListView限制为最多500条，属于展示层截断，不应误认为服务端日志持久化。
 - 服务的真正启动/关闭路径还需沿MainWndProc的菜单/命令消息继续追踪；当前文件不能证明地图、玩家和线程服务已启动。
+
+
+## 2026-12-10 专项阅读：GameSvr/MainWndProc.cpp（1–280，EOF）
+
+- 固定参考提交：`23a64e435468ccbb198eff9c31d6dfcbc0c236ad`
+- 源SHA：`15b96bfb9f8f5eee6b8a8e7a8677d44304b43042`
+- 请求1–500，实际返回280行，确认EOF为280行；本轮唯一覆盖1–280，共280行，无重复。
+
+### 启动与停止调用链
+
+- InitDataInDatabase依次初始化魔法、怪物刷新、怪物种族、特殊/普通物品、商人、地图移动事件数据，随后读取ServerNumber并调用InitMapInfo。
+- IDM_STARTSERVICE同步执行InitDataInDatabase，随后创建InitializingServer线程；线程句柄未保存，创建结果未检查，菜单立即显示服务运行状态。
+- InitializingServer读取searchTable.tbl、加载地图、加载GM命令列表、检查Installed配置并连接DB服务器。
+- IDM_STOPSERVICE设置终止标志后立即释放各类标准数据数组与GM命令列表，但没有等待初始化线程结束。
+
+### 高风险问题
+
+- InitDataInDatabase失败返回FALSE（空指针），调用方仍启动线程；InitializingServer按地图数量解引用pMapInfo，可能空指针崩溃。
+- 停止服务与InitializingServer并发：后台可能仍在LoadMap或访问标准数据，前台已delete[]释放，存在Use-after-free竞态。
+- _beginthreadex返回句柄未保存、未检查，无法Join线程或确认启动成功。
+- searchTable.tbl的ReadFile未核对实际读取字节数；文件缺失/短读时全局表可能未初始化。
+- 地图路径使用lstrcpy/lstrcat写入固定256字符缓冲区，缺少容量限制。
+- 本文件没有展示地图、socket、用户和事件对象的完整销毁顺序；需继续沿LoadMap与消息处理/线程退出路径核验。
+- WM_CLOSE通过工具栏按钮状态判断服务状态，UI状态与真实线程状态可能不同步。
