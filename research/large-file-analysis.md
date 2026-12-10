@@ -734,3 +734,15 @@ WHDXGraphic（Surface、纹理绘制与合成）
 - `UpdateMotionState`按nLoopTime累计帧延迟；死亡动画锁定末帧；移动期间优先UpdateMove并处理消息；非移动期间推进动作帧、播放动作音效、清理位移/特效状态并回到站立帧；石化状态下对指定外观触发特殊出现帧。
 - `UpdateMove`在本段开头处理WALK/PUSHBACK，按bIsMoveTime决定推进；函数尚未读完，下一轮从1851继续。
 - 待核验：效果帧与动作帧差值是否可能越界；纹理缓存缺失时的绘制行为；DrawEffect的设备场景嵌套/状态恢复风险；UpdateMove插值终止与坐标提交。
+
+
+## 本轮专项复读（2026-12-10 UTC）
+
+### GameProcess/Actor.cpp：1851–2150（300行）
+
+- `UpdateMove`在移动动画帧达到 `m_dwEndFrame-m_bMoveNextFrmCnt` 且尚未提交位置时调用 `SetMoved`，通过 `m_bIsMoved`防止重复提交；帧推进受后退帧数及消息加速标志影响。动作结束时清理像素/格偏移、特效帧和后退状态，重置移动标志并切回站立动作；动作未结束时按普通移动或击退分别调用 `SetMoving`/`SetBackStepMoving`。
+- `DrawActor`可根据地图视口起点、视口像素偏移、逻辑格坐标和动作插值偏移计算屏幕坐标；根据反向/后退状态映射当前动画帧；从WIL帧元数据读取绘制偏移、尺寸、阴影类型和阴影偏移。
+- Actor可见区域矩形 `m_rcActor`同时决定目标命中区域 `m_rcTargetRgn`，大于格尺寸时将目标区域收缩居中，说明点击/攻击命中不是简单使用逻辑格矩形。
+- 阴影优先尝试独立怪物阴影资源（图像索引加 `_MAX_MONSTER_IMAGE`）；缺失时由主精灵帧和阴影参数计算阴影。支持AlphaBlend、死亡阴影、焦点透明度变化；角色主体经 `DrawWithEffected` 绘制，随后调用 `DrawEffect`。
+- `DrawHPBar`使用界面WIL索引2/3绘制底条和按百分比裁切的血量条；`DrawName`按Actor矩形中心对齐名字并绘制黑色描边。
+- 风险：透明度范围判断写成 `<0 && >100`，逻辑上永远不成立；HP百分比计算中整数除法可能导致比例精度丢失（需结合变量类型核验）；独立阴影索引越界/资源缺失路径；Actor矩形与命中矩形的像素边界规则需Android输入命中一致复刻。
