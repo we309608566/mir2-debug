@@ -4054,3 +4054,24 @@ ProcessNPC在本轮顶部检查终止标志后才调用ProcessEvents。若标志
 2. 查找`g_xMerchantObjList`、`g_xEventList`、`g_xEventCloseList`、`g_xHolySeizeList`的所有清理点及地图对象析构顺序。
 3. 追踪`CEvent::m_pOwnObject`在玩家/怪物死亡、退出、地图切换时如何失效。
 4. 追踪`g_pMoveMapEventInfo`真正读取点，确认它与地图传送事件实例的构造/运行生命周期。
+
+
+## 2026-12-10追加：事件对象、可见性消息与Owner生命周期
+
+### 事件创建及引用链
+
+`ObjectEngine.cpp`的`MagMakeFireCross`创建最多5个`CFireBurnEvent`并加入`g_xEventList`；`MagMakeHolyCurtain`创建8个`CHolyCurtainEvent`，也加入事件列表，同时创建`CHolySeizeInfo`并加入`g_xHolySeizeList`。`CEvent::Create`保存地图、坐标、持续时间、事件类型和Owner字段；若可见则把事件对象插入地图格。`CEvent::Close`从地图格移除事件并将`m_pMap`置NULL。
+
+### 延迟回收不是可随意删除的冗余
+
+`ProcessEvents`发现事件关闭后，将事件从`g_xEventList`摘除并加入`g_xEventCloseList`，5分钟后才delete。`ObjectEngine.cpp::UpdateVisibleObject`对观察者维护独立的可见事件记录；事件从视野消失时会把`pEvent`地址放进`RM_HIDEEVENT`消息，再删除观察者自己的可见记录。因此关闭事件延迟回收至少为消息/观察者引用留出缓冲窗口。停止服务若要清空事件列表，必须同时清空所有观察者可见事件记录和待处理消息中的事件引用，不能只delete事件对象。
+
+### Owner裸指针风险边界
+
+`ObjectEvent.h`中`CEvent::m_pOwnObject`类型为`CCharObject*`。`CFireBurnEvent::Create`将施法者赋给该字段；`CFireBurnEvent::Run`后续通过`m_pOwnObject->IsProperTarget(...)`访问它。基类`Close`只处理地图格与`m_pMap`，没有清空Owner指针。现有证据确认裸指针跨事件生命周期保存，但Owner是否一定早于事件销毁、是否在销毁前关闭关联事件，仍需追踪玩家/怪物删除调用链与事件持续时间配置。当前定性为待证生命周期风险，而不是已确认UAF。
+
+### Stop/Start对象状态
+
+`UnInitializingServer`释放配置数组，但当前已读实现没有清理事件列表、延迟关闭事件列表、结界列表、商人对象列表或NPC对象列表；`ProcessNPC`终止分支直接return。启动分支将`g_fTerminated`设FALSE后重新加载配置，但本轮已核验的Start/Stop代码没有重置`g_fInitMerchant`或重建这些动态列表。由于尚未完成全仓引用穷举，Stop→Start状态污染仍标记待证，不提升为确定缺陷。
+
+`g_pMoveMapEventInfo`在`Handler_CommonDB.cpp::InitMoveMapEventInfo`中分配并填充，停止时释放。本轮检查的`ProcessNPC.cpp`、`ProcessEvents.cpp`、`ProcessMerchants.cpp`、`ObjectEngine.cpp`、`Handler_Map.cpp`没有发现它的直接读取。后续需继续搜索结构成员和索引的间接使用，避免以局部未命中推断全仓无消费者。
