@@ -4719,3 +4719,40 @@ Gate连接和会话对象由单一网络事件循环拥有；跨线程只传不�
 - **未证实事项**：尚无动态压力测试证明该窗口一定导致崩溃、数据竞争或数据库记录损坏；因此记为高可信并发缺陷候选，不声称每次GM_CLOSE必然故障。
 - **与锁泄漏的关系**：ProcessLogin登出分支外层Lock后调用CloseUserHuman；CloseUserHuman内部递归Lock/Unlock仅释放内层，随后ProcessLogin的continue跳过外层Unlock。Operate不取得此锁，因此外层锁泄漏不会自动串行化Operate与清理。
 - **Android复刻约束**：单一会话执行器串行化Operate、网络命令和登出；登出先切换不可接收新操作的状态，再等待当前操作完成、从活动集合摘除，最后保存和释放角色资源。不能依赖一个只被部分路径遵守的对象锁。
+
+
+## Gate IOCP在途操作与对象释放顺序（2026-12-10）
+
+固定源提交：`23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+### 对象与完成包关联
+
+- `GameSvr.h`（SHA `30cc2a95b456c817df0755420814051208446d5c`）定义`CGateInfo::OverlappedEx[2]`；每个OVERLAPPEDEX含OVERLAPPED、操作类型、WSABUF、Buffer和bufLen。
+- `SockMsg_GateComm.cpp`（SHA `3c46eec7ac51ca2f863e1ecccc36e2fa2b0dfb8b`）把`(DWORD)pGateInfo`作为CreateIoCompletionPort完成键。每个完成包都将该指针还原为CGateInfo。
+- AcceptThread把socket关联IOCP后，投递一次Recv；GateInfo.cpp的Recv使用`OverlappedEx[0]`。
+- GateInfo.cpp的xSend使用`OverlappedEx[1]`，所以接收和发送两个OVERLAPPED可以同时挂起。
+
+### 释放风险
+
+ServerWorkerThread在`dwBytesTransferred==0`分支中遍历并摘除该Gate的用户，随后closesocket、从`g_xGateList`摘除pGateInfo并立即delete。该路径没有检查另一个OVERLAPPED是否仍在途，也没有完成计数、引用计数、取消后等待、延迟回收或worker确认。
+
+因此，如果接收方向先完成为零字节而发送仍未完成，Gate对象就可能在发送完成包到达前释放；完成键和OVERLAPPED地址均指向已释放对象。这是静态可推导的UAF时序候选，尚未通过真实IOCP压力测试复现。
+
+此外，GetQueuedCompletionStatus返回BOOL未检查；代码直接读取dwBytesTransferred、pGateInfo和lpOverlapped。失败完成和正常零字节关闭未分开处理，需检查lpOverlapped是否为空并读取GetLastError后再决定状态机分支。
+
+### 发送单飞行缺陷
+
+- `ProcessUserHuman.cpp`每轮遍历Gate并调用xSend。
+- xSend不读取`m_fDoSending`，每次有队列数据就聚合并重置同一个`OverlappedEx[1].Overlapped`、复用同一个Buffer并调用WSASend。
+- ServerWorkerThread的OVERLAPPED_SEND完成分支中，原本清除`m_fDoSending`并继续Send的代码被注释。
+- 因而在前一WSASend尚未完成时，下一轮xSend仍可改写同一Buffer和OVERLAPPED。Queue内部Push/Pop锁不保护该在途缓冲。
+
+缓冲容量校验：`ServerSockHandler.h`（SHA `859ef3f2702f1ac83ffa283b46fa368f0057d529`）定义DATA_BUFSIZE=8192；GameSvr.h中OverlappedEx Buffer为2*DATA_BUFSIZE。xSend每次复制一条最多8192字节的发送节点，然后检查累计长度是否达到8192，因此当前静态证据不足以认定该循环必然写出16384字节缓冲区；本专项不把阈值逻辑误报为已证实越界。
+
+### Worker生命周期
+
+`Def/ServerSockHandler.cpp`（SHA `877461768c7f6c2ae1e554f1529f657b9e0152b0`）按CPU核心数*nThread创建IOCP worker，GameSvr初始化传nThread=1；创建后立即CloseHandle线程句柄，没有保留句柄用于停止时join。服务终止时worker退出与在途IOCP完成包的收敛仍需结合停止流程继续核验。
+
+### Android约束
+
+Gate连接使用明确Closing状态：停止新发送/接收投递→取消或关闭底层连接→等待两个方向所有在途操作回调归零→从活动Gate集合摘除→释放对象。发送端保证单飞行写入，完成回调才释放当前Buffer并启动下一包；完成键使用稳定连接ID/代次，不使用可提前释放的裸对象指针。
