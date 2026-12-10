@@ -456,3 +456,28 @@ WHDXGraphic（Surface、纹理绘制与合成）
 - 裁剪分支分别处理左边界、右边界和完整像素段；输出地址使用目标Surface的`lPitch >> 1`作为每行WORD步幅，这是必须保留的行跨度语义。
 - `DrawWithImageForComp`的锁定路径检查`lpSurface`后若为空直接返回，当前片段未见对应Unlock；同时未检查Lock HRESULT。压缩行长度、段长度、源缓冲区边界和掩码通道分母均需严格验证，尤其不能允许掩码通道为0导致除零。
 - 该格式不是普通RLE贴图：它同时包含跳过、复制和按源像素亮度/通道比例染色的段控制码。Android解码器应先解析成明确的像素/命令语义，再选择CPU解码或GPU shader实现，且以原版截图做像素级对照。
+
+
+## 2026-12-10 大文件专项续读：2101–2450行
+
+三份大文件各新增350行专项复读，不计入常规阅读率。
+
+### ObjectEngine.cpp（SHA `528852b610026b1a718c7427f510c9d2015885a8`）
+- `_Attack`成功造成伤害后调用目标`StruckDamage`，安排延迟`RM_STRUCK`表现消息；非玩家目标还额外入即时队列。攻击命中时扣减攻击者生命/魔法恢复tick，并广播对应攻击动作。
+- `HitXY`包含600ms连击节流计数、方向与目标判定；半月技能按等级扣MP，攻击成功后选择目标并调整恢复tick；烈火剑法计数到点时设置强化标志并发`+PWR`。
+- `DoPushed`、`DoMotaebo`和`CharPushed`通过地图移动接口实现击退/冲撞，移动成功后更新坐标并广播`RM_PUSH`/`RM_RUSH`。`CharPushed`逐格检查可移动性并返回实际推进格数。
+- `DoShowHP`以随机条件开启目标血量显示并安排3秒延迟消息；`MakeOpenHealth`/`BreakOpenHealth`切换扩展状态并广播开关消息。
+- 待核验：`HitXY`节流计数与技能计数边界；`DoMotaebo`连续推挤时目标指针/坐标更新；`CharPushed`在循环中未见更新方向向量的显式赋值，需结合`GetFrontPosition`对方向成员的依赖核对。
+
+### ObjectPlayer.cpp（SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`）
+- `Operate`先处理火焰技能超时、地图事件换图和基类Run，再轮询延迟队列；未到投递时间的消息重新入队，到期后处理魔法经验、受击广播、开血量、治疗累积、延迟魔法伤害、隐身和召唤等消息，最后释放消息节点。
+- 延迟魔法会重新检查目标、魔法防御与施法时记录的位置/范围；符合范围才向目标投递`RM_MAGSTRUCK`。召唤消息通过`MakeSlave`生成从属怪物。
+- 即时队列将`CM_TURN/CM_WALK/CM_RUN/CM_HIT/CM_SPELL`等客户端命令分派到角色逻辑，并回送GOOD/FAIL与tick；`CM_WALK`和`CM_RUN`当前实际调用`WalkTo/RunTo`，旧式带坐标的`WalkXY/RunXY`调用被注释。
+- 装备穿脱消息解码6-bit数据后调用装备处理函数；解码结果长度写入`szDecodeData[nPos]`，需要核验解码函数保证`nPos`不超过数组容量。
+- 重要架构结论：服务端命令入口、延迟队列、即时队列和邻近玩家广播是分层的；Android本地单机模拟若要兼容协议，应将输入命令、逻辑执行、延迟效果和广播事件分离。
+
+### WHDXGraphic.cpp（SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`）
+- 继续复读压缩图像裁剪染色路径：每行先读行长度，再按`0xC0`跳过、`0xC1`原色复制、`0xC2/0xC3`两类目标色染色命令推进源流；x方向裁剪时跳过不可见段，仅对可见交集执行复制或通道比例染色。
+- 目标像素地址按`ddsd.lPitch >> 1`计算，说明必须使用Surface实际stride而非图像宽度。
+- `DrawWithImageForComp`在Lock后只检查`lpSurface`，若为空直接返回且未见Unlock；Lock HRESULT也未检查。压缩数据段长度和源数组边界没有显式参数保护，畸形数据可能越界。
+- 染色通道除数来自RGB掩码最大值，若像素格式掩码不完整/为零会发生除零；代码重复大量通道提取和混合计算，Android实现可抽出统一的像素格式描述与安全解码器，但必须保持16位取整行为。
