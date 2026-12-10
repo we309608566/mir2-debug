@@ -156,3 +156,12 @@
 - WHDXGraphic.cpp专项复读已到EOF；连续区间3151–6295累计3145行。本文件后续工作转为跨函数核验，不再报告有未读尾段。
 - 常规完整阅读累计89/495（17.98%）；理解完成56/495（11.31%）；已读未理解33；未完整阅读406；partial 0。
 - Android独立复刻可执行度仍为0%：本轮没有Android实现、APK构建或设备验收证据。
+
+## 本轮新增（2026-12-10 08:05 UTC）
+- 常规线完整阅读：Interface.h 127行、InventoryWnd.cpp 1391行、InventoryWnd.h 93行，共3个文件、1611行。三者均记为read但understood=false，因窗口/协议调用链和二进制存档兼容仍需交叉核验。
+- InventoryWnd职责：背包与6格快捷带、物品格位、拖放共享状态COMMONITEMSET、本地.itm布局保存恢复、数字键1–6使用物品；使用物品走CM_EAT，卸装走CM_TAKEOFFITEM。
+- 发现疑点：SetBeltFromCommon以sizeof(LPCOMMONITEMSET)清零疑似只清指针大小；OnLButtonDown快捷带占用检查误用nInventoryNum索引m_stBeltItem；若nInventoryNum为-1则可能越界。CheckItemPos/SaveItemPos未检查实际读写长度；数组索引入口普遍未做范围保护。
+- Interface.h确认CInterface统一拥有游戏内所有主要窗口，并提供Z序/焦点/键鼠入口。与Interface.cpp专项复读交叉印证：初始化加载gameinter.wil/interfacec2.wil，按600像素基准布置主界面、聊天区和16个按钮，创建各窗口实例。
+- 常规完整阅读累计92/495（18.59%）；理解完成56/495（11.31%）；已读未理解36；未完整阅读403；partial 0。
+- 专项线本轮复读Interface.cpp 1–350，共350行；此前常规已读全文件1960行，本轮不重复计入常规阅读。
+- Android独立复刻可执行度仍为0%：本轮无Android实现、构建或设备验收证据。
