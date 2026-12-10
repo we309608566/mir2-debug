@@ -344,3 +344,12 @@
 - 本轮扫描覆盖GameSvr全部CPP与头文件（包括ObjectPlayer、ObjectEngine、ProcessLogin、ProcessUserHuman、GateInfo、SockMsg_GateComm等）；在这些文件中，PlayerObject的`m_bEmpty=true`仅见于对象构造初始化，运行期分配点只见LoadPlayer两处设FALSE，没有找到运行期重新设TRUE的回收路径。CStaticArray由Global.cpp静态构造10000个对象；GetFreeKey只返回IsEmpty()为真的槽位，否则返回-1。因此可确认：在当前GameSvr源码路径中，玩家对象槽下线后不归还；每个曾分配的槽位会持续占用，累计达到10000个不同槽位后后续LoadPlayer无法取得索引。这里是静态代码闭环，不是压测复现。
 - 更精确边界：CloseUserHuman把CUserInfo槽标空，但没有把其PlayerObject槽标空；CPlayerObject对象是静态数组成员，不会在玩家下线时delete。其`m_pUserInfo`仍保留旧UserInfo地址，直到同槽再次被LoadPlayer写入，但由于PlayerObject槽未归还，正常路径也不会再复用它。这进一步支持对象池槽位泄漏结论。
 - 本轮常规统计不变：495条记录、495唯一路径；425完整阅读、372理解完成、53待理解、70未完整阅读。Android可执行度仍0%。
+
+
+## 本轮补充（2026-12-10：固定数组游标越界与事件Owner会话复用链）
+
+- 新核验`LegendOfMir2_Server/Def/StaticArray.h` SHA `0f6a9f65aae58a7ba95e9c9edeee1a268e72cfd4`：`GetFreeKey()`在找到空槽时无条件`m_nCursor++`；回绕扫描从0循环到`m_nCursor`，但没有将上界限制在`m_nSize`，也没有把游标模容量回绕。游标达到容量后，只要一次回绕搜索成功分配空槽，就会增至容量以上；后续在所有有效槽位都占用时，回绕循环会访问`m_pElements[m_nSize]`等越界位置。此为静态可证的边界缺陷，尚未运行时复现。
+- 该通用数组同时用于`g_xUserInfoArr(10000)`与`g_xPlayerObjectArr(10000)`。GateInfo.cpp SHA `b03512a96b5e6e0f41c02bb3a561a2993d06689e`的`OpenNewUser()`从UserInfo数组取空槽并设`m_bEmpty=false`；UserInfo.cpp SHA `47a1558ae6454acf102d57ade63b22b457fce7d6`的`CloseUserHuman()`最后设`m_bEmpty=true`，因此UserInfo确实存在回收和后续复用，能触发游标回绕路径。PlayerObject则前轮已确认运行期不归还槽位。
+- 火墙Owner链进一步闭合但需按条件定性：ObjectEvent.cpp SHA `35b334a195b9fa00157231da8f0e816012f210b6`的`CFireBurnEvent::Create`保存`m_pOwnObject=pCharObject`；Run每隔约3秒扫描目标并调用Owner的`IsProperTarget`，然后将Owner作为消息来源传给目标的`AddProcess`。ObjectPlayer.cpp SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`的`CPlayerObject::IsProperTarget`直接解引用`m_pUserInfo->GetAttackMode()`。GateInfo::OpenNewUser会复用`CUserInfo`静态数组槽；旧PlayerObject不会被删除，且CloseUserHuman没有清空其`m_pUserInfo`。因此若玩家在火墙事件有效期间下线，且同一个UserInfo槽被新会话复用，旧事件Owner仍可能通过旧PlayerObject访问已被新会话重置/复用的UserInfo内容，构成会话身份串扰风险。是否能实际触发取决于火墙事件有效时间与会话复用时序；技能持续时间字段来自Magic配置表，本轮未取得真实配置值，故不声称已动态复现。
+- 已纠正先前过宽表述：没有证据证明怪物通过`MagMakeFireCross`创建火墙；当前找到的调用在`ObjectPlayer.cpp`的玩家技能分支。怪物ghost 3分钟后delete与该火墙Owner路径不能直接合并成悬空指针结论。
+- 常规统计仍为495条/495唯一路径、425完整阅读、372理解完成、53待理解、70未完整阅读；本轮为既有文件跨模块深入分析，不增加常规文件计数。Android可执行度仍0%。
