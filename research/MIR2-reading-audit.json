@@ -2401,10 +2401,14 @@
         {
           "start_line": 2101,
           "end_line": 2400
+        },
+        {
+          "start_line": 2401,
+          "end_line": 2700
         }
       ],
       "understood": false,
-      "notes": "专项复读新增1801–2100及2101–2400两个区间，均实际返回300行，源SHA与blob_sha一致；status仍为pending。两段继续完成DrawWithImageForCompMemToMem、DrawWithImageForCompMemToMem后续/DrawWithImageForComp及DrawWithImageForComp的同类绘制实现。可确认RLE标记：0xC0读取长度并跳过透明像素；0xC1读取长度并复制原始像素；0xC2/0xC3读取长度和像素数据，按wChooseColor1/2对源像素RGB分量做比例着色。裁剪分支分别处理左边界、右边界和完整落入区域，并在每行末尾跳到下一行宽度记录。风险：多个函数对RGB mask移位后分母未检查零；RLE命令/长度/源像素均无输入缓冲区总长度校验；目标指针索引依赖nX/nY/stride与clip计算正确；Lock HRESULT未直接校验，lpSurface空时直接返回而未Unlock（Lock失败时通常无需解锁，但应依据HRESULT明确分支）；大量重复实现易造成边界修复不一致。"
+      "notes": "专项复读新增2401–2700行，实际300行，源SHA与blob_sha一致；status仍为pending。该段主要完成DrawWithImageForCompClipRgnBase的RLE染色和裁剪绘制主体，并延伸到后续函数。确认0xC0透明跳过、0xC1原像素复制、0xC2/0xC3按选择色进行分量比例染色的解码结构被复用；ClipRgnBase将可见范围改为wClipWidth/wClipHeight。风险：裁剪坐标混用源图偏移与屏幕坐标，需逐分支验证；RLE命令/长度/源像素无输入总长度约束；颜色mask通道分母为零风险；Lock返回值检查不足；多个分支对x推进量不同，需结合完整循环及测试样本验证无跳读/重复读。"
     },
     {
       "path": "LegendOfMir2_Client/WindHorn/WHDXGraphic.h",
@@ -2733,10 +2737,15 @@
       "path": "LegendOfMir2_Server/AdminCmd/StdAfx.cpp",
       "blob_sha": "98f907871ee64e19bfd86ac1718a6107b083c99c",
       "size_bytes": 295,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 8
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取8行。该文件仅包含AdminCmd预编译头stdafx.h的包含指令及注释，供编译器生成预编译头对象；没有独立业务逻辑或运行时行为。其实际依赖由stdafx.h及项目预编译头配置决定，不能把注释中的pch文件名当成额外实现。"
     },
     {
       "path": "LegendOfMir2_Server/AdminCmd/StdAfx.h",
