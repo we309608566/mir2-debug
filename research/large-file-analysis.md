@@ -4232,3 +4232,32 @@ CWHList的临界区代码被注释，容器本身没有线程同步。Gate列表
 - 还需核对`xSend()`对WSASend返回值、队列并发访问和在途发送标志的处理。当前两入口共用同一发送OVERLAPPED，如果两个线程或调用路径在前一个发送尚未完成时分别进入xSend/Send，可能重置/复用同一OVERLAPPED及Buffer；但调用互斥与上层串行化尚未查清，暂列为并发风险候选。
 
 本轮审计统计不变：495条/495唯一路径，425完整阅读、372理解完成、53待理解、70未完整阅读；没有新增完整行覆盖量。
+
+
+## 2026-12-10追加：Gate实际发送调用链与单OVERLAPPED重入风险
+
+固定参考源码提交：`23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+### 实际调用链核验
+
+- `ProcessUserHuman.cpp` SHA `9fc896a8d16b56caf85c913d4971c69667b1e46a`：世界用户线程每轮处理完用户后遍历`g_xGateList`，对每个Gate调用`pGateInfo->xSend()`，随后`SleepEx(1, TRUE)`。因此`xSend()`不是未使用的备用入口，而是当前可见主发送队列的周期性消费者。
+- `GateInfo.cpp` SHA `b03512a96b5e6e0f41c02bb3a561a2993d06689e`：`xSend()`每次有队列数据便弹出并聚合，写入共享的`OverlappedEx[1].Buffer`，重置同一个`OverlappedEx[1].Overlapped`，然后提交WSASend；它没有检查前一次发送是否完成，也没有设置/检查`m_fDoSending`，且没有检查WSASend返回值。
+- `SockMsg_GateComm.cpp` SHA `3c46eec7ac51ca2f863e1ecccc36e2fa2b0dfb8b`：OVERLAPPED_SEND完成分支中清除`m_fDoSending`并调用`Send(NULL)`的旧代码仍处于注释状态。由于当前主调用者是xSend，不能再将Send路径的标志卡住描述成已确认的全局队列停滞。
+- `ObjectEngine.cpp` SHA `528852b610026b1a718c7427f510c9d2015885a8`：对象消息构造后将`_TSENDBUFF*`入`m_xSendBuffQ`；直接调用`Send(lpSendBuff)`的语句被注释。这些消息由ProcessUserHuman线程的xSend周期发送。
+- `ObjectPlayer.cpp` SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`：另一个直接操作Gate发送Buffer并WSASend的`CPlayerObject::SendSocket`整个函数处于块注释中，不属于当前活动调用路径。
+
+### 新的高优先级并发候选
+
+ProcessUserHuman每轮（末尾SleepEx(1)）都会再次调用xSend；WSASend是异步操作，代码没有保证前一发送完成后才进入下一轮。如果前一个WSASend仍在使用`OverlappedEx[1].Buffer`和`OverlappedEx[1].Overlapped`，下一轮xSend可能覆盖同一Buffer、清零并复用同一个OVERLAPPED，再提交另一个WSASend。这违反异步I/O缓冲区和OVERLAPPED在完成前必须保持稳定且不能复用的生命周期要求，属于明确的源码级重入/复用风险候选。是否在真实运行中稳定触发取决于网络发送完成时延和线程调度；尚未动态复现。
+
+### 队列同步边界
+
+- `Def/Queue.h` SHA `bfaeba74c3e6903312b8b3730527319302050da3`：当前活动的CWHQueue::PushQ/PopQ分别通过继承的CIntLock包裹Enqueue/Dequeue。
+- `Def/_OrzEx/syncobj.h` SHA `e251277431d16eb46cd2b564358b3f28acaae03a`与`syncobj.cpp` SHA `d791a9f56470788003789c3561a78299b091ade2`：CIntLock是CCriticalSection别名，Lock/Unlock使用EnterCriticalSection/LeaveCriticalSection。
+- 但xSend在调用GetCount后再PopQ，GetCount来自基类且未在CWHQueue中覆盖加锁；这可能造成观察到的计数与后续Pop结果不一致，但当前xSend的while(lpSendBuff)仍以Pop结果终止。队列节点操作自身有锁，发送Buffer/OVERLAPPED没有因此获得保护。
+
+### 修正后的结论
+
+当前主路径是对象线程入队→ProcessUserHuman周期调用xSend→异步WSASend→IOCP worker处理完成。发送队列不是“Send标志永久TRUE导致必然停摆”；更准确、优先级更高的问题是xSend没有单发送在途门闩，周期性重复使用同一个OVERLAPPED和Buffer。下一步应设计最小模型或Windows测试，验证两次WSASend重叠时的行为，并追踪Gate断开时仍在途发送的释放时序。
+
+本轮未增加常规完整阅读/理解文件计数。
