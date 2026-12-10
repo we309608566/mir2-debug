@@ -382,3 +382,12 @@
 - 选服/网关链路阶段性结论：`SelGate/ServerSockMsg.cpp`接收客户端连接并把客户端包封装为`%A<socket>/<packet>$`发往登录服务器；`ThreadFuncForMsg.cpp`解析`%...$`帧并将登录服务器返回内容按socket转发给客户端。`ClientSockMsg.cpp`仅负责接收与队列入队。SelGate本身是转发层，不是选区业务处理层；`ktest`究竟如何处理必须继续追登录服务器的消息分发实现。
 - `IOCPFunc.cpp`有效逻辑只有Windows版本能力检查，IOCP线程创建实现已整段注释。
 - Android独立复刻可执行度仍为0%，本轮没有Android代码、APK或模拟器/真机验收证据。
+
+
+## 本轮进度补充（2026-12-10 UTC）
+
+- 常规完整阅读新增5个文件：`LoginGate/ThreadFuncForMsg.cpp`（138行）、`LoginGate/ServerSockMsg.cpp`（213行）、`LoginGate/ClientSockMsg.cpp`（106行）、`LoginSvr/ThreadFuncForMsg.cpp`（79行）、`LoginSvr/ServerListProc.cpp`（104行），均完整阅读并理解；本轮新增640行。
+- 登录/选区链路进一步定位：LoginGate仍是Socket中继；真正业务分派在`LoginSvr/ThreadFuncForMsg.cpp`，解码消息后`CM_IDPASSWORD`进入`ProcLogin`，`CM_SELECTSERVER`进入`ProcSelectServer(pSendBuff->sock, DefaultMsg.wParam)`，`CM_ADDNEWUSER`进入`ProcAddUser`。因此服务端选服业务使用解码后的`wParam`作为参数；还需读取`ProcSelectServer`定义和GateInfo实现，确认它代表服务器索引/编号还是其他值。
+- 客户端`OnSelectServer`传入服务器名称但发送端构造DefaultMsg时参数均为0并附带固定`ktest`，服务端当前已见调用仅取`DefaultMsg.wParam`。这两端存在明确的参数契约疑点；尚未足够证据解释`ktest`的协议含义。
+- `ServerListProc.cpp`是服务端管理UI注册表配置列表，不是选服业务逻辑；PublicIP显示写入了与PrivateIP相同的ListView子项，疑似覆盖。
+- Android独立复刻可执行度仍为0%；本轮没有Android实现、APK或模拟器/真机验收证据。
