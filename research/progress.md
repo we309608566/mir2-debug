@@ -174,3 +174,30 @@
 - 已读待理解：59；未完整阅读：70。
 - 大文件专项新增连续移动双门控、跑步步数策略、缓存移动和两个服务端风险点；WHDXGraphic.cpp覆盖率不变。
 - Android复刻可执行度仍为0%，没有Android实现、APK或真机截图/移动验收。
+
+ 
+## 2026-12-10 本轮：魔法对象、精灵帧表与特效生命周期
+
+### 常规线理解闭环
+本轮完成6项已读文件的分析理解标记（不增加完整阅读数）：`Magic.cpp/.h`、`SprDfn.cpp/.h`、`SpriteInfo.cpp/.h`。
+- `CMagic`从技能编号查找效果定义，初始化帧范围、WIL资源、纹理、方向、光照和混合参数；移动效果跟踪目标并推进屏幕坐标，命中/到达后切换爆炸效果；固定效果可附着目标或固定瓦片。
+- `CElecMagic`叠加电弧；`CMagicStream`实现延迟启动和多位置绘制；`CRepeatMagic`按持续时间循环并渐隐。
+- GameProc魔法链表负责对象更新、绘制、移除和delete；纹理Surface由ImageHandler/全局纹理容器拥有，魔法对象只借用指针。
+- `CSprite`负责技能效果/魔法/爆炸参数和weapon.ord排序；`CSpriteInfo`是另一套人物/怪物动作帧表。两者不可混为一套配置。
+- SpriteInfo::Init以人物Race数3清零怪物数组，而怪物数组长度5；SetMonSpriteInfo会显式设置5个Race，若初始化顺序正确则不会让后两项保留未初始化值，但调用顺序仍需核验。
+
+### 本轮确认的风险
+1. CMagic最多缓存60个Surface指针，帧区间写入时未检查帧数是否超过60。
+2. 魔法对象保存GPU Surface裸指针；Alt+Enter路径会销毁全局WIL纹理容器，但活动魔法对象未见同步刷新指针，可能继续使用陈旧Surface。
+3. Owner/Target为Actor裸指针；目标Actor被移除时需保证活动魔法不再访问该地址，尚待Actor销毁与魔法目标清理交叉验证。
+4. CMagicStream::CreateMagic与CRepeatMagic::CreateMagic忽略基类CreateMagic返回值，仍继续访问m_pxMap等成员；无效魔法定义时可能空指针访问。CElecMagic正确检查返回值。
+5. CRepeatMagic::UpdateMagic在DrawLight失败分支以m_bMagicNum无条件索引31项音效表，播放/停止调用虽已注释，但越界读取本身仍存在。
+6. SetWeaponOrder不检查ReadFile实际读取字节数；weapon.ord缺失/短读时排序表可能未完整填充。
+7. SpriteInfo::Init清零怪物数组长度3而实际长度5，但后续配置函数写入5种怪物所有帧定义；这属于确定的初始化长度错误，运行影响取决于SetSpriteInfo调用顺序。
+
+### 统计
+- 常规完整阅读：425/495（85.86%），本轮新增完整阅读0项。
+- 理解完成：372/495（75.15%），本轮新增理解完成6项。
+- 已读待理解：53；未完整阅读：70。
+- 大文件专项新增Magic.cpp全1225行的生命周期/继承/资源管理交叉分析。
+- Android复刻可执行度仍为0%，未实现Android特效管理器，也没有APK/设备验证。
