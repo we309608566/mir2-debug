@@ -415,8 +415,8 @@ Android可执行度仍为0%，本轮没有Android实现、APK或设备验收证�
 常规审计仍为495条/495唯一路径，完整阅读425项，理解完成352项；本轮未新增常规线完整阅读项。
 
 新增核验源码：
-- `LegendOfMir2_Client/Common/DblList.h` SHA `[待记录]`，读取完整文件；确认CPDLList::AddNode将新节点追加到尾部，MoveCurrentToTop从头节点开始，MoveNextNode顺序向后遍历；GetTextrImg因此会先遇到旧缓存节点。
-- `LegendOfMir2_Client/Common/ImageHandler.h` SHA `[待记录]`，确认ImageHandler持有 `CPDLList<TEXTUREFILE> m_xTextrFileList[]`。
+- `LegendOfMir2_Client/Common/DblList.h` SHA `99624ff11c4d589907a60b8c52a1a9972a6f9ff6`，读取完整文件；确认CPDLList::AddNode将新节点追加到尾部，MoveCurrentToTop从头节点开始，MoveNextNode顺序向后遍历；GetTextrImg因此会先遇到旧缓存节点。
+- `LegendOfMir2_Client/Common/ImageHandler.h` SHA `99624ff11c4d589907a60b8c52a1a9972a6f9ff6`，确认ImageHandler持有 `CPDLList<TEXTUREFILE> m_xTextrFileList[]`。
 - `LegendOfMir2_Client/Common/ImageHandler.cpp` SHA `71239961b0fd58afacdee6306c820eb315986d72`，读取1–125、155–230、230–315行。
 
 二次确认Alt+Enter后不仅存在旧指针残留，还存在重建无法覆盖旧记录的路径：
