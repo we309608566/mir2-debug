@@ -3262,3 +3262,38 @@ Particle.cpp SHA `304f17bb8fa30daeffa458fea38df812e1db92d8` 与Water.cpp SHA `0b
 
 - ObjectPlayer仍不标记完全理解：尚有装备数据库更新、所有技能目标/伤害分支、状态计时、延迟队列对象所有权及网络序列化边界待逐项核验。
 - WHDXGraphic仍不标记完全理解：虽然文件已全量读取，但多条像素处理路径存在大量重复实现，需要统一比较每个函数的源游标、裁剪边界、目标pitch和颜色打包公式，并用样本验证。
+
+
+## 2026-12-10 本轮继续：角色业务链路闭环核验与WHDXGraphic末段复核
+
+### 角色查询/创建/选择：从Gate分发追到DBSvr业务实现
+
+固定参考提交仍为`23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。本轮新增完整阅读/交叉阅读：
+- `LegendOfMir2_Server/DBSvr/ProcessGateMsg.cpp`（75行，SHA `5d519db59014797f5215ab251085753c58d6f591`）
+- `LegendOfMir2_Server/DBSvr/GateInfo.cpp`（409行，SHA `e73ba2eae8c2c7dc6e8e287d3825e5e6ed81458c`，重点核验111–409行）
+- `LegendOfMir2_Server/DBSvr/DBSvr.h`（129行，SHA `9a795554cb328c538c4fe61c3e2cc5d6133103b3`）
+- `LegendOfMir2_Server/Def/Protocol.h`（493行，重点核验430–455行，SHA `7a7c2ac9222fa0b7fc3ef99548c2e877cc78d968`）
+- `LegendOfMir2_Server/LoginSvr/ThreadFuncForMsg.cpp`（79行，SHA `1ff0ebe6a520ac885984caff7dcdc702e784136a`）
+- `LegendOfMir2_Client/CharSelectProcess/CharacterProcess.h`（129行，SHA `02c8ecb8cf6823584445bb43aab8946ac39f5ea4`）及`CharacterProcess.cpp` 360–500行。
+
+已确认的业务链：DBSvr的`ProcessGateMsg`从Gate消息队列取`#...!`帧，解码消息ID后把`CM_QUERYCHR/CM_NEWCHR/CM_DELCHR/CM_SELCHR`分派到`CGateInfo`对应方法。角色查询从`TBL_CHARACTER`按`FLD_LOGINID`检索，最多读取3条记录；创建角色时写角色基础记录、通用物品，并通过`MakeNewItem`加入初始衣服和木剑；删除角色时清理角色、通用物品、装备和魔法记录。选择角色时按游戏服务器`connCnt`挑选连接数最低的服务器，增加其计数，读取角色记录并回传`SM_STARTPLAY`及服务器IP。
+
+### 发现客户端/服务端角色列表协议明显不一致
+
+服务端`Protocol.h`定义`_TQUERYCHR`为`btClass, btGender, btLevel, szName[20]`，`GateInfo::QueryCharacter`将`_TQUERYCHR[nCnt]`结构数组直接做6bit编码后附在`SM_QUERYCHR`消息体中。客户端`CharacterProcess::OnSocketMessageRecieve`解码后却把消息体当成斜杠分隔文本，依次读取角色名、职业、外观、等级、性别，并支持`*`默认角色标记；当前服务端查询代码既没有按此文本格式组装，也没有设置`*`标记。除非存在未找到的中间转换或仓库快照存在版本混合，否则这两端协议无法直接互通。另服务端`if (nCnt > 0 && nCnt < 3)`才发送成功，恰好三名角色会走失败响应；创建角色数量SQL又以`FLD_CHARNAME`筛选而非账号ID，疑似限制逻辑错误。上述问题都需要在复刻实现中明确处理，不能假定源代码本身完全一致。
+
+`GetSelectCharacter`还存在边界风险：未检查`g_xGameServerList`是否为空便使用`pBestServer`，未检查`g_xServerList`是否有节点便使用`pServerInfo`；连接计数的临界区被注释，可能出现并发竞争。创建/查询/删除SQL均通过`sprintf`拼接输入字段，存在SQL注入和缓冲区风险。
+
+### WHDXGraphic.cpp 5401–6295行专项复核
+
+固定源SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`。本轮覆盖5401–5700、5701–6000、6001–6295：
+
+1. `DrawWithImageForCompToMem`与`DrawWithImageForCompColorToMem`将行RLE图像按请求矩形裁剪并解码到连续WORD目标内存；透明run写零，普通run复制原像素，着色run按源亮度调制指定颜色。此类CPU解码接口可用于Android纹理上传前的像素准备，但必须新增显式源/目标容量和错误状态。
+2. `DrawWithABlendForIntersectCompData`先分别裁剪源和目标矩形，求交集，再将双方RLE数据解压到临时缓冲，对两侧非透明像素按通道混合；焦点状态会增强源颜色并改变混合权重。这是两张角色/特效图层合成的路径，不应与普通单图alpha混合混为一谈。
+3. `Present`将BackBuffer Blt到FrontBuffer；遇`DDERR_SURFACELOST`时尝试Restore；`RestoreSurfaces`封装`RestoreAllSurfaces`。末尾还有DirectDraw驱动、显示模式、D3D设备和ZBuffer格式枚举逻辑。
+4. 新增风险：源/目标交集缓冲区分配未检查；混合循环按源交集宽高索引目标缓冲，需验证两交集尺寸必然相等；Surface Lock失败或空指针分支有资源未释放/未Unlock路径；Present中Restore结果未检查，非`WASSTILLDRAWING`错误直接返回；设备枚举数组缺少显式容量校验。
+
+### 本轮状态
+
+- 常规源码线：已定位到角色查询、创建、删除、选角的真实DBSvr业务实现，但因客户端与服务端`SM_QUERYCHR`负载格式不一致，客户端角色选择流程仍保持`understood=false`，待继续追踪中间转换/版本错配。
+- 大文件线：`WHDXGraphic.cpp` 1–6295行专项阅读已覆盖；本轮再复核5401–6295行。整文件理解仍未完成，继续进行跨函数像素公式、缓冲区边界与裁剪语义统一核验。
