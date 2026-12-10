@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10",
+  "generated_at_utc": "2026-12-10T06:07:00+00:00",
   "file_count": 495,
   "files": [
     {
@@ -2009,19 +2009,29 @@
       "path": "LegendOfMir2_Client/Sound/Sound.h",
       "blob_sha": "f27e985de466e32308c59ae4cf3f825bcc90be81",
       "size_bytes": 2160,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 65
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1–65行并理解。CSound接口封装DirectSound设备、3D Listener/Buffer、设备能力、连续播放与CD/DIGI/MIDI音量控制；MAKEVOL将左右声道百分比映射到DirectSound音量整数。接口暴露原生COM指针，Android需以平台无关AudioEngine接口替代，保留设备/监听器/空间音效职责边界。"
     },
     {
       "path": "LegendOfMir2_Client/Sound/TypeDef.h",
       "blob_sha": "86702539f7892fa887a22188ca87ecc26c79b37f",
       "size_bytes": 726,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 43
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1–43行并理解。定义重复缓冲上限、环境音定时器与DirectShow通知消息、数组释放宏、二维Position，以及1字节对齐的WAVELIST(16字节)和WAVELISTHEADER(58字节)。Android解析SoundList/WAV清单时必须显式按packed布局解码，不能依赖JVM/NDK默认结构体对齐；宏DELETEARRAY仅适用于new[]所有权。"
     },
     {
       "path": "LegendOfMir2_Client/StdAfx.cpp",
