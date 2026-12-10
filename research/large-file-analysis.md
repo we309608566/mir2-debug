@@ -2939,3 +2939,15 @@ Android复刻建议将RLE命令解码与绘制分离：先进行有长度约束�
 - D3DWILTextr_CreateEmptyTexture() 把调用方传入的pwData直接保存到m_pwData；WILTextureContainer析构只释放Surface并摘链，不释放m_pwData。由当前文件无法确认该指针由谁拥有，暂列为所有权契约缺失，不能直接判定泄漏。
 - CWHSurface::CopyImageToSurface() 用dwSrcWidth*dwSrcHeight连续复制WORD数据，没有按锁定Surface的lPitch逐行复制；当Surface行跨度大于源行宽时，目标行布局可能错位。该路径还未验证m_pDDS非空，也未验证源数据和目标Surface容量。
 - Android复刻启示：纹理缓存需显式状态机（CPU数据已就绪/纹理待上传/已上传/失效），设备恢复必须遍历所有缓存条目而非依赖旧GPU句柄存在；上传函数应返回可区分的错误结果，并使用pitch-aware逐行拷贝及锁定RAII。
+
+
+## WIL/WIX索引与原始图像数据生命周期上游核验（2026-12-10）
+
+参考源码固定提交 23a64e435468ccbb198eff9c31d6dfcbc0c236ad。新增核验文件：WHWilImage.cpp SHA 3046ecefd9a88bfe16c1d796d71161838e0e82b8，WHWilImage.h SHA 21f7adcf30a1df09478dd7896f3fb0b50e74bd4，WHWilTexture.cpp SHA 5f09fc611de63fe70805662e5449fcc02be6c196，WHWilTexture.h SHA c6e239b0b90c6d63170f19ad5ccc2c1025c9dc0e。
+
+- WIL/WIX格式结构：WIX头部包含索引数量及后续INT偏移数组；WIL数据区按偏移定位WILIMAGEINFO/NEWWILIMAGEINFO，图像头提供宽高、偏移、图像数据长度；压缩标志决定图像数据起始偏移采用完整头大小或减去DWORD字段大小。该结构明确了Android读取器至少需校验索引计数、索引表字节长度、每个偏移、图像头长度、图像数据长度与文件总长度。
+- `CWHWilImageData::Load/NewLoad` 读取WIX头和索引表时均不检查ReadFile返回值/实际读取字节数；索引计数未经负数/上限/文件剩余长度校验就用于 `new INT[nIndexCount]`。WIL文件整块读取路径也忽略GetFileSize错误、分配失败和ReadFile实际字节数。WIX句柄检查写成 `if (hWixFile)`，但Win32 CreateFile失败值是 `INVALID_HANDLE_VALUE`（非NULL），失败时仍会进入读取分支。WIL句柄分支正确使用 `!= INVALID_HANDLE_VALUE`。
+- `SetIndex(INT)` 直接访问 `pnPosition[nIndex]`，没有索引范围检查，也没有确认偏移落在WIL文件范围内。`NewSetIndex(DWORD)` 的条件表达式先访问 `pnPosition[dwIndex]`，再检查 `dwIndex < nIndexCount`，检查顺序颠倒，越界索引会先发生数组越界读；其 `dwIndex>=0` 对无符号DWORD恒为真。即使索引有效，也未验证偏移和图像头/数据段是否在文件边界内。
+- `Destroy()` 负责解除内存映射或释放整块文件缓冲，并释放两个索引数组；纹理容器的 `m_pwData` 则由 `D3DWILTextr_CreateEmptyTexture` 外部传入。当前已读代码只能确认它是外部借用/传入指针，不能确认具体调用者与所有权，因此不判定泄漏。纹理容器析构不释放该指针；这意味着Android移植必须明确区分借用视图和拥有型解码缓存，避免悬空引用或双重释放。
+- `D3DWILTextr_RestoreAllTextures` 的错误遍历条件和WIL/WIX加载边界问题共同说明：纹理缓存恢复不能依赖GPU Surface句柄；CPU端图像数据/映射文件的生命周期必须由独立资源对象管理，并在失效后仍可重建纹理。
+- 本轮尚未定位 `D3DWILTextr_CreateEmptyTexture` 的真实调用者，故 `m_pwData` 的具体来源/持有者仍是未决项；WindHorn目录三个候选初始化/窗口文件中未发现直接调用，后续需从全客户端调用关系继续检索。
