@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T13:51:00Z",
+  "generated_at_utc": "2026-12-10T14:02:00Z",
   "file_count": 495,
   "files": [
     {
@@ -3074,10 +3074,15 @@
       "path": "LegendOfMir2_Server/DBSvr/resource.h",
       "blob_sha": "678d8a3191c146e1d0471b0896168365127825ab",
       "size_bytes": 2100,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 53
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读53行。该文件是DBSvr.rc的资源ID头文件，定义字符串资源、图标/菜单/工具栏/配置对话框资源、控件ID和菜单命令ID，以及AP Studio自动生成的下一个资源编号；不含服务端业务实现。发现IDI_MIR2与IDR_MAINMENU均为101，是不同资源类型的同号ID，合法但需避免误以为全局唯一；新增/调整资源必须与.rc及代码引用保持同步。"
     },
     {
       "path": "LegendOfMir2_Server/DBSvr/ServerCommSockMsg.cpp",
