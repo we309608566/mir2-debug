@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T18:14:10.003Z",
+  "generated_at_utc": "2026-12-10T18:15:52.402Z",
   "file_count": 495,
   "files": [
     {
@@ -240,7 +240,7 @@
         }
       ],
       "understood": true,
-      "notes": "此前已实际完整阅读并核验；本轮迁移既有研究记录，未重复计为本轮新阅读。"
+      "notes": "完整读取540行并与ClientSocket.h、Protocol.h、Queue.cpp/h交叉核验。理解整体是WinSock TCP客户端+WSAAsyncSelect窗口消息驱动；连接后通过FD_CONNECT/FD_READ/FD_CLOSE分发，SendPacket统一将16字节默认消息编码、可选正文做6bit编码并加#序号和!帧界符；登录/角色/游戏动作接口负责组装不同消息字段。游戏阶段FD_READ按FIONREAD取当前可读量，分配临时包并入全局PacketQ；登录阶段累积到固定m_szBuff后交给OnMessageReceive解析并保留剩余片段。关键风险：GetINetAddr的gethostbyname未判空且ConnectToServer实际仍直接inet_addr，域名不可用；connect除WSAEWOULDBLOCK外的错误未导致失败返回；FD_READ未检查ioctlsocket/recv结果，游戏阶段recv返回0或SOCKET_ERROR可能导致循环不前进/负数长度；登录阶段接收累计偏移使用nCurRecv与m_nCurRecv混用，且无缓冲区容量保护；SendPacket使用sprintf写固定数组、忽略编码返回长度及send部分发送/错误；OnSelectServer忽略传入服务器名并硬编码ktest；若PacketQ.PushQ失败，刚分配的pszPacket无释放路径。已理解职责、帧协议调用方式和主要错误路径；网络分片/粘包行为需结合OnMessageReceive与服务器端协议再验证。"
     },
     {
       "path": "LegendOfMir2_Client/Common/ClientSocket.h",
@@ -254,7 +254,7 @@
         }
       ],
       "understood": true,
-      "notes": "完整阅读头文件。声明客户端Socket生命周期、连接/断线/错误处理、统一SendPacket编码发送入口，以及登录/选区/改密/注册、角色查询创建删除选择、游戏动作/聊天/物品/NPC/组队等协议命令接口。需与ClientSocket.cpp及服务端消息处理逐项核对参数语义后再做协议实现。"
+      "notes": "已完整理解接口与缓冲布局：接收累计缓冲32768字节、编码头32、正文8192、发送包16384、序号同步状态和_TDEFAULTMESSAGE；接口覆盖登录、角色选择、游戏动作、物品/NPC/组队/公会及异步Socket事件。与cpp逐项对应后确认所有发送命令汇入SendPacket；该头文件没有独立的接收线程或发送队列声明，接收游戏包使用cpp文件级全局PacketQ。风险与边界见ClientSocket.cpp专项说明。"
     },
     {
       "path": "LegendOfMir2_Client/Common/DblList.cpp",
@@ -267,8 +267,8 @@
           "end_line": 20
         }
       ],
-      "understood": false,
-      "notes": "完整阅读文件全部内容。该模板实现文件仅含复制构造函数，且存在明显标识符不一致/未定义引用（DLList、DDList、tempt 与形参 PDLList），当前代码按现状疑似无法编译；复制语义和模板实例化情况待查调用者。"
+      "understood": true,
+      "notes": "完整理解该模板实现文件的全部内容：它只定义CPDLList复制构造函数，但形参PDLList与函数体中的DLList/DDList不一致，局部tempT却使用tempt，且接口中没有Current()；循环内也没有推进源游标。按当前源码文本，这段模板定义不能正确编译/实例化。因模板定义位于.cpp，若没有被包含或显式实例化，调用翻译单元也无法生成所需实例。是否纳入VC项目、是否存在复制构造调用需查工程文件和调用点；该文件的当前缺陷及其影响范围已理解。"
     },
     {
       "path": "LegendOfMir2_Client/Common/DblList.h",
@@ -295,8 +295,8 @@
           "end_line": 20
         }
       ],
-      "understood": false,
-      "notes": "本轮从首行至末行完整阅读；模板复制构造函数存在明显标识符错误：形参为DLList却引用DDList，分配变量为tempT却写入tempt，并调用未见于本类接口的Current()；循环内未见源链表游标前移。该实现还位于.cpp，模板定义可见性/实例化链接需核验。已读但不标记理解完成。"
+      "understood": true,
+      "notes": "完整阅读模板复制构造函数。确认该实现无法按当前文本正确编译/实例化：形参名为DLList，函数体却引用DDList；局部变量为tempT，却写tempt；类接口没有Current()；循环中没有移动源游标。该.cpp单独存放模板定义，除非被包含进使用翻译单元或显式实例化，否则其他翻译单元不可见；是否被工程项目编译及是否有复制构造调用仍需查VC工程文件。结合DLinkedList.h已理解其复制实现现状和模板可见性风险。"
     },
     {
       "path": "LegendOfMir2_Client/Common/DLinkedList.h",
@@ -309,8 +309,8 @@
           "end_line": 246
         }
       ],
-      "understood": false,
-      "notes": "本轮从首行至末行完整阅读；CDLList为循环双向链表，含head/tail/current、位置与计数，提供添加、删除、移动、清空和取当前数据。发现AddNode追加时将新节点pNextNode设为自身而非head，且未更新head->pPrevNode，破坏多节点循环双向链；MovePreviousNode与GetCurrentData对空表无保护；MoveCurrentToTop位置设0而Tail设count-1，位置基准需核实；复制构造函数在.cpp的模板可见性与调用者待查。已读但不标记理解完成。"
+      "understood": true,
+      "notes": "完整理解CDLList循环双向链表：节点保存T值和前后指针，容器保存head/tail/current、位置及计数；AddNode、DeleteCurrentNode、游标移动、清空和当前数据读取均在头文件模板内实现。确认AddNode的多节点追加逻辑错误：新节点pNextNode被设为自身而非head，旧head的pPrevNode也未更新，导致循环双向链不成立；DeleteCurrentNode依赖前后指针正确形成环，因而多节点删除/头尾删除路径也受损。MovePreviousNode/GetCurrentData空表无保护；MoveCurrentToTop位置0与MoveCurrentToTail位置count-1的基准不一致。复制构造函数另置于.cpp且实现标识符错误、模板可见性可疑。类结构和缺陷已理解，未声称运行时复现。"
     },
     {
       "path": "LegendOfMir2_Client/Common/EnDecode.cpp",
@@ -562,7 +562,7 @@
         }
       ],
       "understood": true,
-      "notes": "完整读取1-87行。CWHQueue构造时初始化CRITICAL_SECTION并清零push/pop/count；PushQ在临界区内执行环形队列满判断、保存BYTE*指针、推进写位置并维护计数，使用__try/__finally确保LeaveCriticalSection；PopQ在临界区内处理读位置回绕，空队列返回NULL，否则推进读位置、减计数并取出对应指针。容量数组为100但通过预留一个槽位区分满/空，理论可用容量99。队列只保存指针、不复制/释放负载，所有权由调用方约定。风险：GetCount/GetCurPushPos/GetCurPopPos内联读取无锁，和PushQ/PopQ并发时存在数据竞争/不一致快照；析构必须确保无并发访问；未检查lpbtQ是否为NULL，NULL也与空队列返回值混淆；m_btCount依赖所有路径正确维护。"
+      "notes": "完整理解CWHQueue线程同步和指针所有权：PushQ/PopQ通过CRITICAL_SECTION保护环形索引、数组和计数；容量100但保留一个槽区分空/满，实际最多99项；队列只存BYTE*不复制、不释放数据。与ClientSocket.cpp交叉后确认游戏阶段FD_READ将new[]的包指针交给PacketQ，消费者必须负责delete[]；若PushQ返回FALSE，生产者当前未处理失败，可能泄漏。GetCount等内联访问器不加锁，不能作为并发一致快照。析构需保证无并发访问。"
     },
     {
       "path": "LegendOfMir2_Client/Common/Queue.h",
@@ -576,7 +576,7 @@
         }
       ],
       "understood": true,
-      "notes": "完整读取1-26行。定义QUEUE_MAX=100；CWHQueue内部包含计数、写/读索引、BYTE*循环数组和Windows CRITICAL_SECTION；公开构造/析构、PushQ/PopQ及三个直接读取索引/计数的内联访问器。与cpp逐项对应，明确该结构是指针队列而非字节缓冲区/线程安全负载对象。"
+      "notes": "完整理解队列声明：固定100指针槽、push/pop位置、计数和CRITICAL_SECTION；接口仅PushQ/PopQ及无锁计数/位置读取。结合ClientSocket.cpp确认队列承载网络包指针而不是复制字节流，指针释放责任在消费者；满队列时PushQ可失败，调用者必须处理。"
     },
     {
       "path": "LegendOfMir2_Client/Common/Typedeftxt.h",
