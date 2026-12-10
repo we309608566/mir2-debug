@@ -1734,10 +1734,15 @@
       "path": "LegendOfMir2_Client/Mir2Ex.cpp",
       "blob_sha": "d6feaa3ef96874415e414d7126d3e1663e5d3df7",
       "size_bytes": 4924,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 153
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读153行。WinMain建立主窗口、声音/精灵资源、聊天编辑控件和Winsock；全局维护登录/角色选择/游戏三个过程对象与状态字节。初始化时先将登录过程设为默认并Load，但随后无条件切换并Load角色选择过程，再无条件切换并Load游戏过程；主循环却只按g_bProcState分派当前过程RenderScene，Present失败时RestoreSurfaces。发现启动流程存在强烈可疑的调试残留：登录、选角、游戏Load连续执行，过程状态最终直接设为_GAME_PROC，正常登录流程可能被绕过；WSAStartup成功后没有看到WSACleanup；创建窗口/音频/精灵资源的失败路径不完整；主循环dwDelay依赖timeGetTime且没有帧率上限。Android需保留单一活动场景状态机与每帧更新/渲染/提交边界，不照搬Win32消息泵。"
     },
     {
       "path": "LegendOfMir2_Client/Mir2Ex.dsp",
@@ -1906,10 +1911,15 @@
       "path": "LegendOfMir2_Client/Sound/BMMP3.cpp",
       "blob_sha": "03888e75555f8eedfd3c6c76d7d39030cde9a522",
       "size_bytes": 5845,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 283
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读283行。CBMMp3使用COM/DirectShow FilterGraph播放MP3，构造函数CoInitialize，InitBMMp3当前将真正GraphBuilder初始化代码整体注释并直接置m_bInited=FALSE，导致LoadMp3通常无法加载；播放、暂停、停止、循环、音量与MediaEvent回调依赖COM接口。Release释放各COM接口，析构CoUninitialize。发现明显实现状态不一致：InitBMMp3恒失败，但LoadMp3仍返回TRUE；LoadMp3在m_bInited分支释放后递归调用自身，状态条件可能导致递归/错误路径；m_hWnd在InitBMMp3中赋值代码被注释，通知窗口句柄可能为空；CoInitialize/CoUninitialize线程配对与多实例COM初始化计数需核对。Android应将音乐播放抽象为独立音频服务，不能移植DirectShow接口。"
     },
     {
       "path": "LegendOfMir2_Client/Sound/BMMP3.h",
