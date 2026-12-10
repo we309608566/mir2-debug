@@ -1626,3 +1626,14 @@ Android复刻提示：此模块的职责是窗口/图形设备生命周期与资
 分析要点：DrawWithABlendCompDataWithBackBuffer对压缩源图与backbuffer目标像素执行逐通道混合。RLE仍处理0xC0透明跳过、0xC1原像素段和0xC2/0xC3染色段，并根据wClipWidth/wClipHeight裁剪。混合公式为 `(bOpa*(dst-src)+100*src)/100`。按公式推导，bOpa=0得到源像素，bOpa=100得到目标背景，参数更像背景权重/反向alpha而非通常的源图不透明度，需查调用点验证。
 
 风险：bOpa没有显式限制在0..100；BYTE源/目标通道参与减法时的整数提升及负数转换需要按实际编译器验证；Lock HRESULT未检查；RLE源数据无总长度边界；裁剪偏移和pitch寻址需要继续逐分支检查。本段函数尚未结束，后续继续读取。
+
+
+## 本轮专项复读（2026-12-10 UTC）
+
+### WindHorn/WHDXGraphic.cpp：染色混合与阴影绘制（请求3001–3300）
+
+源SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`。请求1-based inclusive 3001–3300，实际返回300行，与上一段连续。
+
+分析要点：继续核对染色分支的混合公式 `(dst-wanted)*bOpa/100+wanted`，bOpa=0时输出wanted色，bOpa=100时保留目标背景，因此bOpa不是通常直觉中的源图不透明度，更接近背景保留权重。随后进入DrawWithShadowABlend：shadow type 48直接跳过；49绘制斜向压缩投影，隔行跳过并按行偏移x/y；50绘制矩形投影；投影颜色来自pwShadowClrSrc[0]；bBlend控制纯色投影与混合绘制路径。
+
+风险：pwShadowClrSrc未见空指针检查；未知shadow type下目标坐标可能未初始化；Lock HRESULT与失败后的Unlock路径需核对；RLE源数据边界未校验；bOpa未限幅；投影边界和裁剪逻辑尚未读完，待下一段继续。
