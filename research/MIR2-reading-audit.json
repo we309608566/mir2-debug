@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T15:27:00Z",
+  "generated_at_utc": "2026-12-10T15:31:00Z",
   "file_count": 495,
   "files": [
     {
@@ -2385,11 +2385,11 @@
       "read_ranges": [
         {
           "start_line": 1,
-          "end_line": 780
+          "end_line": 2340
         }
       ],
       "understood": false,
-      "notes": "本轮新增常规线与大文件专项线共同覆盖1–780行（分段1–260、261–520、521–780），源SHA固定。已理解DirectDraw窗口初始化、窗口/全屏模式切换入口、窗口消息与活动状态、设备枚举选择、DXG对象释放/创建、ResetDXG及主/后台表面和clipper初始化前段。文件尚未到EOF，不能计完整阅读；后续需续读781行起。发现Create中HRESULT变量被赋为SUCCEEDED布尔值后再判断、CreateDXG中FAILED(hr == CreatePrimarySurface())比较表达式错误、ResetDXG的FAILED(CreateDXG())分支赋值为布尔值、DestroyDXGObjects对m_pDD空指针调用RestoreDisplayMode风险、释放失败路径可能提前返回并遗留资源；还需核验设备枚举边界、DirectDraw/D3D接口生命周期、surface恢复和clipper失败回滚。"
+      "notes": "常规线/专项线已实际覆盖1–2340行，分段260行；尚未到EOF，不计完整阅读。1–780已记录；本轮续读781–2340，分析DirectDraw surface/clipper收尾、窗口边界、ZBuffer与D3D初始状态、GDI文字/字体与字符串处理、RGB mask转换、GDI绘制、DrawWithImage/逐行clip/DrawWithSurface，以及压缩像素流绘制与染色（0xC0/0xC1/0xC2/0xC3标记）。风险新增：CreateZBuffer/Init3DDeviceObjects多处COM调用未检查结果；Init3DDeviceObjects在判空m_pd3dDevice之前已调用SetMaterial；CreateGameFont的nYsize在backbuffer为空时未初始化；StringPlus/strcpy无容量边界；GetStrLength使用vsprintf写1024字节栈缓冲；PutsHan未检查GetDC成功且可能对null HDC操作；DrawWithImage等Lock返回值未检查，lpSurface为空时直接返回却未Unlock；Unlock结果不检查；压缩像素解码缺少源缓冲长度与每行宽度验证，染色通道比例存在零分母风险；目标surface偏移/行pitch与输入宽高边界需系统核验。下一段从2341行继续。"
     },
     {
       "path": "LegendOfMir2_Client/WindHorn/WHDXGraphic.h",
@@ -4243,10 +4243,15 @@
       "path": "LegendOfMir2_Server/GameSvr/MainWndProc.cpp",
       "blob_sha": "15b96bfb9f8f5eee6b8a8e7a8677d44304b43042",
       "size_bytes": 7411,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 280
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1–280行并分析。该文件管理GameSvr主窗口菜单、服务启动/停止、数据库配置数据加载、地图加载线程、GM命令表初始化、DB服务器连接、资源释放和socket消息分发。启动时依次初始化魔法/怪物刷新/怪物种族/物品/商人/地图移动事件配置，读取ServerNumber并取得地图信息；InitializingServer加载货币名、searchTable.tbl、各地图数据、管理员命令，再读取DBServerIP/Port连接DB服务器。停止时设置g_fTerminated并释放各配置数组及GM命令表。风险：InitDataInDatabase失败返回FALSE但调用方仍把结果传给线程；_beginthreadex返回值未检查且句柄局部变量未等待/关闭；停止服务立即释放线程可能仍在用的配置数据；地图初始化线程与UI菜单状态切换缺少同步；searchTable读取长度未核验；注册表字符串路径lstrcpy/lstrcat缺边界；DB连接参数未验证；关闭时WM_CLOSE可能调用未就绪的工具栏/Socket句柄；WM_SIZE只检查部分控件而MoveWindow使用g_hLogMsgWnd；LoadString长度单位在WM_CLOSE中使用sizeof可能与TCHAR字符数不符。"
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/ObjectEngine.cpp",
