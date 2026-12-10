@@ -1925,10 +1925,15 @@
       "path": "LegendOfMir2_Client/Sound/BMMP3.h",
       "blob_sha": "348c11cb3c10a22984c829c6997de4fca2100339",
       "size_bytes": 1761,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 60
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读60行。头文件定义CBMMp3公开接口：加载、播放（含音量重载）、停止、暂停、初始化、音量读写、通知窗口/事件处理和Release；私有状态包括DirectShow音频、媒体控制、Seeking、Position、Event、GraphBuilder接口指针，播放/初始化/循环/窗口/文件名状态。IsPlaying内联实现实际返回m_bInited而非m_bIsPlaying，语义明显错误；结合实现文件InitBMMp3恒失败，接口状态命名与真实播放状态不一致。头文件暴露COM/DirectShow类型，Android应在跨平台接口层隔离这些Windows类型。"
     },
     {
       "path": "LegendOfMir2_Client/Sound/MirSound.cpp",
@@ -1970,10 +1975,15 @@
       "path": "LegendOfMir2_Client/Sound/Sound.cpp",
       "blob_sha": "fa7be682fde0519e350e12c76cfdd653f2ccd2f3",
       "size_bytes": 5665,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 223
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读223行。CSound基于DirectSound创建设备、设置协作级别与PCM格式；支持主缓冲连续播放、3D Listener启用、Doppler/Rolloff/Distance因子、监听器位置和朝向、MIDI/Wave/AUX音量查询与设置；FreeDirectSound释放Listener与设备。注意Enable3d中QueryInterface失败直接返回而未释放临时lpDSB；Create中SetCooperativeLevel失败时设备接口仍保留；若干音量读取未检查API返回值。该文件是数字音效/3D环境音底层，不等同于前述MP3背景音乐封装。"
     },
     {
       "path": "LegendOfMir2_Client/Sound/Sound.h",
