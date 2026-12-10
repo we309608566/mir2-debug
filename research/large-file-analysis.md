@@ -3401,3 +3401,22 @@ Particle.cpp SHA `304f17bb8fa30daeffa458fea38df812e1db92d8` 与Water.cpp SHA `0b
 4. `Present`遇到`DDERR_SURFACELOST`会尝试恢复前后缓冲，但没有检查恢复结果。设备枚举回调对全局设备数组的索引也需核验容量上限。
 
 WHDXGraphic.cpp已完成1–6295行分段覆盖，但不等于全部函数已完成语义验证。
+
+
+## 2026-12-10 追加核验：状态倒计时与恢复逻辑
+
+### 常规源码线：ObjectEngine.cpp 1–900行
+
+固定源SHA `528852b610026b1a718c7427f510c9d2015885a`。
+
+- `RestoreHealSpell`自然HP恢复计时阈值为1500ms，每次恢复`MaxHP/15+1`；自然MP恢复阈值800ms，每次恢复`MaxMP/18+1`。死亡超过3分钟会调用`MakeGhost()`。
+- 增量生命/魔法/治疗恢复按角色等级计算节拍，并逐步消耗待恢复量。
+- 疑似源码错误：`m_IncSpell`足够时把`m_btPerSpell`累加到`nHP`，而不是`nMP`；需追踪`IncHealthSpell`及Delphi原始逻辑确认后再定性。
+- 条件`(!m_fIsDead && m_IncSpell>0) || m_IncHealth>0 || m_IncHealing>0`受运算符优先级影响，死亡时后两类增量仍可能进入处理。
+- `Run`每秒递减有限时长状态；状态到期更新`RM_CHARSTATUSCHANGED`，防御/魔防状态到期重算属性并排入`RM_ABILITY`，泡泡防御到期清除专用标志。
+
+这将状态应用、状态倒计时、属性重算和网络广播连接成一条链；仍需查明Run的调度频率及延迟队列消费者。
+
+### 大文件专项线：WHDXGraphic.cpp C2/C3着色缺陷再次确认
+
+固定源SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`。在`DrawWithImageForCompClipRgnColor`的C2/C3分支中，像素通道比例取自当前`wPixel`并存入`bRedSrc/bGreenSrc/bBlueSrc`，但随后灰度计算却读取`bsRedColor`、`bGreenWantedColor`、`bBlueWantedColor`。其中`bsRedColor`等变量只在前面的C1分支赋值，C2/C3分支没有赋值。因此该分支的着色亮度依赖未初始化值或上一C1段残留值，源码层面可确认。
