@@ -252,3 +252,14 @@
 - 正常登出路径的停机影响进一步闭环：ProcessLogin.cpp（SHA 48460959b4948773e3a59564ca1fc00519392bcf）在USERMODE_LOGOFF分支外层Lock后调用内部也会Lock/Unlock的CloseUserHuman，随后RemoveNode并continue，跳过外层Unlock；ProcessUserHuman停止分支仍会遍历在线列表并再次调用CloseUserHuman。若该用户仍在列表且外层递归锁层次遗留，另一个线程的停机清理会等待同一临界区；ProcessLogin随后在循环顶部因g_fTerminated退出，也没有补偿Unlock。静态控制流支持停机阻塞候选，尚未在Windows运行时复现。
 - ProcessUserHuman.cpp SHA 9fc896a8d16b56caf85c913c4971c69667b1e46a：正常运行时仅对PLAYGAME调用Operate，不取得CUserInfo锁；停止时遍历在线列表并对每个用户调用CloseUserHuman，然后RemoveNode。故其停机清理与ProcessLogin正常登出可能竞争或因遗留锁阻塞。
 - 本轮未增加常规审计阅读/理解计数：495条唯一路径、425完整阅读、372理解完成、53待理解、70未完整阅读。Android独立复刻可执行度仍0%，没有Android实现/APK/设备验收证据。
+
+
+## 本轮补充（2026-12-10：UserInfo/PlayerObject回收与客户端输入锁全量赋值核验）
+
+- 固定源码提交：`23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+- `LegendOfMir2_Server/GameSvr/UserInfo.cpp` SHA `47a1558ae6454acf102d57ade63b22b457fce7d6`，全文件1150行；`CloseUserHuman()`位于910行起。函数在保存角色坐标/方向/地图/等级/经验并调用`SaveHumanToDB`后，清理可见对象列表、从地图移除PlayerObject、标记PlayerObject死亡、释放用户物品/泛物品/魔法记录并CloseAccount，最后仅设置`m_bEmpty=true`并Unlock。没有看到将`m_pxPlayerObject=NULL`、将PlayerObject数组槽标记为空或删除/归还PlayerObject的操作；这与此前`LoadPlayer`将PlayerObject槽标记非空、关闭路径未恢复的证据相互印证，形成PlayerObject槽位耗尽候选。需继续核对PlayerObject数组所有赋值与析构/复用入口，避免仅以单个函数作全仓结论。
+- `CloseUserHuman()`保存数据发生在清理之前，但函数没有把`m_pxPlayerObject`置空。函数返回后UserInfo槽可被重用，而其PlayerObject指针仍保留旧对象地址；若后续复用流程未覆盖/重置该指针，可能造成跨会话残留引用。当前`OpenNewUser()`确实在新连接分配槽位后先设置`m_pxPlayerObject=NULL`，因此对同一个UserInfo槽的正常新分配会清掉该字段；但异常断线分支在置空闲后先访问PlayerObject再摘链，仍存在旧清理与新分配并发窗口。
+- `LegendOfMir2_Client/GameProcess/Actor.cpp` SHA `c48e1469fca7c528b8d6a12bd1f35d32610c01d8`，全文件6163行。对完整文件逐行搜索`m_bInputLock`和`m_bMotionLock`赋值，得到以下状态机：初始化置FALSE；步行/跑步/攻击/施法/转向/冲刺/击退/受击等动作置TRUE；死亡分支持续将InputLock置TRUE；动作帧结束分支按动作类型清除锁；移动超时只清MotionLock，`SetOldPosition()`回滚调用被注释；步行/跑步在移动结束且MotionLock已解除后清InputLock并提交地图移动偏移；推/冲动作在动作结束时清InputLock并提交地图偏移。
+- 重要细节：移动输入锁并非只由网络GOOD/FAIL确认清除。它同时依赖动作帧完成、MotionLock状态和不同动作分支；超时仅清MotionLock，后续帧完成路径才可能清InputLock。死亡状态刻意保持输入锁；`DestroyActor()/InitActor()`会重置状态，但是否在每条断线/切图路径及时执行，需要继续从GameProc销毁与场景切换调用点核验。未发现本轮足以证明“断线必然永久锁死”的证据。
+- Actor.h SHA `2ba7996fa943e437e0fa07c488bc75744132ba48`：`CMyHero`明确持有`m_bInputLock`与`m_bMotionLock`，声明SetMotionState、SetOldPosition、UpdateMotionState和UpdateMove；锁属于本地角色状态机，不是服务端UserInfo锁。
+- 常规审计统计未变化：495条记录/495唯一路径，425完整阅读、372理解完成、53待理解、70未完整阅读。Actor.cpp此前已记录完整阅读，本轮全文件检索和局部复核属于专项分析，不重复计数。Android独立复刻可执行度仍为0%，无新增实现/APK/设备验收证据。
