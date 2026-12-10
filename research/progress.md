@@ -225,3 +225,11 @@
 - CQuestWnd与GuildMaster/Horse窗口结构相似：基类窗口+单个CGameBtn，WIL帧630/631，窗口偏移(+567,+413)；创建、绘制、鼠标事件转发和按钮状态复位。类内没有任务列表、任务数据、进度或任务命令逻辑；滚轮接口仅头文件声明，cpp无实现，待追踪外部定义/调用。
 - 常规阅读累计107/495（21.62%）；理解完成56/495（11.31%）；已读未理解51；未完整阅读388；partial 0。
 - Android独立复刻可执行度仍为0%，本轮没有Android实现、APK构建或模拟器/真机验收证据。
+
+
+## 本轮新增（2026-12-10 11:05 UTC）
+- 常规线完整阅读SprDfn.cpp 637行、SprDfn.h 91行，共2个文件728行；登记完整1–EOF、源SHA，understood=false。
+- CSprite集中维护英雄/怪物/NPC动作帧定义，以及技能/怪物魔法/爆炸的帧范围、延迟、资源ID、光照、颜色、混合和透明度参数。SetInfo含大量硬编码帧映射；SetMonFrameInfo按怪物编号覆盖动作时序；三个Get*Info均线性扫描固定表。
+- 风险/待核验：SetWeaponOrder读取固定长度但未检查ReadFile实际读长；m_bWOrder未在InitSpriteInfo清零；头文件声明的怪物专用效果数组在本cpp未见初始化/赋值，需查全仓引用。SetMonFrameInfo部分switch存在fall-through，需确认是否仅重复写同值。
+- 常规阅读累计109/495（22.02%）；理解完成56/495（11.31%）；已读未理解53；未完整阅读386；partial 0。
+- Android独立复刻可执行度仍为0%，本轮没有Android实现、APK构建或模拟器/真机验收证据。
