@@ -408,3 +408,27 @@ WHDXGraphic（Surface、纹理绘制与合成）
 
 ### 专项进度
 - ObjectEngine.cpp、ObjectPlayer.cpp、WHDXGraphic.cpp本轮均新增1051–1400行的分段复读。后续从1401行继续，且需补齐每个文件末尾和调用链。
+
+
+## 2026-12-10 大文件专项续读：1401–1750行
+
+本轮对三份大文件继续分段复读；本项只计专项覆盖，不计入常规完整阅读率。
+
+### ObjectEngine.cpp（SHA `528852b610026b1a718c7427f510c9d2015885a8`）
+- 继续完成`SearchViewRange`可见性标记的收尾：旧可见对象若本轮未重新出现，则排入`RM_DISAPPEAR`并从可见链表释放；新出现的人物排入`RM_DEATH`或`RM_TURN`，物品/事件分别排入显示/隐藏消息。
+- `Disappear`从地图移除角色并广播消失；`MakeGhost`设置Ghost状态与时间后调用消失；`TurnTo`/`TurnXY`广播转向并更新方向。
+- `WalkNextPos`定义八方向单格偏移；`WalkTo`在成功移动后处理固定隐身状态。`RunTo`按方向预先计算2格（骑马3格），逐格调用`CanMove`，全部可走后才调用`RunXY`；`WalkXY`检查门事件、可走性和地图移动成功后广播`RM_WALK`并更新坐标/方向及生命tick。
+- 当前片段中`RunTo`未见逐格触发门事件，且`WalkNextPos`对非法方向没有默认坐标赋值，调用方需保证方向范围。继续从后续行核验`RunXY`和移动/碰撞语义。
+
+### ObjectPlayer.cpp（SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`）
+- 装备穿戴入口通过用户物品索引取记录，再校验职业/性别/重量/属性需求，写入装备槽、更新衣服或武器外观、重算属性并向客户端发送穿戴成功和外观变化消息。
+- 脱装备入口按槽位中保存的制作索引与请求索引比较，相同才清空槽位、更新外观、重算属性并发送成功；本段未见对`wWhere`范围的防护，需核验消息入口是否已校验，避免数组越界。
+- `SendMapName`/`SendNewMap`对地图名做6-bit编码并发送地图描述/换图消息；输出缓冲为256字节，需结合编码函数确认容量与返回值边界。
+- `DayBright`把亮度状态映射为客户端三态；`Run`清理已死亡/Ghost/失去主人关系的召唤物引用后调用基类Run。
+- `ServerGetButch`限制目标距离和地图对象有效性，只允许对非骷髅的死亡动物处理肉质/皮革耐久；耗尽时切换骨架外观并广播。`SpellXY`按已学技能和魔法信息处理特殊技能开关、MP扣减、方向计算、技能效果消息和具体DoSpell分派；后续需继续核验每种技能目标/范围与服务端校验。
+
+### WHDXGraphic.cpp（SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`）
+- `DrawWithGDI`在Surface上获取DC后创建画笔/画刷绘制线、边框或填充，并恢复/释放GDI对象；GetDC有错误检查，但CreatePen/CreateSolidBrush/SelectObject返回值未充分检查。
+- `DrawWithImage`和`DrawWithImagePerLineClipRgn`自行计算屏幕裁剪范围，锁定BackBuffer后逐像素绘制或按行memcpy；两者调用Lock后主要检查`lpSurface`，未见检查Lock HRESULT，且失败/空表面路径可能未Unlock。第一种以0像素为透明色，第二种整行复制，不同透明语义必须保留。
+- `DrawWithSurface`裁剪源/目标矩形后调用Blt并启用源色键；当前未检查Blt HRESULT。内存到内存绘制函数按目标尺寸裁剪，后续需核验源缓冲区尺寸/步幅及色彩替换边界。
+- Android复刻不能把这些CPU像素路径简单替换为普通纹理贴图：透明键、逐像素裁剪、行复制、Surface步幅和混合行为均是兼容性要求。
