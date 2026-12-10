@@ -436,3 +436,12 @@
 - 发现风险：WAV块解析缺少长度边界校验、文件路径拼接无边界保护、fread返回值未充分检查、缓冲创建失败路径资源清理不完整、部分按索引操作缺少范围校验。
 - 大文件专项新增：`LegendOfMir2_Client/GameProcess/Actor.cpp` 6051–6350，共300行。SetMagic尾部按技能设置防止攻击施法期间断线的时间戳，并对攻击玩家施加随机PK延迟；OnKeyDown把F1–F8映射为技能快捷键，检查施法冷却和MP，再按目标位置计算方向并调用SetMagic；空格键轮换近战攻击动作类型。
 - Android独立复刻可执行度仍为0%；本轮无Android代码、构建或设备验收证据。
+
+
+## 本轮进度补充（2026-12-10 UTC）
+
+- 常规完整阅读新增 `LegendOfMir2_Client/Sound/MirSound.h`（91行）与`LegendOfMir2_Client/Sound/MirSound.cpp`（1101行），合计1192行，均完整阅读并理解。
+- CMirSound是游戏声音事件与底层CSBuffer/CSound/CBMMp3之间的调度层，管理WAV索引、缓存、角色空间音效、环境音、背景音乐淡入淡出和音量模式。
+- 新发现：构造函数遗漏多个成员初始化；WAV列表分配数量与读取数量不一致，后续按FieldCount遍历存在越界风险；角色音效目标Y坐标错误使用Sy而非Dy；FreeNotUseBuffer遇到未播放缓冲（最后使用时间0）可能死循环；背景音乐文件名硬编码为1.mp3。
+- 专项行数纠正：Actor.cpp 6051–6162实际112行，之前误记为300行；已在专项记录中更正，专项累计应扣除188行。
+- Android独立复刻可执行度仍为0%，本轮无Android实现、构建或设备验收证据。
