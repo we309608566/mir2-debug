@@ -361,3 +361,25 @@
 - 完整阅读340/495（68.69%）；理解完成267/495（53.94%）。
 - 已读待理解73；部分阅读0；尚未开始155。
 - Android复刻可执行度仍为0%，本轮无Android实现、APK或设备验收证据。
+
+
+## 2026-12-10 本轮新增（审计时间 15:43 UTC）
+
+### 常规逐文件线
+- `LegendOfMir2_Server/ManConsole/ConsoleSocket.h`：完整1–44行。仅MFC CAsyncSocket派生壳，没有协议回调/实现。
+- `ManConsole/ManConsole.cpp`：完整1–79行。MFC应用入口初始化socket并启动模态对话框；OK/Cancel处理为空。
+- `ManConsole/ManConsole.h`：完整1–48行。声明CWinApp应用类和InitInstance。
+- `ManConsole/ManConsoleDlg.cpp`：完整1–169行。标准About/图标/绘制对话框；控制台业务初始化仍为TODO，没有绑定列表、编辑框或网络命令。
+- `ManConsole/ManConsoleDlg.h`：完整1–48行。对话框消息接口，无业务状态。
+- `ManConsole/resource.h`：完整1–22行。定义对话框、图标、socket错误字符串、列表和编辑框ID；控件在当前实现未使用。
+- `ManConsole/StdAfx.cpp`：完整1–7行，预编译头编译单元。
+- `ManConsole/StdAfx.h`：完整1–27行，MFC核心、扩展、自动化、通用控件和MFC socket依赖。
+- `LegendOfMir2_Server/SelGate/ConfigDlgFunc.cpp`：完整1–74行。读取/保存选区网关IP和端口；IDOK贯穿IDCANCEL，注册表与控件结果缺检查，Unicode GetWindowText长度单位错误，端口缺范围验证。
+- `SelGate/IOCPFunc.h`：完整1–3行，仅声明IOCP可用性检查和工作线程创建接口。
+- `SelGate/RESOURCE.H`：完整1–41行。整理选区网关资源和控件ID，101/102存在不同资源符号共用编号，需结合.rc核验。
+- `SelGate/SelGate.h`：完整1–55行。定义IOCP会话接收缓冲与'!'帧尾拆包；ExtractPacket未检查帧尾、目标容量和bufLen边界，构造状态未初始化，memmove长度按固定缓冲剩余容量而非有效数据长度计算。
+
+### 最新统计
+- 完整阅读352/495（71.11%）；理解完成279/495（56.36%）。
+- 已读待理解73；部分阅读0；尚未开始143。
+- Android复刻可执行度仍为0%，本轮没有Android实现、APK或设备验收证据。
