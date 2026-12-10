@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T05:35:00+00:00",
+  "generated_at_utc": "2026-12-10T05:50:00+00:00",
   "file_count": 495,
   "files": [
     {
@@ -736,19 +736,29 @@
       "path": "LegendOfMir2_Client/GameProcess/GameBtn.cpp",
       "blob_sha": "95a7a8d944f5e7d2067d75b49212412c8e28b52d",
       "size_bytes": 7078,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 283
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "完整逐行阅读283行。CGameBtn以WIL图像索引切换普通/焦点/按下帧，创建时根据焦点帧尺寸建立命中矩形；鼠标按下命中则进入CLICK，抬起时无论是否仍在按钮内都会先复位NORMAL，再返回命中结果。按钮只保存CWHWilImageData裸指针，不拥有图像资源；CreateGameBtn/ShowGameBtn/ChangeRect等直接解引用，调用方必须保证资源已加载且生命周期覆盖按钮。CMsgBoxBtn重写绘制，非按下状态始终绘制焦点图。CScrlBar维护0..1滚动比例、页比例、轨道/滑块矩形；拖动改变比例，轨道点击按页增减，Show时根据首项和总数计算位置。ShowScrlBar以(nCounter-1)作分母，nCounter<=1会出现除零或无效比例；拖动更新比例后需由下一次Show刷新滑块矩形。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/GameBtn.h",
       "blob_sha": "0852c9d8348ddc8a380870abe71466a754a2e973",
       "size_bytes": 2684,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 131
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "完整逐行阅读131行。头文件定义CGameBtn按钮状态/类型/图像索引/命中矩形与虚函数接口；内联构造调用Init，析构调用Destroy，Destroy仅清空状态并置图像指针NULL，不释放图像资源。CMsgBoxBtn仅重写绘制。CScrlBar持有图像指针、图像索引、滚动/页比例、页行数、拖动标记、轨道/滑块尺寸与矩形；Init把状态归零。需结合窗口鼠标分发确认按下-移动-抬起的捕获顺序及滚动位置到列表首行的换算。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/GameProc.cpp",
