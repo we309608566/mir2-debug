@@ -4,11 +4,11 @@
 - 固定提交：`23a64e435468ccbb198eff9c31d6dfcbc0c236ad`
 - 本轮核验时间：2026-12-10（UTC）
 - 源码清点：495/495（100%）
-- 常规线完整阅读：363/495（73.33%）
-- 常规线理解完成：290/495（58.59%）
+- 常规线完整阅读：366/495（73.94%）
+- 常规线理解完成：293/495（59.19%）
 - 已完整阅读但理解未完成：73
 - 部分阅读：0
-- 尚未完整阅读：132
+- 尚未完整阅读：129
 - Android 独立复刻可执行度：0%（本轮没有Android实现、APK构建及模拟器/真机运行验收证据）
 
 ## 本轮实际增量
@@ -66,3 +66,15 @@
 - `Present`遇到SURFACELOST时调用两个Restore但不检查结果，之后既不调用统一的`RestoreSurfaces`也不重试Blt。
 - `RestoreSurfaces`仅调用`IDirectDraw7::RestoreAllSurfaces`，不负责D3D纹理恢复。Alt+Enter路径先Invalidate纹理、ResetDXG后调用`D3DTextr_RestoreAllTextures`；同时对`D3DWILTextr`执行Invalidate/Destroy，但该路径中没有对应Restore调用，需继续跟踪其资源重新创建是否由惰性加载完成。
 - 本轮核验范围包括1540–1660、1950–2050、2230–2310、2500–2585、2800–2860、3400–3495、3560–3655、3970–4060、4300–4400、4680–4775、5035–5110、5855–5970、5980–6075及350–415行。
+
+
+## 本轮新增（2026-12-10，VirtualClient资源与工程配置）
+
+新增完整阅读并理解3个文件：
+- `LegendOfMir2_Server/VirtualClient/VirtualClient.rc`：162行。确认韩文资源区域、代码页949、主菜单、登录对话框和新用户注册表单字段。
+- `LegendOfMir2_Server/VirtualClient/VirtualClient.dsp`：152行。确认VC6 Win32 x86 GUI工程、MBCS、非MFC、预编译头、Release/Debug配置及实际编译单元。
+- `LegendOfMir2_Server/VirtualClient/ReadMe.txt`：36行。交叉核验AppWizard工程说明与DSP结构。
+
+重要结论：VirtualClient是Win32登录/注册协议测试工具，不是游戏渲染客户端；它复用共享Def目录的编码、协议实现。其资源脚本和控件ID为旧式登录注册测试UI提供依据，但不能将该项目本身视为Android游戏客户端架构。
+
+本轮重新核验审计JSON：完整阅读366/495，理解完成293/495，待理解73，未完整阅读129。剩余待处理文件主要是工程/资源定义、SQL脚本、编译中间产物和资源图片等，并非仍有同等数量的CPP/H源文件待读。
