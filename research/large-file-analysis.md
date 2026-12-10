@@ -4261,3 +4261,29 @@ ProcessUserHuman每轮（末尾SleepEx(1)）都会再次调用xSend；WSASend是
 当前主路径是对象线程入队→ProcessUserHuman周期调用xSend→异步WSASend→IOCP worker处理完成。发送队列不是“Send标志永久TRUE导致必然停摆”；更准确、优先级更高的问题是xSend没有单发送在途门闩，周期性重复使用同一个OVERLAPPED和Buffer。下一步应设计最小模型或Windows测试，验证两次WSASend重叠时的行为，并追踪Gate断开时仍在途发送的释放时序。
 
 本轮未增加常规完整阅读/理解文件计数。
+
+
+## 本轮补充（2026-12-10：Gate 活动发送路径复核与错误处理）
+
+固定参考源码提交：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+### 复核文件与证据
+- `LegendOfMir2_Server/GameSvr/GateInfo.cpp` SHA `b03512a96b5e6e0f41c02bb3a561a2993d06689e`，完整读取本次返回的文件内容。
+- `LegendOfMir2_Server/GameSvr/SockMsg_GateComm.cpp` SHA `3c46eec7ac51ca2f863e1ecccc36e2fa2b0dfb8b`，完整读取本次返回的文件内容。
+- `LegendOfMir2_Server/GameSvr/ProcessUserHuman.cpp` SHA `9fc896a8d16b56caf85c913d4971c69667b1e46a`，完整读取本次返回的文件内容。
+
+### 本轮新增核验
+1. `CGateInfo::xSend()`先从发送队列取出若干包，复制到同一个 `OverlappedEx[1].Buffer`，然后清零同一个 `OverlappedEx[1].Overlapped`，设置 `nOvFlag=OVERLAPPED_SEND`、WSABUF长度/指针，再调用 `WSASend`。函数没有检查 `WSASend` 的返回值，也没有检查 `WSAGetLastError()`。
+2. `ProcessUserHuman()`的主循环每轮遍历Gate并调用 `xSend()`，循环末尾为 `SleepEx(1, TRUE)`。因此活动路径确实会周期性再次进入xSend，而不是依赖Send完成回调触发。
+3. `ServerWorkerThread()`处理 `OVERLAPPED_SEND` 完成包时，统计发送字节；原本将 `m_fDoSending=FALSE` 并调用 `Send(NULL)` 的代码处于块注释中。活动xSend既不设置该门闩，也不等待发送完成回调，因此代码层面没有防止同一发送OVERLAPPED/缓冲区被再次提交的串行化机制。
+4. Winsock overlapped发送应区分三种结果：立即成功、以 `WSA_IO_PENDING` 表示仍在进行、以及其它立即失败。当前xSend忽略返回值，无法根据结果确认操作是否仍占用缓冲区，也无法对立即失败执行队列恢复/错误处理。若返回pending，后续xSend可能在旧操作完成前覆盖Buffer并重置/复用OVERLAPPED；这是明确的高优先级生命周期风险。若立即成功，操作已同步完成，不能把该分支误说成仍在途。当前未做动态复现。
+5. AcceptThread在加入Gate列表后设置发送OVERLAPPED类型并提交首次Recv；GateInfo构造函数也将两个OVERLAPPED清零。发送完成分支只计数，不驱动下一次Send。故活动发送节拍来自ProcessUserHuman循环，而非IOCP完成回调。
+6. `CGateInfo::Send()`与xSend是两条不同路径：Send会检查/设置`m_fDoSending`，但其完成回调恢复和续发代码被注释；xSend不使用此标志。应分别审计，不能把Send的门闩状态直接套用到xSend。
+7. 断开分支仍在收到 `dwBytesTransferred==0` 时直接关闭socket、从Gate列表移除并delete GateInfo；该分支没有检查当前是否还有另一个发送操作pending，也没有等待Gate所有已提交I/O完成包排空。结合内嵌OVERLAPPED地址属于GateInfo对象，仍构成GateInfo过早释放的高优先级候选风险，具体时序尚未动态验证。
+8. 当前可见代码没有为WSASend失败做日志或重试；xSend已经从队列Pop并delete发送包后才提交WSASend，因此立即失败时该批消息不会保留在队列等待重发。这是可由静态代码确认的消息丢失路径（触发条件为WSASend立即失败），尚无运行日志证明实际发生。
+
+### 风险分级与边界
+- **高优先级、源码路径成立但待动态复现**：WSASend返回pending时，循环式xSend没有在途门闩，可能重用发送Buffer/OVERLAPPED；Gate断开时可能未等待其他I/O完成即释放GateInfo。
+- **静态可确认的错误处理缺口**：xSend不检查WSASend返回值；发送数据在提交前已从队列移除并释放，立即失败时无重试恢复。
+- **不作过度结论**：不能说每次xSend都会覆盖尚未完成的发送；必须以WSASend返回pending且下一次xSend先于完成为条件。未运行Windows IOCP压力测试，以上不是动态复现结论。
+- 本轮没有新增常规完整阅读/理解文件计数；本轮是已读大文件/跨文件链路的追加分析。
