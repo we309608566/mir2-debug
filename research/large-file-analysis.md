@@ -4166,3 +4166,21 @@ ProcessNPC一轮的调用顺序为脚本、ProcessMerchants、ProcessEvents、NP
 可以确认存在Gate TCP断开后绕过正常玩家清理、同时退出运行列表的路径。具体角色数据丢失、账号未关闭、物品/魔法节点残留等影响还需核验其他线程是否通过`g_xLoginOutUserInfo`、DB消息或Gate协议补做清理。协议级`GM_CLOSE`消息会将UserInfo加入`g_xLoginOutUserInfo`并调用`CloseOpenedUser`，但它与零字节断线分支不同；下一步要追踪登录登出队列消费者。
 
 GateInfo对象删除时是否仍有另一个异步WSASend完成包引用其内嵌OVERLAPPED，尚未闭合，不作UAF定论。
+
+
+## 2026-12-10追加：Gate异常断线与协议级GM_CLOSE清理路径对照
+
+本节对照固定源码提交 `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`：
+
+- `SockMsg_GateComm.cpp` SHA `3c46eec7ac51ca2f863e1ecccc36e2fa2b0dfb8b`：IOCP worker第88行调用GetQueuedCompletionStatus，第92行判断零字节完成；第105行将UserInfo的m_bEmpty设为true，第115行从g_xUserInfoList摘链，第124行关闭Gate socket并删除GateInfo。
+- `ProcessLogin.cpp` SHA `48460959b4948773e3a59564ca1fc00519392bcf`：第223–289行消费g_xLoginOutUserInfo；USERMODE_LOGOFF分支第239行调用CloseUserHuman并移除队列节点。这证明协议级GM_CLOSE路径有正常下线消费者。
+- `ProcessUserHuman.cpp` SHA `9fc896a8d16b56caf85c913d4971c69667b1e46a`：第65–77行服务停止时只处理g_xUserInfoList中的用户。零字节断线分支已从该列表摘链，且没有加入g_xLoginOutUserInfo，因此停止兜底也不会处理它。
+- `UserInfo.cpp` SHA `47a1558ae6454acf102d57ade63b22b457fce7d6`：CloseUserHuman第910–1025行完成角色记录保存、可见对象与地图清理、用户物品/魔法清理、CloseAccount及UserInfo标空。
+
+### 定性
+
+已确认的是两条不同路径：协议级GM_CLOSE→g_xLoginOutUserInfo→ProcessLogin→CloseUserHuman；Gate TCP零字节断开→直接标空/移出运行列表/删除GateInfo。后者没有接入前一队列，因而绕过正常清理。可能影响包括角色最后位置/经验未按此路径保存、用户物品和魔法节点未清理、账号未执行CloseAccount；这些是被跳过的步骤，不等于每次都已观察到数据损坏。
+
+零字节分支先把UserInfo标空并解锁，之后才从g_xUserInfoList摘链；由于UserInfo数组槽可复用，另一个Gate可能在旧Worker完成摘链前取得同一槽。旧Worker仍继续使用该UserInfo地址，形成需要并发复现的槽位重用窗口。当前未运行压力测试，不报告动态复现。
+
+ProcessUserHuman中遍历g_xGateList却使用g_xUserInfoList.GetNext推进的调用值得检查，但在核实列表节点API前不定为缺陷。GateInfo删除与未完成WSASend完成包的关系仍待进一步证据，不定为UAF。
