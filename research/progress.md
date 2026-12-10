@@ -73,3 +73,21 @@
 
 ## 2026-12-10 大文件专项续读（1051–1400行）
 本轮继续复读 ObjectEngine.cpp、ObjectPlayer.cpp、WHDXGraphic.cpp 各350行，发现消息队列节点生命周期、换图失败回滚、背包序列化容量、职业属性公式、旧式双字节拆行和格式化缓冲区等待核验点。专项记录已写入 large-file-analysis.md；不计入常规逐文件阅读率，Android独立复刻可执行度无变化。
+
+
+## 2026-12-10 常规线继续阅读：ClientSysMsg
+
+参考仓库 `legend176/LegendOfMir2_VC`，固定提交 `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。本轮完整读取：
+
+| 文件 | SHA | 覆盖 | 理解状态 |
+|---|---|---:|---|
+| `LegendOfMir2_Client/GameProcess/ClientSysMsg.cpp` | `b39ce7e76cf715d68eafd2ffb8ea36aa84129f95` | 1–118 | 待链表/调用点核验 |
+| `LegendOfMir2_Client/GameProcess/ClientSysMsg.h` | `a324d1d5b8c80b1814471706e74f3cc9dfc3567d` | 1–31 | 待链表/调用点核验 |
+
+`ClientSysMsg`管理最多10条客户端系统提示：追加时淘汰链表头旧消息，绘制时按队列顺序逐行输出；消息较多时缩短显示周期，延时达到阈值后移除头部消息。已确认固定`MAX_PATH`文本数组配合无界`strcpy`的越界风险；`WORD`延时累加`INT`帧时长存在溢出/窄化风险；绘制函数有局部变量遮蔽。由于`CPDLList`所有权、实际调用频率和消息来源尚未交叉核验，本轮两文件只计完整阅读，不计理解完成。
+
+### 本轮统计（审计JSON更新后）
+- 常规完整阅读：73/495（14.75%）。
+- 理解完成：56/495（11.31%）。
+- 已读未完成理解：17；待完整阅读：422。
+- Android独立复刻可执行度仍为0%：本轮没有Android代码、构建或模拟器/真机验收证据。
