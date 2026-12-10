@@ -1286,3 +1286,21 @@ WHDXGraphic（Surface、纹理绘制与合成）
 3. 武器编号到图集索引的换算需验证编号范围及资源列表边界。
 4. 性别非法时基类Create已执行后直接失败，需确认是否正确清理。
 5. NPC队列每次只消费一条消息，未见Actor的积压加速机制，需对比消息积压行为。
+
+## 本轮专项复读（2026-12-10 UTC）
+
+### LegendOfMir2_Client/GameProcess/Actor.cpp：2700–2999（300行）
+
+参考仓库固定提交 `legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`，源SHA `c48e1469fca7c528b8d6a12bd1f35d32610c01d8`。实际读取2700–2999共300行；该文件常规线此前已完整阅读，本段仅计专项复读。
+
+- PlayActSound按武器类别、攻击动作帧和服装类型选择音效编号；法术音效通过31项魔法ID映射表转换，并对魔法ID上限作检查。
+- PlayMoveSound覆盖步行、跑步、骑马和后退等移动动作，但实际播放调用被注释，不能视为当前可用功能。
+- ShowShield按角色状态选择护盾帧，加载魔法WIL图像，设置D3D世界矩阵、纹理、材质和混合状态绘制护盾，再恢复部分状态。
+- CHero::UpdateMove推进走路/跑步/骑马/后退/特殊移动动画，在指定帧调用SetMoved提交格坐标；移动结束清理像素偏移、特效和后退状态，按战斗模式/坐骑切换站立动作。
+
+风险：
+1. ShowShield只恢复部分渲染状态，需明确调用方对纹理/材质/混合状态的约定。
+2. D3D Get/SetTransform、SetTexture、SetMaterial、DrawPrimitive结果未检查。
+3. NewSetIndex成功后GetTextrImg返回值未见空检查。
+4. UpdateMove的结束帧减移动提交帧计算需保证不会无符号下溢。
+5. PlayMoveSound中的脚步声调用被注释，不能按函数名认定已实现。
