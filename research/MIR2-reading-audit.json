@@ -1939,19 +1939,29 @@
       "path": "LegendOfMir2_Client/Sound/MirSound.cpp",
       "blob_sha": "0194611224f775f7b2b7c9b0245ead84ca5722a0",
       "size_bytes": 24931,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 1101
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1101行。实现SoundList.wwl索引读取、WAV编号查找和缓冲缓存、角色音效按距离/方向计算音量与声像、环境音定时随机播放、MP3背景音乐控制及淡入淡出、音量设置与战争/和平模式。发现关键缺陷：构造函数未初始化m_bAmbiance、m_pSound等多个成员而析构函数直接读取；ReadWavFileList分配FieldCount项却按ListCount读取并仅填充非零ID项，后续SeekFileName按FieldCount访问可能越界/未初始化；PlayActorWav与ChgPlayingSet构造Chr时使用Sy而不是Dy，纵向距离计算错误；PlayBkMusicMp3硬编码1.mp3；FreeNotUseBuffer在GetLastUsedTime为0时不递增i，可能无限循环，且do-while在m_nUseCount为0时仍访问第0项。InitMirSound未检查CSound::Create结果。"
     },
     {
       "path": "LegendOfMir2_Client/Sound/MirSound.h",
       "blob_sha": "e13413f20560f2b0038459132e40f67fb800cbb0",
       "size_bytes": 3117,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 91
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读91行。CMirSound是客户端声音总控层：管理WAV索引表、最多50类WAV缓冲、公共音效缓冲、最多9个环境音缓冲和MP3对象；提供音效/环境音/背景音乐播放停止、空间音量声像计算、战争/和平BGM切换、淡入淡出、主音量及WAV/BGM开关。接口显示其负责把游戏事件与底层CSBuffer/CSound/CBMMp3连接起来。"
     },
     {
       "path": "LegendOfMir2_Client/Sound/SBuffer.cpp",
