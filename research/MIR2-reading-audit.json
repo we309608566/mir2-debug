@@ -2381,10 +2381,14 @@
         {
           "start_line": 601,
           "end_line": 900
+        },
+        {
+          "start_line": 901,
+          "end_line": 1200
         }
       ],
       "understood": false,
-      "notes": "大文件专项复读新增601-900行，实际300行，SHA与blob_sha一致；本文件尚未完成常规完整阅读，status仍为pending。该段复核CreateDXG尾部、ResetDXG、CreatePrimarySurface、UpdateBoundsWnd、CreateZBuffer及Init3DDeviceObjects。发现ResetDXG使用`if ( hr = FAILED(CreateDXG()) )`，把bool赋给HRESULT，丢失原始错误码；CreateDXG失败时虽可进入分支，但错误码诊断不可用。CreatePrimarySurface中CreateClipper/SetHWnd/SetClipper失败路径有Release但未统一置空，重试/析构可能重复释放或持有悬空指针；SetClipper失败时释放clipper但成员仍保留旧值。CreateZBuffer多处调用GetCaps/GetSurfaceDesc/AddAttachedSurface/SetRenderTarget未检查返回值，且依赖m_pd3dDevice、m_pddsBackBuffer、m_pDD已有效。Init3DDeviceObjects在检查m_pd3dDevice空值之前调用SetMaterial，存在空指针风险；固定投影宽高比800:600。"
+      "notes": "大文件专项复读新增901–1200行，实际300行，SHA与blob_sha一致；仍保持status=pending（专项复读不能替代常规完整阅读）。本段涵盖Init3DDeviceObjects渲染状态/纹理阶段设置、字体创建、字符串辅助函数、PutsHan两个重载及GetStrLength。风险：CreateGameFont中仅在m_pddsBackBuffer非空时赋值nYsize，空表面时nYsize未初始化便传入CreateFont；GetDC结果未检查。StringPlus用strcpy向调用者缓冲区追加且没有容量参数，目标缓冲区越界风险；调用者还必须预先NUL初始化。PutsHan/GetStrLength将GetDC HRESULT存入hr却不检查，失败后仍使用未初始化HDC；GetStrLength用vsprintf写固定1024字节缓冲区，存在格式化溢出风险。PutsHan在传入字体不是默认字体时会DeleteObject，所有权约定需调用方严格遵守；GetStrLength不删除外部字体。多处GDI/DirectDraw调用返回值未检查。"
     },
     {
       "path": "LegendOfMir2_Client/WindHorn/WHDXGraphic.h",
@@ -2731,10 +2735,15 @@
       "path": "LegendOfMir2_Server/DBSvr/ConfigDlgFunc.cpp",
       "blob_sha": "2e3e41688e3aefa53dc8e5a4fd43e2e14aa56655",
       "size_bytes": 1576,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 56
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取56行，源SHA与审计blob_sha一致。ConfigDlgFunc是DBSvr配置对话框过程：WM_INITDIALOG将对话框置于主窗口中心，从注册表读取Device并填入IDC_DBMS_DEVICE；WM_COMMAND/IDOK写Installed二进制标记和Device字符串，随后因缺少break落入IDCANCEL并EndDialog。关键缺陷：GetWindowText的nMaxCount单位是TCHAR字符数，但传入sizeof(szDatabase)字节数；Unicode构建下数组为256 TCHAR而传入512，可能越界写。jRegGetKey声明无目标缓冲区容量参数且返回值被忽略，注册表读取失败时仍将未可靠初始化/填充的值显示；jRegSetKey返回值也被忽略。IDOK意图保存后关闭对话框，但通过fall-through返回IDCANCEL，调用方无法区分确认与取消。对话框定位API返回值未检查。该文件只负责本地DBSvr设置UI，不承担数据库连接建立或业务查询。"
     },
     {
       "path": "LegendOfMir2_Server/DBSvr/DBSvr.aps",
