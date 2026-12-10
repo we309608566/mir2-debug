@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T07:05:00+00:00",
+  "generated_at_utc": "2026-12-10T07:35:00+00:00",
   "file_count": 495,
   "files": [
     {
@@ -932,19 +932,29 @@
       "path": "LegendOfMir2_Client/GameProcess/HorseWnd.cpp",
       "blob_sha": "c80c7f6cff8cd502679b89d0f8efd036379b184a",
       "size_bytes": 1859,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 75
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "完整阅读。CHorseWnd与CGuildMasterWnd结构几乎一致：初始化一个CGameBtn，CreateHorseWnd使用WIL帧630/631，按钮定位窗口左上角偏移(567,413)；Show转发窗口和按钮绘制；鼠标按下/抬起转发按钮，移动时按窗口位置更新按钮矩形；SetStatusBtnInit复位NORMAL。类内没有马匹数据、骑乘状态或网络命令，滚轮接口在cpp未实现；按钮抬起后的具体业务动作需查外部事件消费。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/HorseWnd.h",
       "blob_sha": "de055cb2a7e94bd1a254ada0073759e0bfcbca53",
       "size_bytes": 640,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 34
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "完整阅读。CHorseWnd继承CGameWnd，仅持有一个CGameBtn并公开创建/显示、按钮状态复位及鼠标事件；声明OnScrollDown/OnScrollUp但本类没有马匹状态、坐骑数据或协议字段。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/Interface.cpp",
