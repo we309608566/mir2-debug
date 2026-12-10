@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T03:50:00+00:00",
+  "generated_at_utc": "2026-12-10T04:54:00+00:00",
   "file_count": 495,
   "files": [
     {
@@ -610,10 +610,15 @@
       "path": "LegendOfMir2_Client/Extern.h",
       "blob_sha": "1743ffaaa50687bcd86b36d8f14bfac7704d46a0",
       "size_bytes": 784,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 25
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取25行。该头文件仅集中声明客户端跨模块全局对象与会话状态：图形窗口、登录/选角/游戏过程、精灵信息、聊天编辑框、客户端Socket、声音对象，以及流程状态、认证码、用户ID、当前服务器IP/端口、角色名和客户端版本。它不负责创建/销毁这些对象；声明本身不证明生命周期或线程安全，定义位置和初始化/清理顺序仍需通过全局定义与启动入口核验。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/Actor.cpp",
