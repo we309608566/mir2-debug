@@ -89,3 +89,28 @@
 - 本轮常规新增：2个文件、104行。
 - 本轮大文件专项新增：300行（独立统计，不计入常规线）。
 - Android独立复刻可执行度：0%，本轮无Android代码实现、构建或设备验收证据。
+
+
+## 本轮新增（2026-12-10 UTC）
+
+### 常规逐文件阅读
+
+新增完整阅读并理解2个WindHorn窗口封装文件，共302行（按实际源码内容核对）：
+
+| 文件 | SHA | 覆盖 | 行数 |
+|---|---|---:|---:|
+| `LegendOfMir2_Client/WindHorn/WHWindow.h` | `e237f56ba1cc6e289baf703172c30dfb9675fe18` | 1–49 | 49 |
+| `LegendOfMir2_Client/WindHorn/WHWindow.cpp` | `a63279ee7e91559f58147035224beca0f1aa6705` | 1–253 | 253 |
+
+理解结论：`CWHApp`保存HINSTANCE并提供虚拟窗口消息处理；`CWHWindow`在其上封装窗口类注册、窗口创建和销毁。全局`g_pWHApp`由构造函数设置，静态WndProc通过它分发消息；窗口使用固定_SCREEN_WIDTH/_SCREEN_HEIGHT并通过系统边框/标题栏指标计算尺寸，WM_DESTROY时PostQuitMessage。
+
+风险：全局单例指针没有空值/生命周期保护，多个CWHApp实例会覆盖；RegisterClassEx的WNDCLASSEX未清零，虽显式赋值常用字段但保留字段可能未初始化；类注册失败未区分已注册错误；CreateWindowEx使用固定分辨率和旧式Win32窗口样式；注册窗口后未在此函数中ShowWindow/UpdateWindow，显示职责在调用者；消息过程若g_pWHApp为空会崩溃。Android应保留应用窗口/场景消息职责语义，但不移植Win32全局WndProc机制。
+
+### 当前累计（审计文件总数495）
+
+- 常规完整阅读：181/495（36.57%）。
+- 源码理解完成：109/495（22.02%）。
+- 已完整阅读但理解未完成：72。
+- 尚未完整阅读：314；partial：0。
+- 本轮常规新增：2个文件、302行。
+- Android独立复刻可执行度：0%，本轮没有Android实现、构建或设备验收证据。
