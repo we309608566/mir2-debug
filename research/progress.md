@@ -240,3 +240,15 @@
 - 断线回收仍然在零字节分支立即delete GateInfo，没有等待Recv/Send两个方向的完成包全部归零。结合上轮证据，Gate对象提前释放风险保持为条件性UAF候选，尚未动态复现。
 - 本轮不增加常规完整阅读/理解计数；当前审计仍为495条唯一记录、425项完整阅读、372项理解完成、53项已读待理解、70项未完整阅读。Android独立复刻可执行度仍为0%：没有新增Android实现、APK、模拟器或真机验收证据。
 - 详细证据与边界见`research/large-file-analysis.md`的“IOCP停止路径、完成失败分支与Gate发送函数分流”。
+
+
+## 本轮补充（2026-12-10：异常断线槽位提前开放与登出锁泄漏的停机影响）
+
+固定参考源码提交：legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad。
+
+- SockMsg_GateComm.cpp SHA 3c46eec7ac51ca2f863e1ecccc36e2fa2b0dfb8b：Gate断线零字节分支遍历在线用户，匹配Gate后先Lock，设置m_bEmpty=true，随即Unlock；之后才读取m_pxPlayerObject并调用地图RemoveObject，最后从g_xUserInfoList摘链。CStaticArray::GetFreeKey以IsEmpty判断槽位，故Unlock后到摘链/地图移除之间，该槽位已可能被新OpenNewUser选中。新连接会先Lock并重写m_pxPlayerObject、Gate、Socket、账号等字段；旧断线线程随后读取这些字段，存在条件性跨会话混淆/清理错误窗口。具体交错尚未动态复现。
+- 同一异常断线路径未调用CloseUserHuman()、SaveHumanToDB()或CloseAccount()，也未释放用户物品/通用物品/魔法记录链表。其影响是正常持久化和资源清理步骤被跳过；不能仅据此断言每次断线都会造成数据库损坏。静态PlayerObject槽的回收问题另见已有专项。
+- UserInfo.cpp SHA 47a1558ae6454acf102d57ade63b22b457fce7d6：CloseUserHuman()末尾只设置m_bEmpty=true并Unlock，没有把m_pxPlayerObject置NULL；保存、移除地图对象、清理物品和魔法记录、CloseAccount都在该函数内完成。异常断线绕过了这套清理。
+- 正常登出路径的停机影响进一步闭环：ProcessLogin.cpp（SHA 48460959b4948773e3a59564ca1fc00519392bcf）在USERMODE_LOGOFF分支外层Lock后调用内部也会Lock/Unlock的CloseUserHuman，随后RemoveNode并continue，跳过外层Unlock；ProcessUserHuman停止分支仍会遍历在线列表并再次调用CloseUserHuman。若该用户仍在列表且外层递归锁层次遗留，另一个线程的停机清理会等待同一临界区；ProcessLogin随后在循环顶部因g_fTerminated退出，也没有补偿Unlock。静态控制流支持停机阻塞候选，尚未在Windows运行时复现。
+- ProcessUserHuman.cpp SHA 9fc896a8d16b56caf85c913c4971c69667b1e46a：正常运行时仅对PLAYGAME调用Operate，不取得CUserInfo锁；停止时遍历在线列表并对每个用户调用CloseUserHuman，然后RemoveNode。故其停机清理与ProcessLogin正常登出可能竞争或因遗留锁阻塞。
+- 本轮未增加常规审计阅读/理解计数：495条唯一路径、425完整阅读、372理解完成、53待理解、70未完整阅读。Android独立复刻可执行度仍0%，没有Android实现/APK/设备验收证据。
