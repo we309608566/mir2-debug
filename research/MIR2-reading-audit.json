@@ -2696,10 +2696,15 @@
       "path": "LegendOfMir2_Server/AdminCmd/AdminCmd.rc",
       "blob_sha": "8188c4d8964821a378f873f681de52f1829c7d66",
       "size_bytes": 4508,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 161
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1-161行。资源脚本定义管理员命令字符串表，覆盖怪物生成/召唤、玩家移动/等级/经验、踢人、禁言、金币/物品、技能、PK、职业/性别、外观、攻城和若干预留命令。资源字符串主要为韩文，需与AdminCmd资源头ID及AdminCmd.Said命令表逐项对应；发现资源ID命名存在拼写变体（如IDS_COMMANT_*），应避免移植时按名称猜测，需以数值ID和调用点核对。"
     },
     {
       "path": "LegendOfMir2_Server/AdminCmd/ReadMe.txt",
@@ -2852,10 +2857,15 @@
       "path": "LegendOfMir2_Server/DBSvr/DBSvr.rc",
       "blob_sha": "e94409d4ad056f942dde0b3bbd40661b7839fcee",
       "size_bytes": 5523,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 184
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1-184行。确认DB服务器GUI配置窗口含DBMS地址、端口、实例、账号、密码、数据库名；菜单控制服务启动/停止、配置与退出。字符串表显示DB服务连接SelectGate/登录服务器、连接DB、加载账号记录、账号创建及重连提示。注意程序标题字符串写作“登录服务器”但工程目录/业务职责为DBSvr，属于资源文案与模块身份可能不一致，需以实际入口/网络职责为准。"
     },
     {
       "path": "LegendOfMir2_Server/DBSvr/GameGateSockMsg.cpp",
@@ -4108,10 +4118,15 @@
       "path": "LegendOfMir2_Server/GameSvr/GameSvr.rc",
       "blob_sha": "18c2da3155915b2eadddc09deaf8eaa157f007c4",
       "size_bytes": 10744,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 296
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1-296行。确认游戏服务器GUI资源：服务启动/停止/配置菜单，配置对话框包含游戏服编号、起始等级/金币、测试服开关、服务器名、地图路径、DB服务器地址/端口，以及DBMS地址/实例/账号/密码/数据库；字符串表覆盖服务状态、DB/登录服/游戏Gate连接、地图与怪物/物品/商人数据加载、战斗模式、职业名、玩家命令和状态提示。资源字符串提供服务端运行状态与数据加载阶段的可观察事件，可用于对照MainWndProc和配置读取代码。"
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/GateInfo.cpp",
