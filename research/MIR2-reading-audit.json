@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T05:12:00+00:00",
+  "generated_at_utc": "2026-12-10T05:20:00+00:00",
   "file_count": 495,
   "files": [
     {
@@ -680,19 +680,29 @@
       "path": "LegendOfMir2_Client/GameProcess/ClientSysMsg.cpp",
       "blob_sha": "b39ce7e76cf715d68eafd2ffb8ea36aa84129f95",
       "size_bytes": 2605,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 118
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "完整逐行阅读。ClientSysMsg构造/析构分别调用Init/Destroy；Destroy清空消息链并重置延时。AddSysMsg在计数达到_MAX_SYSMSG(10)时从链表头删除最旧节点，再在尾部追加新CONSTSTRING并重置计时；ShowSysMsg按链表顺序绘制消息，消息超过5条时缩短显示周期，延时超过阈值后删除头部一条。确认消息文本保存在MAX_PATH固定数组，但AddSysMsg对外部字符串使用无界strcpy；m_wCurrDelay为WORD而nLoopTime为INT，累加存在窄化/溢出风险；ShowSysMsg局部变量遮蔽外层pstMsg。理解仍需结合CPDLList节点所有权、显示调用频率和系统消息来源验证，暂不标记完全理解。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/ClientSysMsg.h",
       "blob_sha": "a324d1d5b8c80b1814471706e74f3cc9dfc3567d",
       "size_bytes": 457,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 31
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "完整逐行阅读31行。定义系统消息上限_MAX_SYSMSG=10、CONSTSTRING固定MAX_PATH文本缓冲；ClientSysMsg持有WORD延时计数与CPDLList<CONSTSTRING>链表，公开初始化/销毁、追加和按坐标绘制接口。需与CPP及CPDLList析构/节点所有权语义交叉核验；固定数组容量要求调用端限制消息长度。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/ExchangeWnd.cpp",
