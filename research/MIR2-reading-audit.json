@@ -6187,46 +6187,71 @@
       "path": "LegendOfMir2_Server/SQL_Scripts/create_tbl_stditem_etc.sql",
       "blob_sha": "d90a2a7940fc6aaf86c84c9854c0e8d05dde0ebb",
       "size_bytes": 782,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 36
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1-36行。通用物品静态表含索引、名称、标准模式、形状、外观、重量、价格及VAL1/VAL2扩展值；索引为主键。末尾字段后多余逗号。VAL1/VAL2语义未由DDL说明，必须结合服务端物品装载和物品类型处理代码确认，不能自行赋予含义。"
     },
     {
       "path": "LegendOfMir2_Server/SQL_Scripts/create_tbl_stditemarmor.sql",
       "blob_sha": "9d630903d8a2a24612a9571501bb3b2323f1fbe2",
       "size_bytes": 1184,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 50
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1-50行。防具静态表字段与武器表基本一致，覆盖标准模式、形状、重量、动画、来源、外观、耐久、AC/MAC/DC/MC/SC上下限、需求、价格和库存；FLD_INDEX使用IDENTITY(1,1)并设主键。末尾字段后多余逗号。IDENTITY生成索引与其他表显式索引策略不同，需确认客户端/服务端是否依赖数据表行号或具体ID。"
     },
     {
       "path": "LegendOfMir2_Server/SQL_Scripts/create_tbl_stditemweapon.sql",
       "blob_sha": "f616bd8a47e582ce676d719f07f609e33beca96d",
       "size_bytes": 1188,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 50
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1-50行。武器静态表与防具结构相同，FLD_INDEX使用IDENTITY(1,1)并设主键，包含外观、耐久、职业属性上下限、需求等级、价格和库存；末尾字段后多余逗号。与前面create_tbl_stditem.sql重复创建同名TBL_STDITEMWEAPON，部署时不能不加区分地顺序执行两份脚本，否则后者DROP前者。"
     },
     {
       "path": "LegendOfMir2_Server/SQL_Scripts/create_tbl_useritem.sql",
       "blob_sha": "c072b1746b2d1ac95a84c6b8364f4aa593b348cc",
       "size_bytes": 1224,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 48
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1-48行。角色实例物品表以角色名、标准类型、制作日期和制作索引等字段记录物品实例，包含标准物品索引、当前/最大耐久及VALUE1–VALUE14扩展字节；FLD_MAKEINDEX作为主键。所有字段NOT NULL，末尾VALUE14后多余逗号。NCHAR定长字段需处理空格；VALUE扩展区是物品附加属性承载区，具体位义必须结合服务端物品存取协议确认。"
     },
     {
       "path": "LegendOfMir2_Server/SQL_Scripts/create_usr.sql",
       "blob_sha": "67626867098571ab6f7600256ff892498fb0a034",
       "size_bytes": 474,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 30
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读1-30行。脚本在MASTER数据库检查MIR_DBA用户后创建MIR_DBA及MIR_USER_0至MIR_USER_9，并向MIR_DBA授予TBL_ACCOUNT权限。脚本混用GO批次分隔与IF块，并以END IF结束；这不是标准T-SQL的BEGIN/END语法，按常见SQL Server执行器可能解析失败。仅检查MIR_DBA而未逐一检查其他用户，重复执行存在用户已存在错误；数据库上下文为MASTER，权限对象TBL_ACCOUNT的所属数据库/架构也需确认。"
     },
     {
       "path": "LegendOfMir2_Server/Tools/EncodeSize.cpp",
