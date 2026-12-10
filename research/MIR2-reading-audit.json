@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T15:42:00Z",
+  "generated_at_utc": "2026-12-10T15:48:00Z",
   "file_count": 495,
   "files": [
     {
@@ -2385,11 +2385,11 @@
       "read_ranges": [
         {
           "start_line": 1,
-          "end_line": 3900
+          "end_line": 4420
         }
       ],
       "understood": false,
-      "notes": "固定参考commit 23a64e435468ccbb198eff9c31d6dfcbc0c236ad，源SHA 4e5c144e0f6e4723ff04b7af0a52777b4799f38e。累计连续覆盖1–3900行，尚未确认EOF。新增3641–3900：DrawWithABlendCompDataWithLightedColor按亮度系数0.3对压缩图像RGB通道提亮，仍分别处理0xC0透明run、0xC1复制run和0xC2/0xC3染色run及裁剪；观察到部分像素重组时RGB通道移位疑似错位（蓝/红移位字段交叉），需要后续交叉核验。风险：RGB mask分母为零风险；像素值BYTE截断后再做上限钳制无法防止溢出回绕；亮度公式对通道做二次比例增亮，需与原版视觉行为对照；多处Lock失败未检查且空surface早退未Unlock；压缩流源长度/每行长度未验证；裁剪坐标和pitch仍缺边界验证。下一段3901行。"
+      "notes": "固定参考commit 23a64e435468ccbb198eff9c31d6dfcbc0c236ad，源SHA 4e5c144e0f6e4723ff04b7af0a52777b4799f38e。累计连续覆盖1–4420行，尚未确认EOF。新增3901–4420：继续完成DrawWithABlendCompDataWithLightedColor的裁剪分支，并分析DrawWithImageForCompClipRgnColor两组重载。前者存在RGB通道打包移位疑似交叉：特定路径蓝通道左移RShift、红通道左移BShift；需核对像素格式。后者将压缩图像转为选中/聚焦状态色：wColor为0时取灰度并按焦点增加0.6亮度；非零时以指定颜色乘原像素各通道比例，可选择与目标缓冲区按50%混合或直接覆盖；支持C0透明和C1/C2/C3数据段。风险：BYTE先转换再钳位可能溢出；RGB通道移位疑似错位；mask通道范围为0时比例除零；Lock HRESULT未检查、空surface早退未Unlock；压缩流和每行长度未验证；边界裁剪与pitch访问仍需核验。下一段4421行。"
     },
     {
       "path": "LegendOfMir2_Client/WindHorn/WHDXGraphic.h",
@@ -4674,10 +4674,15 @@
       "path": "LegendOfMir2_Server/GameSvr/resource.h",
       "blob_sha": "e377f2c13f6dbefa561b481b3ea2831bf4125b89",
       "size_bytes": 5577,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 130
+        }
+      ],
+      "understood": true,
+      "notes": "完整覆盖1–130行并确认131行后EOF。理解GameSvr.rc使用的字符串、图标、菜单、工具栏、对话框、控件及命令资源ID。发现IDS_CONNECT_LOGINSERVER与IDS_FETCH_MAGICDATA共用ID 7，可能是有意复用但需核对资源表语境；资源ID存在较大跳号（22至76、76至97），需与.rc资源项交叉检查；_APS_NEXT_*仅为资源编辑器提示。"
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/SockMsg_DBSrv.cpp",
