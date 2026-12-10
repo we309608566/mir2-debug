@@ -815,3 +815,23 @@ Android迁移判断：必须把纯像素算法与DirectDraw设备/Surface、Win3
 - 已读但理解未完成：72。
 - 尚未完整阅读：285；partial：0。
 - Android独立复刻可执行度：0%；本轮仅源码阅读与专项分析，无Android实现、构建或设备验收证据。
+
+
+## 本轮新增（2026-12-10 UTC）
+
+### 常规逐文件完整阅读
+新增 `LegendOfMir2_Server/DBSvr/TableList.h`：完整读取35行（保留空行），源SHA `490041751b671f538c701bf3933cd0b5dcd8974f`。定义 `CTblStartPoint::TABLE`，其中 `mapName[15]` 是首字段，后续为index、posX、posY、desc[101]；并声明链表、Init、Get和静态比较回调。与TableList.cpp交叉核对，确认Get中将mapName地址强转为TABLE*依赖mapName位于结构体偏移0。风险：固定字符数组必须校验长度并保证NUL终止；该强转仍有类型安全/严格别名风险；结构体未见跨编译器布局约束。
+
+### 大文件专项复读
+继续 `LegendOfMir2_Client/WindHorn/WHDXGraphic.cpp`：请求601–900，实际返回300行，源SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`。本段覆盖CreateDXG尾部、ResetDXG、CreatePrimarySurface、UpdateBoundsWnd、CreateZBuffer及Init3DDeviceObjects。发现：
+- `if ( hr = FAILED(CreateDXG()) )`把布尔值赋给HRESULT，虽可判断成功/失败，但丢失原始HRESULT错误码。
+- CreatePrimarySurface在部分失败路径Release clipper后未统一将成员指针置空，重试或析构时可能出现悬空指针/重复释放风险。
+- CreateZBuffer对GetCaps、GetSurfaceDesc、AddAttachedSurface、SetRenderTarget等调用未检查返回值，并依赖设备/表面指针有效。
+- Init3DDeviceObjects在检查m_pd3dDevice空值前调用SetMaterial，存在空指针风险；投影参数固定按800×600设置。
+
+### 本轮统计（以更新后的审计JSON计数）
+- 常规完整阅读：211/495（42.63%）。
+- 源码理解完成：139/495（28.08%）。
+- 已读但理解未完成：72。
+- 尚未完整阅读：284；partial：0。
+- Android独立复刻可执行度：0%；本轮没有Android实现、构建或设备/模拟器验收证据。
