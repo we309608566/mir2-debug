@@ -418,3 +418,12 @@
 - BMMP3.cpp证据：DirectShow初始化核心代码被注释，InitBMMp3恒返回FALSE；LoadMp3因此不能正常初始化，且函数返回值仍恒TRUE。m_hWnd赋值也处于注释块中。Android需以平台音频服务替代DirectShow。
 - 大文件专项新增：`LegendOfMir2_Client/GameProcess/Actor.cpp` 5451–5750，共300行。复读确认方向计算将目标相对位置分成8方向；鼠标坐标映射为地图瓦片；CanNextHit按等级、攻击速度、手部负重计算攻击间隔；CanWalk/CanRun受技能延迟、HP与受击时间限制；OnLButtonDown先交互界面，再检查动作锁/输入锁/消息队列，按Shift强制攻击、Alt切割、目标距离、地图可通行性选择攻击/走路/站立，障碍时搜索可走方向。
 - Android独立复刻可执行度仍为0%；本轮无Android实现、APK或设备验收证据。
+
+
+## 本轮进度补充（2026-12-10 UTC）
+
+- 常规完整阅读新增2个客户端声音文件：`LegendOfMir2_Client/Sound/BMMP3.h`（60行）和`LegendOfMir2_Client/Sound/Sound.cpp`（223行），共283行，均已完整阅读并理解。
+- BMMP3.h确认MP3封装接口与COM/DirectShow指针状态；其中IsPlaying()实际返回m_bInited而不是m_bIsPlaying，接口语义错误。
+- Sound.cpp确认DirectSound底层负责PCM设备/主缓冲、3D Listener及MIDI/Wave/AUX音量控制；发现Enable3d查询接口失败时临时缓冲未释放、Create部分失败路径保留设备接口等资源管理风险。
+- 大文件专项新增：`LegendOfMir2_Client/GameProcess/Actor.cpp` 5751–6050，共300行。OnRButtonDown依据鼠标目标方向决定转向、走路或跑步；步行/奔跑根据地图通行性尝试1/2格（骑马可3格），受阻时枚举八方向选距离目标最近的可走瓦片。SetMagic按技能ID分组为突进、SPELL1、SPELL2等动作，更新施法时间与延迟；部分剑技则直接发送网络施法消息。
+- Android独立复刻可执行度仍为0%；本轮没有Android实现、APK或设备验收证据。
