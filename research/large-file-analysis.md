@@ -4921,3 +4921,12 @@ ProcessLogin的USERMODE_LOGOFF分支：
 四类窗口头文件均声明滚轮上下处理，但Interface的滚轮路由只分发给Inventory、Status、NPC和ChatPop，没有分发给GuildMaster/Guild/Horse/Quest。GuildMasterWnd内部按钮抬起返回TRUE后，Interface分支调用`WindowActivate(_WND_ID_EXCHANGE)`；这会切换至交换窗，暂不判断为bug，需结合原始交互设计确认。窗口类本身不含公会成员、坐骑状态或任务数据模型，不能把窗口壳层等同于功能完成。
 
 此项属于常规已读文件的理解闭环，不新增大文件行覆盖计数。
+
+
+## PlayerChar / OptionWnd / GFun模块理解闭环（2026-12-10）
+
+固定参考源码提交：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+本轮理解6个此前已完整读取但未完成理解的文件。CPlayerChar仅继承CCharacter并新增`CDLList<CItem> m_xBeltItemList`；其cpp构造/析构为空，未见腰带业务规则，需沿调用方追踪。COptionWnd仅持有一个CGameBtn，使用帧764/765，按钮锚点为窗口左上角+(220,11)；Interface.cpp负责窗口激活/关闭，OptionWnd按钮自身只更新按钮状态，不执行设置应用/保存。OnScrollDown/Up在头文件声明但cpp无实现，且Interface滚轮路由未分发给OptionWnd。GFun.cpp仅实现GetChatColor/GetUserNameColor两张索引到RGB的switch表，未命中返回0；GFun.h的TEXTUREFILE包含DirectDraw Surface裸指针，但结构本身不定义资源所有权。
+
+Interface.cpp交叉证据SHA：`a176e4f964187bb27afb3b0aa2764fe7ef14643d`；本轮没有增加任何大文件行覆盖量。
