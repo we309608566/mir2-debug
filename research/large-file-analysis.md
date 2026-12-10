@@ -4347,3 +4347,44 @@ ProcessUserHuman每轮（末尾SleepEx(1)）都会再次调用xSend；WSASend是
 
 ### 本轮计数边界
 本轮为已审计完整文件的追加理解和专项复核，不新增常规完整阅读文件计数；审计中的Actor.cpp原记录和SHA保持不变。
+
+
+## 本轮补充（2026-12-10：MapHandler缓存平移、移动边界与地图装载顺序）
+
+### 固定文件与证据
+- `LegendOfMir2_Client/GameProcess/MapHandler.cpp` SHA `8f8f7ca6f7e1f15251139ba480eb82f882bc6838`，本轮覆盖1–1400行（返回文件实际长度约1400行）。
+- `LegendOfMir2_Client/GameProcess/MapHandler.h` SHA `def62b22cc33f092a03b9e2e9be2d1be6469a902`，完整读取。
+- `LegendOfMir2_Client/GameProcess/Actor.cpp` SHA `c48e1469fca7c528b8d6a12bd1f35d32610c01d8`，对照此前完整阅读审计与本轮主角移动分支分析。
+
+### 1. 跑步偏移参数疑点得到直接佐证
+- MapHandler.h声明`SetMovedTileBuffer(SHORT shMovedTileX, SHORT shMovedTileY)`，两个参数语义明确分离。
+- MapHandler.cpp函数入口分别执行`m_shStartViewTileX += shMovedTileX`和`m_shStartViewTileY += shMovedTileY`，随后按Y正负、X正负分四个象限计算缓存memmove和补绘区域。
+- 因此Actor.cpp的Run/HorseRun分支传入`(m_shShiftTileX,m_shShiftTileX)`与函数接口和内部行为不一致；Walk等分支传入X/Y则一致。第二参数重复X是高可信源码缺陷，尤其在斜向跑步或任何Y偏移非零时会把视口Y起点按X增量修改。后续`CheckMyPostion`失败时可能触发`AdjustMyPostion/LoadNewMapBuffer`纠正视口，但不等于增量缓存平移正确；是否出现可见闪烁/额外重载仍待运行时验证。
+- 缓存移动按tile偏移分支进行memmove，并只重绘新暴露的边缘区域；若偏移参数错误，错误不只是坐标显示，而会影响缓冲区保留区域和补绘方向。
+
+### 2. 地图加载顺序存在高优先级空指针候选
+- `InitMapHandler()`将整个`m_pxTileImg`指针数组ZeroMemory为NULL。
+- `LoadMapHandler()`调用顺序为：InitMapHandler → LoadMapData → LoadMapImage → LoadNewMapBuffer。
+- 但`LoadMapData()`在读完地图头、TileInfo和CellInfo后，自己又先调用一次`LoadNewMapBuffer()`；此时本次LoadMapHandler尚未执行LoadMapImage，`m_pxTileImg`仍为NULL。
+- `LoadNewMapBuffer()`遍历视口中偶数格，若地图TileInfo中`bFileIdx != 255 && wTileIdx != 65535`，立即执行`m_pxTileImg[nFileIdx]->NewSetIndex(nImgIdx)`。只要加载区域内存在有效基础tile条目，这条初始化顺序就会解引用尚未设置的指针。
+- 该调用序列在函数内部静态成立；尚未核验运行时入口是否总是调用此LoadMapHandler，也未以真实MAP文件复现。因此定为高优先级空指针候选，而不是宣称已在客户端崩溃。修复方向是移除LoadMapData内部的LoadNewMapBuffer调用，让LoadMapHandler在LoadMapImage之后统一构建一次；或先设置tile image指针再加载地图数据，并保证失败路径安全。
+
+### 3. 移动边界检查不足候选
+- `GetNextTileCanMove()`根据方向和nGap直接算目标X/Y，随后调用`GetTileAttribute()`判断通行。
+- `GetTileAttribute()`只判断`m_pstCellInfo`是否非空，再按`nY + nX * mapHeight`读取`bFlag`，函数本身没有检查nX/nY是否在地图宽高范围内。
+- 因此调用方若在地图边缘请求越界的1格、2格或3格移动，可能访问CellInfo数组边界外。是否所有上层调用都先做地图边界判断仍待逐一核对；当前只标记为调用契约缺口/条件性越界风险，不声称任何一次移动必然越界。
+- `GetNextTileCanMove()`还会扫描Actor列表排除目标格中未死亡角色，说明地图可走标志和动态Actor占位是两层独立判定；Android应同时检查，不能只用静态地图阻挡位。
+
+### 4. 视口滚动和坐标映射
+- `ScrollMap(dir,frame,speed)`从固定的6档像素表取X/Y位移，并按8方向赋正负；`GetScrnPosFromTilePos`再减去视口像素偏移，`GetTilePosFromScrnPos`按格尺寸反算逻辑瓦片。
+- 地图缓存基于逻辑视口起点，角色动画期间的平滑滚动基于像素偏移；动作结束后SetMovedTileBuffer才提交瓦片起点并重置像素偏移。Android实现应保持这两套坐标状态分离。
+- `LoadMapData()`对MAP头、TileInfo、CellInfo的ReadFile返回值和实际字节数没有完整校验；宽高来自文件头并直接参与数组分配，未见文件长度/尺寸上限校验。此处属于地图输入健壮性问题，后续应结合真实MAP格式与数据边界继续审计。
+
+### Android实现约束
+- 地图装载必须严格按：解析/校验MAP头和格数据 → 绑定tile资源组 → 初始化可见缓冲 → 首帧绘制；资源未绑定时不允许构建图像缓存。
+- MapViewport分别维护逻辑起点TileX/TileY和像素滚动OffsetX/OffsetY；增量平移按四象限处理，Y/X绝不混用。
+- 移动目标格先做地图宽高边界，再查静态通行位，再查动态Actor占位；跑步2/3格应按路径中每一格验证，而不只检查终点。
+- MAP解析必须检查精确读取字节数、宽高正值与乘法溢出、文件长度、索引范围、tile文件组索引范围。
+
+### 本轮范围说明
+本轮MapHandler.cpp覆盖1–1400，MapHandler.h全文件；Actor.cpp仅对照此前已审计文件和移动分支，不增加常规阅读计数。
