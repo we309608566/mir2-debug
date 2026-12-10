@@ -624,3 +624,28 @@ Android迁移判断：必须把纯像素算法与DirectDraw设备/Surface、Win3
 - 已读但理解未完成：72。
 - 尚未完整阅读：292；partial：0。
 - Android独立复刻可执行度：0%；本轮无Android实现、构建或设备验收证据。
+
+
+## 本轮新增（2026-12-10 UTC）
+
+### 常规逐文件完整阅读
+新增 `LegendOfMir2_Server/DBSvr/GlobalUserList.h`：完整读取50行，源SHA `a67815f000bfd54a31ade4e62072257a1f019f5c`。确认全局用户列表容量20000、哈希桶1000；`CGlobalUserList`继承`CIntLock`，以`CIndexMap<CUserInfo>`索引用户，以`CFixedSizeAllocator<CUserInfo>`分配节点，ID/IP字段各32字节。结合已读实现文件，确认Search返回裸内部指针的生命周期风险；硬编码容量/桶数还需结合并发在线量与哈希冲突评估。
+
+### 大文件专项复读
+继续完整取得 `Actor.cpp` 3900–4199，共300行，源SHA `c48e1469fca7c528b8d6a12bd1f35d32610c01d8`。本段完成上一轮DrawActor中断位置的续读，覆盖坐骑、角色阴影，坐骑/武器/角色/头发的实际绘制顺序、颜色染色/透明混合、技能效果与护盾绘制、动态光照；并进入CMyHero构造、初始化和销毁队列清理。
+
+关键发现：
+- 武器会依据`g_xSpriteInfo.m_bWOrder[frame]`在角色前后切换绘制；整体顺序包括坐骑、前置武器、角色、头发、后置武器、效果和护盾。
+- 角色和坐骑阴影通过DrawWithShadowABlend；角色/装备颜色和透明度由DrawWithEffected处理；末尾按角色光照等级更新LightFog。
+- 淡入淡出透明度使用BYTE变量`bOpaRate`，但边界判断写成`bOpaRate < 0 && bOpaRate > 100`，对无符号BYTE而言条件不可能成立；加减20可能发生回绕。该处是明确的边界逻辑缺陷。
+- 前一段坐骑矩形SetRect的bottom参数使用`m_shScrnPosX + shPY + height`，与其余矩形的Y基准不一致，属于高度疑似坐标变量误用，移植时应修正并用原版画面核验。
+- `m_wABlendDelay`为非零才除法，避免零除；但计算结果写入BYTE前仍需钳制。
+- `g_xSpriteInfo.m_bWOrder`帧索引没有在此处显式边界检查；依赖动作帧合法性。
+- DestroyActor按队列计数逐个Pop并SAFE_DELETE，需确认GetCount与PopQ并发/队列一致性。
+
+### 本轮统计
+- 常规完整阅读：204/495（41.21%）。
+- 源码理解完成：132/495（26.67%）。
+- 已读但理解未完成：72。
+- 尚未完整阅读：291；partial：0。
+- Android独立复刻可执行度：0%；无Android实现、构建或设备验收证据。
