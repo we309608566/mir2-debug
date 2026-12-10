@@ -4899,3 +4899,14 @@ ProcessLogin的USERMODE_LOGOFF分支：
 本节记录一个已读待理解模块的闭环分析，不计入大文件覆盖量。
 
 `CExchangeWnd`只有一个`CGameBtn`，创建时绑定WIL帧280/281，显示时绘制窗口和按钮，鼠标按下/抬起仅委托按钮。其所属`CInterface`负责构造/销毁、窗口Z序绘制、窗口命中及鼠标事件转发。该窗口类不拥有交易物品或交易会话，也不直接发网络协议；交易业务不能从该类推断，需在物品拖放和服务器交易消息路径另行研究。坐标在Create与OnMouseMove中分别采用+(255,291)和+(567,413)，暂列待视觉核验，不认定为缺陷。
+
+
+## ObjectPlayer.cpp：组队消息消费链关联核验（2026-12-10）
+
+固定源码提交：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+本轮不是新增逐行覆盖区间，而是将已覆盖的`ObjectPlayer.cpp`消息/对象行为与客户端组队UI路径交叉核验：客户端`CGroupWnd::OnLButtonUp`将创建/添加/删除成员请求分别编码为CM_CREATEGROUP、CM_ADDGROUPMEMBER、CM_DELGROUPMEMBER；允许组队开关发送CM_GROUPMODE。客户端GameProc处理SM_GROUPMEMBERS时，先清空成员列表，再将6bit解码文本按斜线切分为成员名并逐项创建CGroupMember。服务端实际请求处理仍需进一步沿GameGate/玩家消息分发和ObjectPlayer队列处理追踪，当前不推断服务器对成员名单的校验策略。
+
+重要的客户端容器风险：GroupWnd直接使用`CPDLList<CGroupMember>`。DblList.h的AddNode在第二个及后续节点把新节点`pNextNode`设为自身，而不是维持正确的循环链；因此两个以上成员时列表遍历可能反复停在第二个节点。ClearAllNodes按计数反复沿head->next释放节点，在该链结构下可能重复释放同一节点。此风险是组队UI的具体调用点证据，不是泛泛的容器理论问题。
+
+本节属于跨文件理解补充，不增加ObjectPlayer.cpp的行覆盖计数；该文件理解状态仍为部分完成。
