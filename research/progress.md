@@ -445,3 +445,25 @@
 - 新发现：构造函数遗漏多个成员初始化；WAV列表分配数量与读取数量不一致，后续按FieldCount遍历存在越界风险；角色音效目标Y坐标错误使用Sy而非Dy；FreeNotUseBuffer遇到未播放缓冲（最后使用时间0）可能死循环；背景音乐文件名硬编码为1.mp3。
 - 专项行数纠正：Actor.cpp 6051–6162实际112行，之前误记为300行；已在专项记录中更正，专项累计应扣除188行。
 - Android独立复刻可执行度仍为0%，本轮无Android实现、构建或设备验收证据。
+
+
+## 2026-12-10 06:07 UTC 继续阅读：Sound接口与清单类型
+
+参考仓库 `legend176/LegendOfMir2_VC`，固定提交 `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。本轮完整读取并理解：
+
+| 文件 | SHA | 覆盖 | 行数 |
+|---|---|---:|---:|
+| `LegendOfMir2_Client/Sound/Sound.h` | `f27e985de466e32308c59ae4cf3f825bcc90be81` | 1–65 / 65 | 65 |
+| `LegendOfMir2_Client/Sound/TypeDef.h` | `86702539f7892fa887a22188ca87ecc26c79b37f` | 1–43 / 43 | 43 |
+
+Sound.h定义DirectSound设备、3D Listener/Buffer、连续播放、设备能力和CD/DIGI/MIDI音量控制接口；TypeDef.h定义WAV清单结构，WAVELIST为16字节，WAVELISTHEADER为58字节，且结构体采用1字节packing。Android侧应显式解析packed二进制字段，避免默认结构体对齐差异；音频设备实现应隔离Windows COM指针。
+
+专项线本轮重新从参考仓库回读Actor.cpp 6051–6162，实际112行，与既有纠错一致；这是对既有区间的核验，不重复计入新增专项行数。Actor.cpp在6162行结束，6163行以后无内容。
+
+### 本轮核验后的累计统计
+- 常规完整阅读：159/495（32.12%）。
+- 理解完成：87/495（17.58%）。
+- 已读未完成理解：72；待完整阅读：336；partial：0。
+- 本轮新增常规完整阅读108行、2个文件；专项新增行数0（复核既有112行尾段，不重复累计）。
+- Android独立复刻可执行度：0%；本轮无Android实现、构建或模拟器/真机验收证据。
+
