@@ -1017,3 +1017,21 @@ Android迁移判断：必须把纯像素算法与DirectDraw设备/Surface、Win3
 - 已读但理解未完成：72。
 - 尚未完整阅读：273；partial：0。
 - Android独立复刻可执行度：0%；本轮没有Android实现、构建或设备/模拟器验收证据。
+
+
+## 本轮新增（2026-12-10 UTC）
+
+### 常规逐文件完整阅读
+- `LegendOfMir2_Server/Def/_OrzEx/indexmap.h`：107行，完整阅读并理解。结合`list.h`、`map.h`核对CIndexMap双结构同步。发现哈希表插入成功但列表节点插入失败会留下索引不一致；Map的IHT_UNTOUCH将容量错误设为1；未初始化比较回调或哈希桶时存在空指针/除零风险。
+- `LegendOfMir2_Server/Def/_OrzEx/list.h`：402行，完整阅读并理解。双向链表；发现InsertAt漏增计数、析构不自动清理、比较回调未设置时可能空指针调用、节点接口缺少参数/归属检查。
+- `LegendOfMir2_Server/Def/_OrzEx/map.h`：237行，完整阅读并理解。字符串key分桶、桶内BST；发现IHT_UNTOUCH将m_nRealSize赋为1而非需求容量，是确定的容量配置错误；初始化、key回调、桶数均缺少充分校验。
+
+### 大文件专项阅读
+- `LegendOfMir2_Server/GameSvr/ObjectMonster.cpp`：请求1–300，实际300行，源SHA `a4ad2a88c8ecfd65dce09d5bcb0e3a7cf785f874`。覆盖怪物状态初始化、克隆、目标合法性、束缚、移动和死亡经验结算开头。发现种族索引无边界检查、复制对象指针的生命周期风险、GetCharName无输出容量保护、移动依赖地图指针有效；Die后续仍未读完。
+
+### 本轮统计（以审计JSON为准）
+- 常规完整阅读：${counts.read}/${counts.total}（${pct(counts.read)}）。
+- 源码理解完成：${counts.understood}/${counts.total}（${pct(counts.understood)}）。
+- 已读但理解未完成：${counts.ununderstood}。
+- 尚未完整阅读：${counts.pending}；partial：${counts.partial}。
+- Android独立复刻可执行度：0%；本轮没有Android实现、构建或设备/模拟器验收证据。
