@@ -101,3 +101,13 @@
 - MAP头、TileInfo、CellInfo ReadFile均不核验BOOL/实际字节数；尺寸和分配也缺少充分验证。Android应采用临时对象验证、成功后原子替换的事务式加载。
 - 常规审计：425/495完整阅读，372/495理解完成，53待理解，70未完整阅读，唯一记录路径495。本轮无新增常规文件计数。
 - Android独立复刻可执行度仍0%，没有新APK或设备验收证据。
+
+
+## 2026-12-10 追加：地图边界调用链和门索引步长
+
+- GetNextTileCanMove八方向按gap直接访问GetTileAttribute，函数内部无坐标边界保护；Actor鼠标左右键移动、绕障、步行/跑步/骑马跑步(1/2/3格)，以及GameProc目标追击路径直接调用，未见调用前统一边界校验。GetPosMouseToTile也不裁剪地图坐标。边缘移动存在条件性越界风险，尚待真实地图和运行时复现。
+- RenderMapTileGrid在GetTileAttribute前检查地图边界；RenderObject调用GetTileLightInfo前也先过滤边界，不能笼统说所有调用者都没有保护。
+- 新发现GetDoor/IsDoorOpen使用y+x*mapWidth，而CELLINFO数组常规索引使用y+x*mapHeight。Actor的SetMotionState移动准备阶段会调用门检测；非正方形地图上可能读错门格，width>height时还可能超出数组。未核实用户MAP宽高分布，暂列条件性高可信缺陷候选。
+- Android地图索引必须统一为单一CellIndex(x,y)并在索引前检查边界。
+- 常规审计统计：425/495完整阅读，372/495理解完成，53待理解，70未完整阅读，唯一路径495。本轮无新增常规文件计数。
+- Android独立复刻可执行度仍0%，无APK/设备验证。
