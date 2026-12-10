@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T03:50:00+00:00",
+  "generated_at_utc": "2026-12-10T03:49:06+00:00",
   "file_count": 495,
   "files": [
     {
@@ -400,19 +400,29 @@
       "path": "LegendOfMir2_Client/Common/MirMsgBox.cpp",
       "blob_sha": "821476a08a56ff254f4867b50fc908eb4b288cc2",
       "size_bytes": 8397,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 381
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读。实现派生消息框的图像选择/居中定位、按钮组配置与点击位掩码、消息按字节宽度分行、绘制文本和按钮；依赖基类 CMsgBox 状态及 CMsgBoxBtn/WIL/主窗口绘制。风险待调用点验证：基类 SetMsgBox 使用 strcpy 写 MAX_PATH 缓冲区；派生 Hide/Destroy 与基类返回语义不同；Render 返回值与基类条件方向相反；StringDivideLen 以负字节判断双字节字符且存在边界/分配长度可疑点；SetBoxImage 的 y 定位使用图像高度*2。"
     },
     {
       "path": "LegendOfMir2_Client/Common/MirMsgBox.h",
       "blob_sha": "ba7daab8a8fc92244b2d8d28c268869262497a71",
       "size_bytes": 1813,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 54
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读。声明 CMirMsgBox 继承 CMsgBox，暴露加载、显示/隐藏/销毁、分行、鼠标按钮处理和渲染；持有消息行链表、图像索引/尺寸/像素指针、按钮范围、WIL资源及4个按钮。成员 m_pxBtnImage 等初始化依赖 Load/基类构造流程，需检查对象创建与调用顺序。"
     },
     {
       "path": "LegendOfMir2_Client/Common/MirMsgBox3D.cpp",
@@ -436,19 +446,29 @@
       "path": "LegendOfMir2_Client/Common/MsgBox.cpp",
       "blob_sha": "5fa15857fad3a106c347b9b84a4fd9c12f94ffff",
       "size_bytes": 1965,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 112
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读。基类负责初始化 m_nType/active/inited/set 状态、复制消息并设置类型、显示/隐藏/销毁、状态查询和基础渲染；OnButtonDown/Up 是空实现。SetMsgBox 仅检查非空长度后 strcpy 到 MAX_PATH 缓冲区，存在未校验长度风险；Hide/Destroy/Render 的返回值分别表达状态/执行结果，派生类覆盖时需谨慎对照。"
     },
     {
       "path": "LegendOfMir2_Client/Common/MsgBox.h",
       "blob_sha": "8cfc6125d588bb8308b831f1bbe605ec2c49370e",
       "size_bytes": 3374,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 86
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读。定义按钮结果位掩码 CLICK_OK/YES/NO/CANCEL、消息类型 MSG_BTN_* 与 MSG_EDITEXIST、17类输入/确认语义 ASK_*；CMsgBox 提供虚接口、消息缓冲区与 active/inited/set 状态。确认 ShowMessageBox 的状态流依赖 SetMsgBox 成功，派生类再负责资源与按钮布局。"
     },
     {
       "path": "LegendOfMir2_Client/Common/NoticeBox.cpp",
