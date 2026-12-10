@@ -318,3 +318,20 @@
 - 完整阅读：330/495（66.67%）；理解完成：257/495（51.92%）。
 - 已读待理解：73；部分阅读：0；尚未开始：165。
 - Android独立复刻可执行度：0%（本轮无Android实现、APK或设备验收证据）。
+
+
+## 2026-12-10 本轮新增（审计时间 15:39 UTC）
+
+### 常规逐文件线
+- `LegendOfMir2_Server/LoginGate/StdAfx.cpp`：1–8行完整；仅预编译头编译单元。
+- `LegendOfMir2_Server/LoginGate/StdAfx.h`：1–66行完整；核对登录网关公共头、UNICODE宏、Winsock/项目依赖和消息/定时器ID。
+- `LegendOfMir2_Server/SelGate/MainWndProc.cpp`：1–245行完整；理解服务启停、7100本地监听、5100上游连接、IOCP清理、日志配置；风险包括连接/监听失败仍切换运行态、线程停止代码注释、socket/IOCP竞态、RemoteIP读取失败及Unicode长度单位。
+- `LegendOfMir2_Server/VirtualClient/VirtualClient.cpp`：1–233行完整；理解虚拟客户端启动、命令行IP、7000端口连接、日志与登录/注册对话框；风险包括无界lstrcpy写15字节IP缓冲、连接结果未检查、控件创建检查不足、socket关闭路径不清晰。
+
+### 大文件专项线交叉核验（不重复计入已完成行覆盖）
+- 对`LegendOfMir2_Client/GameProcess/Actor.cpp`的901–1500行做针对性复核。`SetMoved`按方向与m_bMoveSpeed提交逻辑格位移；`OnBackStep`将方向反转并固定6帧执行后退插值；`UpdatePacketState`仅在当前动作处于站立状态时从队列取出并分派SM_WALK/SM_RUN相关及受击/死亡/魔法消息。新风险：OnStruck按MAXHP计算比例，未见零除保护；消息解码结果未验证；特效CMagic分配/创建/入链失败未处理；StruckMsgReassign在队列重排中Pop后Push失败可能丢消息。该段属于全文件理解交叉核验，不增加Actor.cpp专项已覆盖行数。
+
+### 最新统计
+- 完整阅读334/495（67.47%）；理解完成261/495（52.73%）。
+- 已读待理解73；部分阅读0；尚未开始161。
+- Android复刻可执行度0%，无新增实现、APK或设备验收证据。
