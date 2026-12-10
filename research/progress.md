@@ -183,3 +183,19 @@
 - `ProcessUserHuman.cpp`游戏循环遍历`g_xUserInfoList`并调用Operate，没有对CUserInfo加锁；CloseUserHuman内部Lock只能保护进入该函数后的字段/资源操作，不能保护外层链表节点。CWHList自身临界区代码此前已核验为注释状态。
 - 后续必须完成：全仓检索`g_xUserInfoList.AddNewNode/RemoveNode/RemoveNodeByData`；确认是否有其他正常登出摘链点；检查静态数组槽复用时旧节点是否被清除；核验m_pxPlayerObject在CloseUserHuman后如何失效/复用。
 - 本轮不增加常规完整阅读/理解计数：UserInfo.cpp此前已有审计记录，本轮是生命周期交叉核验，不重复计数。
+
+
+## 本轮补充（2026-12-10：正常登出锁泄漏与用户节点残留）
+
+- 固定参考源码：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+- `ProcessLogin.cpp` SHA `48460959b4948773e3a59564ca1fc00519392bcf`，完整298行；重点复核225–290和LoadPlayer 55–190。
+- `UserInfo.cpp` SHA `47a1558ae6454acf102d57ade63b22b457fce7d6`，完整1,150行；构造函数/IsEmpty 1–45，CloseUserHuman 910–1025。
+- `GameSvr.h` SHA `30cc2a95b456c817df0755420814051208446d5c`：CUserInfo继承CIntLock。
+- `syncobj.h/.cpp` SHA分别为`e251277431d16eb46cd2b564358b3f28acaae03a`、`d791a9f56470788003789c3561a78299b091ade2`：CIntLock typedef为CCriticalSection，Lock/Unlock分别EnterCriticalSection/LeaveCriticalSection，CRITICAL_SECTION支持同线程递归进入。
+- **明确锁泄漏**：ProcessLogin处理USERMODE_LOGOFF时，外层先pUserInfo->Lock()；调用CloseUserHuman()（其内部再次Lock，结束前Unlock）；随后RemoveNode(g_xLoginOutUserInfo)并continue，跳过switch之后的外层pUserInfo->Unlock()。递归临界区内层Unlock只减一层，外层锁仍保持。该分支会把CUserInfo的临界区留在锁定状态。
+- **直接后果**：CloseUserHuman最后设置m_bEmpty=true；CStaticArray::GetFreeKey通过IsEmpty读取m_bEmpty，没有对槽位加锁。下一次OpenNewUser可能再次选中该槽，但GateInfo.cpp在初始化槽字段前调用pUserInfo->Lock()，因此在这把遗留锁上阻塞。属于确定的正常登出后槽位再分配卡死路径（实际线程挂起仍建议运行复现）。
+- **在线链表节点残留**：正常登出分支只从g_xLoginOutUserInfo摘节点，没有从g_xUserInfoList摘除；CloseUserHuman自身也不摘g_xUserInfoList。ProcessUserHuman只有服务停止清理分支会从在线列表摘链，SockMsg_GateComm异常断线分支会摘链。当前已核验的GameSvr源文件中，正常登出没有在线链表摘除动作。
+- `Def/List.h` SHA `5612e85c2e3af8b58cd9383a1c4271e7337b2f1c`：AddNewNode无重复数据检查，直接追加节点；RemoveNode只释放链表节点内存，不释放数据对象。因此正常登出残留节点会继续持有同一个静态CUserInfo*。不过由于上述锁泄漏，普通重登路径会先卡在OpenNewUser的Lock处；不能把“同一槽重复入链”说成当前必然发生的后续，需区分为锁泄漏修复/旁路释放后的次生风险。
+- `Global.cpp` SHA `9243d4080a89eda83695944b173e6a761935ee94`：g_xUserInfoArr和g_xPlayerObjectArr均为10000槽静态数组。
+- 修正上一轮表述：旧节点残留已由正常登出控制流证实；“同一槽下一次成功重登后重复挂链”受锁泄漏阻断，不应写成无条件结果。应优先修复外层Unlock/统一锁所有权，并在正常登出路径显式从在线列表摘除。
+- 本轮仍不增加常规完整阅读/理解计数；是既有文件的跨文件调用链与锁语义专项核验。
