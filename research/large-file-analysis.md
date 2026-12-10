@@ -635,3 +635,9 @@ WHDXGraphic（Surface、纹理绘制与合成）
 - 已确认OptionWnd是薄窗口壳：只转发一个关闭按钮，未实现设置项；其滚轮方法在头文件声明但OptionWnd.cpp未定义。是否由其他翻译单元提供定义尚待全仓符号搜索。
 - GuildMaster窗口在Interface的鼠标抬起分支中，OnLButtonUp返回TRUE后激活_EXCHANGE；此路由与GuildMasterWnd本身仅持有一个按钮的结构存在明显不一致，但仍需结合OnLButtonUp返回含义及交易窗口状态调用验证，当前保持“疑似路由错误”而非定论。
 - 本轮专项线新增复读行数为0；新增的是跨文件接口核验结论，不冒充大文件专项复读行数。Interface.cpp专项累计复读仍为1960/1960。
+
+
+## 本轮跨窗口类对照（2026-12-10 10:50 UTC）
+- 新读QuestWnd.cpp/.h并与已读GuildMasterWnd、HorseWnd对照：QuestWnd同样只有一个CGameBtn，使用WIL帧630/631和(+567,+413)偏移；三者均未在各自类内实现对应的任务/公会主控/骑乘业务状态与协议。
+- QuestWnd滚轮方法在头文件声明但当前cpp未实现；需要全仓定义搜索，不能直接认定链接缺失。
+- 本轮没有追加大文件专项分段复读行数；专项累计Interface.cpp 1–1960保持不变。
