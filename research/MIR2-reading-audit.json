@@ -4540,10 +4540,15 @@
       "path": "LegendOfMir2_Server/SelGate/IOCPFunc.cpp",
       "blob_sha": "9eb864ad467c232187e144edfedc9247619ccbf7",
       "size_bytes": 1284,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 53
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读53行并理解。有效代码仅CheckAvailableIOCP，通过GetVersionEx判断Windows NT平台且主版本>=5；CreateIOCPWorkerThread整段被注释，因此此文件不负责实际IOCP线程创建。"
     },
     {
       "path": "LegendOfMir2_Server/SelGate/IOCPFunc.h",
@@ -4693,10 +4698,15 @@
       "path": "LegendOfMir2_Server/SelGate/ServerSockMsg.cpp",
       "blob_sha": "1f8af744e528da3e584d31c36858720bc7b8a089",
       "size_bytes": 4814,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 217
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读217行并理解。AcceptThread接受客户端连接，创建CSessionInfo并关联IOCP，启动Recv；向登录服务器发送%O<socket>/<ip>$上线通知。ServerWorkerThread消费IOCP完成事件，将客户端数据经ExtractPacket组帧后封装为%A<socket>/<packet>$转发给登录服务器；断开时发送%X<socket>$并清理会话。此文件负责客户端Socket会话与到登录服务器的中继，不负责解析账号选区业务。风险：accept失败未检查；GlobalAlloc/IOCP/会话列表失败路径处理不足；WSASend结果未处理；包长度与缓冲区边界依赖CSessionInfo实现。"
     },
     {
       "path": "LegendOfMir2_Server/SelGate/StdAfx.cpp",
@@ -4729,10 +4739,15 @@
       "path": "LegendOfMir2_Server/SelGate/ThreadFuncForMsg.cpp",
       "blob_sha": "48b3caa2ab7795ef096db69a7d9242a40217c987",
       "size_bytes": 3454,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 141
+        }
+      ],
+      "understood": true,
+      "notes": "完整阅读141行并理解。消息线程轮询g_xMsgQueue，将前次未完成片段与新包拼接，在文本流中寻找%...$帧边界；以'+'开头处理保活/踢线状态，其余消息解析socket编号与'/'后的数据，再通过WSASend转发到对应客户端。处理完释放队列分配的pszData，并保存未完整帧供下轮拼接。说明SelGate这里是LoginServer与客户端间的文本帧/Socket转发网关，不是CM_SELECTSERVER业务逻辑的最终处理端。风险：静态长度缓冲区拼接缺少边界检查；memchr长度依赖NUL终止数据；残帧长度与拼接偏移逻辑脆弱；WSASend未处理部分发送/错误；忙轮询SleepEx(1)有CPU占用。"
     },
     {
       "path": "LegendOfMir2_Server/SQL_Scripts/create_db.sql",
