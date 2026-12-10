@@ -3375,3 +3375,29 @@ Particle.cpp SHA `304f17bb8fa30daeffa458fea38df812e1db92d8` 与Water.cpp SHA `0b
 ### 状态边界
 
 本轮只补充源码证据与跨函数理解，不把`ObjectEngine.cpp`或`WHDXGraphic.cpp`标记为完全理解；全文件复杂业务分支和RLE变体仍需继续核验。
+
+
+## 2026-12-10 追加核验：状态效果、GM_DATA封装与交叠图混合
+
+### 常规源码线：ObjectEngine.cpp 3001–3344行
+
+固定源SHA `528852b610026b1a718c7427f510c9d2015885a8`。
+
+- `MagDefenceUp`对已有防御/魔防状态只延长、不缩短持续秒数；更新状态时间戳，玩家重算属性并排入`RM_ABILITY`。
+- `MagMakeDefenceArea`按方形范围逐格枚举移动对象，排除幽灵，再按`IsProperFriend`筛选目标。
+- `MagMakePrivateTransparent`处理附近怪物对施法者的目标引用，并设置隐身状态及人类角色隐藏标志。
+- 群体隐身对合格友方使用800ms延迟消息；`MagTurnUndead`仅对不死属性怪物执行等级差和随机概率判定。
+- `SendSocket`将`GM_DATA`头、默认消息和可选附加数据封装后放入Gate发送队列；纯文本路径使用负长度标记。
+
+状态结束/清除及队列执行时序仍需跨文件追踪，因此ObjectEngine不标记为完全理解。
+
+### 大文件专项线：WHDXGraphic.cpp 5501–6295行
+
+固定源SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`。已完成文件尾段阅读，并复核`DrawWithABlendForIntersectCompData`：
+
+1. 源和目标分别计算裁剪交集并解码为临时缓冲；混合循环的行列上限使用源交集尺寸，但目标缓冲索引使用目标交集宽度。若两者尺寸不一致，存在错位/越界风险。
+2. 最终写回BackBuffer使用`nSrcX/nSrcY`和源交集坐标，而非目标坐标`nDstX/nDstY`与目标交集坐标；源/目标偏移不同的调用场景可能写错位置。以上均为源码结构风险，需检查调用点和真实样本才能最终定性。
+3. BackBuffer Lock未检查HRESULT，仅检查`lpSurface`；异常返回路径需核验锁状态。
+4. `Present`遇到`DDERR_SURFACELOST`会尝试恢复前后缓冲，但没有检查恢复结果。设备枚举回调对全局设备数组的索引也需核验容量上限。
+
+WHDXGraphic.cpp已完成1–6295行分段覆盖，但不等于全部函数已完成语义验证。
