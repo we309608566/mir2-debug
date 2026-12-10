@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T14:00:00+00:00",
+  "generated_at_utc": "2026-12-10T14:xx:00+00:00",
   "file_count": 495,
   "files": [
     {
@@ -1557,19 +1557,29 @@
       "path": "LegendOfMir2_Client/LoginProcess/Intro/LoginAvi.cpp",
       "blob_sha": "c5d035713404637f31354c18cb71da10b437e1a4",
       "size_bytes": 2559,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 133
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "完整阅读。实现登录引导AVI与Logo AVI的创建、启动/停止切换及静态登录背景回退；视频目标区域为640×480窗口内(0,60)-(640,420)。Create绑定声音DirectSound对象并创建ei_login.avi、ei_logo.avi；Render按状态绘制，Intro播放结束转静态背景，Logo播放分支当前DrawBlend调用被注释。尚需核验调用方的状态切换、AVI文件缺失处理与设备资源释放。"
     },
     {
       "path": "LegendOfMir2_Client/LoginProcess/Intro/LoginAvi.h",
       "blob_sha": "3598dbaf4adf56557bfd1d60500c41dea5b43975",
       "size_bytes": 1245,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 53
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "完整阅读。CLoginAvi继承CBMWnd，暴露Create、SetRenderAviState、StopAllAvis、输入消息空实现和Render；持有图像资源指针、两路CAvi、渲染状态和源矩形。需结合调用方确认SetFocusBefore/After是否有实现/是否实际调用。"
     },
     {
       "path": "LegendOfMir2_Client/LoginProcess/Login/Login.cpp",
