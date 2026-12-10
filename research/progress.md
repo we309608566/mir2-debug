@@ -905,3 +905,19 @@ Android迁移判断：必须把纯像素算法与DirectDraw设备/Surface、Win3
 - 已读但理解未完成：72。
 - 尚未完整阅读：280；partial：0。
 - Android独立复刻可执行度：0%；本轮没有Android实现、构建或设备/模拟器验收证据。
+
+
+## 本轮新增（2026-12-10 UTC）
+
+### 常规逐文件完整阅读
+新增 `LegendOfMir2_Server/AdminCmd/StdAfx.cpp`：完整读取8行，源SHA `98f907871ee64e19bfd86ac1718a6107b083c99c`。文件只包含AdminCmd预编译头 `stdafx.h`，没有独立业务逻辑或运行时行为；真正依赖由头文件和工程预编译头设置决定。
+
+### 大文件专项复读
+`LegendOfMir2_Client/WindHorn/WHDXGraphic.cpp` 请求2401–2700，实际300行，源SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`。继续分析DrawWithImageForCompClipRgnBase的裁剪RLE绘制主体，确认其复用0xC0透明跳过、0xC1原像素复制、0xC2/0xC3选择色比例染色。ClipRgnBase使用wClipWidth/wClipHeight限制绘制区域。风险：裁剪坐标和源图偏移的边界关系需要逐分支验证；RLE源长度未显式约束；颜色通道分母可能为零；Lock HRESULT检查不足；不同分支x推进量需继续交叉验证。
+
+### 本轮统计
+- 常规完整阅读：216/495（43.64%）。
+- 源码理解完成：144/495（29.09%）。
+- 已读但理解未完成：72。
+- 尚未完整阅读：279；partial：0。
+- Android独立复刻可执行度：0%；本轮无Android实现、构建或设备/模拟器验收证据。
