@@ -937,3 +937,19 @@ Android迁移判断：必须把纯像素算法与DirectDraw设备/Surface、Win3
 - 已读但理解未完成：72。
 - 尚未完整阅读：278；partial：0。
 - Android独立复刻可执行度：0%；本轮没有Android实现、构建或设备/模拟器验收证据。
+
+
+## 本轮新增（2026-12-10 UTC）
+
+### 常规逐文件完整阅读
+新增 `LegendOfMir2_Server/Def/_OrzEx/database.h`：完整读取139行，源SHA `53faff3cc2f88040aa5a7a8a4bf7f487e37f4839`，并与database.cpp交叉核对。明确CDatabase、CConnection、CRecordset的工厂创建/销毁和friend所有权边界，CRecordset列元数据/数据缓冲区结构，以及SQL_C_CHAR绑定策略。风险：析构不自动Uninit，资源释放依赖调用方显式调用；Fetch的bool接口混淆SQL_NO_DATA与错误；固定列名缓冲区需要截断校验；char*列数据接口没有生命周期约束；缺少参数化查询/事务抽象。
+
+### 大文件专项复读
+`LegendOfMir2_Client/WindHorn/WHDXGraphic.cpp` 请求3001–3300，实际300行，源SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`。补充核对染色段混合公式：`(dst-wanted)*bOpa/100+wanted`，bOpa=0得到wanted色，bOpa=100保留目标背景，证实其更像背景保留权重。继续进入DrawWithShadowABlend，识别48不绘制、49斜向压缩投影、50矩形投影，影子颜色取pwShadowClrSrc[0]。风险：阴影源指针未检查；未知shadow type可能留下目标坐标未初始化；锁状态/解锁路径需核查；RLE源数据长度无界；bOpa未限幅。
+
+### 本轮统计
+- 常规完整阅读：218/495（44.04%）。
+- 源码理解完成：146/495（29.49%）。
+- 已读但理解未完成：72。
+- 尚未完整阅读：277；partial：0。
+- Android独立复刻可执行度：0%；本轮无Android实现、构建或设备/模拟器验收证据。
