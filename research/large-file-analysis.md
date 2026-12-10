@@ -1567,3 +1567,18 @@ Android复刻提示：此模块的职责是窗口/图形设备生命周期与资
 - GetStrLength使用vsprintf写入固定1024字节szBuf，格式化输入可导致栈缓冲区溢出。
 - PutsHan在非默认字体时主动DeleteObject，要求调用者交付可销毁字体句柄；字体所有权边界不清晰。
 - 多处GDI/DirectDraw状态设置和释放调用未检查返回值。
+
+
+## 本轮专项复读（2026-12-10 UTC）
+
+### WindHorn/WHDXGraphic.cpp：字符串分行、16位色掩码与GDI绘图（请求1201–1500）
+
+源SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`。请求1-based inclusive 1201–1500，实际返回300行；与901–1200连续。专项复读并非全文件阅读，本文件仍有大量未覆盖区间。
+
+分析要点：`StringDivide`按测量文本宽度插入反引号作为分行标记；`GetRGBMaskInfoIN16Bits`读取DirectDraw像素格式并计算RGB mask的shift/count；`ConvertColor24To16`按mask位宽缩放并打包颜色；`DrawWithGDI`通过surface GetDC创建画笔/画刷执行线条、边框和填充。
+
+风险：
+- StringDivide输出参数没有容量参数，虽限制内部索引到MAX_PATH，仍无法保证调用者缓冲区大小；多字节字符按signed char和奇偶计数判断，依赖本地代码页，不适合UTF-8。
+- GetRGBMaskInfoIN16Bits忽略GetPixelFormat失败；RGB mask为0时最低置位扫描可能无限移位，连续位计数也缺少位宽上限。
+- ConvertColor24To16依赖mask shift/count有效，未校验为0或超出16位范围。
+- DrawWithGDI未检查CreatePen/CreateSolidBrush返回值；本段末尾尚在函数内部，需后续区间确认全部分支和返回语义。
