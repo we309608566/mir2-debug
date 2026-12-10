@@ -100,3 +100,17 @@
 - `LegendOfMir2_Server/DBSvr/ReadMe.txt`：36行。交叉核验DBSvr.cpp主入口和DSP/PCH职责。
 
 常规线最新统计：完整阅读374/495，理解完成301/495，待理解73，尚未完整阅读121。
+
+
+## 本轮新增（2026-12-10，服务端SQL数据库结构）
+
+常规线新增完整阅读并理解5个SQL脚本（均基于固定源码提交核验SHA）：
+- `SQL_Scripts/create_db.sql`：33行。脚本存在则直接删除并重建LEGENDOFMIR数据库，数据/日志文件路径硬编码为D:\\DATA；属于有破坏性的初始化脚本。
+- `SQL_Scripts/create_tbl.sql`：309行。建立账号、怪物、标准物品、魔法、刷新、地图、传送、商人、守卫、NPC、出生点等静态表。发现多个CREATE TABLE字段列表尾部逗号、部分表缺少主键/外键、约束名复制错误等问题，需目标SQL Server实测。
+- `SQL_Scripts/create_tbl_character.sql`：52行。角色主键为账号+角色名，保存职业/性别/等级/地图坐标/金币/装备外观ID；末尾字段存在多余逗号。
+- `SQL_Scripts/create_tbl_character_item.sql`：96行。角色物品采用66个CHAR(12)平铺槽位而非逐物品行表；末尾字段存在多余逗号。
+- `SQL_Scripts/create_tbl_character_magic.sql`：154行。技能数据采用0..30共31组等级/快捷键/修炼值平铺列；末尾字段存在多余逗号。
+
+数据库层初步结论：原版存档格式强依赖定长CHAR字段、窄数值类型、账号+角色复合键和固定槽位编号。Android复刻若要兼容旧数据，需先逐字段对照DBSvr的查询/绑定/编码代码；不能直接把表结构现代化后假定协议仍兼容。上述DDL的尾随逗号需用原目标SQL Server版本验证，不能未经测试直接运行；create_db.sql和create_tbl.sql有DROP操作，禁止在含真实数据的环境直接执行。
+
+常规线最新统计：完整阅读379/495，理解完成306/495，已读待理解73，尚未完整阅读116。
