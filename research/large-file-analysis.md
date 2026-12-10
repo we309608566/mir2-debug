@@ -688,3 +688,12 @@ WHDXGraphic（Surface、纹理绘制与合成）
 - 观察者广播链路：RM_TURN/WALK/RUN向其他玩家发送移动消息和角色外观/状态；RM_HIT等攻击消息广播攻击者与坐标/动作；RM_SPELL/RM_SPELL2发送施法目标/效果和MagicID；RM_MAGICFIRE发送魔法效果位置/参数；RM_STRUCK/RM_STRUCK_MAG同步生命与受击信息。自身对象通常通过pCharObject!=this过滤，避免把自己的动作作为他人广播。
 - 待核验：多处6bit解码/编码返回长度直接用于数组终止位置；发送缓冲区容量与消息长度依赖编码函数契约；CM_PICKUP要求角色坐标与请求坐标完全相同；BackBuffer/对象指针生命周期仍需跨模块检查。
 - 本轮专项新增350行，独立于常规完整阅读统计。
+
+
+## ObjectPlayer.cpp 专项复读（2026-12-10，2801–3150）
+- 源文件SHA：b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162；本轮实际读取2801–3150，共350行。
+- 继续确认服务端广播消息：RM_RUSH/RM_PUSH对应冲刺/后退，但生成消息的核心分支被注释，当前路径仍SendSocket当前DefMsg，需核实DefMsg是否此前赋值，存在潜在未初始化/复用旧消息风险。RM_DISAPPEAR、RM_CLEAROBJECTS、RM_CHANGEMAP、RM_DOOROPEN分别同步对象消失、清除对象、地图切换与石门打开。
+- 属性与状态同步包括RM_ABILITY、RM_SUBABILITY、RM_DEATH/RM_SKELETON、RM_LEVELUP、RM_HEALTHSPELLCHANGED、RM_FEATURECHANGED、RM_OPEN/CLOSEHEALTH、RM_SENDUSEITEMS、RM_SENDMYMAGIC、RM_DAYCHANGING、RM_CHARSTATUSCHANGED、RM_CHANGELIGHT等；物品展示/隐藏、耐久、负重、金币、经验、事件显示/隐藏也各自映射协议消息。
+- RM_MAGSTRUCK/RM_MAGSTRUCK_MINE计算伤害并更新生命魔法值，再加入RM_STRUCK_MAG消息形成受击同步链。
+- 待核验：RM_RUSH/RM_PUSH注释分支后DefMsg初始化来源；多处消息对象指针解引用；6bit编码长度及输出缓冲容量；地图切换时SendMapName与地图数据消息先后次序；对象清理与客户端生命周期。
+- 本轮专项新增350行，独立于常规阅读统计。
