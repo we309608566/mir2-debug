@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T16:34:00Z",
+  "generated_at_utc": "2026-12-10T16:48:00Z",
   "file_count": 495,
   "files": [
     {
@@ -3801,10 +3801,15 @@
       "path": "LegendOfMir2_Server/GameGate/GameGate.dsp",
       "blob_sha": "c4ad925aebf8a2e584d648c6f1a9aecad0806ce1",
       "size_bytes": 6112,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 227
+        }
+      ],
+      "understood": true,
+      "notes": "GameGate VC6 DSP项目文件完整阅读。确认Win32 x86应用、Debug/Release配置、编译器与链接选项、输出目录及源文件依赖；明确编译单元包括Abusive/ClientSockMsg/ConfigDlgFunc/GameGate/MainWndProc/ServerSockMsg/线程函数，以及Def下EnDecode、Misc、RegstryHandler、ServerSockHandler、syncobj。风险/复刻意义：工程使用VC6旧编译选项和Win32 I/O，Debug/Release宏存在_UNICODE与_MBCS配置需交叉检查；项目引用Def/RegstryHandler.cpp但命名拼写需核对实际文件；DSP资源列表与当前目录大小写/资源文件名可能不一致；这份工程清单是确认GameGate依赖闭包的证据。 源SHA c4ad925aebf8a2e584d648c6f1a9aecad0806ce1。"
     },
     {
       "path": "LegendOfMir2_Server/GameGate/GameGate.dsw",
@@ -3860,10 +3865,15 @@
       "path": "LegendOfMir2_Server/GameGate/GameGate.rc",
       "blob_sha": "ee0026bf775e9d25d360c507d0f11a9edc0436f1",
       "size_bytes": 5075,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 173
+        }
+      ],
+      "understood": true,
+      "notes": "GameGate资源脚本完整阅读。包含韩国语界面资源、工具栏位图、MIR2图标、服务菜单、配置对话框和状态消息字符串；对话框字段包括远端IP、远端端口、本地端口及禁用的Gate索引。发现资源脚本语言限定Korean/代码页949；配置控件声明ES_NUMBER，但程序逻辑仍必须验证范围；菜单Exit资源ID 40004与RESOURCE.H定义的IDM_EXIT=105不一致，窗口过程是否处理40004需查；资源字体为굴림，Android不能直接依赖该字体资源。 源SHA ee0026bf775e9d25d360c507d0f11a9edc0436f1。"
     },
     {
       "path": "LegendOfMir2_Server/GameGate/MainWndProc.cpp",
@@ -3883,10 +3893,15 @@
       "path": "LegendOfMir2_Server/GameGate/ReadMe.txt",
       "blob_sha": "38d36f647b3bc6dd2bee7d30ad049e3480257135",
       "size_bytes": 801,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 24
+        }
+      ],
+      "understood": true,
+      "notes": "GameGate ReadMe完整阅读。文档给出客户端FD_READ处理链OnClientSockMsg→ProcReceiveBuffer→ProcMakeSocketStr，并指出GM_DATA编码后发给客户端；服务器侧采用一个Accept线程和每CPU两倍数量的IOCP Worker线程。该说明是线程模型的旁证，仍须以实际创建线程代码核验；文档拼写/描述较简略，不能替代实现分析。 源SHA 38d36f647b3bc6dd2bee7d30ad049e3480257135。"
     },
     {
       "path": "LegendOfMir2_Server/GameGate/RES/MIR2.ICO",
@@ -3910,10 +3925,15 @@
       "path": "LegendOfMir2_Server/GameGate/RESOURCE.H",
       "blob_sha": "2061f7819249d96b6c847bb9e23e9beb4659428a",
       "size_bytes": 2061,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 52
+        }
+      ],
+      "understood": true,
+      "notes": "GameGate资源ID头完整阅读。定义启动/停止服务、连接状态、退出提示、敏感词加载消息、菜单/对话框、IP和端口输入控件等ID。发现若干资源ID重叠/复用（例如IDC_MYICON与IDS_LVS_LABEL1、IDI_MIR2与IDD_GAMEGATE_DIALOG、IDB_TOOLBAR与IDS_APP_TITLE等），属于不同资源类型时可合法共用，但维护时需按资源类型核验。 源SHA 2061f7819249d96b6c847bb9e23e9beb4659428a。"
     },
     {
       "path": "LegendOfMir2_Server/GameGate/ServerSockMsg.cpp",
