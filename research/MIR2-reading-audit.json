@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T11:20:00+00:00",
+  "generated_at_utc": "2026-12-10T11:40:00+00:00",
   "file_count": 495,
   "files": [
     {
@@ -1324,19 +1324,29 @@
       "path": "LegendOfMir2_Client/GameProcess/StatusWnd.cpp",
       "blob_sha": "e3930f1e75624e7efd67396faea92255d7fee656",
       "size_bytes": 44729,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 1429
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "CStatusWnd实现装备栏、属性页和技能快捷键页三种模式。Init清零装备槽、鼠标携带装备暂存、魔法列表指针/数量和按钮/矩形；CreateStatusWnd建立装备格和技能格固定布局。ShowCharEquipWnd绘制性别对应角色底图、装备并显示鼠标悬停物品属性；Add/Extract/Delete/SetCommon/SetTakeOn/SetEquip等函数维护窗口本地装备镜像和拖拽交换。OnLButtonUp按装备槽校验物品类型，维护等待服务器响应标志并发送CM_TAKEONITEM；技能页显示最多5项、按m_nStartLineNum滚动，SetMagicKey先清除同一快捷键旧绑定再发SendMagicKeyChange。风险：AddEquipItem在bUseEquipNum=true时未检查nEquipNum范围；GetMagicByKey未找到时返回最后检查项而非NULL；ShowCharSetMagicWnd对NewSetIndex结果不检查即解引用图像元数据；滚动上限m_bMyMagicCnt-_MAGIC_MAX_CELL为负时状态需核验；技能等级索引nTrain[bLevel]需保证0..2；Destory拼写与基类Destroy不一致但此处调用CGameWnd::Destroy。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/StatusWnd.h",
       "blob_sha": "492ddb465354503e00ca456219ae21c95affd5a6",
       "size_bytes": 3448,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 128
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "定义STANDARDMAGIC与CLIENTMAGICRCD打包结构，包含技能ID/名称/效果/施法消耗/等级需求/训练阈值/职业/延迟/威力及快捷键、等级、当前训练值。CStatusWnd拥有装备槽数组、临时换装项、魔法记录动态数组、装备和技能按钮及命中矩形；提供装备拖拽交换、属性展示、技能快捷键绑定、键盘和滚轮事件接口。SetStatusWndType直接切换窗口资源帧，状态页将窗口左右坐标减250，需结合调用顺序防止重复减位。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/StoreWnd.cpp",
