@@ -2926,3 +2926,16 @@ Android复刻建议将RLE命令解码与绘制分离：先进行有长度约束�
 - ResetDXG 中 if ( hr = FAILED(CreateDXG()) ) 虽可用BOOL判断失败，但把BOOL存入HRESULT变量，丢失原始HRESULT错误码；建议改为 if (FAILED(hr = CreateDXG()))，保留诊断信息。
 - 设备枚举链：DXGDriverEnumCallbackEx 为每个驱动构造临时 DXG_ENUM_DEVICEINFO，枚举显示模式后调用 EnumDevices；设备回调复制驱动信息、筛选32/24/16位支持模式并将有效设备放入全局数组；FindDriverAndDevice 选择设备；CreateDXG 依据设备GUID创建设备。发现 CreateDXG 未在使用选择索引前验证 g_bNumDevices>0 或选中项是否有效，空枚举时可能使用默认槽位中的空GUID指针。
 - Android复刻含义：设备枚举应在资源收集阶段先构造临时对象，验证有效后再加入有界容器；失败路径统一释放模式数组；Surface创建失败必须立即中止后续D3D初始化；错误码沿调用链保留。
+
+
+## WIL纹理恢复与Surface写入链核验（2026-12-10）
+
+参考文件：LegendOfMir2_Client/WindHorn/WHWilTexture.cpp，固定源码SHA 5f09fc611de63fe70805662e5449fcc02be6c196；WHWilTexture.h SHA 目前未纳入审计；WHSurface.cpp SHA d2e3884ebe4b2f34e3fc92c8c9b703d405a4a3d7。
+
+- Restore() 获取RenderTarget、从RenderTarget获取DirectDraw接口、创建纹理Surface的步骤均未检查GetRenderTarget/GetDDInterface HRESULT或返回指针；pddsRender/pDD未初始化，失败后仍解引用。创建Surface后调用CopyDataToSurface/CopyDataToSurfaceToSurface，但不检查返回值，最终可能在纹理数据没有成功写入时仍返回S_OK。
+- CopyDataToSurfaceToSurface() 获取DirectDraw接口未检查；临时Surface Lock只循环处理DDERR_WASSTILLDRAWING，没有对其他失败结果作分支检查，也没有先把lpSurface置空。之后立即读取ddsd.lPitch/lpSurface并解码写入；错误路径可能使用未定义/无效指针。CreateSurface失败分支释放pDD，但成功路径的Unlock/Blt结果也未检查。
+- CopyDataToSurface() 对Lock只检查ddsd.lpSurface是否为空，不检查HRESULT；空指针时返回NULL（数值为0，等同S_OK），调用者又忽略其返回值。成功写入时按lPitch计算目标行步长，但RLE数据源边界、目标容量和每行解码宽度没有显式校验。
+- D3DWILTextr_RestoreAllTextures() 的循环条件是“链表节点存在且该节点Surface非空”。InvalidateAllTextures() 会把所有节点的Surface释放为空；因此在典型的设备丢失恢复顺序（先InvalidateAllTextures，再RestoreAllTextures）下，链表头Surface为空，循环一次也不进入，所有纹理都不会恢复。并且函数无论中途Restore失败与否均返回S_OK。
+- D3DWILTextr_CreateEmptyTexture() 把调用方传入的pwData直接保存到m_pwData；WILTextureContainer析构只释放Surface并摘链，不释放m_pwData。由当前文件无法确认该指针由谁拥有，暂列为所有权契约缺失，不能直接判定泄漏。
+- CWHSurface::CopyImageToSurface() 用dwSrcWidth*dwSrcHeight连续复制WORD数据，没有按锁定Surface的lPitch逐行复制；当Surface行跨度大于源行宽时，目标行布局可能错位。该路径还未验证m_pDDS非空，也未验证源数据和目标Surface容量。
+- Android复刻启示：纹理缓存需显式状态机（CPU数据已就绪/纹理待上传/已上传/失效），设备恢复必须遍历所有缓存条目而非依赖旧GPU句柄存在；上传函数应返回可区分的错误结果，并使用pitch-aware逐行拷贝及锁定RAII。
