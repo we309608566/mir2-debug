@@ -3563,3 +3563,21 @@ WHDXGraphic.cpp已完成1–6295行分段覆盖，但不等于全部函数已完
 - `DrawWithImageForCompMemToMem()`只检查调用者传入的`pwDst`，未见对`pwSrc`、源压缩流长度、目标缓冲区容量的校验；RLE解码过程会按流内长度持续读源数据，安全性依赖调用者保证数据和尺寸有效。
 - 该函数本体没有调用BackBuffer `Lock()`，操作目标是传入的内存指针`pwDst`；但函数结尾无条件调用`m_pddsBackBuffer->Unlock(NULL)`。这是资源锁配对明显不一致：本函数未获取该锁却尝试释放BackBuffer锁，可能干扰调用者持有的锁或返回错误。尚未通过运行时复现。
 - 源码检查确认只有该函数末尾一次`Unlock`，无对应`Lock`；该发现不是对前述`DrawWithImage()`锁缺陷的重复描述，而是独立的内存到内存绘制函数错误。
+
+
+## 2026-12-10 追加核验：CWHList所有权与阴影裁剪
+
+### 常规源码线：Def/List.h
+
+- 固定源码版本 `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`，`LegendOfMir2_Server/Def/List.h` SHA `5612e85c2e3af8b58cd9383a1c4271e7337b2f1c`。
+- `CWHList<T>::Clear()`循环调用`RemoveNode()`；`RemoveNode()`只`GlobalFree`链表节点，不删除节点中的`lpData`。因此它是非拥有型容器，调用方必须负责对象释放；这也解释了为何`CCharObject`析构需要逐个删除`CVisibleObject`再移除节点。
+- `RemoveNodeByData()`的局部变量`next`未初始化；若遍历完整个链表仍未找到目标，函数仍返回`next`，形成确定的未命中路径未定义行为。`AddNewNode()`对`GlobalAlloc(GPTR,...)`未做空指针检查，随后直接写入`lpCD->lpData`。
+- 当前仓库代码搜索未找到`RemoveNodeByData()`的调用点，因此这是已证实的通用容器缺陷，运行时可达性仍未证实。
+
+### 大文件专项线：WHDXGraphic.cpp 3260–3650
+
+固定文件SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`。
+
+- 在第二个`DrawWithShadowABlend(nX,nY,nXSize,nYSize,nPX,nPY,...)`重载中，RLE非透明段若跨越屏幕左边界、右边界，或完全落在左右边界之外，相关分支均为空；与第一个重载逐像素裁剪后绘制的行为不同。结果是靠屏幕水平边缘的部分阴影段被整段丢弃，而不是正确裁剪绘制。这是可由几何条件直接推导的画面缺失问题，尚未取得运行截图证明具体场景。
+- 此重载仍调用BackBuffer `Lock()`后只检查`lpSurface`，不检查HRESULT；若Lock失败且表面指针为空，直接return，未见Unlock。其他相邻绘图函数也存在同类模式。
+- `DrawWithShadowABlend`第二重载按每隔一行投影阴影，并以`nShadowCenterX + nLastWidth + (-nRealCenterY/2 - nYCnt/2)`计算目标X；Android重写需先明确原始阴影坐标变换，再实现统一矩形裁剪，不能照搬这些空分支。
