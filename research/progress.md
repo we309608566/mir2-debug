@@ -1030,8 +1030,8 @@ Android迁移判断：必须把纯像素算法与DirectDraw设备/Surface、Win3
 - `LegendOfMir2_Server/GameSvr/ObjectMonster.cpp`：请求1–300，实际300行，源SHA `a4ad2a88c8ecfd65dce09d5bcb0e3a7cf785f874`。覆盖怪物状态初始化、克隆、目标合法性、束缚、移动和死亡经验结算开头。发现种族索引无边界检查、复制对象指针的生命周期风险、GetCharName无输出容量保护、移动依赖地图指针有效；Die后续仍未读完。
 
 ### 本轮统计（以审计JSON为准）
-- 常规完整阅读：${counts.read}/${counts.total}（${pct(counts.read)}）。
-- 源码理解完成：${counts.understood}/${counts.total}（${pct(counts.understood)}）。
-- 已读但理解未完成：${counts.ununderstood}。
-- 尚未完整阅读：${counts.pending}；partial：${counts.partial}。
+- 常规完整阅读：225/495（45.45%）。
+- 源码理解完成：153/495（30.91%）。
+- 已读但理解未完成：72。
+- 尚未完整阅读：270；partial：0。
 - Android独立复刻可执行度：0%；本轮没有Android实现、构建或设备/模拟器验收证据。
