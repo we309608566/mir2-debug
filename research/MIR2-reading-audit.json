@@ -2387,10 +2387,17 @@
       "path": "LegendOfMir2_Client/WindHorn/WHEngine.h",
       "blob_sha": "c7caa5f9bad12f3e09fec8a6918f034d54ea3401",
       "size_bytes": 1840,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 69,
+          "lines": 69,
+          "sha": "c7caa5f9bad12f3e09fec8a6918f034d54ea3401"
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取69行。WindHorn为Win32 DirectDraw/Direct3D/DirectSound/DirectShow组合引擎，固定800x600、16bpp，定义窗口/全屏、Primary/Secondary/D3D/ZBuffer设备模式、字体样式和SAFE_DELETE/SAFE_RELEASE宏；聚合WHImage/WHWindow/WHDefProcess/WHDXGraphic/WHWilImage/WH3DInit/WHSurface/WHWilTexture、注册表和D3D工具。Android需要将平台窗口、图形设备、声音、媒体解耦，以GPU纹理/Surface和平台音频实现替代，保留图像/资源/渲染职责。"
     },
     {
       "path": "LegendOfMir2_Client/WindHorn/WHImage.cpp",
