@@ -985,3 +985,19 @@ Android迁移判断：必须把纯像素算法与DirectDraw设备/Surface、Win3
 - 已读但理解未完成：72。
 - 尚未完整阅读：275；partial：0。
 - Android独立复刻可执行度：0%；本轮没有Android实现、构建或设备/模拟器验收证据。
+
+
+## 本轮新增（2026-12-10 UTC）
+
+### 常规逐文件完整阅读
+新增 `LegendOfMir2_Server/Def/_OrzEx/error.cpp`：完整读取23行，源SHA `9c8e090800b45d801c4c89fcdfbe9595f2cf96c7`。实现CError构造/析构/GetMsg；构造函数对error.h中的1024字节固定缓冲区直接strcpy，没有空指针、输入长度或目标容量检查，超长消息可覆盖对象内存；GetMsg返回对象内部借用指针，生命周期受对象约束。结合error.h核对接口const正确性与所有权。
+
+### 大文件专项复读
+`LegendOfMir2_Client/WindHorn/WHDXGraphic.cpp`请求301–600，实际300行，源SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`，是此前1–300与601–900之间的真实未覆盖区间，新增唯一覆盖300行。分析窗口移动/销毁、全屏切换、设备选择、DirectDraw/D3D对象销毁及创建。发现`FAILED(hr == CreatePrimarySurface())`将比较布尔值传给FAILED宏，导致主表面创建失败检测失效；fullscreen销毁路径先解引用m_pDD再检查；多个失败路径提前return，可能泄漏已创建COM资源；ResetDXG失败后仍恢复纹理并设置ready。
+
+### 本轮统计（以审计JSON为准）
+- 常规完整阅读：${counts.read}/${counts.total}（${(counts.read/counts.total*100).toFixed(2)}%）。
+- 源码理解完成：${counts.understood}/${counts.total}（${(counts.understood/counts.total*100).toFixed(2)}%）。
+- 已读但理解未完成：${counts.ununderstood}。
+- 尚未完整阅读：${counts.pending}；partial：${counts.partial}。
+- Android独立复刻可执行度：0%；本轮没有Android实现、构建或设备/模拟器验收证据。
