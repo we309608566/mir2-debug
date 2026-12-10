@@ -522,3 +522,37 @@
 - 本轮常规新增：2个文件、257行。
 - 本轮大文件专项复读：Actor.cpp 2400–2699，实际300行。
 - Android独立复刻可执行度：0%；本轮无Android实现、构建或设备验收证据。
+
+## 本轮新增（2026-12-10 UTC）
+
+### 常规逐文件完整阅读
+
+新增 `LegendOfMir2_Client/WindHorn/WHDXGraphic.h`：实际完整读取245行，源SHA `58a7a82d7c7a2ef74091d5e8018f3bba55f95f6a`。
+
+该头文件定义 `CWHDXGraphicWindow`，继承 `CWHWindow`，集中持有Direct3D7/DirectDraw7设备、前后缓冲、Z缓冲、Clipper、显示模式/RGB掩码、字体以及默认渲染过程指针。公开设备初始化、ResetDXG、Present/RestoreSurfaces、窗口消息处理接口。绘制API分为普通WORD图像、压缩/染色图像、裁剪、内存到内存、交叉区域Alpha混合、背缓冲混合、亮化、阴影和灰度等路径，同时提供韩文字体、字符串测量和拆行能力。
+
+Android迁移判断：必须把纯像素算法与DirectDraw设备/Surface、Win32窗口事件分离；图像合成算法可以复刻，设备创建、呈现、字体与事件层应由Android后端替换。头文件大量暴露原始设备指针，具体所有权还需结合cpp构造/析构/ResetDXG核验。
+
+### 大文件专项复读
+
+读取 `LegendOfMir2_Client/GameProcess/Actor.cpp` 请求2400?本轮实际为2700–2999，300行，源SHA `c48e1469fca7c528b8d6a12bd1f35d32610c01d8`。该文件常规线此前完整阅读，本段只计专项复读。
+
+- 补完CHero::PlayActSound：按武器类别、攻击动作帧、服装类型选择音效编号；法术音效通过31项魔法ID映射表转换，超范围ID不索引表。
+- PlayMoveSound覆盖步行、跑步、骑马、后退等移动动作，但实际播放代码被注释，当前函数主体不产生移动音效。
+- ShowShield在角色状态位满足条件时选择护盾动画帧，获取魔法WIL图像并建立D3D世界变换，设置纹理、材质和混合状态绘制护盾，随后恢复部分材质、混合和世界矩阵。
+- CHero::UpdateMove处理走路/跑步/骑马/后退/特殊移动：推进动画帧，在指定帧调用SetMoved提交格坐标；移动结束清理偏移和特效状态，按战斗模式及坐骑状态切换站立动作；移动过程中更新角色移动/后退状态。
+
+风险：
+1. ShowShield对BeginScene成功后虽调用EndScene，但纹理、材质、混合和世界变换的恢复并非完整状态快照；需确认调用方渲染状态约定。
+2. GetTransform、SetTransform、SetTexture、SetMaterial、DrawPrimitive返回值均未检查；设备丢失或资源缺失时可能造成错误状态。
+3. ShowShield调用NewSetIndex成功后取纹理，但未见GetTextrImg空值检查。
+4. CHero::UpdateMove以m_dwEndFrame-m_bMoveNextFrmCnt计算提交帧，需保证帧数配置不产生无符号下溢。
+5. PlayMoveSound中的播放调用整段注释，不能误判为已实现脚步声。
+
+### 本轮进度
+
+- 常规完整阅读：200/495（40.40%）。
+- 源码理解完成：128/495（25.86%）。
+- 已读但理解未完成：72。
+- 尚未完整阅读：295；partial：0。
+- Android独立复刻可执行度：0%，没有新增Android实现、构建或设备验收证据。
