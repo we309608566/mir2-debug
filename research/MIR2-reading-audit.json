@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T10:50:00+00:00",
+  "generated_at_utc": "2026-12-10T11:05:00+00:00",
   "file_count": 495,
   "files": [
     {
@@ -1268,19 +1268,29 @@
       "path": "LegendOfMir2_Client/GameProcess/SprDfn.cpp",
       "blob_sha": "8d73236e51a6cb431b37897d4913463d02e7b458",
       "size_bytes": 30870,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 637
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "CSprite构造/析构调用初始化/清理；InitSpriteInfo将英雄、怪物、NPC动作表及效果/魔法/爆炸表清零，但未清零m_bWOrder。SetEffectInfo写入效果帧区间、延迟、图像/效果索引、两组光照、魔法颜色、混合、透明度和摆动次数；GetEffectInfo/GetExplosionInfo/GetMagicInfo线性扫描固定数组并按wEffectIdx返回首个匹配项。SetSprDfn写入动作起始帧、帧数和延迟。SetInfo加载weapon.ord并硬编码英雄33类动作帧、怪物/NPC动作帧及大量技能/怪物魔法/爆炸效果参数。SetMonFrameInfo按怪物编号覆盖动作时序；SetWeaponOrder读取_MAX_HERO_REALFRAME字节但不检查ReadFile实际读取长度，失败时保留旧/未初始化数据风险。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/SprDfn.h",
       "blob_sha": "61351a14967d89837537f3ae7c2a987c984cdc0f",
       "size_bytes": 3056,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 91
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "定义SPRFRMDEF（起始帧、帧数、延迟）和EFFECTSPRINFO（帧范围、延迟、图像/效果ID、光照、颜色、混合、透明度、摆动数）；CSprite公开持有英雄/怪物/NPC动作表、效果/魔法/爆炸表及怪物对应表和武器帧排序数组。接口包括初始化、SetInfo、动作/效果赋值、按ID查找、怪物动作覆盖、读取weapon.ord。注意m_stMonEffectSpr/m_stMonMagicSpr/m_stMonExplosionSpr在本文件初始化代码未见清零或赋值，需查其他函数/引用。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/SpriteInfo.cpp",
