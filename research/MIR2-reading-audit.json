@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T06:20:00+00:00",
+  "generated_at_utc": "2026-12-10T06:40:00+00:00",
   "file_count": 495,
   "files": [
     {
@@ -847,20 +847,30 @@
     {
       "path": "LegendOfMir2_Client/GameProcess/GroupWnd.cpp",
       "blob_sha": "232e0e0634cfe58eb450935ad20fa09f3d0e246e",
-      "size_bytes": 3561,
-      "status": "pending",
-      "read_ranges": [],
+      "size_bytes": 4580,
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 135
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "完整阅读。定义四个界面按钮热区：允许组队、创建队伍、添加成员、删除成员；允许组队通过全局g_fAllowGroup翻转并发送SendGroupMode。其余三个命令当前都将目标名硬编码为mandul，不是从输入框/选中成员读取。ShowGroupWnd绘制自身ID和队员名，队员按两列交替布局；只遍历链表计数次。鼠标抬起按窗口左上角加按钮局部坐标命中并发送协议；按下返回FALSE、移动为空。头文件声明的OnScrollDown/OnScrollUp在本cpp中未实现，需查其他编译单元。风险：全局组队允许状态与服务端状态可能不同步；硬编码目标名明显是测试/占位行为；链表空指针/节点计数一致性需核验。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/GroupWnd.h",
       "blob_sha": "142f9a85bd0913530fc9b0b2da61eeb15d54b65f",
-      "size_bytes": 668,
-      "status": "pending",
-      "read_ranges": [],
+      "size_bytes": 1000,
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 34
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "完整阅读。CGroupMember仅含32字节成员名；CGroupWnd继承CGameWnd，持有CPDLList<CGroupMember>成员链表，公开创建/显示、生命周期、鼠标接口及滚轮接口。头文件未声明队长、成员状态、目标选择或网络字段；实际协议操作在cpp中直接调用全局ClientSocket。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/GuildMasterWnd.cpp",
