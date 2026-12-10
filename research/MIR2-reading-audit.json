@@ -2744,10 +2744,15 @@
       "path": "LegendOfMir2_Server/AdminCmd/resource.h",
       "blob_sha": "a64dea6b4627ddb5fae6e91f894ce823d7019948",
       "size_bytes": 3525,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 86
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取86行，源SHA与blob_sha一致。该头文件是AdminCmd.rc生成资源头，定义管理员命令本地化字符串资源ID IDS_COMMAND_*，从1连续到71（其中拼写异常IDS_COMMANT_SHUTUP、IDS_COMMANT_RESERVED9保留原样），另定义资源编辑器下一默认资源/命令/控件/符号ID。它只提供整数符号映射，不包含命令执行逻辑；需与AdminCmd.rc及引用这些ID的代码配套核对。风险/维护点：命名拼写不一致可能导致后续引用误拼；资源ID被重排或重复会破坏.rc与代码映射；保留项占位，不应随意复用而不审计资源文件。"
     },
     {
       "path": "LegendOfMir2_Server/AdminCmd/StdAfx.cpp",
@@ -4048,10 +4053,14 @@
         {
           "start_line": 301,
           "end_line": 600
+        },
+        {
+          "start_line": 601,
+          "end_line": 900
         }
       ],
       "understood": false,
-      "notes": " 本轮专项复读新增1–300行，实际300行，源SHA与blob_sha一致。分析g_SpitMap八方向5×5吐息/攻击命中格模板；构造函数初始化怪物运行/搜索节拍、方向、目标/经验归属指针、死亡/隐身/分身/逃跑/禁止攻击/任务/圣光束缚等状态；KickException标记死亡并MakeGhost；MakeClone通过AddCreatureSysop生成同种族怪物，复制主人、能力、状态、目标、最后攻击者及方向，并尝试登记到玩家召唤物列表；IsProperTarget区分有主/无主怪物的敌对关系；GetCharName拼接主人名；HolySeize切换束缚状态并广播名字颜色；WalkTo检查束缚和逃跑怪物的CanSafeWalk，再委托WalkXY；Die开头根据经验最后击中者计算并授予经验。风险：MakeClone以数组索引直接取g_pMonRaceInfo[nMonRace]，无范围验证，且取址后if(pMonRaceInfo)不能验证数组越界；复制原始指针字段可能产生目标/攻击者生命周期悬挂；玩家slave列表登记结果未检查；GetCharName对输出缓冲区容量未知，strcpy/strcat可溢出，递归主人名也无长度预算；WalkTo依赖m_pMap非空且WalkNextPos/WalkXY合法；Die仅读到经验结算开头，后续掉落、清理和广播逻辑未覆盖。 本轮专项复读续读301–600行，实际300行，源SHA与blob_sha一致。覆盖Die经验结算后半、ScatterBagItems、Initialize、MakeGenItem、MonGetRandomItems。Die：当最后击杀者为怪物且其有玩家主人时，给主人计算并发放经验；随后ScatterBagItems、清空Master并调用基类Die。ScatterBagItems遍历怪物携带物品，调用DropItemDown(item,3,FALSE)，随后无条件RemoveNode。Initialize从怪物种族配置复制名称、亡灵属性、能力、经验、速度、攻击间隔、逃跑阈值、视野和外观。MonGetRandomItems遍历种族掉落表，按物品类型生成金币、装备或其他物品并登记。风险：经验分支dynamic_cast得到pPlayerObject后未检查空指针即CalcGetExp/GainExp；DropItemDown返回值被忽略，仍移除节点，失败时可能丢失物品/资源；Initialize多次直接索引全局种族表无范围验证；MakeGenItem用sprintf写入固定字段，依赖格式和缓冲长度；装备掉落new后未检查空指针即解引用；m_wCount为0时rand()%m_wCount除零；物品索引直接访问g_pStdItemSpecial/g_pStdItemEtc未验证范围；AddNewNode结果未检查；其他物品分配失败分支虽检查指针，但失败后没有可见错误处理。"
+      "notes": " 本轮专项复读新增1–300行，实际300行，源SHA与blob_sha一致。分析g_SpitMap八方向5×5吐息/攻击命中格模板；构造函数初始化怪物运行/搜索节拍、方向、目标/经验归属指针、死亡/隐身/分身/逃跑/禁止攻击/任务/圣光束缚等状态；KickException标记死亡并MakeGhost；MakeClone通过AddCreatureSysop生成同种族怪物，复制主人、能力、状态、目标、最后攻击者及方向，并尝试登记到玩家召唤物列表；IsProperTarget区分有主/无主怪物的敌对关系；GetCharName拼接主人名；HolySeize切换束缚状态并广播名字颜色；WalkTo检查束缚和逃跑怪物的CanSafeWalk，再委托WalkXY；Die开头根据经验最后击中者计算并授予经验。风险：MakeClone以数组索引直接取g_pMonRaceInfo[nMonRace]，无范围验证，且取址后if(pMonRaceInfo)不能验证数组越界；复制原始指针字段可能产生目标/攻击者生命周期悬挂；玩家slave列表登记结果未检查；GetCharName对输出缓冲区容量未知，strcpy/strcat可溢出，递归主人名也无长度预算；WalkTo依赖m_pMap非空且WalkNextPos/WalkXY合法；Die仅读到经验结算开头，后续掉落、清理和广播逻辑未覆盖。 本轮专项复读续读301–600行，实际300行，源SHA与blob_sha一致。覆盖Die经验结算后半、ScatterBagItems、Initialize、MakeGenItem、MonGetRandomItems。Die：当最后击杀者为怪物且其有玩家主人时，给主人计算并发放经验；随后ScatterBagItems、清空Master并调用基类Die。ScatterBagItems遍历怪物携带物品，调用DropItemDown(item,3,FALSE)，随后无条件RemoveNode。Initialize从怪物种族配置复制名称、亡灵属性、能力、经验、速度、攻击间隔、逃跑阈值、视野和外观。MonGetRandomItems遍历种族掉落表，按物品类型生成金币、装备或其他物品并登记。风险：经验分支dynamic_cast得到pPlayerObject后未检查空指针即CalcGetExp/GainExp；DropItemDown返回值被忽略，仍移除节点，失败时可能丢失物品/资源；Initialize多次直接索引全局种族表无范围验证；MakeGenItem用sprintf写入固定字段，依赖格式和缓冲长度；装备掉落new后未检查空指针即解引用；m_wCount为0时rand()%m_wCount除零；物品索引直接访问g_pStdItemSpecial/g_pStdItemEtc未验证范围；AddNewNode结果未检查；其他物品分配失败分支虽检查指针，但失败后没有可见错误处理。 本轮专项续读601–900行，实际300行，源SHA与blob_sha一致。覆盖SearchViewRange、IsFrontObject、SetLastHiter、Wondering、GotoTargetXY、Struck、GetThisCharColor及Operate开头。SearchViewRange先清零可见对象标志，再按m_nViewRange遍历g_SearchTable格子，扫描地图对象列表并UpdateVisibleObject，最后删除未重新标记的可见对象节点。SetLastHiter记录最后攻击者和时间，并在首次命中或同一经验归属者再次命中时更新经验归属时间。Wondering按随机概率转向或行走。GotoTargetXY可能根据可见列表第一个对象重新选目标，再按目标与当前位置的相对方向计算方向，失败时最多尝试改变方向行走7次。Struck选择合法攻击目标并按等级调整攻击延迟。风险：SearchViewRange依赖m_pMap、g_SearchTable长度与m_nViewRange一致且当前坐标有效；将pOSObject->pObject直接C风格转换为CCharObject*依赖btType约束；删除不可见对象前delete指针，需核对列表所有权与其他引用；GotoTargetXY只检查可见列表头一个对象，目标优先级可能受插入顺序影响；方向搜索nDir++/--后修正边界虽有处理，但WalkTo是否成功仅通过坐标是否变化判断；SetLastHiter保存裸指针且没有引用计数/生命周期保护；Operate后续消息队列处理尚未读完。"
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/ObjectMonster.h",
