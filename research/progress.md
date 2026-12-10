@@ -308,7 +308,7 @@
 
 ## 本轮追加（2026-12-10 UTC）
 
-- 常规逐文件完整阅读新增：`LoginAvi.cpp`（133行）与 `LoginAvi.h`（53行），共186行；两文件已记录为完整阅读，理解状态暂不勾选。
+- 常规逐文件完整阅读新增：`LoginAvi.cpp`（132行）与 `LoginAvi.h`（48行），共180行；两文件已记录为完整阅读，理解状态暂不勾选。
 - 登录AVI职责：`CLoginAvi`负责Intro/Logo两路AVI生命周期与状态切换；Intro播放结束切到静态登录背景；Logo的DrawBlend播放检测目前被注释，需核验调用方状态切换及AVI资源缺失路径。
 - 大文件专项新增：`GameProcess/Actor.cpp` 1551–1850，共300行。读取覆盖DrawEffect、UpdateMotionState、UpdateMove开头；见专项记录。
 - 本轮无Android实现、APK或模拟器/真机验收证据；Android独立复刻可执行度仍为0%。
