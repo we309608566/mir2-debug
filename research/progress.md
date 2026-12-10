@@ -361,3 +361,13 @@
 - `g_xEventCloseList`只在ProcessEvents.cpp将关闭事件入列、延迟5分钟delete后摘链；`g_xHolySeizeList`只在ObjectEngine.cpp创建结界信息入列、ProcessEvents.cpp检测结束条件后清理结界事件并delete结界对象。GameSvr其余文件扫描未发现Stop/UnInitializingServer统一清空这些列表的路径。`g_xEventList`活动事件也没有在UnInitializingServer中清理。ProcessNPC线程收到g_fTerminated后直接return，因此不会在停止后继续执行ProcessEvents做延迟清理。结论：停止服务并不等于这些动态事件对象被销毁；Start重新启动NPC线程后会继续处理旧列表内容。
 - 商人初始化的时序边界：ProcessNPC每轮先调用ProcessMerchants再调用ProcessEvents；其退出判断在循环最前面。若Stop标志在一轮执行期间设置，该轮可能已经进入ProcessMerchants/ProcessEvents，之后才退出；若在循环判断前观察到终止标志，则不再处理旧事件。未见Stop路径等待NPC线程join，因此重启线程与旧线程退出/列表读写可能存在竞态；尚未运行复现，不扩展成确定的数据竞争结论。
 - 常规统计未变化：495条记录、495唯一路径；425完整阅读、372理解完成、53待理解、70未完整阅读。本轮新增跨文件生命周期分析，不增加常规文件阅读计数。Android可执行度仍0%。
+
+
+## 本轮补充（2026-12-10：Gate断线IOCP完成路径绕过正常玩家下线清理）
+
+- 核验`SockMsg_GateComm.cpp` SHA `3c46eec7ac51ca2f863e1ecccc36e2fa2b0dfb8b`（246行）：`ServerWorkerThread`在`GetQueuedCompletionStatus`得到`dwBytesTransferred==0`时，遍历`g_xUserInfoList`查找`m_pGateInfo==pGateInfo`的会话；只对UserInfo加锁后将`m_bEmpty=true`，若有PlayerObject则直接从地图格移除；随后从`g_xUserInfoList`摘链、更新状态栏，关闭Gate socket、从Gate列表摘链并delete GateInfo。
+- 对比`UserInfo.cpp` SHA `47a1558ae6454acf102d57ade63b22b457fce7d6`的`CUserInfo::CloseUserHuman()`：正常下线会保存角色位置/地图/等级/经验并调用SaveHumanToDB；清理PlayerObject可见对象、地图占位、alive状态；逐项删除用户物品、通用物品、魔法记录；调用CloseAccount；最后才把UserInfo设为空。Gate零字节分支未调用该函数，也未执行上述大部分步骤。
+- 对比`ProcessUserHuman.cpp` SHA `9fc896a8d16b56caf85c913d4971c69667b1e46a`：服务停止时只遍历当时仍在`g_xUserInfoList`中的用户调用CloseUserHuman并摘链。Gate断线分支已经把会话从该列表摘除，因此后续ProcessUserHuman停止清理也无法再处理这些会话。由此确认存在一条绕过正常下线清理、同时使其逃过停止兜底清理的代码路径。对角色数据是否丢失、会话数组内物品/魔法记录是否残留，需继续追踪Gate的GM_CLOSE消息和登录恢复逻辑，不能把所有字段都直接定性为泄漏。
+- `GM_CLOSE`是另一条消息路径：IOCP解析消息后将UserInfo设为LOGOFF并加入`g_xLoginOutUserInfo`，再发送CloseOpenedUser回Gate；当前已读范围尚未追踪`g_xLoginOutUserInfo`的完整消费者。因此需要区分Gate TCP断开零字节路径与协议级GM_CLOSE路径，二者不能混为一谈。
+- 另一个待核风险：零字节路径立即delete GateInfo，而CGateInfo内嵌OVERLAPPED接收/发送结构，可能仍有另一个方向的异步I/O完成包待处理。需要检查WSASend outstanding状态、取消完成包和IOCP关联键的后续消费后才能定性；当前只记录为待证，不报告为已确认UAF。
+- 常规统计保持：495条记录、495唯一路径；425完整阅读、372理解完成、53待理解、70未完整阅读。本轮为既有大文件/跨文件专项分析，不增加常规完整阅读数。Android可执行度仍0%。
