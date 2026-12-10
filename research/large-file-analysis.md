@@ -2675,3 +2675,16 @@ Android端应把网络动作队列准入、动作时钟、积压追帧、技能�
 7. 因此设备恢复不是单一的surface Restore：至少包含DirectDraw surfaces、D3D纹理、WIL纹理缓存、clipper/窗口绑定和渲染状态。Android移植需定义统一的GraphicsDeviceLost -> RecreateTargets -> ReuploadTextures -> RebindState -> ResumePresent状态序列。
 
 本轮仍属已覆盖文件的理解深化，不增加6295行专项覆盖总数。
+
+
+## WHDXGraphic.cpp 初始化/重置错误路径复核（2026-12-10，续）
+
+继续读取固定SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e` 的400–900行，重点检查FindDriverAndDevice、DestroyDXGObjects、CreateDXG、ResetDXG、CreatePrimarySurface与CreateZBuffer。
+
+1. **CreateDXG中的Primary Surface错误判断是确定性逻辑缺陷**：代码写作 `if ( FAILED(hr == CreatePrimarySurface()) )`。这里先执行HRESULT相等比较，结果变成0/1，再传给FAILED；无论CreatePrimarySurface返回S_OK还是负数失败码，比较结果均为非负值，因此FAILED恒为false。创建Primary/BackBuffer失败会被漏检，后续仍可能继续QueryInterface/CreateDevice或Init3DDeviceObjects，造成空surface被继续使用。正确形式应是 `if (FAILED(hr = CreatePrimarySurface()))`。
+2. **ResetDXG错误码表达式也不规范**：`if ( hr = FAILED(CreateDXG()) )` 将FAILED布尔值写入HRESULT变量，分支可检测失败，但丢失CreateDXG的原始HRESULT；调用方只能收到统一E_FAIL，诊断信息被抹平。应分开保存真实HRESULT并检查FAILED(hr)。
+3. **DestroyDXGObjects有释放前空指针风险**：全屏路径在检查 `m_pDD` 是否为空之前调用 `m_pDD->RestoreDisplayMode()`；如果对象部分初始化或前次创建失败后进入清理，可能空指针解引用。其后SetCooperativeLevel才有非空检查。
+4. **CreateZBuffer/Init3DDeviceObjects的依赖顺序需保持**：ZBuffer创建依赖有效D3D device和BackBuffer；Init3DDeviceObjects在判定 `m_pd3dDevice` 非空之前已经调用SetMaterial，空指针检查顺序本身无保护价值。CreateDXG当前错误分支会使上游surface创建失败状态更容易流入这些后续函数。
+5. **Android移植落点**：资源/目标创建必须采用逐步状态推进，每步保留原始错误码；任何Surface/Device未创建成功都应阻断后续阶段；销毁流程对每个对象独立判空，支持部分初始化回滚。不能照搬旧代码的HRESULT布尔赋值模式。
+
+本轮专项继续理解深化，不增加WHDXGraphic.cpp此前已完整覆盖的6295行计数。核验行段：400–520、520–650、650–780、780–900。
