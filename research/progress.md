@@ -184,3 +184,13 @@
 - 状态栏风险：HP/MP/经验/负重非零时分别除以最大值，当前段未见最大值为零保护；未知职业或昼夜状态可能导致图像索引变量未初始化。
 - 常规阅读累计96/495（19.39%）；理解完成56/495（11.31%）；已读未理解40；未完整阅读399；partial 0。
 - Android独立复刻可执行度仍为0%，本轮没有Android实现、APK构建或模拟器/真机验收证据。
+
+## 本轮新增（2026-12-10 09:35 UTC）
+- 常规线完整阅读Magic.cpp 1225行、Magic.h 156行，共2个文件1381行；Magic.cpp分四段核验，均记录完整范围；understood=false，仍需与SpriteInfo效果表、ImageHandler纹理引用计数和GameProc效果队列交叉验证。
+- CMagic职责：按技能/怪物效果定义解析起点、目标和方向，配置固定/移动、循环/一次性、光照、帧区间、混合/透明度；通过ImageHandler加载特效帧纹理；更新阶段推进动画、跟踪目标、判断碰撞并切换爆炸效果；绘制阶段用D3D四顶点Billboard及Blend/材质状态绘制。
+- 派生效果：CElecMagic负责电弧类效果；CMagicStream支持延迟启动和沿格偏移重复绘制；CRepeatMagic由事件ID和持续时间管理持续效果。
+- 风险：纹理数组固定60项但帧范围写入未校验；非_MAGIC/MONMAGIC的wImgIdx可能使wFileType未初始化；帧区间、资源索引、方向索引未充分边界检查；DestroyMagic为空，纹理释放依赖外部引用管理；D3D状态调用多未检查。
+- 专项线复读Interface.cpp 1051–1400共350行。确认WindowActivate处理窗口Active及聊天输入框迁移；MoveTopWindow只移动Z序尾部窗口；点击窗口时WindowFocusChangedAndSetReadyMove会重排Z序、设置Focused并准备拖动；AllWindowsFocusOff逐个清除焦点。
+- 确认窗口Active、Focused、拖动准备是独立状态，不应在Android实现中合并为一个visible标记。
+- 常规阅读累计98/495（19.80%）；理解完成56/495（11.31%）；已读未理解42；未完整阅读397；partial 0。
+- Android独立复刻可执行度仍为0%，本轮没有Android实现、APK构建或模拟器/真机验收证据。
