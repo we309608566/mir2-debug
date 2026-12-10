@@ -201,3 +201,27 @@
 - 已读待理解：53；未完整阅读：70。
 - 大文件专项新增Magic.cpp全1225行的生命周期/继承/资源管理交叉分析。
 - Android复刻可执行度仍为0%，未实现Android特效管理器，也没有APK/设备验证。
+
+ 
+## 2026-12-10 本轮补充：Actor删除与魔法目标裸指针
+
+### 源码证据闭环
+- `GameProc.cpp::ProcessDefaultPacket`处理`SM_DISAPPEAR`：遍历`m_xActorList`，清空该Actor自己的消息队列，调用`DeleteCurrentNodeEx`摘除链表节点，随后按性别delete对应CHero/CNPC/CActor。
+- 同函数处理`SM_CLEAROBJECT`：对Actor列表逐个清空对象消息队列、摘链并释放对象。
+- `Magic.cpp::CMagic::CreateMagic`按目标ID在Actor列表中查找对象，并将其地址保存到`m_pxTarget`。
+- `CMagic::UpdateMagic`的移动目标跟踪分支直接读取`m_pxTarget->m_wPosX/Y`及屏幕坐标；固定附着分支也读取同一裸指针。
+- `ProcessDefaultPacket`没有对`m_xMagicList`做目标引用解除或魔法清理。
+- `RenderScene`在主循环中调用`CheckMappedData`后遍历`m_xMagicList`并更新活动魔法。若角色删除消息已处理而魔法仍在列表，目标指针就可能悬空。
+
+### 风险定级与边界
+这是已闭合的静态生命周期缺陷路径（条件：活动魔法目标Actor被SM_DISAPPEAR/SM_CLEAROBJECT删除，魔法对象未先结束）。它不是已动态复现的崩溃；需要通过消息顺序/魔法生命周期测试确认实际触发窗口。
+同时区分三类引用：
+- `CMagic::m_pxTarget`：目前未见删除前解除引用，属于本轮重点风险。
+- `m_pxSavedTargetActor`：`CheckMappedData`会扫描Actor列表，若本帧未找到则置NULL，之后才调用`AutoTargeting`，因此有显式存活校验。
+- `m_pxMouseTargetActor`：`RenderScene`每帧先置NULL，再由当前Actor绘制/命中测试重新赋值；不应将其与魔法裸指针问题混淆。`m_pxMouseOldTargetActor`主要用于地址比较及目标变化判断，尚未看到删除路径直接解引用旧值。
+
+### Android复刻要求
+- 魔法目标不保存裸Actor地址，保存稳定Actor ID，并在每帧通过ActorRegistry解析；或使用可失效的弱引用/句柄。
+- Actor销毁前向特效系统发出TargetInvalidated通知；选择明确策略：转为最后已知坐标继续飞行、立即结束、或切换无目标爆炸。
+- ActorRegistry删除和Magic update应在同一逻辑线程/确定的帧阶段串行化。
+- 回归测试覆盖：目标被移除、清场、换图、断线、魔法自然结束与目标销毁同帧等情况。
