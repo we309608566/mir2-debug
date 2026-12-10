@@ -3837,3 +3837,18 @@ Alt+Enter的恢复行为不是“所有WIL缓存都不清理”，也不是“�
 
 ### Android复刻建议
 将技能元数据转为可校验的静态表；创建效果时验证资源组、帧范围、方向、持续时间和纹理数量。效果对象只持有Actor稳定ID/弱引用，不持有原始GPU句柄；纹理管理器负责缓存、设备丢失恢复和资源代次校验。特效更新与绘制分离，生命周期由游戏主循环统一管理。
+
+ 
+## 2026-12-10 补充专项：Actor删除与CMagic目标引用
+
+交叉源码：`GameProc.cpp` SHA `08160d7c150f58b2a0b597f02b4b21c5fb6c43e7`；`Actor.cpp` SHA `c48e1469fca7c528b8d6a12bd1f35d32610c01d8`；`Magic.cpp` SHA `24542eb7d73a3494119744ecdaa3cdf9e97c32f5`。
+
+- `SM_DISAPPEAR`：清理指定Actor的待处理消息队列，摘除Actor列表节点并delete角色对象。
+- `SM_CLEAROBJECT`：循环清理并释放列表内全部远端Actor。
+- `CMagic::CreateMagic`：按目标身份ID解析`m_pxTarget`，保存裸指针。
+- `CMagic::UpdateMagic`：移动和固定效果均可能直接解引用目标指针，读取逻辑瓦片与屏幕位置。
+- 两条Actor释放路径均未遍历`m_xMagicList`解除关联目标；RenderScene后续会更新仍在列表中的魔法。由此构成条件性UAF路径，动态触发时序仍待复现。
+
+排除误判：`m_pxSavedTargetActor`在`CheckMappedData`中会与当前Actor列表逐项比对，目标不存在即清空，然后才调用`AutoTargeting`；`m_pxMouseTargetActor`每帧在CheckMappedData前重置并重新命中检测。当前不能把这两者也一并判为同等的悬空解引用风险。
+
+Android实现必须使用稳定Actor ID/弱句柄，Actor移除时通知魔法系统失效，并为目标消失后的特效指定确定行为；不能在特效对象中长期缓存Actor裸引用。
