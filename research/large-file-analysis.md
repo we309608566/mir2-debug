@@ -920,3 +920,16 @@ WHDXGraphic（Surface、纹理绘制与合成）
 ### LegendOfMir2_Client/GameProcess/Actor.cpp：6051–6162
 
 本轮重新从参考仓库读取该区间，实际返回112行，SHA `c48e1469fca7c528b8d6a12bd1f35d32610c01d8`。与此前更正一致：文件在6162行结束，6051–6162是可读尾段；6163行以后无内容。复核确认本段覆盖SetMagic尾部的攻击施法断线延迟/玩家目标PK动作延迟，以及OnKeyDown的F1–F8技能快捷键、冷却检查、目标方向、MP门槛和SetMagic调用。此为已读区间复核，不作为新增专项行数，避免重复计数。
+
+
+## 2026-12-10 06:10 UTC 专项复读：GameSvr/ObjectPlayer.cpp 2801–3100
+
+本轮从参考仓库重新读取 `LegendOfMir2_Server/GameSvr/ObjectPlayer.cpp` 指定区间，源文件SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`，覆盖2801–3100，共300行。该文件此前已完成常规线全文件阅读；本次属于独立专项复读，不改变常规阅读/理解计数。
+
+本段主要是玩家对象内部消息到客户端协议的序列化/发送分派：
+- RM_RUSH/RM_PUSH映射为SM_RUSH/SM_BACKSTEP；RM_DISAPPEAR、RM_CLEAROBJECTS、RM_CHANGEMAP、RM_DOOROPEN分别发送对应场景消息。
+- RM_ABILITY/RM_SUBABILITY发送角色基础/次级属性；RM_DEATH/RM_SKELETON携带角色外观与状态；RM_LEVELUP连续发送升级、属性和次级属性。
+- RM_HEALTHSPELLCHANGED、RM_FEATURECHANGED、RM_OPENHEALTH/CLOSEHEALTH、RM_SENDUSEITEMS、RM_SENDMYMAGIC等负责状态、外观、装备和技能同步。
+- RM_MAGSTRUCK在伤害大于0时扣减并更新HP/MP，再入队RM_STRUCK_MAG；RM_DIGUP/DIGDOWN、RM_ITEMSHOW/HIDE、RM_DURACHANGE、RM_WEIGHTCHANGED、RM_GOLDCHANGED、RM_WINEXP等负责动作与物品/经济状态广播。
+
+专项关注：多个分支把结构体编码为6-bit文本并写入固定szEncodeMsg，必须核对编码函数的返回值是否可能超过缓冲区、是否保证终止符空间；RM_CHANGEMAP直接访问m_pMap成员，调用前置条件必须确保地图对象有效；死亡/挖矿/物品展示等分支从消息对象取指针和字符串，需追踪消息节点生命周期与pszData所有权。当前片段只确认分派和序列化语义，不据此推断完整服务端状态处理已理解。
