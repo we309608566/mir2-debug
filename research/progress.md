@@ -996,8 +996,8 @@ Android迁移判断：必须把纯像素算法与DirectDraw设备/Surface、Win3
 `LegendOfMir2_Client/WindHorn/WHDXGraphic.cpp`请求301–600，实际300行，源SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`，是此前1–300与601–900之间的真实未覆盖区间，新增唯一覆盖300行。分析窗口移动/销毁、全屏切换、设备选择、DirectDraw/D3D对象销毁及创建。发现`FAILED(hr == CreatePrimarySurface())`将比较布尔值传给FAILED宏，导致主表面创建失败检测失效；fullscreen销毁路径先解引用m_pDD再检查；多个失败路径提前return，可能泄漏已创建COM资源；ResetDXG失败后仍恢复纹理并设置ready。
 
 ### 本轮统计（以审计JSON为准）
-- 常规完整阅读：${counts.read}/${counts.total}（${(counts.read/counts.total*100).toFixed(2)}%）。
-- 源码理解完成：${counts.understood}/${counts.total}（${(counts.understood/counts.total*100).toFixed(2)}%）。
-- 已读但理解未完成：${counts.ununderstood}。
-- 尚未完整阅读：${counts.pending}；partial：${counts.partial}。
+- 常规完整阅读：221/495（44.65%）。
+- 源码理解完成：149/495（30.10%）。
+- 已读但理解未完成：72。
+- 尚未完整阅读：274；partial：0。
 - Android独立复刻可执行度：0%；本轮没有Android实现、构建或设备/模拟器验收证据。
