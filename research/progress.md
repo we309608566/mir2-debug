@@ -207,3 +207,15 @@
 - `GameSvr/GameSvr.dsw`（30行）、`GameGate/GameGate.dsw`（30行）、`LoginGate/LoginGate.dsw`（30行）、`LoginSvr/LoginSvr.dsw`（30行）：各自只包含对应单个DSP项目。
 
 结论边界：DSW证明IDE工作区组织结构，不提供运行时依赖、服务器启动顺序或网络拓扑证据。常规线最新统计：完整阅读414/495，理解完成341/495，已读待理解73，尚未完整阅读81。
+
+
+## 本轮新增（2026-12-10，服务端工程说明与工作区）
+
+固定源码提交下新增完整阅读并理解5个文件：
+- `LegendOfMir2_Server/LoginGate/ReadMe.txt`：74行。核对LoginGate的全局socket、用户信息map、消息队列、通信线程及Gate到LoginSvr协议头变更记录。
+- `LegendOfMir2_Server/LoginSvr/ReadMe.txt`：39行。核对GateCommSockMsg到ThreadFuncForMsg再到DecodeUserData的协议处理线索。
+- `LegendOfMir2_Server/ManConsole/ManConsole.dsw`：29行。工作区仅含ManConsole工程。
+- `LegendOfMir2_Server/ManConsole/ReadMe.txt`：88行。确认MFC对话框式管理控制台工程模板结构。
+- `LegendOfMir2_Server/SelGate/ReadMe.txt`：35行。确认SelGate为Win32应用，入口及预编译头文件位置。
+
+本轮按实际审计JSON重算：常规线完整阅读 `419/495`（84.65%），理解完成 `346/495`（69.90%），已读待理解73，尚未完整阅读76。新增文件属于说明/工程组织资料，不应当作C++业务实现增量。
