@@ -4646,3 +4646,25 @@ Gate循环使用g_xGateList.GetHead/GetData，推进却写g_xUserInfoList.GetNex
 
 ### Android设计对应
 Gate连接和会话对象由单一网络事件循环拥有；跨线程只传不可变事件或稳定ID；列表修改与遍历串行化。每个Gate发送器限制单个在途写入，缓冲区直到完成回调才可复用；关闭Gate时先停止新发送、等待/取消在途I/O完成，再释放对象。
+
+
+## UserInfo正常登出与在线链表生命周期专项（2026-12-10）
+
+源码固定在`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+### 已核验路径
+
+1. `SockMsg_GateComm.cpp`收到GM_CLOSE时，将对应静态数组槽中的CUserInfo设置为USERMODE_LOGOFF，并加入`g_xLoginOutUserInfo`，随后向Gate发送关闭用户响应。
+2. `ProcessLogin.cpp`消费登出队列，取得CUserInfo并Lock；USERMODE_LOGOFF分支调用`CloseUserHuman()`，然后只对`g_xLoginOutUserInfo`执行RemoveNode并continue。
+3. `UserInfo.cpp::CloseUserHuman()`保存角色记录、清理可见对象和地图占位、释放用户物品/普通物品/魔法记录、CloseAccount，最终`m_bEmpty=true`。函数体内未见对`g_xUserInfoList`的摘链，也未把`m_pxPlayerObject`置NULL。
+4. `ProcessLogin::LoadPlayer`成功后执行`g_xUserInfoList.AddNewNode(pUserInfo)`。
+5. `ProcessUserHuman`主循环遍历`g_xUserInfoList`，对USERMODE_PLAYGAME调用Operate；该处没有CUserInfo Lock/Unlock。
+6. Gate异常断线则在IOCP worker中把匹配用户标空闲并直接从`g_xUserInfoList`摘链；该路径没有调用CloseUserHuman，正常登出与异常断线的资源清理并不对称。
+
+### 当前判断与证据边界
+
+- `CloseUserHuman`本身不摘在线列表节点，`ProcessLogin`正常登出分支只摘登出队列节点；这是已核验的局部事实。
+- 如果全仓不存在别的正常登出摘链调用，静态UserInfo槽在CloseUserHuman后变为empty，可再次由OpenNewUser分配；新LoadPlayer又把同一指针AddNewNode，旧在线节点可能残留并导致重复指针入链。当前列为高优先级候选，尚未完成全仓所有Add/Remove调用点核验，不能提前定性为已证实缺陷。
+- CUserInfo对象锁不等于CWHList节点锁。ProcessUserHuman无锁遍历与Gate worker摘链之间仍存在链表并发风险；CloseUserHuman内部Lock不能覆盖调用前的链表读取/遍历。
+- 后续核验重点：全仓所有`g_xUserInfoList`添加/删除点、静态数组槽复用条件、m_pxPlayerObject销毁/重置点，以及CloseAccount后角色对象生命周期。
+
