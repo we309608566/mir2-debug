@@ -3235,28 +3235,43 @@
       "path": "LegendOfMir2_Server/Def/_OrzEx/indexmap.h",
       "blob_sha": "378ae70d70d569d67b3e2487b31091fe1659f9db",
       "size_bytes": 1921,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 107
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取107行，源SHA与blob_sha一致。CIndexMap<T>继承CMap<T>并组合CList<T>作为遍历索引；InitHashTable先设置列表比较回调，再初始化哈希桶；Insert先插入哈希映射，再追加列表节点；Remove先从哈希映射删除，再按比较函数从列表移除；Uninit先清理列表节点但不删数据，再由基类按参数释放数据/桶。结合list.h/map.h核对：两阶段Insert/Remove不是事务操作，第二阶段失败会造成哈希表与遍历索引不一致；CList::Insert失败返回false但CMap已成功插入；Remove在基类成功后若列表找不到对应节点会返回NULL但映射已删除。更严重的是CMap::InitHashTable的IHT_UNTOUCH分支把m_nRealSize设为nFlags(1)而非nDemandSize，导致请求容量被忽略；GetHashKey依赖先设置m_pfnGetKey且m_nRealSize非零，否则空指针/除零风险。UninitHashTable未重置基类m_nCount，重复初始化/释放后的状态需谨慎；CList::InsertAt未增加m_nCount，列表计数不可靠；CList析构函数为空，未ClearAll，依赖显式Uninit。"
     },
     {
       "path": "LegendOfMir2_Server/Def/_OrzEx/list.h",
       "blob_sha": "bb4eafda14cf29f05624fc48be8ce86725e818c4",
       "size_bytes": 6578,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 402
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取402行，源SHA与blob_sha一致。CListNode持有T*与prev/next；CList管理双向链表、计数和可选比较回调；支持尾插、头插、节点后插、按key删除、按节点删除、Search及遍历。风险：析构函数为空，忘记ClearAll即泄漏节点；ClearAll(bClearData=true)会delete/delete[]数据，所有权语义需调用者一致；InsertAt未递增m_nCount；Insert/InsertHead在普通new下的空指针检查不能捕获bad_alloc；Remove/Search无比较函数检查，未SetCompareFunction即调用空回调；RemoveNode/GetPrev/GetNext等不验证节点空值及归属；operator[]负索引不会命中0，最终返回NULL；没有线程安全。"
     },
     {
       "path": "LegendOfMir2_Server/Def/_OrzEx/map.h",
       "blob_sha": "0c8f341601f8b4b29f5bd84952b84d12b63e989e",
       "size_bytes": 4514,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 237
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取237行，源SHA与blob_sha一致。CMap<T>以字符串key的division hash选桶，每个桶用CBsTree<T>管理；必须先InitHashTable并SetGetKeyFunction；Insert/Remove/Search经GetHashKey定位桶；Uninit逐桶ClearAll后delete[]桶数组。关键缺陷：IHT_UNTOUCH分支将m_nRealSize赋为nFlags(常量1)，而非nDemandSize，哈希表实际只有1桶；nDemandSize未验证，roundup/down可能返回无效值；Insert/Search等未检查m_pHashTable是否初始化；GetHashKey未检查m_pfnGetKey、key指针、m_nRealSize，存在空指针/除零；Uninit不把m_nCount重置为0，重复初始化可能泄漏旧桶且计数状态残留；析构函数不自动释放资源；key求和哈希容易碰撞，所有字符顺序相同和重排会落同桶，树比较仍保证查找正确但性能退化；T*强制转为char*用于SearchKey依赖调用者传入字符串布局。"
     },
     {
       "path": "LegendOfMir2_Server/Def/_OrzEx/pqueue.h",
@@ -4020,9 +4035,14 @@
       "blob_sha": "a4ad2a88c8ecfd65dce09d5bcb0e3a7cf785f874",
       "size_bytes": 60520,
       "status": "pending",
-      "read_ranges": [],
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 300
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": " 本轮专项复读新增1–300行，实际300行，源SHA与blob_sha一致。分析g_SpitMap八方向5×5吐息/攻击命中格模板；构造函数初始化怪物运行/搜索节拍、方向、目标/经验归属指针、死亡/隐身/分身/逃跑/禁止攻击/任务/圣光束缚等状态；KickException标记死亡并MakeGhost；MakeClone通过AddCreatureSysop生成同种族怪物，复制主人、能力、状态、目标、最后攻击者及方向，并尝试登记到玩家召唤物列表；IsProperTarget区分有主/无主怪物的敌对关系；GetCharName拼接主人名；HolySeize切换束缚状态并广播名字颜色；WalkTo检查束缚和逃跑怪物的CanSafeWalk，再委托WalkXY；Die开头根据经验最后击中者计算并授予经验。风险：MakeClone以数组索引直接取g_pMonRaceInfo[nMonRace]，无范围验证，且取址后if(pMonRaceInfo)不能验证数组越界；复制原始指针字段可能产生目标/攻击者生命周期悬挂；玩家slave列表登记结果未检查；GetCharName对输出缓冲区容量未知，strcpy/strcat可溢出，递归主人名也无长度预算；WalkTo依赖m_pMap非空且WalkNextPos/WalkXY合法；Die仅读到经验结算开头，后续掉落、清理和广播逻辑未覆盖。"
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/ObjectMonster.h",
