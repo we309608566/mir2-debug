@@ -2869,10 +2869,17 @@
       "path": "LegendOfMir2_Server/DBSvr/GlobalUserList.h",
       "blob_sha": "a67815f000bfd54a31ade4e62072257a1f019f5c",
       "size_bytes": 875,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start": 1,
+          "end": 50,
+          "lines": 50,
+          "sha": "a67815f000bfd54a31ade4e62072257a1f019f5c"
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取50行头文件。定义全局用户列表容量20000、哈希桶1000；CGlobalUserList继承CIntLock，内部CUserInfo固定ID/IP各32字节，成员包含CIndexMap<CUserInfo>与CFixedSizeAllocator<CUserInfo>；公开Insert/Search/Remove，私有静态key回调，并导出GetGlobalUserList。依赖syncobj.h、indexmap.h、fsa.h，表明锁、索引映射和固定尺寸分配器来自OrzEx基础库。与GlobalUserList.cpp合读确认Search返回裸内部指针的生命周期风险；容量和桶数是硬编码配置，需评估峰值在线用户、哈希冲突和固定池耗尽。"
     },
     {
       "path": "LegendOfMir2_Server/DBSvr/MainWndProc.cpp",
