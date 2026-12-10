@@ -4075,3 +4075,20 @@ ProcessNPC在本轮顶部检查终止标志后才调用ProcessEvents。若标志
 `UnInitializingServer`释放配置数组，但当前已读实现没有清理事件列表、延迟关闭事件列表、结界列表、商人对象列表或NPC对象列表；`ProcessNPC`终止分支直接return。启动分支将`g_fTerminated`设FALSE后重新加载配置，但本轮已核验的Start/Stop代码没有重置`g_fInitMerchant`或重建这些动态列表。由于尚未完成全仓引用穷举，Stop→Start状态污染仍标记待证，不提升为确定缺陷。
 
 `g_pMoveMapEventInfo`在`Handler_CommonDB.cpp::InitMoveMapEventInfo`中分配并填充，停止时释放。本轮检查的`ProcessNPC.cpp`、`ProcessEvents.cpp`、`ProcessMerchants.cpp`、`ObjectEngine.cpp`、`Handler_Map.cpp`没有发现它的直接读取。后续需继续搜索结构成员和索引的间接使用，避免以局部未命中推断全仓无消费者。
+
+
+## 2026-12-10追加：火墙事件Owner与玩家对象池
+
+### 玩家下线并不直接销毁PlayerObject
+
+`CUserInfo::CloseUserHuman`（UserInfo.cpp 910–1000）保存玩家位置与角色数据、清理`m_xVisibleObjectList`、从地图格移除玩家、将`m_fIsAlive`设为FALSE，然后清理用户物品和魔法数据，并将`CUserInfo::m_bEmpty`设TRUE。该函数没有`delete m_pxPlayerObject`，也没有关闭该玩家创建的事件。不能将账号下线直接视为PlayerObject销毁。
+
+`CPlayerObject`和`CUserInfo`分别由`CStaticArray`管理；`StaticArray::GetFreeKey`通过`IsEmpty()`查找空槽，说明对象按固定数组槽管理并可复用。`CPlayerObject::IsEmpty`读取自身`m_bEmpty`，`CUserInfo::IsEmpty`读取自身`m_bEmpty`。但CloseUserHuman只明确把UserInfo槽设空，未在该函数把PlayerObject槽设空；PlayerObject何时标空、重用时是否完整重置Owner相关字段，仍待追踪。
+
+### 火墙事件的Owner身份依赖
+
+`ObjectPlayer.cpp`的`_SKILL_EATTHFIRE`分支调用`MagMakeFireCross`；每个`CFireBurnEvent`保存施法者`CCharObject*`到`m_pOwnObject`，运行时使用Owner的`IsProperTarget`。玩家下线路径没有解除事件Owner引用。若PlayerObject槽在事件结束前被复用，旧事件可能观察到已重置/新角色的对象状态；这属于对象池身份污染风险，是否可触发需补齐PlayerObject槽回收和重新初始化路径。
+
+### 怪物Owner回收边界
+
+`ProcessMonster`只在怪物进入ghost超过3分钟后执行delete并从对应刷新组链表移除；当前删除分支没有显式遍历事件列表解除Owner引用。`CEvent::m_pOwnObject`若仍指向该怪物，火墙事件后续Run存在悬空访问可能；但尚未证明怪物作为火墙Owner的情况下，事件时长能超过该回收窗口，也未追完其他清理路径，因此维持条件性待证风险，不标为动态复现。
