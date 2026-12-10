@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T10:35:00+00:00",
+  "generated_at_utc": "2026-12-10T10:50:00+00:00",
   "file_count": 495,
   "files": [
     {
@@ -1240,19 +1240,29 @@
       "path": "LegendOfMir2_Client/GameProcess/QuestWnd.cpp",
       "blob_sha": "c923b475a63640b11ec3aa936f60e6fb16d05821",
       "size_bytes": 1859,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 74
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "CQuestWnd构造调用Init，析构调用Destroy；Init调用CGameWnd::Init并初始化一个CGameBtn；Destroy只调用基类Destroy；CreateQuestWnd创建窗口并以WIL帧630/631、相对窗口坐标(+567,+413)创建关闭按钮；ShowQuestWnd绘制基类窗口及按钮；鼠标按下/抬起只转发按钮；OnMouseMove按窗口当前位置更新按钮矩形并转发移动；SetStatusBtnInit复位按钮状态。没有任务列表、任务数据、进度或任务命令逻辑；OnScrollDown/Up仅头文件声明，本cpp无实现，需追踪其他翻译单元和调用方。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/QuestWnd.h",
       "blob_sha": "e8c1d1e067601425c1c34ab6ee43329e1c22ba26",
       "size_bytes": 640,
-      "status": "pending",
-      "read_ranges": [],
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 34
+        }
+      ],
       "understood": false,
-      "notes": ""
+      "notes": "CQuestWnd继承CGameWnd，仅持有一个CGameBtn；公开窗口创建/显示、按钮状态复位、鼠标事件；另声明滚轮上下接口。头文件未定义任务数据模型、任务项容器或滚动位置字段。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/SprDfn.cpp",
