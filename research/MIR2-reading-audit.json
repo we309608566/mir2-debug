@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T21:34:28.979891+00:00",
+  "generated_at_utc": "2026-12-10T22:05:00+00:00",
   "file_count": 495,
   "files": [
     {
@@ -827,8 +827,8 @@
           "end_line": 61
         }
       ],
-      "understood": false,
-      "notes": "完整阅读。CGroupPopWnd构造/析构分别调用Init/Destroy；CreateGroupPopWnd直接转发CGameWnd::CreateGameWnd；显示函数转发ShowGameWnd。左右键按下/抬起处理均返回FALSE，鼠标移动为空；说明此类本身不消费鼠标点击，可能仅承载弹出组队菜单外观。头文件声明5个按钮和滚轮上下接口，但本cpp未见按钮初始化、显示、点击或滚轮实现，必须追踪其他定义/链接文件，不能据类名推断功能完成。"
+      "understood": true,
+      "notes": "完整阅读。CGroupPopWnd构造/析构分别调用Init/Destroy；CreateGroupPopWnd直接转发CGameWnd::CreateGameWnd；显示函数转发ShowGameWnd。左右键按下/抬起处理均返回FALSE，鼠标移动为空；说明此类本身不消费鼠标点击，可能仅承载弹出组队菜单外观。头文件声明5个按钮和滚轮上下接口，但本cpp未见按钮初始化、显示、点击或滚轮实现，必须追踪其他定义/链接文件，不能据类名推断功能完成。\n2026-12-10闭环理解：完整阅读并与GroupPopWnd.h、GameWnd基类对照。该类仅封装CGameWnd的创建/显示/初始化/销毁；鼠标按下/抬起固定返回FALSE，鼠标移动为空实现。自身不处理组队消息或按钮行为。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/GroupPopWnd.h",
@@ -841,8 +841,8 @@
           "end_line": 31
         }
       ],
-      "understood": false,
-      "notes": "完整阅读。继承CGameWnd，成员为5个CGameBtn；公开创建/显示、Init/Destroy、鼠标按键/移动和滚轮上下接口。当前实现文件只转发基类生命周期/显示，鼠标接口为空操作，按钮与滚轮接口定义位置待查。"
+      "understood": true,
+      "notes": "完整阅读。继承CGameWnd，成员为5个CGameBtn；公开创建/显示、Init/Destroy、鼠标按键/移动和滚轮上下接口。当前实现文件只转发基类生命周期/显示，鼠标接口为空操作，按钮与滚轮接口定义位置待查。\n2026-12-10闭环理解：完整阅读并与cpp对照。类声明5个CGameBtn数组成员及OnScrollDown/OnScrollUp接口，但本文件对应cpp没有实现这两个滚动函数，也没有按钮初始化/绘制/命中处理；因此当前可确认是未完成/未接入的组队弹出窗骨架，不能把五个按钮视为可用功能。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/GroupWnd.cpp",
@@ -855,8 +855,8 @@
           "end_line": 135
         }
       ],
-      "understood": false,
-      "notes": "完整阅读。定义四个界面按钮热区：允许组队、创建队伍、添加成员、删除成员；允许组队通过全局g_fAllowGroup翻转并发送SendGroupMode。其余三个命令当前都将目标名硬编码为mandul，不是从输入框/选中成员读取。ShowGroupWnd绘制自身ID和队员名，队员按两列交替布局；只遍历链表计数次。鼠标抬起按窗口左上角加按钮局部坐标命中并发送协议；按下返回FALSE、移动为空。头文件声明的OnScrollDown/OnScrollUp在本cpp中未实现，需查其他编译单元。风险：全局组队允许状态与服务端状态可能不同步；硬编码目标名明显是测试/占位行为；链表空指针/节点计数一致性需核验。"
+      "understood": true,
+      "notes": "完整阅读。定义四个界面按钮热区：允许组队、创建队伍、添加成员、删除成员；允许组队通过全局g_fAllowGroup翻转并发送SendGroupMode。其余三个命令当前都将目标名硬编码为mandul，不是从输入框/选中成员读取。ShowGroupWnd绘制自身ID和队员名，队员按两列交替布局；只遍历链表计数次。鼠标抬起按窗口左上角加按钮局部坐标命中并发送协议；按下返回FALSE、移动为空。头文件声明的OnScrollDown/OnScrollUp在本cpp中未实现，需查其他编译单元。风险：全局组队允许状态与服务端状态可能不同步；硬编码目标名明显是测试/占位行为；链表空指针/节点计数一致性需核验。\n2026-12-10闭环理解：完整阅读并与GroupWnd.h、GameWnd基类、ClientSocket组队发送接口及GameProc的SM_GROUPMEMBERS/SM_GROUPCANCEL处理交叉核验。窗口显示本地角色名与成员列表；按钮命令分别切换全局g_fAllowGroup并发送CM_GROUPMODE、创建队伍、添加/删除成员。后三种操作的目标名硬编码为“mandul”，不是从输入框/选中成员读取；鼠标按下和移动无行为。成员布局以两列交替排列。其列表使用CPDLList，实际多成员行为受DblList.h AddNode多节点链接错误影响：第二个节点的next指向自身，遍历会重复该节点；ClearAllNodes随后可能重复释放该节点，具体风险由列表实现直接支持。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/GroupWnd.h",
@@ -869,8 +869,8 @@
           "end_line": 34
         }
       ],
-      "understood": false,
-      "notes": "完整阅读。CGroupMember仅含32字节成员名；CGroupWnd继承CGameWnd，持有CPDLList<CGroupMember>成员链表，公开创建/显示、生命周期、鼠标接口及滚轮接口。头文件未声明队长、成员状态、目标选择或网络字段；实际协议操作在cpp中直接调用全局ClientSocket。"
+      "understood": true,
+      "notes": "完整阅读。CGroupMember仅含32字节成员名；CGroupWnd继承CGameWnd，持有CPDLList<CGroupMember>成员链表，公开创建/显示、生命周期、鼠标接口及滚轮接口。头文件未声明队长、成员状态、目标选择或网络字段；实际协议操作在cpp中直接调用全局ClientSocket。\n2026-12-10闭环理解：完整阅读并与GroupWnd.cpp、GameProc消息解析和CPDLList实现对照。CGroupMember仅保存32字节成员名；CGroupWnd拥有CPDLList<CGroupMember>，提供窗口显示、鼠标事件和滚动接口。SM_GROUPMEMBERS处理会先ClearAllNodes，再按斜线拆分6bit解码字符串并new成员对象后AddNode；列表AddNode/清理问题见DblList专项。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/GuildMasterWnd.cpp",
