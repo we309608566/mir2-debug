@@ -4467,3 +4467,32 @@ ProcessUserHuman每轮（末尾SleepEx(1)）都会再次调用xSend；WSASend是
 真实主路径已核实：资源加载并绑定14组Tile图→服务器地图消息更新主角坐标→设置视口起点→LoadMapData读MAP并构建基础Tile缓冲→初始入口开放渲染→主循环先绘制基础缓冲再绘制动态对象层。LoadMapHandler仍有内部顺序缺陷，但未证实在GameProc实际路径被调用。
 
 本轮仍是对已审计大文件和常规文件的跨函数深入分析，不增加常规完整阅读数或理解完成文件数。
+
+
+## 2026-12-10 追加专项：地图边界调用链与门索引步长不一致
+
+### 核验文件及SHA
+- `LegendOfMir2_Client/GameProcess/MapHandler.cpp`：`8f8f7ca6f7e1f15251139ba480eb82f882bc6838`，本轮复核204–260、575–600、819–940行。
+- `LegendOfMir2_Client/GameProcess/Actor.cpp`：`c48e1469fca7c528b8d6a12bd1f35d32610c01d8`，复核4440–4555、5500–5585、5660–5785、5815–5985行。
+- `LegendOfMir2_Client/GameProcess/GameProc.cpp`：`08160d7c150f58b2a0b597f02b4b21c5fb6c43e7`，复核315–365、610–725、1155–1210、2480–2645行。
+
+### 边界检查：调用者核验后的分级
+- `GetTileAttribute(x,y)`直接使用`nY+nX*mapHeight`，函数内只检查CellInfo指针，不检查X/Y范围。
+- `GetNextTileCanMove(x,y,dir,gap)`对8个方向直接计算目标格并调用GetTileAttribute，没有目标坐标边界检查。
+- Actor的鼠标左键/右键移动、绕障扫描、步行/跑步/骑马跑步(1/2/3格)均直接调用GetNextTileCanMove；GameProc的自动攻击追击/目标追踪也直接调用。未发现这些移动调用点在调用前统一验证目标X/Y范围。
+- `GetPosMouseToTile()`只根据视口起点和屏幕坐标换算格坐标，不裁剪地图边界；鼠标输入因此不能作为边界保护。
+- 因而当角色位于地图边缘，或gap=2/3的跑步检查跨出边界时，存在越界读取候选。由于真实地图出生点、服务端坐标约束及地图尺寸尚未用用户资源验证，风险仍标为条件性，不宣称任意普通地图必然触发。
+- 可视化调试函数`RenderMapTileGrid()`在调用GetTileAttribute前明确检查X/Y小于宽高且非负；`RenderObject()`遍历光照格前也有边界判断。因此这两个绘制调用点有外围保护，不能笼统说所有调用者都无保护。
+- `GetTileLightInfo()`自身无边界检查，但已核对的RenderObject调用点在循环内先做了地图边界过滤。
+
+### 新发现：门数据索引步长与CellInfo布局不一致
+- `LoadMapData()`分配`CELLINFO[width*height]`；地图常规格索引（RenderObject、RenderMapTileGrid、GetTileAttribute）采用`y+x*height`，即列主序，X轴步长为mapHeight。
+- 但`GetDoor(x,y)`和`IsDoorOpen(x,y)`均采用`y+x*width`，X轴步长却为mapWidth。
+- Actor移动设置`SetMotionState()`时会循环检查候选相邻格：调用GetNextTileCanMove算目标格，再调用IsDoorOpen；门未打开时再调用GetDoor取门编号并发开门请求。因此该不一致进入实际移动的门检测路径。
+- 当地图宽高相等时两公式一致；非正方形地图上门查询会访问错误的CellInfo元素。若width>height，最大合法坐标代入错误步长后，索引还可能超过width*height分配长度；若height>width，通常仍在数组内但会读取另一格门信息。当前尚无真实MAP样本证明目标地图为非正方形，故标记为**非正方形地图条件下的高可信索引缺陷候选**，不是已复现崩溃。
+- 应先从10周年MAP头确认实际宽高分布；Android实现统一封装CellIndex(x,y)=y+x*height，门、光照、事件、通行、对象层全部复用，避免各函数独立计算stride。
+
+### 本轮边界研究结论
+调用者核验把风险从“函数缺少边界检查”推进到“角色移动、自动追击和鼠标移动均可将边缘目标交给无边界保护的GetNextTileCanMove；绘制调试与光照绘制调用有外围保护”。同时新增门索引步长不一致的非正方形地图风险。
+
+本轮仍为既有审计文件的跨函数深入理解，不新增常规文件完整阅读数或理解完成文件数。
