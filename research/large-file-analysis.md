@@ -3997,3 +3997,30 @@ ProcessUserHuman检测终止标志后遍历用户列表，对每个用户调用C
 ### Android架构约束
 
 停止场景必须是显式生命周期协议：停止接收新连接、取消或关闭监听、唤醒阻塞I/O、向工作队列发送退出信号、等待所有线程join，再释放Actor/地图/配置资源。不能把一个共享终止布尔值当作完整的线程退出机制。
+
+
+## 2026-12-10追加：ProcessMonster停止分支与刷新配置释放竞态
+
+### 已核验的关键源码
+
+- ProcessMonster.cpp，固定提交SHA e2e77e5e43c071bff4c65f2e05b91d63836fff37，完整文件202行。
+- MainWndProc.cpp，SHA 15b96bfb9f8f5eee6b8e7a8677d44304b43042，重点1–150行。
+- SockMsg_DBSrv.cpp，SHA 4620b39f686b840d3dc2b2699454b556471de7b6，重点280–350行。
+
+### 线程与释放顺序
+
+ProcessMonster在while循环顶部检查g_fTerminated。标志为false时，随后遍历`0..g_nNumOfMonGenInfo`（包含上界），取`&g_pMonGenInfo[i]`，访问每项的`xMonsterObjList`，并对活跃怪物执行SearchViewRange和Operate。标志在这一段运行期间置位不会中断当前循环；线程必须完成整轮遍历才会回到顶部检查。
+
+UI线程执行IDM_STOPSERVICE时，先设置g_fTerminated，再立即调用UnInitializingServer。后者直接delete[] g_pMonGenInfo并置NULL，没有等待ProcessMonster退出，也没有与该线程同步。因此若ProcessMonster已越过本轮终止标志检查，UI线程就可能在它遍历刷新项/怪物列表期间释放底层数组，形成静态可达的use-after-free竞态窗口。此处是源码证明的并发危险，不是已经动态复现的崩溃。
+
+### 怪物对象清理责任
+
+ProcessMonster的终止分支直接return，不遍历刷新配置中的xMonsterObjList，不删除存活怪物，也不从地图格摘除它们。函数中唯一明确的怪物delete路径，是ghost状态持续超过3分钟时删除对象并从当前刷新列表移除；这不是服务停止清理。仍需检查地图销毁/对象引擎全局清理是否负责收尾，因此当前结论限定为“ProcessMonster自身不清理”，不直接推断全局必然泄漏。
+
+### 与其他线程的比较
+
+ProcessUserHuman在终止分支会逐用户调用CloseUserHuman并从用户列表移除；ProcessNPC检测终止标志后直接返回。UnInitializingServer同时释放Magic、MonsterGen、MonsterRace、道具、商人和地图移动事件等数组。NPC线程在每轮调用ProcessMerchants/ProcessEvents，可能引用后几类配置；需要继续追踪这两个函数的读取点与释放顺序。线程句柄均未保留，UI停止路径没有join/wait，因而配置释放竞态不局限于怪物刷新数组。
+
+### Android移植约束
+
+停止世界模拟前必须先禁止新tick，再向世界线程发出停止请求并等待当前tick结束；随后由世界线程或受控清理阶段销毁怪物Actor、从地图格移除占位、清空刷新组引用，最后释放刷新配置。配置数组不能由UI线程在模拟线程可能仍读取时直接释放。
