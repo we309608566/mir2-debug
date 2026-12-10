@@ -86,7 +86,7 @@
         }
       ],
       "understood": false,
-      "notes": "完整阅读886行。已梳理加载/连接、消息分发、角色列表响应解析、状态机渲染、转入游戏流程；但存在大段注释旧逻辑、新旧协议字段处理差异和角色数据解析边界，暂不计入完全理解，需结合SelectChr与Socket协议进一步核验。"
+      "notes": "完整阅读886行。继续交叉核验SelectChr.cpp、ClientSocket.cpp及角色选择define.h：确认SM_QUERYCHR解析以斜线分隔的角色名/职业/外观/等级/性别字段，星号标记默认选中角色；随后按职业性别计算WIL角色帧索引并建立点击矩形，交由CSelectChr负责四按钮命中、角色选择、开始/删除/创建动作。开始按钮将当前角色名经CM_SELCHR发送；SM_STARTPLAY返回IP/端口后断开角色服，渲染状态机播放背景AVI并最终SetNextProc切入GameProc。新建成功后重新查询角色，删除确认路径发送删除请求后也重新查询。重要风险：SM_QUERYCHR分支清空m_CRectList但未清空m_CList，重复查询可能残留/重复角色；角色字符串解析无边界与字段完整性检查；CSelectChr::Create为每个按钮单独new对象，但析构仅delete[]指针数组，未逐个delete按钮对象；CSelectChr动画以200ms节拍推进21帧，选中角色叠加火焰/光雾。尚未完成理解：服务端实际SM_QUERYCHR/SM_STARTPLAY响应字段格式及Socket分帧边界需从服务端实现继续核验，故保留understood=false。"
     },
     {
       "path": "LegendOfMir2_Client/CharSelectProcess/CharacterProcess.h",
