@@ -2565,3 +2565,12 @@ Android网络模块不应复刻Win32窗口消息驱动的WSAAsyncSelect或IOCP�
 - 1–300：CActor构造/析构、InitActor/DestroyActor状态初始化与包队列清理、状态颜色选择、特效绘制、Create按性别/怪物/NPC类型计算图集索引和帧区间。
 - 301–600：Create收尾、CheckFeatureValidate、ChangeFeature、SetMotionFrame。发现多个判断采用`value < 0 && value >= max`，对BYTE字段恒不成立，范围检查失效；怪物特殊外观case设置方向后fall-through至106分支，将方向改写为1；ChangeFeature依赖当前动作索引有效。
 - 601–900：PlayActSound的怪物声音编号映射、SetMoving与SetBackStepMoving的八方向像素位移插值。风险：声音表以`bDress`直接索引100项；动作帧数`wFrmCnt`和后退帧数`m_bBackStepFrameCnt`用作除数但缺少零检查；整数除法可能导致逐帧位移量化；需继续追踪移动状态和帧更新如何保证计数器范围。
+
+
+## Actor.cpp 跨函数复核补充（本轮）
+
+本轮复核901–1500行，不增加此前完整6163行的覆盖统计：
+- `SetMoved`把方向向量乘以`m_bMoveSpeed`后累加到逻辑坐标，并清零像素偏移，说明像素插值结束与格坐标提交是分离步骤。
+- `OnBackStep`把当前方向反转180度，设步行速度，并固定6帧执行`SetBackStepMoving`；该路径将分母初始化为6，降低了前段通用函数的除零风险，但仍依赖状态未被并发/异常修改。
+- `UpdatePacketState`只有在`m_bCurrMtn == _MT_MON_STAND`时才弹出并处理一个消息，意味着动作未结束时消息积压，队列达到3条以上设置`m_bMsgHurryCheck`供后续加速逻辑使用；需要与帧更新函数确认清队策略。
+- `OnStruck`用当前HP/最大HP计算百分比，未检查最大HP为0；多个消息处理器调用`fnDecode6BitBuf`后未验证解码长度；创建CMagic后未检查CreateMagic/AddNode结果；`StruckMsgReassign`重排队列时PushQ失败可能丢包。
