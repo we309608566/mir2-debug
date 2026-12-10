@@ -508,3 +508,23 @@ Sound.h定义DirectSound设备、3D Listener/Buffer、连续播放、设备能�
 - 本轮新增常规完整阅读543行、2个文件。
 - 大文件专项本轮另增服务端 `GameSvr/ObjectPlayer.cpp` 3101–3209，实际回传109行；该文件常规线已读，不重复计入常规统计。
 - Android独立复刻可执行度仍为0%；本轮没有Android实现、APK构建或模拟器/真机验收证据。
+
+
+## 2026-12-10 06:20 UTC 继续阅读：Direct3D纹理管理器
+
+参考仓库 `legend176/LegendOfMir2_VC`，固定提交 `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。本轮常规线完整阅读并理解：
+
+| 文件 | SHA | 覆盖 | 行数 |
+|---|---|---:|---:|
+| `LegendOfMir2_Client/WindHorn/D3DCommon/d3dtextr.h` | `a52dc2007dbf40c6e8d2aae071ad199be16da5cb` | 1–62 / 62 | 62 |
+| `LegendOfMir2_Client/WindHorn/D3DCommon/d3dtextr.cpp` | `cbbc634cbe55f6482e8b89a308a0589c7956bb08` | 1–1025 / 1025 | 1025 |
+
+该模块通过全局单链表管理具名纹理，支持BMP/TGA读取、设备像素格式枚举、DirectDraw表面创建、设备丢失后的失效/恢复、像素拷贝和格式转换。TGA支持未压缩与RLE true-color。发现高风险：纹理名及文件路径多处无边界检查；TGA短读、像素深度、尺寸乘法和RLE packet长度未校验；RGBA数组new[]与SAFE_DELETE标量delete不匹配；恢复后的纹理尺寸可能因POT/设备限制变化，而RGBA复制按目标宽度索引原始数组；多个COM接口调用未检查失败；全局管理器只删除链表头，析构函数不递归释放其余节点。此模块是Android纹理上传/资源生命周期设计的重要参考，但不能直接照搬其错误的所有权和尺寸处理。
+
+### 本轮统计
+- 常规完整阅读：165/495（33.33%）。
+- 理解完成：93/495（18.79%）。
+- 已读未完成理解：72；待完整阅读：330；partial：0。
+- 本轮新增常规完整阅读1087行、2个文件。
+- 大文件专项本轮另增服务端 `GameSvr/ObjectPlayer.cpp` 1451–1750，实际300行；该文件常规线已读，不重复计入常规统计。
+- Android独立复刻可执行度仍为0%；本轮没有Android实现、APK构建或模拟器/真机验收证据。
