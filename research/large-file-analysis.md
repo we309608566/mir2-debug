@@ -2721,3 +2721,14 @@ Android端应把网络动作队列准入、动作时钟、积压追帧、技能�
 第一种透明像素逐点写入路径按 `ddsd.lPitch >> 1` 计算目标行跨度，并以源宽度索引源缓冲；第二种整行memcpy路径同样使用目标pitch，但拷贝宽度由裁剪矩形决定。两者都隐含16bpp假设，裁剪边界和负坐标计算需要防止有符号整数溢出及源/目标越界。该发现与前述纹理上传路径的Lock/Unlock契约问题一致，Android实现应统一封装像素缓冲锁定、行跨度、格式和异常回滚。
 
 本轮仍属于 `WHDXGraphic.cpp` 的深入理解，不增加该文件此前6295/6295行的覆盖量。
+
+
+## DirectDraw设备初始化与图像裁剪复核（2026-12-10续）
+
+本轮复读 `WHDXGraphic.cpp` 850–1050、5700–5900、6100–6295行，作为专项深化，不增加此前6295行的覆盖量。
+
+- `Init3DDeviceObjects` 在检查 `m_pd3dDevice` 是否为空之前就调用 `SetMaterial`，设备为空时存在直接空指针解引用；后续多个SetTransform/SetRenderState/SetTextureStageState也未检查HRESULT。
+- 复核图像交叠/裁剪混合函数时再次看到BackBuffer Lock结果未检查，随后仅检查lpSurface；在Lock成功后分配两个临时WORD数组，但new失败未处理。裁剪坐标、宽高和乘积分配大小需做溢出/边界验证；目标行跨度需结合pitch而不能默认紧密排列。
+- 显示模式枚举回调每发现一个模式就分配N+1数组、复制旧数组并释放旧数组，复杂度近似O(n²)，且未检查new失败；设备枚举又按驱动模式数预分配并过滤色深，需验证零模式和分配失败路径。
+
+设备恢复专项仍有待完成的关键问题：本轮尚未从调用点证实 `D3DWILTextr_InvalidateAllTextures` 与 `D3DWILTextr_RestoreAllTextures` 的完整调用次序，不能将推断写成已验证调用链。已确认的恢复循环空指针提前终止缺陷仍然成立，后续继续定位调用者。
