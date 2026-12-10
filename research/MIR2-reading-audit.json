@@ -2405,10 +2405,14 @@
         {
           "start_line": 2401,
           "end_line": 2700
+        },
+        {
+          "start_line": 2701,
+          "end_line": 3000
         }
       ],
       "understood": false,
-      "notes": "专项复读新增2401–2700行，实际300行，源SHA与blob_sha一致；status仍为pending。该段主要完成DrawWithImageForCompClipRgnBase的RLE染色和裁剪绘制主体，并延伸到后续函数。确认0xC0透明跳过、0xC1原像素复制、0xC2/0xC3按选择色进行分量比例染色的解码结构被复用；ClipRgnBase将可见范围改为wClipWidth/wClipHeight。风险：裁剪坐标混用源图偏移与屏幕坐标，需逐分支验证；RLE命令/长度/源像素无输入总长度约束；颜色mask通道分母为零风险；Lock返回值检查不足；多个分支对x推进量不同，需结合完整循环及测试样本验证无跳读/重复读。"
+      "notes": "专项复读新增2701–3000行，实际300行，源SHA与blob_sha一致；status仍为pending。完成DrawWithABlendCompDataWithBackBuffer主要实现：将压缩源像素与backbuffer目标像素按bOpa百分比混合，分别处理RLE的0xC0透明跳过、0xC1原像素段及0xC2/0xC3着色段，并按clip边界裁剪。混合公式为(dst-src)*bOpa/100+src，意味着bOpa=0时结果接近源图，bOpa=100时结果接近目标背景，参数语义实际更像背景保留率/反向alpha，需核对调用方。风险：BYTE减法可能先按无符号提升规则产生负值后转换FLOAT，需确认编译器算术语义；bOpa未限制0..100；Lock HRESULT未检查；源RLE总长度无校验；裁剪x/y偏移和目标pitch寻址仍需边界验证；本区间在函数中段结束，下一段需继续读完并核对参数语义。"
     },
     {
       "path": "LegendOfMir2_Client/WindHorn/WHDXGraphic.h",
@@ -3135,10 +3139,15 @@
       "path": "LegendOfMir2_Server/Def/_OrzEx/database.cpp",
       "blob_sha": "405b92b9137b4f11b548777da51d2c8d24d068d3",
       "size_bytes": 8411,
-      "status": "pending",
-      "read_ranges": [],
-      "understood": false,
-      "notes": ""
+      "status": "read",
+      "read_ranges": [
+        {
+          "start_line": 1,
+          "end_line": 469
+        }
+      ],
+      "understood": true,
+      "notes": "完整读取469行。实现轻量ODBC封装：CDatabase管理环境句柄、枚举DSN、创建/销毁CConnection及全局诊断回调；CConnection管理DBC句柄、SQLConnectA、创建/销毁CRecordset；CRecordset管理语句句柄、SQLExecDirectA、结果列元数据、列绑定、Fetch和按列名/索引取值；CColumnData负责分配字符缓冲区。ODBC SQL_SUCCESS_WITH_INFO在多数调用处视为可继续。风险：CDatabase析构函数为空，未自动Uninit；Init中SQLSetEnvAttr失败未释放已分配ENV；EnumDSN未验证m_hEnv及回调非空，长度输出变量用int再强转short*，存在类型/别名不规范；DestroyConnection/DestroyRecordset不检查空指针；全局g_pfnRecord非线程安全且诊断回调上下文共享；CRecordset::Init在SQLAllocHandle失败时用未成功初始化的stmt句柄取诊断，可能应使用DBC句柄；Execute多次执行前未释放旧列数组，存在泄漏/覆盖风险；SQLDescribeCol/SQLBindCol的部分失败路径保留已分配资源，需调用Uninit回收；Fetch将SQL_NO_DATA作为false，调用方必须区分结束与数据库错误；列名/列数据指针的有效期绑定到recordset下一次执行或销毁，接口未明确生命周期；ODBC仅绑定SQL_C_CHAR，二进制/Unicode/大字段不适用；多处仅检查SQL_SUCCESS而非统一SQL_SUCCEEDED宏，虽然部分函数另行放行SUCCESS_WITH_INFO，但行为不一致。"
     },
     {
       "path": "LegendOfMir2_Server/Def/_OrzEx/database.h",
