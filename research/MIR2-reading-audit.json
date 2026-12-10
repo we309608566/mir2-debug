@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T18:20:31.173Z",
+  "generated_at_utc": "2026-12-10T18:23:27.729Z",
   "file_count": 495,
   "files": [
     {
@@ -1079,8 +1079,8 @@
           "end_line": 1225
         }
       ],
-      "understood": false,
-      "notes": "完整阅读1225行（分段核验1–300、301–600、601–900、901–1225）。CMagic::CreateMagic从SpriteInfo取得效果定义，解析目标Actor，计算起点/目标点屏幕坐标、方向和距离；按技能/怪物魔法编号设定移动/固定、循环、光照等策略；加载帧区间纹理并配置四顶点Billboard、混合/透明度和光照参数。DrawLight按200ms节拍调整光照摇摆或衰减，并调用CLightFog环形光照；DrawMagic通过D3D场景、世界矩阵、纹理、材质和Blend状态绘制特效四边形。UpdateMagic推进帧与生命周期，跟踪动态目标或按速度移动，判定碰撞后切换爆炸帧区间，固定效果跟随目标或固定在目标格。CElecMagic增加电弧路径；CMagicStream延迟启动并支持火焰/射线沿格偏移多次绘制；CRepeatMagic由事件ID和总持续时间管理持续效果。风险：纹理缓存固定60项，但帧区间写入时未检查数量；wFileType只在_IMAGE_MAGIC/_IMAGE_MONMAGIC分支赋值，其他wImgIdx可能未初始化；帧范围、图像索引和方向数组ptArr[16]缺少边界检查；CreateMagic部分字段依赖构造函数初值，复用对象需核查；DestroyMagic为空，纹理引用释放可能依赖ImageHandler引用计数；坐标速度和帧延迟基于SHORT/WORD及时间累加，溢出风险需结合调用频率核对；D3D状态API返回值多未检查。"
+      "understood": true,
+      "notes": "已完成理解：CMagic::CreateMagic以GetMagicInfo取效果定义，解析目标Actor，计算发射/目标屏幕位置和16向方向；按技能号配置固定/移动/循环策略、帧区间、延迟、光照、混合和纹理。移动魔法UpdateMagic跟踪动态目标、按距离比例推进像素位置，靠近目标/超时/碰撞后切换爆炸帧数据；固定魔法跟随目标或固定格。DrawMagic通过NewSetIndex读取当前帧元数据，使用预缓存DirectDraw Surface绘制Billboard并设置材质/混合状态。CElecMagic增加电弧模拟；CMagicStream在延迟后绘制目标点/偏移点；CRepeatMagic按总持续时间循环帧并渐隐。GameProc主循环逐项更新/绘制魔法，结束后从列表摘除并delete；列表拥有对象，CMagic内部纹理Surface指针为借用引用，不应由魔法对象释放。关键风险：基类帧缓存数组固定60个，写入帧数未检查；wFileType仅对_MAGIC/_MONMAGIC赋值；16向偏移表索引未检查；目标和Owner为裸Actor指针，目标对象移除时需保证魔法不会继续解引用；魔法对象保存Surface指针，Alt+Enter全局销毁WIL纹理容器后不会自动更新这些数组，活动魔法可能持有陈旧Surface。CMagic::DestoryMagic和析构为空，说明生命周期清理由GameProc列表管理，不能误做每对象释放全局纹理。CElecMagic检查基类CreateMagic结果；CMagicStream和CRepeatMagic未检查基类返回值，仍继续访问m_pxMap/帧字段，未知魔法编号时有空指针风险。CRepeatMagic::UpdateMagic的DrawLight失败分支无条件以m_bMagicNum索引31项音效表（后续播放调用已注释），大于30仍会越界读取。DrawMagic/UpdateMagic多处依赖D3D设备与资源有效，API错误检查不足。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/Magic.h",
@@ -1093,8 +1093,8 @@
           "end_line": 156
         }
       ],
-      "understood": false,
-      "notes": "完整阅读156行。CMagic保存效果生命周期状态（ACTIVE/LIGHT/FINISH）、重复/固定/技能编号、Owner/Target/Map指针、屏幕/地图/起点/目标坐标、帧延迟与总寿命、双层光照半径/颜色、特效颜色/帧区间、Blend/Opacity/Swing/方向、移动距离与前次距离、光照开关、四顶点、WIL图像数据指针及最多60个DirectDraw纹理指针。派生类：CMagicStream增加延迟开始时间和格偏移；CElecMagic增加电弧位置/到达状态及CElec；CRepeatMagic增加事件ID和总持续时间。接口明确创建、更新、绘制、光照绘制和销毁职责。"
+      "understood": true,
+      "notes": "已完成理解：CMagic持有技能效果状态机、坐标/目标、生命周期计时、帧范围、光照/混合参数、图像数据引用和最多60个GPU Surface借用指针；派生CElecMagic、CMagicStream、CRepeatMagic分别增加电弧、延迟/格偏移、事件持续时间。对象由GameProc魔法链表拥有并delete；纹理资源由ImageHandler/全局纹理容器拥有。Android应将效果定义、动画状态和GPU句柄分离：魔法对象只存资源键与帧号，设备代次变化后重新取得纹理，目标使用稳定Actor ID或弱引用/失效通知而非裸地址。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/MapHandler.cpp",
@@ -1275,8 +1275,8 @@
           "end_line": 637
         }
       ],
-      "understood": false,
-      "notes": "CSprite构造/析构调用初始化/清理；InitSpriteInfo将英雄、怪物、NPC动作表及效果/魔法/爆炸表清零，但未清零m_bWOrder。SetEffectInfo写入效果帧区间、延迟、图像/效果索引、两组光照、魔法颜色、混合、透明度和摆动次数；GetEffectInfo/GetExplosionInfo/GetMagicInfo线性扫描固定数组并按wEffectIdx返回首个匹配项。SetSprDfn写入动作起始帧、帧数和延迟。SetInfo加载weapon.ord并硬编码英雄33类动作帧、怪物/NPC动作帧及大量技能/怪物魔法/爆炸效果参数。SetMonFrameInfo按怪物编号覆盖动作时序；SetWeaponOrder读取_MAX_HERO_REALFRAME字节但不检查ReadFile实际读取长度，失败时保留旧/未初始化数据风险。"
+      "understood": true,
+      "notes": "已完成理解：CSprite负责静态帧定义表；SetInfo加载weapon.ord并硬编码人物动作帧、效果、魔法、爆炸和怪物动作映射。SetEffectInfo写帧范围/延迟/资源组/效果ID/双光源/颜色/混合/透明度/摆动参数；三个Get*Info按ID线性扫描固定数组，返回首个匹配项。SetMonFrameInfo覆盖怪物动作帧定义。InitSpriteInfo清零主效果、魔法、爆炸及人物/怪物/NPC动作表，但没有清零头文件声明的m_stMonEffectSpr/m_stMonMagicSpr/m_stMonExplosionSpr和m_bWOrder；后者由SetWeaponOrder尝试读文件填充。SetWeaponOrder未检查ReadFile实际字节数，文件缺失/短读可能保留未初始化或旧排序数据。固定数组索引和配置ID依赖调用者保证范围。注意本代码的CSprite与CSpriteInfo是两套不同数据表，不要混淆人物/怪物动作配置与技能效果定义。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/SprDfn.h",
@@ -1289,8 +1289,8 @@
           "end_line": 91
         }
       ],
-      "understood": false,
-      "notes": "定义SPRFRMDEF（起始帧、帧数、延迟）和EFFECTSPRINFO（帧范围、延迟、图像/效果ID、光照、颜色、混合、透明度、摆动数）；CSprite公开持有英雄/怪物/NPC动作表、效果/魔法/爆炸表及怪物对应表和武器帧排序数组。接口包括初始化、SetInfo、动作/效果赋值、按ID查找、怪物动作覆盖、读取weapon.ord。注意m_stMonEffectSpr/m_stMonMagicSpr/m_stMonExplosionSpr在本文件初始化代码未见清零或赋值，需查其他函数/引用。"
+      "understood": true,
+      "notes": "已完成理解：声明SPRFRMDEF与EFFECTSPRINFO两种静态元数据结构，CSprite拥有主/怪物效果、魔法、爆炸表及人物/怪物/NPC动作帧表、weapon order数组；SetInfo/SetEffectInfo/SetSprDfn/SetMonFrameInfo负责构造配置，Get*Info负责按效果ID查找。头文件暴露的怪物专属三组表在当前SetInfo/InitSpriteInfo路径没有看到初始化或写入，是否死字段需全仓引用搜索后确认；m_bWOrder通过外部weapon.ord填充。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/SpriteInfo.cpp",
@@ -1303,8 +1303,8 @@
           "end_line": 166
         }
       ],
-      "understood": false,
-      "notes": "CSpriteInfo构造调用Init；Init清零m_stHuman数组，并以sizeof(MONRACEINFO)*_MAX_HUMAN_RACE清零m_stMon，但m_stMon实际长度为_MAX_MON_RACE(5)，_MAX_HUMAN_RACE为3，故只清零前3项。SetSpriteInfo依次配置人物和怪物。人物有3种race，每种2640帧，33种动作，每动作配置起始帧、帧数、跳帧、延迟、反向标志；SetMonSpriteInfo为5种怪物分别配置400/480帧段及站立、行走、攻击、受击、死亡、尸体、出现/消失/暴击动作。SetMotionInfo只是字段赋值。潜在问题：m_stMon后两项在Init后、SetSpriteInfo前保持未初始化；需检查对象何时暴露使用。人物/怪物配置硬编码在代码中，不能直接假定与10周年资源版本完全一致。"
+      "understood": true,
+      "notes": "已完成理解：CSpriteInfo独立于CSprite，专门配置3种人物Race（每种2640帧、33类动作）和5种怪物Race（按资源连续帧区间及9类动作定义）；SetMotionInfo仅写入起始帧、帧数、跳帧、延迟、反向标志。Init中m_stMon清零数量使用_MAX_HUMAN_RACE=3而数组长度是_MAX_MON_RACE=5，构成明确的清零长度不匹配；但SetMonSpriteInfo显式给5个Race逐一写入Race区间和所有动作字段，若SetSpriteInfo在对象使用前完整调用，则这两项未清零不构成运行时未初始化；需继续核对初始化调用顺序。人物/怪物帧偏移为硬编码，需与目标10周年WIL帧索引做资源级映射验证。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/SpriteInfo.h",
@@ -1317,8 +1317,8 @@
           "end_line": 169
         }
       ],
-      "understood": false,
-      "notes": "定义动作元数据MTNFRMINFO（起始帧、帧数、跳帧、延迟、反向）；人物race含图像组、帧范围及33动作表；怪物race含图像组、帧范围及9动作表。人物类型数组为3，怪物数组为5；定义了人物动作常量（站立、攻击、施法、走跑、骑马等）和5类怪物动作。类公开数组和初始化/配置接口。头文件声明Init()未显式写返回类型，属于旧式/编译器扩展风格，现代C++需修正为void。"
+      "understood": true,
+      "notes": "已完成理解：定义人物3种Race、怪物5种Race；人物动作枚举覆盖站立、攻击、施法、受击、走跑、骑马等33类，怪物动作9类。MTNFRMINFO包含起始帧/帧数/跳帧/延迟/反向；HUMANRACEINFO与MONRACEINFO分别保存图像索引、Race帧范围和动作表。Init()声明缺少显式返回类型，属于旧编译器风格，现代C++需改成void；数组维度为3与5，是SpriteInfo.cpp清零长度疑点的依据。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/StatusWnd.cpp",
