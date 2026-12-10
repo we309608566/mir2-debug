@@ -372,3 +372,19 @@ Android可执行度仍为0%，本轮没有Android实现、APK或设备验收证�
 原始源码 `LegendOfMir2_Client/WindHorn/WHWilTexture.cpp` SHA `5f09fc611de63fe70805662e5449fcc02be6c196`，复核1–130及570–640行。确认 `D3DWILTextr_DestroyAllTextures` 使用保存next指针的while循环逐个SAFE_DELETE，正常调用时可遍历清理全链表。相反，静态全局对象 `g_StaticWILTextureEngine` 的析构函数只执行一次 `delete g_ptcWILTextureList`；单节点析构只将链表头推进到m_pNext，不会递归删除后继节点。因此，若程序退出前仍有两个或更多纹理容器未被DestroyAllTextures清空，静态析构只删除头节点，剩余节点及其Surface会泄漏。若全局链表已为空则无问题。该结论为条件性退出泄漏，需继续查证程序退出前是否必然调用DestroyAllTextures。
 
 此外再次确认RestoreAllTextures的while条件依赖当前Surface非空，与InvalidateAllTextures先将所有Surface释放的行为冲突；RestoreAllTextures不能用于紧接InvalidateAllTextures后的恢复。单项恢复返回值也被忽略，批量函数固定S_OK。
+
+
+## 本轮补充（2026-12-10，纹理清理真实调用链核验）
+
+常规审计JSON仍为495条/495唯一路径，完整阅读425项（85.86%），理解完成352项（71.11%）；本轮未新增常规线完整阅读文件。剩余70条待处理项均为IDE缓存/中间文件、图标位图、工具二进制/对象文件或版本控制元数据等非普通源码材料，需分类审查，不把它们强算作可读源码。
+
+本轮从原始仓库固定提交读取并核对：
+- `LegendOfMir2_Client/GameProcess/GameProc.cpp` SHA `08160d7c150f58b2a0b597f02b4b21c5fb6c43e7`，读取1–125、120–190及1680–1735行。
+- `LegendOfMir2_Client/GameProcess/GameProc.h` SHA `03ad8dbf494469e093a777f8387b528aa4e19f67`。
+- `LegendOfMir2_Client/Mir2Ex.cpp` SHA `d6feaa3ef96874415e414d7126d3e1663e5d3df7`。
+
+确认全局对象 `g_xGameProc` 在Mir2Ex.cpp中定义；CGameProcess析构函数调用 `DeleteProc()`。DeleteProc的实际顺序为：先清空等待队列，再 `D3DWILTextr_InvalidateAllTextures()`、`D3DWILTextr_DestroyAllTextures()`，随后删除画刷、调用 `m_xImage.DeleteAllImage()`，再销毁地图、界面、角色和特效系统，最后断开连接并Init。由此可确认该清理函数明确先销毁全局纹理容器，再销毁WIL图像数据，支持正常CGameProcess析构路径的资源释放顺序。
+
+因此上一轮关于静态全局纹理管理器析构仅delete链表头节点的观察仍是代码事实，但不能据此推断正常退出必然泄漏：CGameProcess析构会显式逐节点调用DestroyAllTextures。只有在该析构/清理路径未执行或异常中断等情况下，静态析构才可能面对残留链表。尚未验证进程异常终止、部分初始化失败等非正常路径。
+
+另确认 `CGameProcess::OnDestroy` 只保存背包位置并返回，不执行纹理清理；真正清理入口是 `CGameProcess::~CGameProcess -> DeleteProc`，不能把窗口WM_DESTROY消息处理误认为资源清理已经完成。
