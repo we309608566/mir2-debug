@@ -9294,3 +9294,16 @@ Gate 断线分支直接将 UserInfo `m_bEmpty=true`、从地图移除 PlayerObje
 - `CCharObject::AddProcess()` 在检查接收对象 `this->m_fIsGhost` 之前先分配 `_TPROCESSMSG`。若接收对象是Ghost，初始化和入队代码完全跳过，函数退出前没有delete该消息块。
 - 因此对Ghost接收者调用AddProcess时，只要new成功就会泄漏一个消息结构体。AddRefMsg枚举接收者时会过滤Ghost对象，所以不能据此说常规视野广播必然触发；其他调用点是否能把Ghost作为接收者仍待穷尽核验。
 - AddDelayProcess没有相同Ghost过滤，成功分配后会正常入队；Ghost对象停止Operate后其延迟队列与最终析构的关系仍需核验。
+
+
+## Ghost 销毁路径：队列消费与析构边界补充（2026-12-11）
+
+固定提交：`23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+1. `ProcessMonster` 只对非Ghost怪物调用 `Operate()`；Ghost对象在三分钟等待期间不会继续消费其普通队列和延迟队列。
+2. `CCharObject::~CCharObject()` 显式清理可见对象列表，但未显式释放消息结构体内部的 `pszData`。队列析构处理BYTE节点/外层消息指针，不会自动释放嵌套的 `new char[]`。
+3. 因此Ghost对象停止Operate后若仍有带非空pszData的积压消息，最终析构可能泄漏内部负载。需要继续确认怪物对象非空字符串负载入队的真实调用实例和析构成员顺序。
+4. `MakeGhost` 设置Ghost标志后执行 `Disappear` 并广播RM_DISAPPEAR；该消息自身不等同于UAF证据。UAF重点仍是Ghost之前已入其他玩家队列、随后会解引用发送者的消息。
+5. `AddProcess` 对Ghost接收者的分配泄漏仍是“分支成立则确定、调用可达性未穷尽”；`AddRefMsg` 的常规广播会过滤Ghost接收者。
+
+该增量属于函数级专项理解，不改变完整阅读统计；Android实现与真机验收状态不变。
