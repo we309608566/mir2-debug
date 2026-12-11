@@ -5792,3 +5792,12 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 - ObjectEvent.cpp:86的AddProcess调用不带非空pszData。
 - 本轮枚举到的GameSvr目录AddDelayProcess调用均传NULL载荷；此结论限定于当前已检查的GameSvr目录，尚不能代表整个仓库。
 - 这是既有源码调用点专项盘点，不增加全量阅读统计。
+
+
+## 2026-12-11：服务端其他子系统的消息队列入口交叉检索
+
+- 通过递归Git Trees核实服务端树含182个C/C++源文件/头文件，覆盖登录、网关、数据库、管理控制台、工具和GameSvr等子系统。
+- 对GameSvr之外的主要网络消息处理文件、登录/网关消息处理文件、VirtualClient及ManConsole相关实现全文检索`AddProcess`/`AddDelayProcess`，本轮抽查文件均未命中调用。
+- 因为本轮为定向检索抽样，并非逐个完整阅读所有182项，结论限定为“所检查文件未命中”，不宣称全仓库绝对不存在其他间接调用。
+- 后续重点仍是队列对象析构时的残留载荷所有权，以及线程退出与对象析构的同步屏障。
+- 未增加常规完整阅读文件数。
