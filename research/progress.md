@@ -188,3 +188,17 @@ DB保存链新增确认：
 4. LoginGate/ServerSockMsg.cpp 中的 `%X` 处理为客户端socket断开通知；这与 `%S` 认证编号更新协议是不同通道，不能混为一谈。
 
 常规审计未新增完整文件：仍为425/495完整阅读、422/495理解完成。三个大文件仍完整阅读、深入理解未完成；本轮对WHDXGraphic.cpp仅复核了绘制函数目录，没有将其专项理解进度上调。
+
+## 2026-12-11 本轮追加：DB保存串行消费与角色对象队列复核
+
+固定源码 legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad。本轮从Git tree定位并回读 GameSvr/Global.cpp、GameSvr/GameSvr.cpp、GameSvr/SockMsg_LogSvr.cpp、GameSvr/ObjectEngine.cpp（全文件及队列函数段）、DBSvr/ProcessDBMsg.cpp（保存函数与工作线程段）。
+
+DB保存线程的新证据：DBSvr::ProcessDBMsg()是一个消费g_DBMsgQ的工作线程函数，循环中每次PopQ一个消息，按wIdent同步执行对应处理，再delete pSendBuff，然后SleepEx(1)。当前代码显示单个该worker内DB_SAVEHUMANRCD请求顺序处理；因此不能再把“同一DB队列被多个ProcessDBMsg worker并行消费”当作已知风险。仍需检查线程创建处是否启动多个ProcessDBMsg实例，且数据库连接/外部写入仍可能有其他并发来源。
+
+DB_SAVEHUMANRCD的三个步骤在worker内按顺序调用：SaveHumanRcd→SaveHumanMagicRcd→SaveGenItemRcd。新核验到SaveHumanRcd返回FALSE时，调用方没有检查返回值，仍继续保存魔法和通用物品。由此确认一个更具体的部分失败窗口：角色主记录UPDATE失败时，魔法与通用物品仍可能被更新为新快照，形成跨表数据版本不一致。魔法/通用物品各自DELETE后逐条INSERT，也未见事务回滚；单条失败会记录日志但继续后续记录。
+
+对象队列专项复核：ObjectEngine.cpp的AddProcess会复制pszData并压入m_ProcessQ；AddDelayProcess同样复制数据并压入m_DelayProcessQ，但不会检查m_fIsGhost。AddProcess在m_fIsGhost时不入队，但其new _TPROCESSMSG发生在判断之前，若对象为Ghost则该新分配消息结构没有释放，构成静态可见的泄漏路径（分配成功且m_fIsGhost为TRUE时）。本轮未能在ObjectEngine.cpp中定位CCharObject::Operate定义；该消费函数实际位于其它源文件，后续应从头文件声明/调用点定位，不以未命中误判为不存在。
+
+g_clsock复核：Global.cpp将其初始化为INVALID_SOCKET；GameSvr.cpp当前InitInstance可见启动路径建立ODBC数据库连接，未见LoginSvr socket连接；SockMsg_LogSvr.cpp只处理FD_CONNECT/FD_CLOSE/FD_READ事件，其中FD_CLOSE关闭并重置g_clsock，文件本身没有连接创建。此前在MainWndProc.cpp看到的LoginSvr ConnectToServer路径为注释状态。尚未全仓穷尽赋值点，因此只能报告当前可见启动路径无活动连接建立证据，不能断言所有路径都不会连接。
+
+审计数字未变：常规完整阅读425/495，理解完成422/495；C/C++完整阅读347/347、理解344/347。此轮只做已读文件的局部闭环核验，没有新增完整文件审计状态。三个超大文件仍均完整阅读、专项深入理解未完成；ObjectEngine.cpp本轮推进了队列入队端理解，但Operate消费端尚未闭环。Android实机验收无新证据。
