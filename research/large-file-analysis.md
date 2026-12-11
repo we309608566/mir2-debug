@@ -9270,3 +9270,12 @@ Gate 断线分支直接将 UserInfo `m_bEmpty=true`、从地图移除 PlayerObje
 - 怪物对象在 `ProcessMonster` 的Ghost超时路径存在直接 `delete pMonsterObject`；`_TPROCESSMSG::pCharObject` 是裸指针，其他对象的延迟队列若保留指向该怪物的消息，存在悬空引用风险候选。尚未证明删除时刻确有未消费引用，需继续追踪怪物Ghost状态转换、队列快照消费与所有 AddDelayProcess 目标来源。
 
 本专题只增加了对象池/生命周期语义证据；不增加常规完整文件阅读数，也不提前将 ObjectEngine.cpp 或 ObjectPlayer.cpp 标记为 fully understood。
+
+
+## 2026-12-11 对象池回收与Ghost怪物销毁补充
+
+- 全量检查GameSvr 49个C++/头文件的m_bEmpty赋值点，CPlayerObject字段只在构造时置true、两条LoadPlayer路径置false，没有发现登出/断线回收时复位。CUserInfo::CloseUserHuman的m_bEmpty=true属于用户会话对象，不能混同玩家实体对象。
+- g_xPlayerObjectArr是容量10,000的全局静态对象池，GetFreeKey只看CPlayerObject::IsEmpty。普通CloseUserHuman不析构玩家对象，也不释放对象池槽位；累计成功加载的玩家实体达到10,000后，后续加载可能因无空槽失败。固定基准提交下该静态路径已确认。
+- 怪物MakeGhost先设置Ghost标志和时间，再Disappear从地图移除；ProcessMonster线程对Ghost停止Operate，超过3分钟后delete怪物并从生成列表移除。
+- AddRefMsg向玩家队列发送的_TPROCESSMSG保存发送者this裸指针；因此玩家队列中可能存在指向Ghost怪物的pCharObject，怪物随后会被销毁。是否构成可触发UAF尚待消息处理分支和队列排空时序验证。
+- 后续核验重点：UpdateProcess/UpdateDelayProcessCheckParam1消费时的pCharObject使用、Ghost广播消息分支、队列在玩家断线/对象复用时是否被清空。
