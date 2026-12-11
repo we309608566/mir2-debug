@@ -34,3 +34,15 @@
 - 继续三个超大文件的深入理解，不能以完整阅读代替。
 - Android APK构建、实机截图、摇杆连续移动及地图/角色/动画验收尚未在本轮执行；可执行度无新测值。
 - 本轮未修改源代码。
+
+
+## 本轮补充核验：线程启动条件与怪物循环实际内容
+
+重新读取固定提交 `SockMsg_DBSrv.cpp` 第278-350行、`ProcessMonster.cpp` 第118-214行、`ProcessUserHuman.cpp` 第1-90行及相关循环：
+
+1. `FD_CONNECT`成功后，只有`ProcessLogin`的`_beginthreadex`返回句柄被作为if条件检查；`ProcessUserHuman`、`ProcessMonster`、`ProcessNPC`三次创建没有分别检查返回值。随后不论后三个线程是否成功创建，代码都会继续初始化游戏监听Socket并显示Ready。因此“启动调用存在”已确认，但“每个处理线程必然成功启动”不成立。
+2. 四次创建共用局部`hThreadForMsg`，后续返回值覆盖前值；函数离开后没有保存线程句柄用于等待。此处也未看到关闭句柄。
+3. `ProcessMonster.cpp`的怪物重生代码整体处于块注释中（`/* Generate Monster ... */`），当前有效循环执行的是怪物AI遍历、`Operate()`及Ghost超时删除；不能把注释中的`RegenMonster()`路径当作当前运行逻辑。
+4. 当前有效怪物AI循环按`for (int i = 0; i < g_nNumOfMonGenInfo + 1; i++)`访问`g_pMonGenInfo[i]`。是否存在越界取决于`g_nNumOfMonGenInfo`的计数语义和数组分配长度；本轮GitHub代码搜索没有返回定义/分配命中，故暂记为待核验边界疑点，不定性为越界缺陷。
+5. `FD_CLOSE`分支仅关闭数据库Socket、置为INVALID_SOCKET并记录断开日志；该分支本身不设置重连定时器，也不重启处理线程。失败的`FD_CONNECT`分支才设置10秒重连定时器。完整重连状态机仍需追踪`OnTimerProc`及连接初始化路径。
+6. 本轮没有执行构建或动态测试；常规整文件审计计数保持424/495完整阅读、422/495理解完成，三个超大文件专项进度不变。
