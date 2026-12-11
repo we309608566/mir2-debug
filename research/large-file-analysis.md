@@ -6434,3 +6434,39 @@ Android重写不应照搬该容器的隐式释放方式。建议以强类型消�
 ### Android实现提示
 
 可将玩家逻辑作为单线程 actor：所有角色状态变更与消息队列读写都投递到同一逻辑线程；若必须多线程生产，则统一通过线程安全消息入口提交不可变消息，并用 RAII 保证消息对象和附属数据的释放。
+
+## 2026-12-11 续：确认玩家消息队列存在跨工作线程生产/消费
+
+### 独立工作线程的启动证据
+
+继续读取 `GameSvr/SockMsg_DBSrv.cpp`，数据库连接成功后分别调用 `_beginthreadex` 启动：
+
+- `ProcessUserHuman`
+- `ProcessMonster`
+- `ProcessNPC`
+
+它们是独立创建的工作线程，不是同一个循环中的三个函数调用。
+
+### 跨线程投递的具体路径
+
+- `ProcessMonster` 工作线程遍历怪物生成列表，并在满足运行间隔时调用 `pMonsterObject->Operate()`。
+- `CMonsterObject` 派生的双斧怪物攻击路径中，`CDualAxeObject::AttackTarget()` 调用 `FlyAxeAttack(m_pTargetObject)`。
+- `FlyAxeAttack` 对目标执行伤害处理后，调用目标的 `AddDelayProcess(... RM_STRUCK ...)`。
+- 目标指针类型是 `CCharObject*`；当目标是玩家角色时，这条调用链会从 `ProcessMonster` 线程向玩家的 `m_DelayProcessQ` 投递消息。
+- 与此同时，`ProcessUserHuman` 工作线程遍历在线用户并调用 `pUserInfo->Operate()`，最终进入玩家对象 `CPlayerObject::Operate()`，读取并消费同一延迟消息队列。
+
+因此，至少存在一个明确的跨工作线程生产/消费场景：怪物线程生产玩家延迟消息，玩家线程消费该队列。该结论由线程启动、线程循环、怪物攻击调用链及玩家消费调用链共同支持。
+
+### 并发风险从“条件性推测”升级为“源码路径已证实”
+
+- 当前有效的 `CWHQueue::PushQ` 和 `PopQ` 各自对链表操作加锁。
+- 但 `CPlayerObject::Operate()` 在 PopQ 循环前调用 `GetCount()`；`CList<T>::GetCount()` 直接读取 `m_nCount`，没有获取同一把锁。
+- 入队的 `CList<T>::Insert()` 与出队的 `RemoveNode()` 会在队列锁内递增/递减 `m_nCount`。
+- 因此，在怪物线程 PushQ 与玩家线程 GetCount 并发时，存在对同一计数成员的未同步读写；这是明确的 C++ 数据竞争风险。PushQ/PopQ 的加锁并不能保护不加锁的 GetCount。
+- `CPlayerObject::Operate()` 先取一次队列数量，再按该快照循环 PopQ。并发投递的新消息可能留到下一轮处理；这本身未必是错误，但快照读取不受同步保护是独立问题。
+
+### 证据边界与修复建议
+
+- 本轮证明了跨线程访问路径和计数器未同步访问，不代表已经动态复现崩溃或内存破坏。
+- 还需继续检查玩家对象关闭/销毁与怪物攻击投递之间的生命周期同步；即使队列内部锁安全，也不能自动保证队列所属角色对象不会在生产者持有裸指针时被销毁。
+- Android复刻建议：将玩家对象状态与队列消费固定在玩家逻辑线程；其他线程只向稳定的消息入口投递不可变消息。若保留并发队列，则计数读取必须纳入同一锁或使用具备明确内存序的原子计数，并建立角色关闭屏障，防止对象销毁后继续投递。
