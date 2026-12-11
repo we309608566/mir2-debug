@@ -7695,3 +7695,36 @@ Android 协议/UI 层还需要处理装备耐久、负重、金币、经验、�
 6. 对照Delphi原版与十周年资源客户端核验三职业成长公式、属性字节高低位含义和等级边界。
 
 本次属于ObjectPlayer.cpp大文件专项补读；不改变495项常规审计文件统计，也不将本次补读误计为新增常规阅读文件。
+
+
+## ObjectEngine.cpp 延迟消息字符串载荷调用点核验（2026-12-11）
+
+源码基准：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。本轮分段复核 `ObjectEngine.cpp` 全文件（1–900、901–1800、1801–3000、3001–3344），并复查 `CCharObject::AddDelayProcess()` 的实现及 `CPlayerObject::Operate()` 的延迟队列消费代码。
+
+### 1. 本文件内的实际延迟消息生产调用
+
+逐段检索并核对调用上下文后，在 `ObjectEngine.cpp` 中找到6处实际业务调用，参数中的 `pszData` 全部为 `NULL`：
+
+- `RM_STRUCK`：受击延迟550ms；
+- `RM_DOOPENHEALTH`：开启生命状态延迟3000ms；
+- `RM_MAGSTRUCK`：穿透类魔法受击延迟600ms；
+- `RM_STRUCK`：普通攻击对目标延迟受击550ms；
+- `RM_MAGHEALING`：范围治疗延迟800ms；
+- `RM_TRANSPARENT`：隐身状态延迟800ms。
+
+本文件内没有发现业务生产调用向延迟队列传入非空字符串。
+
+### 2. 生产函数与消费函数的所有权关系
+
+- `CCharObject::AddDelayProcess()`在 `pszData` 非空时，按 `memlen(pszData)` 分配新数组并复制；为空则将消息的 `pszData` 置为NULL。随后将消息指针推入 `m_DelayProcessQ`。
+- `CPlayerObject::Operate()`延迟队列到期消费switch结束后执行 `delete lpProcessMsg`，在该消费路径没有看到与普通消息路径相同的 `delete[] lpProcessMsg->pszData`。
+- 因此，若未来或其他调用方传入非空字符串，正常到期消费路径存在载荷未释放的风险；但对本轮核验的 `ObjectEngine.cpp` 六个业务生产点而言，均传NULL，不会由这些调用点触发该字符串载荷泄漏。
+- `UpdateDelayProcessCheckParam1()`会把接收的 `pszData` 转发给 `AddDelayProcess()`，所以它是可传递字符串的封装路径；其调用者及其他源文件中的 `AddDelayProcess()` 调用仍需全仓库核验。
+
+### 3. 结论范围与Android复刻启示
+
+- 将此前“延迟队列字符串泄漏”表述收敛为：**消费端释放不对称已确认；ObjectEngine.cpp内六个业务生产调用均为NULL，因此本文件调用点当前没有可达的非空字符串来源；跨文件调用者尚未排除。** 这不是已复现的运行时泄漏。
+- Android实现应让延迟消息载荷拥有明确的类型和所有权；若消息不需要字符串，应采用无载荷消息类型；若需要载荷，应在到期、取消、队列清空和对象销毁的所有路径统一释放。
+- 仍需核验其他源文件中的继承方法调用、`UpdateDelayProcessCheckParam1()`调用者，以及队列Push失败后的消息/载荷回收。
+
+本轮为ObjectEngine既有专项分析的调用点核验，不增加常规逐文件阅读统计，也不把重复分段读取计作新增文件。
