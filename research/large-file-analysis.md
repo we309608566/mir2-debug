@@ -6177,3 +6177,34 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 - 服务端自动开门广播和客户端开门状态更新有完整证据，可用于复刻门事件状态机。
 - CM_OPENDOOR当前在服务端缺少专门处理分支；Android若实现本地Mock或服务端兼容层，应明确区分“客户端发出的请求”与“服务端实际执行的自动门事件”，不能凭发送函数存在就假设服务端会响应。
 - 仍需追查SM_OPENDOOR_LOCK/SM_CLOSEDOOR的服务端投递路径，以及跑步跨门是否有独立处理。
+
+
+## 2026-12-11：门锁/关门消息服务端投递范围复核
+
+固定源码：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+### 本轮读取证据
+
+- 服务端 `LegendOfMir2_Server/GameSvr/ObjectPlayer.cpp` SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`，读取玩家消息队列处理约2270–2355、广播编码约2825–2895、后续广播分支及释放逻辑约2890–3211行。
+- 服务端 `LegendOfMir2_Server/GameSvr/UserInfo.cpp` SHA `47a1558ae6454acf102d57ade63b22b457fce7d6`，读取 `ProcessUserMessage` 约680–765行。
+- 服务端 `LegendOfMir2_Server/Def/Protocol.h` SHA `7a7c2ac9222fa0b7fc3ef99548c2e877cc78d968`，读取内部消息定义约190–225行。
+- 客户端 `LegendOfMir2_Client/Define.h` SHA `a8a7def820c178b098689dc4d71782d735de4c80`，读取SM消息定义约865–935行。
+
+### 门锁与关门响应的当前证据边界
+
+- 客户端定义 `SM_OPENDOOR_LOCK=613`、`SM_CLOSEDOOR=614`；服务端内部协议头在本次读取的RM消息定义区间内定义了 `RM_DOOROPEN=10112`，未见对应的RM门锁或RM关门宏。
+- 服务端 `CPlayerObject::Operate` 的广播消息switch中可见 `case RM_DOOROPEN`，将其编码为 `SM_DOOROPEN` 并发送；本次检查的后续分支（约2890–3211行）未发现 `RM_CLOSEDOOR`、`SM_CLOSEDOOR` 或 `SM_OPENDOOR_LOCK` 发送分支。
+- 因此当前能确认的是：已发现的玩家广播编码器存在开门成功消息路径；在已检查的消息定义区段和该编码switch范围内，尚未找到门锁/关门的服务端对应投递路径。
+- 这不是“整个仓库绝对不存在”的证明。仍需检查其他服务端模块是否直接调用Socket发送、是否使用其他内部消息编号或通过地图/脚本事件发出关门和门锁响应。
+
+### CM_OPENDOOR默认投递后的清理补充
+
+- `CUserInfo::ProcessUserMessage` 对未显式列出的命令走default分支，调用 `AddProcess(..., pszData=NULL)`。
+- `CPlayerObject::Operate` 已检查的命令switch没有 `CM_OPENDOOR` 专用case；switch后统一释放非空 `pszData` 并delete消息结构体。
+- 因此此前“未发现CM_OPENDOOR服务端专门执行分支”的判断得到进一步支持。当前证据显示该命令进入通用队列后没有在此switch中触发开门动作；不能排除队列之外其他外围处理，除非完成全仓库交叉检索。
+
+### 当前待办
+
+1. 扫描服务端所有直接构造 `SM_CLOSEDOOR`、`SM_OPENDOOR_LOCK` 或调用 `SendSocket` 的路径。
+2. 检查地图、定时器、脚本事件是否会主动关闭门或拒绝开门。
+3. 继续确认跑步跨门是否依赖客户端预发送请求、服务端其他状态或确属原版行为缺口。
