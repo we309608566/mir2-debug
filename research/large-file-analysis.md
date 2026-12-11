@@ -8926,3 +8926,29 @@ Android 不应照搬 DirectDraw COM 对象，但需保留其生命周期语义�
 - `GetCount()` 继承自 CList，读取普通 `m_nCount` 时不加锁；`Operate()` 在调用前也没有围绕该读取持有 CWHQueue 的同一把锁。故若任何其他线程同时对队列 PushQ/PopQ，则存在计数读取与写入的数据竞争候选，并且 nCount 快照还可能与随后实际可 Pop 数量变化不一致。
 - 当前未证明这种并发调用实际发生：还缺少所有 CUserInfo::Operate 调用点、用户对象调度循环、服务停止/回收与析构顺序的闭环证据。
 - 这项专项研究只补充函数级证据，不修改常规阅读/理解审计状态。
+
+
+## 2026-12-11 专项续查：角色 Operate 的实际执行循环
+
+固定源码基线：legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad。
+
+新增核验文件：
+- `LegendOfMir2_Server/GameSvr/ProcessUserHuman.cpp`，Blob `9fc896a8d16b56caf85c913d4971c69667b1e46a`。
+- `LegendOfMir2_Server/GameSvr/MainWndProc.cpp`，Blob `15b96bfb9f8f5eee6b8a8e7a8677d44304b43042`。
+- `LegendOfMir2_Server/GameSvr/UserInfo.cpp`，Blob `47a1558ae6454acf102d57ade63b22b457fce7d6`。
+- `LegendOfMir2_Server/GameSvr/Global.h`，Blob `c81a2afa5beb627ee6ee1c01a63315ac58206f40`；`Global.cpp`，Blob `9243d4080a89eda83695944b173e6a761935ee94`。
+
+### 新确认的执行模型
+
+- `ProcessUserHuman(LPVOID)` 是独立的线程入口函数：主体是持续循环；当 `g_fTerminated` 为真时遍历 `g_xUserInfoList`，逐个调用 `CloseUserHuman()`、移除节点并退出；正常运行时遍历用户列表，对 `USERMODE_PLAYGAME` 用户调用 `pUserInfo->Operate()`；每轮末尾执行 `SleepEx(1, TRUE)`。
+- 因此，角色处理并非只在 UI 主窗口消息循环中顺带执行；至少存在一个专门负责用户角色更新的循环线程入口。这一发现补上了之前调用链缺失的关键一环。
+- `CUserInfo::Operate()` 调用 `CPlayerObject::Operate()`；后者执行两个队列的 `GetCount()` 快照和 PopQ 消费。
+- `MainWndProc.cpp` 的 `InitializingServer` 只负责地图加载、管理命令初始化和连接 DB Server；目前不能把它误认为 `ProcessUserHuman` 的创建者。已确认主窗口启动流程创建 InitializingServer，但 ProcessUserHuman 的创建位置尚未定位。
+
+### 并发风险结论更新
+
+- 现已确认消费者路径：`ProcessUserHuman` 循环线程 -> `CUserInfo::Operate` -> `CPlayerObject::Operate` -> `GetCount/PopQ`。
+- `PushQ/PopQ` 的链表操作仍由 CWHQueue 内部临界区保护。
+- 由于 `ProcessUserHuman` 是专用循环线程，而 `AddProcess` 的生产者可能来自网络消息处理、门/服务线程或其他角色事件，GetCount 未锁读与 PushQ/PopQ 的写操作是否并发仍需查明各生产者线程归属。当前证据加强了“存在跨线程并发可能”的理由，但仍不足以断言已发生数据竞争。
+- 停服路径在该循环线程内调用 `CloseUserHuman()` 后移除用户列表节点；仍需确认该线程退出后谁负责释放 `CUserInfo/CPlayerObject` 静态数组槽位，以及列表操作是否有外部锁。
+- 本次发现补全了执行循环，不代表已定位线程创建点或对象销毁闭环。常规审计计数不变。
