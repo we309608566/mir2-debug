@@ -8690,3 +8690,46 @@ Gate 列表、玩家列表和登出列表都使用同一 `CWHList` 模板，锁�
 ### 5. 证据边界
 
 本轮补齐了客户端本地输入到 CM_WALK/CM_RUN 发送、即时动作预测、格坐标提交和动作结束校正的主路径。_MSG_GOOD/_MSG_FAIL 的准确协议映射、响应时序以及拒绝时如何恢复仍未完整定位；该缺口保留为后续专项，不作推断。本轮只增加大文件专项分析记录，不增加唯一文件阅读数，也不更改常规审计 JSON 的理解标记。
+
+---
+
+## 2026-12-11 追加分析：GOOD/FAIL 移动确认协议与位置回滚；修正相机校验解释
+
+**源码基线：** legend176/LegendOfMir2_VC，commit 23a64e435468ccbb198eff9c31d6dfcbc0c236ad。新增核对 ClientSocket.cpp 的 FD_READ、GameProc.cpp 的 OnMessageReceive/OnSocketMessageRecieve/OnProcPacketNotEncode、Actor.cpp 的 SetOldPosition/CheckMyPostion/AdjustMyPostion。
+
+### 1. 移动成功/失败响应已经找到明确入口
+
+- CGameProcess::OnMessageReceive() 按 `!` 切分协议帧，逐条调用 OnSocketMessageRecieve()；若消息未完整到达，会把未完成尾部留给下一次接收拼接。
+- OnSocketMessageRecieve() 对首字符为 `+` 的非编码消息走 OnProcPacketNotEncode()，而不是解码成 _TDEFAULTMESSAGE。
+- OnProcPacketNotEncode() 识别 GOOD 与 FAIL：GOOD 清除本地玩家 m_bMotionLock；FAIL 调用 CMyHero::SetOldPosition()。
+- SetOldPosition() 恢复 m_wOldPosX/m_wOldPosY/m_bOldDir，切回站立或骑马站立动作，调用 AdjustMyPostion()，随后同时清除 m_bMotionLock 和 m_bInputLock。由此确认失败响应具备明确的位置回滚和输入解锁路径。
+- 本轮定位到的是客户端处理逻辑。服务端发送 GOOD/FAIL 的完整条件、具体网络时序，以及连续多个移动响应是否可能乱序，仍需结合服务端发送点和消息序号机制继续核验。
+
+### 2. 一个必须纠正的前述解释：CheckMyPostion 不是服务端位置校验
+
+- CheckMyPostion() 比较玩家逻辑坐标与地图视口起始格加上角色屏幕中心偏移，检查的是角色是否仍处于地图视口预期锚点位置。
+- AdjustMyPostion() 通过 SetStartViewTile() 将地图视口重新定位到角色格坐标附近，并调用 LoadNewMapBuffer()。
+- 因此这两个函数属于**相机/地图视口锚点同步**，不能称为服务端权威格坐标验证，也不能据此推断它会校验碰撞或回滚服务器拒绝的移动。真正的移动失败回滚是 OnProcPacketNotEncode(FAIL) -> SetOldPosition()。
+- 之前把 CheckMyPostion/AdjustMyPostion 描述成一般性的移动位置核验/校正，语义不够准确；本节明确修正该表述。
+
+### 3. Socket 接收与游戏逻辑处理分层
+
+- ClientSocket 的 FD_READ 读取当前可用字节，将游戏过程数据放入 PacketQ；GameProc 的主循环取出数据，交给 OnMessageReceive() 解析协议帧。
+- OnMessageReceive() 处理 `#...!` 帧边界和可能跨 socket read 的残留数据；收到 `+GOOD`/`+FAIL` 这类非编码控制消息时走专门分支。
+- 普通实体消息则构造成 PACKETMSG，放入 m_xWaitPacketQueue；后续 ProcessPacket() 再按 nRecog 分配到本地 Hero 或其他 Actor 的动作队列。
+- 由此可区分两条消息路径：本地玩家控制确认（GOOD/FAIL）直接改变本地锁/回滚；实体动作广播（例如 SM_WALK/SM_RUN）进入 Actor 消息队列并驱动动作帧。
+
+### 4. Android 复刻约束更新
+
+1. 将本地移动响应作为独立控制消息处理，不要把 GOOD/FAIL 混入普通 Actor 动画队列。
+2. GOOD 只解除源码中明确解除的 motion lock；仍需核对 input lock 在正常动作收尾中的释放时机，不要擅自把 GOOD 解释为所有锁都解除。
+3. FAIL 必须恢复移动前逻辑格和方向，切回正确站立动作，并同步相机锚点；同时释放输入/动作锁，防止摇杆卡死。
+4. 相机锚点校正与服务器移动拒绝回滚应实现为两个不同操作：前者调整 viewport，后者恢复角色权威逻辑状态。
+5. 网络层应保留帧边界和残留字节处理能力；TCP read 边界不等于游戏协议消息边界。
+
+### 5. 尚待核验
+
+- 服务端具体在哪些移动分支发送 `+GOOD` / `+FAIL`，是否所有 CM_WALK/CM_RUN 都有响应。
+- `GOOD` 解除 m_bMotionLock 后，m_bInputLock 由哪个动作完成分支释放；是否存在响应丢失导致本地锁超时路径。
+- FD_READ 读取循环对 recv 返回 0 或 SOCKET_ERROR 的处理是否健壮；当前片段没有看到错误分支，需结合窗口消息/断线处理继续检查。
+- SendPacket() 直接调用 send()，本轮未核验部分发送、WSAEWOULDBLOCK 与发送缓冲区生命周期；不能据当前片段宣称网络写路径可靠。
