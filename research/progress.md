@@ -2233,3 +2233,25 @@ Android复刻建议：不要无条件照搬该疑似错误；将MP持续恢复�
 结论：玩家自然恢复的静态调用链已经闭合为 `ProcessUserHuman线程循环 → CUserInfo::Operate → CPlayerObject::Operate → CPlayerObject::Run → RestoreHealSpell`。玩家对象Run不是只在移动或攻击时调用，而是挂在每轮在线玩家处理路径上。外层循环末尾有 `SleepEx(1, TRUE)`，但每轮还要遍历全部玩家、处理队列和Gate发送，因此不能把它简单等同为每个玩家固定1000Hz；真实频率取决于在线用户数量、各玩家处理耗时、线程调度与其他工作。自然恢复的50单位/秒换算仍只是GetTickCount差值算法的源码注释口径，必须结合实际循环频率/运行时采样才能确定离散恢复表现。
 
 证据类型：固定commit静态调用链已闭合；未运行服务器、未测量线程循环周期或自然恢复实际时间分布。审计阅读/理解计数不变。
+
+
+## 2026-12-11 本轮补充：未读审计项分类与MP持续恢复数据流复核
+
+审计基线：`LegendOfMir2_VC` 固定commit `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`；审计文件当前495条记录，已阅读425、已理解422、未读70；本轮未修改审计状态与计数。
+
+### 未读项分类
+重新枚举70个未读路径后，确认它们均不是`.cpp/.h`源码：
+- Visual Studio工程/索引/状态类：`.aps` 11、`.ncb` 10、`.opt` 10、`.plg` 11、`.positions` 5、`.suo` 1、`.scc` 1，共49项。
+- 图标/光标/位图资源：`.ico` 10、`.bmp` 6、`.cur` 1，共17项。
+- 工具二进制/目标文件：`.exe` 2、`.obj` 2，共4项。
+
+因此当前347个C/C++文件已全部完成阅读；剩余70项仍保留为未读审计项，不将工程缓存、图片资源和二进制误算成源码已理解。图标/位图若后续影响资源/UI研究，应按视觉资源另行检查；工具二进制不以源码阅读口径处理。
+
+### MP持续恢复路径再次核对
+- `ObjectPlayer.cpp` SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`，`CPlayerObject::EatItem()`约200-218行：非shape-1药品将`dwRSource`累加到`m_IncSpell`；shape-1药品走`IncHealthSpell(HP,MP)`直接恢复路径。
+- `ObjectEngine.cpp` SHA `528852b610026b1a718c7427f510c9d2015885a8`，`RestoreHealSpell()`约476-494行：`m_IncSpell < m_btPerSpell`时加到`nMP`，否则加到`nHP`后递减`m_IncSpell`。
+- 同文件约1775-1790行，最终分别将`nHP`和`nMP`写入HP/MP并封顶；因此当待处理MP量达到分段阈值时，错误写入HP不会在最终应用阶段自动纠正。
+
+结论仍为静态代码证据支持的高度疑似变量写错：分段分支应进一步核验是否本意为`nMP += m_btPerSpell`。本轮只是复核数据流，没有动态运行或历史版本对照，不能宣称已复现。源码阅读/理解统计不变。
+
+证据类型：固定commit源码片段复核与审计路径扩展名分类；无服务器动态测试、无Android验证。
