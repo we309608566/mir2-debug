@@ -1899,3 +1899,23 @@ Android/服务端复刻建议：
 - 服务端 ObjectPlayer.cpp SHA b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162：事件编号作为 g_pMoveMapEventInfo 下标使用。
 
 本轮为客户端/服务端跨模块静态对照，不改变整文件阅读/理解审计计数。未检查实际地图文件中的 bit8–13 分布，未追踪客户端 GetEventNum() 的所有调用点，未进行事件编号边界和运行时一致性测试。未构建 APK、未进行模拟器或真机验收。
+
+
+## 2026-12-11 本轮补充：GetEventNum 无事件哨兵判断存在确定的类型比较缺陷
+
+固定源码基线：legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad。
+
+本轮重新读取客户端 `LegendOfMir2_Client/GameProcess/MapHandler.h` 与 `MapHandler.cpp`，并纠正上一节对无事件判断的描述：
+
+1. `MapHandler.h:43-54` 将 `CELLINFO.wLigntNEvent` 声明为 Windows `WORD`，即无符号16位整数；`MapHandler.h:140` 声明 `GetEventNum()` 返回 `BYTE`。
+2. `MapHandler.cpp:850-860` 的 `GetEventNum()` 判断条件是 `(wLigntNEvent == -1) && ((wLigntNEvent & 0x07) != 3)`。在 Windows 的常见定义下，WORD 为 unsigned short；其值经整数提升为 int 后范围为0..65535，故不可能等于 -1。若作者意图检测空格哨兵，应比较 `0xFFFF`/明确的WORD最大值。当前这项哨兵判断恒为假，函数会继续执行编号提取。
+3. 因为判断是恒假，而非此前所说“普通零值格第一条件为假”，上一节第5点的解释予以更正。对无事件格是否最终产生错误行为，仍取决于调用者是否在调用前过滤事件类型，以及返回值0如何使用。
+4. 客户端 `GetLightInfo()`（MapHandler.cpp:838-845）对同一字段使用 `== 0` 作为早退判断，并将 bit4–13 作为光照颜色类型提取；这进一步说明该WORD字段承载多种格子属性，不能只依据单个掩码推断bit8–13的语义。
+5. GitHub代码搜索未返回 `GetEventNum()` 调用点，因此本轮尚不能确定该恒假判断是否在可达业务路径上造成可见影响。后续应通过仓库完整源码检索或本地检出后检索调用点，并用0xFFFF、0x0000、带事件标志的边界值做单元测试。
+
+证据：
+- MapHandler.h SHA `def62b22cc33f092a03b9e2e9be2d1be6469a902`：CELLINFO字段类型及GetEventNum声明。
+- MapHandler.cpp SHA `8f8f7ca6f7e1f15251139ba480eb82f882bc6838`：GetEventNum第850-860行、GetLightInfo第838-845行。
+- Handler_Map.cpp SHA `a9db48abfd692d0e5fcae6cc77a6920c0c309a96`：服务端CheckDoorEvent第279-301行。
+
+本轮为静态类型与调用路径核查，不改变整文件阅读/理解审计计数。未检出完整本地仓库、未确认GetEventNum所有调用点，未运行单元测试或客户端。未构建APK、未进行模拟器或真机验收。
