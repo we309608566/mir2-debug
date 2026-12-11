@@ -893,3 +893,31 @@ ObjectPlayer整文件专项理解仍未闭环；本轮是调用点覆盖扩展�
 - 下一步单独核对`UpdateDelayProcessCheckParam1()`调用者与参数来源，之后继续ObjectPlayer物品/装备/技能及对象退出生命周期闭环。
 
 本轮不增加源码理解审计标记。常规源码阅读395/395、深入理解392/395；超大文件完整阅读7/7、专项理解闭环4/7。审计JSON仍为425项read、422项understood。无动态测试及Android验收证据。
+
+
+
+## 2026-12-11 19:12:00 UTC UpdateDelayProcessCheckParam1间接入口全目录核验
+
+固定源码基线：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。继续核对上一轮发现的`UpdateDelayProcessCheckParam1()`转发入口，逐文件检索GameSvr目录全部33个cpp和15个h，共48个源码文件。
+
+### 调用者与参数来源
+
+- 除ObjectEngine.cpp中的函数定义、ObjectEngine.h中的声明外，唯一活动调用点位于`Handler_Magic.cpp::CMagicInfo::CheckMagicLevelup()`。
+- 该调用在角色魔法升级后更新/替换延迟队列中的`RM_MAGIC_LVEXP`消息，传入参数依次包含当前训练值、魔法等级、魔法ID，`pszData`明确传入`NULL`，延迟800毫秒。
+- 全目录未发现其他`UpdateDelayProcessCheckParam1()`调用点。
+- 函数内部会先遍历延迟队列，删除匹配的旧消息；删除前若旧消息`pszData`非空则`delete[]`，最后再调用`AddDelayProcess()`加入新消息。唯一活动调用传NULL，因此该入口当前不会制造非空载荷。
+
+### 延迟队列pszData问题结论更新
+
+- GameSvr全部48个cpp/h已完成`AddDelayProcess()`及`UpdateDelayProcessCheckParam1()`字面调用点检索。
+- 9处直接业务`AddDelayProcess()`调用均传NULL；唯一间接更新入口的唯一活动调用也传NULL。
+- 因此在当前固定源码基线、GameSvr目录的全部可见活动调用链中，**没有发现非空pszData进入延迟队列的路径**。此前确认的“到期消费未释放非空pszData”仍是通用接口所有权不对称，但目前应定性为当前已检索业务调用不可达的条件性缺陷，而不是已确认运行时泄漏。
+- 该结论限于源码字面调用与当前目录；未覆盖外部二进制注入、运行时补丁或动态构造函数指针等源码外行为，也未进行动态验证。
+
+### 证据与统计
+
+- `Handler_Magic.cpp` SHA `0b6d9fd533f0c9df7f4231f441b483220e21b524`：唯一活动更新入口，pszData=NULL。
+- `ObjectEngine.cpp` SHA `528852b610026b1a718c7427f510c9d2015885a8`：更新函数释放旧载荷并转发到AddDelayProcess。
+- GameSvr 48/48源码文件完成两类调用点检索。
+
+本轮没有完成ObjectPlayer整文件或三个大文件的整文件理解闭环，不增加理解审计标记。常规源码完整阅读395/395、深入理解392/395；超大文件完整阅读7/7、专项理解闭环4/7。审计JSON仍为425项read、422项understood。无动态测试及Android运行验收证据。
