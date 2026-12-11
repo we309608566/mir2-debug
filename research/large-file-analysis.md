@@ -5101,3 +5101,13 @@ ObjectPlayer.cpp全文件理解状态仍为部分完成：物品更新/删除的
 - **纠正此前的缓冲区风险候选**：同一Operate中的CM_TAKEONITEM/CM_TAKEOFFITEM/CM_EAT/CM_DROPITEM调用`fnDecode6BitBufA(..., szDecodeData, 12)`；服务端解码实现返回的是实际写入字节数`nDestPos`，并在每次写入前检查`nDestPos >= nDestLen`。目标数组为16字节，故返回值范围0–12，随后写`szDecodeData[nPos]='\\0'`落在数组有效范围内。不能再把这些调用的终止符下标描述为已证实越界；剩余问题是业务层对解码后字段长度/格式的验证是否充分。
 - 6bit解码还会在遇到小于0x3c的输入字符时将输出长度清零并退出；此后业务代码仍继续按字符串首字符或物品ID处理空串，需在各业务函数核验空串/短串防护。
 - 本轮属于已完整覆盖文件的理解深化，**新增文件数0、新增行覆盖0**；ObjectPlayer.cpp仍保持understood=false，直到物品DB更新、装备校验、所有技能分支及状态时序完成闭环。
+
+
+## 2026-12-11 本轮研究：CM_DROPITEM网络入口可达性复核与风险结论纠正
+
+- 固定源码快照：`legend176/LegendOfMir2_VC` commit `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+- 实际读取并串联`SockMsg_GateComm.cpp`的ServerWorkerThread GM_DATA分支、`GateInfo.cpp`的HasCompletionPacket/ExtractPacket、`UserInfo.cpp`的ProcessUserMessage、`ObjectEngine.cpp`的AddProcess及`ObjectPlayer.cpp`的CM_DROPITEM处理。
+- **纠正上一轮误报**：ServerWorkerThread在ExtractPacket返回的包尾写入NUL；GM_DATA对已登录用户调用ProcessUserMessage；该函数CM_DROPITEM分支始终传入`pszPacket + sizeof(_TDEFAULTMESSAGE)`，即使无业务负载，该值仍是指向包尾NUL的非空指针。AddProcess复制空串，玩家队列消费时pszData非空，解码输出长度0并将szDecodeData[0]置NUL。因此，之前关于“正常GM_DATA入口可令CM_DROPITEM的pszData为NULL并外发未初始化栈内容”的结论不成立，撤销该漏洞判断。
+- **新增待核验风险**：GM_DATA分支调用ProcessUserMessage前未在该处检查外层nLength是否至少覆盖完整`_TDEFAULTMESSAGE`；ProcessUserMessage直接读取wIdent/nRecog等字段。需继续查找长度下限是否由其他协议层强制，并检查短包时completionPacket固定结构访问边界。当前只记录为风险候选，不定性为已证实漏洞。
+- 本轮新增文件阅读0、行覆盖0；属于跨文件网络入口和负载所有权核验。常规源码完整阅读347/347，理解完成344/347，待理解3项不变。大文件覆盖不变：WHDXGraphic 6295/6295、ObjectEngine 3344/3344、ObjectPlayer 3211/3211。
+- Android独立复刻可执行度仍为0%，无APK、模拟器截图或移动验收证据。
