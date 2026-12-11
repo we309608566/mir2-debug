@@ -8733,3 +8733,25 @@ Gate 列表、玩家列表和登出列表都使用同一 `CWHList` 模板，锁�
 - `GOOD` 解除 m_bMotionLock 后，m_bInputLock 由哪个动作完成分支释放；是否存在响应丢失导致本地锁超时路径。
 - FD_READ 读取循环对 recv 返回 0 或 SOCKET_ERROR 的处理是否健壮；当前片段没有看到错误分支，需结合窗口消息/断线处理继续检查。
 - SendPacket() 直接调用 send()，本轮未核验部分发送、WSAEWOULDBLOCK 与发送缓冲区生命周期；不能据当前片段宣称网络写路径可靠。
+
+
+## 2026-12-11 补充：主角正常移动的双锁释放时序（Actor.cpp 4855–4953、5097–5285）
+
+本轮固定读取源码基线 `legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`，复核完整 `LegendOfMir2_Client/GameProcess/Actor.cpp`（6163行，blob `c48e1469fca7c528b8d6a12bd1f35d32610c01d8`），重点追踪 `CMyHero::UpdateMotionState` 与 `CMyHero::UpdateMove`：
+
+1. 本地 WALK/RUN 输入在 `SetMotionState()` 中发送 `CM_WALK/CM_RUN` 后，同时置 `m_bMotionLock` 和 `m_bInputLock`。两把锁职责不同，不能合并成一个“移动中”布尔值。
+2. 主角动作状态更新中，`m_dwMotionLockTime > _MOTION_LOCKTIME` 时只清 `m_bMotionLock`；紧邻源码中的 `SetOldPosition()` 调用仍是注释，不能把该超时路径描述为自动回滚。
+3. 普通 WALK/HORSEWALK/RUN/HORSERUN 动作到达末帧时，只有 `!m_bMotionLock && m_bInputLock` 才进入收尾：清 `m_bInputLock`、清移动像素/瓦片偏移、提交地图移动缓冲、切回对应站立动作并检查视口锚点。因此正常路径是**服务器 GOOD 先解除动作锁（或动作锁计时器超时解除），动画走到末帧后再解除输入锁**。如果动画先到末帧而动作锁仍在，源码将帧保持在末帧前一帧等待，不会提前解输入锁。
+4. `FAIL` 路径不同：`SetOldPosition()` 恢复旧格坐标/方向并直接同时清除两把锁。Android 应区分正常成功收尾与拒绝回滚。
+5. `m_bInputLock` 也用于受击、冲锋/后退等动作，不只是本地摇杆移动；移植时应按动作状态机处理，避免一个通用定时器错误地提前解锁。
+6. **新确认的高可信代码疑点**：RUN/HORSERUN 收尾调用 `SetMovedTileBuffer(m_shShiftTileX, m_shShiftTileX)`，第二个参数重复使用 X 偏移而不是 Y（同一函数 WALK 分支传入 X、Y）。需验证是否为原版缺陷及其对纵向/斜向跑步地图缓存平移的影响；先列为静态疑点，不宣称已复现画面故障。
+
+### 对 Android 移植的直接约束
+
+- 将 `motionLock` 与 `inputLock` 分开建模。
+- GOOD 只对应解除 motion lock；动作帧完成条件满足后，才按 WALK/RUN 状态收尾并解除 input lock。
+- FAIL 执行旧坐标/方向回滚、站立状态恢复和两锁释放。
+- 对动作锁超时仅按源码证据解除 motion lock；不可擅自添加位置回滚。
+- 为 RUN/HORSERUN 地图缓存平移加入八方向、普通跑步/骑马跑步的差分测试，特别检查纵向偏移参数。
+
+本补充是已完整阅读并标记理解的 `Actor.cpp` 的专项二次核验，不增加常规唯一文件阅读数或理解数；常规审计计数保持不变。
