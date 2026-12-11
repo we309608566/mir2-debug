@@ -1835,3 +1835,23 @@ Android/服务端复刻建议：
 - `ObjectPlayer.cpp` SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`，`Operate` 中地图事件消费。
 
 本轮为跨文件函数级静态分析，不改变整文件阅读/理解审计统计。尚未进行目标格插入失败故障注入、地图切换运行时测试或客户端联机验证；未构建 APK、未进行模拟器或实机验收。
+
+
+## 2026-12-11 本轮新增：地图事件配置与目标地图查找约束
+
+固定源码基线：legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad。
+
+本轮沿地图事件数据结构和目标地图查找继续核验：
+
+1. LegendOfMir2_Server/SQL_Scripts/create_tbl_movemapevnt.sql 定义 TBL_MOVEMAPEVENT：主键 FLD_INDEX，源地图文件名/坐标（FLD_SMAPFILENAME/FLD_SX/FLD_SY），目标地图文件名/坐标（FLD_DMAPFILENAME/FLD_DX/FLD_DY），以及可空描述字段。该表结构本身没有声明目标地图/坐标外键或范围约束；仅凭DDL无法证明配置记录指向有效目标格。
+2. Handler_Map.cpp:32-55 的 GetMap() 只遍历 g_xMirMapList 中已存在的地图，按地图名比较并返回指针；没有在查找失败时加载地图。因此地图事件目标地图必须事先成功加载并登记到全局地图列表，否则 GetMap() 返回 NULL。
+3. Handler_Map.cpp:35-55 的 LoadMap() 创建 CMirMap 后调用 LoadMapData()，但不检查其布尔返回值；LoadMapData() 失败时会记录失败并返回 FALSE，而调用方仍未显式释放刚创建的 CMirMap。另需确认调用者是否另有清理。LoadMapData() 成功后才把地图加入 g_xMirMapList。因此地图加载失败既不会让 GetMap() 找到目标地图，也存在地图对象未释放的静态风险。
+4. Handler_Map.cpp:393-425 的 AddNewObject()：目标格必须存在且 m_chFlag & 0x01；它可能先为格子创建 CWHList，再分配 _TOSOBJECT。若后者分配失败，函数返回 FALSE，但新建的空列表仍留在格子上。SpaceMove() 在调用它之前已经从源格移除角色并改写地图指针/坐标，故目标格拒绝或分配失败都落入前述无回滚窗口。
+5. Handler_Map.cpp:316-350 的 MoveToMovingObject() 对普通步行也采用先 RemoveObject 再 AddNewObject 的顺序；目标添加失败同样没有重新插回源格。WalkXY() 只有在整个函数返回 TRUE 后才更新角色坐标，因此此失败情形可能让角色逻辑坐标留在源格，但源格对象节点已移除，形成另一种坐标/对象索引不一致状态。该风险与跨地图 SpaceMove() 相同根因，但发生在普通移动路径。
+6. 复刻建议：启动/加载阶段先校验每条地图事件记录的目标地图是否已加载、目标坐标是否在地图范围内且可通行；地图切换和普通移动都应使用具备回滚的原子迁移接口；加载失败必须由调用方释放未登记的地图对象并暴露错误。
+
+证据：
+- Handler_Map.cpp SHA a9db48abfd692d0e5fcae6cc77a6920c0c309a96：LoadMap、GetMap、LoadMapData、MoveToMovingObject、AddNewObject。
+- create_tbl_movemapevnt.sql SHA f95f4c34e45bc9177a00151d02c1af379d4b6ecc：地图移动事件配置表结构。
+
+本轮仍是源码与DDL静态分析，不改变整文件阅读/理解审计计数。未读取到实际数据库配置数据，不能断言现网事件坐标存在错误；未动态验证内存分配失败、地图加载失败或移动失败路径。未构建 APK、未进行模拟器或真机验收。
