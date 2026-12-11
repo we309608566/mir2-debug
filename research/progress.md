@@ -127,3 +127,17 @@
 5. 这与前轮发现的DB客户端连接重连问题不同：本项是游戏服务器对外监听Socket的初始化失败被忽略，以及Ready状态可能误报。尚未动态注入bind/listen失败验证。
 
 本轮再次核对线程退出循环：`ProcessUserHuman`、`ProcessNPC`、`ProcessMonster`均有终止标志检查（具体检查粒度与每轮内部操作仍需分析）；本轮未完成线程等待/句柄管理修复，也未做Android构建或实机验收。
+
+
+## 本轮新增：IOCP worker 创建失败的部分初始化状态
+
+继续读取`Def/ServerSockHandler.cpp::CreateIOCPWorkerThread()`及其GameSvr调用点，确认上一轮的待查项：
+
+1. `CreateIOCPWorkerThread(1)`先创建IOCP端口，再按`dwNumberOfProcessors * nThread`循环创建worker线程。
+2. 任意一次`_beginthreadex(ServerWorkerThread)`失败时，函数立即返回`-1`；此前已经成功创建的worker线程仍在运行，函数没有回滚已创建线程，也没有关闭IOCP端口。
+3. `InitServerSocket()`调用该函数时完全忽略返回值，随后继续执行`InitThread(AcceptThread)`。因此worker线程创建部分失败时，Accept线程仍可能启动，监听初始化函数也可能最终返回TRUE；服务端随后照常显示Ready。
+4. `InitThread(AcceptThread)`自身只在线程创建失败时返回FALSE；线程句柄成功后立即`CloseHandle`，不保存供后续等待。关闭句柄不终止线程。
+5. 另外，`InitServerSocket()`没有检查`socket()/WSASocketA()`是否返回`INVALID_SOCKET`，而是继续执行bind/listen等操作；错误会在后续调用中表现，错误处理不够分层。
+6. 本轮确认的是初始化失败控制流和部分启动状态风险；未进行线程创建故障注入或Windows运行时验证。
+
+线程管理相关旁证：`OnCommand(IDM_STARTSERVICE)`启动`InitializingServer`时把线程句柄保存在局部变量后没有关闭或等待；`IDM_STOPSERVICE`设置终止标志后立即调用`UnInitializingServer()`和`UnInitAdminCommandList()`。这继续支持停服与仍在运行的初始化/worker线程之间存在条件性竞态，但尚未动态复现。
