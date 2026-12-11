@@ -106,3 +106,14 @@
 - 玩家对象采用10,000项静态数组，不会在普通登出时析构；因此此前队列析构时 `pszData` 嵌套负载泄漏的风险，不能描述为每次玩家登出都会触发。它仍适用于对象池元素最终析构或其他真实销毁路径；普通登出后的队列残留与对象复用问题需另行追踪。
 - `_TPROCESSMSG::pCharObject` 仍为裸指针；玩家对象池静态存活降低了玩家指针立即悬空的概率，但怪物对象存在 `ProcessMonster` 在Ghost超时后直接 `delete pMonsterObject` 的真实路径。其他角色队列中的延迟消息是否可能仍引用该怪物，尚未闭环，继续核验怪物死亡/ghost切换与延迟消息投递时序。
 - 本轮新增函数级/跨文件生命周期核验；没有完成新的常规逐文件审计项，也不改变425/495阅读、422/495理解统计。Android实机验收没有新证据。
+
+
+## 2026-12-11 玩家对象池标记全量核验与怪物幽灵销毁时序
+
+- 对固定基准提交 `23a64e435468ccbb198eff9c31d6dfcbc0c236ad` 下 GameSvr 的全部 49 个 C++/头文件逐个检索 `m_bEmpty` / `IsEmpty()`：`CPlayerObject::m_bEmpty` 的赋值仅见构造初始化 true、两条 ProcessLogin::LoadPlayer 路径设 false；未发现登出、断线或其他路径将玩家对象槽重新设 true。注意 `UserInfo.cpp::CloseUserHuman` 的 `m_bEmpty=true` 属于 CUserInfo 自身，不是 CPlayerObject。
+- 因此玩家对象池耗尽风险从“条件性待确认”升级为“固定提交中静态路径已确认”：全局对象池容量10,000，GetFreeKey只接受IsEmpty()==true的对象；普通登出会把CUserInfo设为空，但不释放CPlayerObject槽。第10,001次累计角色加载在没有其他重置路径时将无法取得槽位。这里是累计占用槽位数，不等同同时在线人数。
+- 玩家对象池元素由全局静态数组持有，普通登出并不delete CPlayerObject；CloseUserHuman会清理可见对象、从地图移除、设置m_fIsAlive=false并关闭账号，之后CUserInfo自身m_bEmpty=true。此生命周期也修正了“玩家对象登出时析构队列”的旧风险表述：普通登出不触发玩家对象析构。
+- 怪物销毁路径已进一步核验：CCharObject::MakeGhost先设m_fIsGhost并记时，再Disappear从地图移除并广播RM_DISAPPEAR；ProcessMonster线程停止对Ghost执行Operate，超过3分钟后直接delete该怪物并从怪物生成列表摘除。
+- AddRefMsg只向视野内非Ghost的玩家对象入队，但消息的pCharObject字段保存发送者this裸指针。因此在玩家消息队列尚未消费时，可能留有指向Ghost怪物的裸指针；怪物在3分钟后销毁。是否能形成实际悬空解引用，取决于玩家消息处理时序、消息类型对pCharObject的使用方式和队列残留情况，暂列为UAF风险候选，尚未证明可触发。
+- 消息消费路径的PopQ调用位于UpdateProcess/UpdateDelayProcessCheckParam1等更新函数；下一步要确认Operate中何时清空队列、哪些消息处理分支解引用pCharObject，以及Ghost发送的消息是否在删除前必然消费。
+- 本轮仍是跨文件函数级核验，未新增完整文件阅读；常规统计维持425/495阅读、422/495理解，C/C++维持347/347阅读、344/347理解。三个大文件仍完整覆盖、理解未闭环。Android真机验收没有新证据。
