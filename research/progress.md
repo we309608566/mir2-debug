@@ -1937,3 +1937,25 @@ Android/服务端复刻建议：
 - Handler_Map.cpp SHA `a9db48abfd692d0e5fcae6cc77a6920c0c309a96`：CheckDoorEvent第279-301行。
 
 本轮仍为静态源码对照，不改变整文件阅读/理解审计计数。未取得真实地图样本、未完成GetEventNum调用点检索、未进行地图字段分布统计或运行时测试。未构建APK、未进行模拟器或真机验收。
+
+
+
+## 2026-12-11 本轮新增：MAP二进制布局的客户端/服务端读取对照与短读风险
+
+固定源码基线：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+本轮沿地图格事件字段继续向上追踪到MAP文件二进制装载入口，确认客户端和服务端对同一文件采用相同的主体布局，但读取策略不同：
+
+1. 客户端 `LegendOfMir2_Client/GameProcess/MapHandler.cpp:204-224`：读取 `MAPFILEHEADER` 后，分配并读取 `(shWidth * shHeight) / 4` 个 `TILEINFO`，再分配并读取 `shWidth * shHeight` 个 `CELLINFO`。客户端确实把两段数组都读入内存。
+2. 服务端 `LegendOfMir2_Server/GameSvr/Handler_Map.cpp:132-177`：读取同一 `MAPFILEHEADER`，计算 `nMapSize=shWidth*shHeight`，通过 `SetFilePointer` 跳过 `sizeof(TILEINFO)*nMapSize/4` 字节的瓦片区，再读取完整 `CELLINFO` 数组；随后将每格 `cFlag` 和 `shLigntNEvent` 复制到运行时地图格结构。服务端不需要加载瓦片图像索引，但依赖瓦片区长度准确，才能定位CELLINFO起点。
+3. 客户端头文件 `MapHandler.h:24-54` 使用 `#pragma pack(1)`，并声明地图头、瓦片和格子记录；`CELLINFO.wLigntNEvent` 为WORD。客户端直接保留原始16位字段；服务端将文件中的 `shLigntNEvent` 原样复制进 `m_sLightNEvent`，之后由 `CheckDoorEvent()` 按位解释。事件/光照字段不是数据库初始化时生成，而是直接来自MAP文件格子记录。
+4. 两端均未验证每次 `ReadFile` 的实际字节数：客户端头、TILEINFO、CELLINFO三次读取都只接收 `dwReadLen` 而不检查返回值/长度；服务端读取头和CELLINFO也未检查，跳过TILEINFO的 `SetFilePointer` 结果同样未校验。若文件被截断、头部尺寸异常或读取发生错误，后续仍可能使用未完整填充的头/数组数据。此为代码层面的健壮性风险，实际触发取决于文件与I/O情况。
+5. 服务端另有一个资源失败路径：`pstCellInfo` 分配成功后才关闭文件句柄；若该分配失败，流程落到函数末尾返回FALSE，但该分支没有看到 `CloseHandle(hFile)`。这意味着分配失败时可能泄漏地图文件句柄。尚未通过内存分配故障注入验证。
+6. 对Android复刻的直接要求：先校验固定头长度、宽高正值与乘法溢出，再按明确的打包结构/字节序解析；逐段检查实际读取长度，验证TILEINFO段长度和CELLINFO段边界；在完整解析成功后再发布地图对象。不要把服务端“跳过瓦片段”的方式误认为MAP文件没有瓦片段。
+
+证据：
+- 客户端 `MapHandler.cpp` SHA `8f8f7ca6f7e1f15251139ba480eb82f882bc6838`：LoadMapData第204-224行及CloseHandle第250行附近。
+- 客户端 `MapHandler.h` SHA `def62b22cc33f092a03b9e2e9be2d1be6469a902`：MAPFILEHEADER/TILEINFO/CELLINFO定义与pack(1)。
+- 服务端 `Handler_Map.cpp` SHA `a9db48abfd692d0e5fcae6cc77a6920c0c309a96`：LoadMapData第132-190行、CELLINFO字段复制及分配失败路径。
+
+本轮为客户端/服务端地图文件装载路径静态对照，不改变整文件阅读/理解审计统计。未读取真实10周年客户端MAP样本、未测量实际文件长度与头部字段分布，未做截断文件/分配失败故障注入，也未进行Android解析器运行测试。未构建APK、未进行模拟器或真机验收。
