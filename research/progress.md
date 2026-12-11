@@ -56,3 +56,12 @@
 - 重新读取固定基线下 `ObjectEngine.cpp` 的 `GetNextPosition(nSX,nSY,nDir,nDistance,...)` 完整方向分支，并定位到文件内四参数重载的调用点 `MagPassThroughMagic()`。
 - 确认 DR_UPRIGHT / DR_DOWNLEFT 的边界条件与 X/Y 增量方向不一致；影响范围目前只可指向魔法穿透逐格追踪，不能扩大为普通 WALK/RUN 或通用寻路故障。运行时影响待边界地图测试。
 - 本次修正了上一轮对调用场景的宽泛描述；常规源码阅读/理解计数仍为 347/347、344/347，不增加文件完成数。Android 实机验收仍无新增证据。
+
+
+## 2026-12-11 最新专项进展
+
+- 深入读取 WHDXGraphic.cpp 的 Alt+Enter、ResetDXG、DestroyDXGObjects、CreateDXG、CreatePrimarySurface、Present、RestoreSurfaces。
+- 还原窗口/全屏切换生命周期：纹理失效/销毁 -> DestroyDXGObjects -> 按模式重建 surface/device/Z-buffer -> 恢复纹理 -> ready。
+- 确认 Present 对 DDERR_SURFACELOST 调用 front/back Restore 但不检查恢复 HRESULT，仍返回原始 Blt 结果；上层必须负责重绘/错误处理。
+- 发现 DestroyDXGObjects 在判空 m_pDD 之前，fullscreen 分支先调用 RestoreDisplayMode，存在部分初始化/重复清理时的空指针风险；CreateDXG/CreatePrimarySurface 多个中途失败分支也需要核验部分 COM 资源回收。
+- 以上是大文件专项分段分析，不代表 WHDXGraphic.cpp 整文件已理解，不增加常规文件阅读/理解计数。常规源码统计仍 347/347 已读、344/347 已理解；Android 实机验收无新增证据。
