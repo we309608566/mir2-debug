@@ -3,7 +3,7 @@
 - 来源仓库：legend176/LegendOfMir2_VC
 - 固定源码提交：23a64e435468ccbb198eff9c31d6dfcbc0c236ad
 - 审计记录：research/MIR2-reading-audit.json
-- 审计记录时间：2026-12-11T05:57:35.543409+00:00
+- 审计记录时间：2026-12-11T07:44:57.293Z
 - 文件清点率：100%（495/495）
 - 已完整阅读文件：85.86%（425/495）
 - 已标记理解文件：85.25%（422/495）
@@ -15,7 +15,7 @@
 
 - 阅读率只按审计 JSON 中 status=read 统计；理解率只按 understood=true 统计。
 - 大文件专项分段分析单独记在 research/large-file-analysis.md，不增加唯一文件覆盖数，也不自动修改常规阅读/理解状态。
-- 审计 JSON 当前统计字段仍为 2026-12-11 05:57 UTC 生成；本次重新解析确认以上计数。下次审计写入时应同步更新 generated_at_utc。
+- 审计 JSON 当前统计字段更新于 2026-12-11 07:44 UTC；本次补充仅更新 Actor.cpp 专项理解备注，唯一文件阅读/理解计数保持不变。
 - 495 个文件的扩展名统计：.cpp 187、.h 160、.sql 25；其余为工程配置、资源和辅助文件。
 - 旧版 progress.md 中“完整阅读率 0.00%”与审计 JSON 冲突，已更正。自动化清点工作流不代表后台持续阅读或自动理解源码。
 
@@ -26,6 +26,13 @@
 - 新增接收链路分析：FD_READ -> PacketQ -> OnMessageReceive；普通实体消息进入等待队列并分发 Actor mailbox。
 - 大文件专项最新提交：b50391a6eb21d6d0d8a754e61f21dcaff7793cfa；分析文件约 497,934 字符。
 - 常规阅读/理解审计 JSON 未更新，本轮未增加唯一文件阅读或理解计数；当前 425/495 阅读、422/495 理解。
+
+## 2026-12-11 新增专项核验
+
+- 复核 Actor.cpp 4855–4953、5097–5285：主角 WALK/RUN 的 motion lock 与 input lock 是两阶段释放；GOOD/动作锁超时解除 motion lock，动作到末帧后且 motion lock 已解除才清 input lock；FAIL 的 SetOldPosition 直接回滚并清两锁。
+- 确认动作锁超时只清 motion lock，SetOldPosition 调用仍为注释；不能把超时误解为自动回滚。
+- 发现 RUN/HORSERUN 的 SetMovedTileBuffer 参数疑点：第二参数重复传入 X 偏移，需八方向实测验证纵向/斜向缓存平移影响，尚未复现为画面故障。
+- 本次更新大文件专项记录与审计 JSON；常规阅读仍425/495、理解仍422/495；Actor.cpp 已在此前常规审计中标记完整阅读和理解，本次二次核验不重复计数。
 
 ## 下一批研究重点
 
