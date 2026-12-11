@@ -2001,3 +2001,22 @@ Android/服务端复刻建议：
 - `MapHandler.cpp` SHA `8f8f7ca6f7e1f15251139ba480eb82f882bc6838`：`GetDoor/IsDoorOpen/OpenDoor/CloseDoor/GetDoorImgIdx`约575-650行；`GetTileAttribute/GetTileLightInfo/GetEventNum`约819-860行。
 
 本轮为跨文件调用链静态核验，不改变整文件阅读/理解审计计数。未获得真实MAP文件宽高样本，未构建合成非正方形地图进行动态复现，也未进行Android测试或APK验收。
+
+
+
+## 2026-12-11 本轮新增：WHDXGraphic光照混合绘制的右边界RGB通道错位
+
+本轮开始推进超大文件 `LegendOfMir2_Client/WindHorn/WHDXGraphic.cpp`（6,295行）的深入理解，沿着压缩图像RLE解码分支核对绘制目标像素写入。发现一个明确的分支级差异：
+
+1. 函数 `CWHDXGraphicWindow::DrawWithABlendCompDataWithLightedColor()` 从约3590行开始，对压缩像素执行亮度混合并写入目标surface。
+2. 在普通像素 `0xC1` 分支，完整落在裁剪范围、左边界相交的写入分别位于约3721行等处，蓝色分量写入使用 `bBShift`、红色分量使用 `bRShift`；但该run跨越裁剪右边界的分支约3752行写成 `bBlueSrc << bRShift`、`bRedSrc << bBShift`，红蓝通道移位反了。
+3. 在染色像素 `0xC2/0xC3` 分支，左边界相交/完全落入范围的写入（约3865、3974行）按蓝B、红R移位；但跨越裁剪右边界的分支约3920行再次将蓝色移到R位、红色移到B位。
+4. 这两个异常都局限于“压缩run与目标裁剪矩形右边界相交”的分支。若目标像素格式的红、蓝通道掩码/移位不同（典型RGB565即如此），右边缘这段像素会出现红蓝颜色互换；未跨越右边界的run不会走到这两条异常赋值。
+5. 该函数内部代码对照支持这是疑似复制/手误，而不是统一的通道布局约定：同一函数其他相邻分支的赋值顺序一致地使用BShift给蓝、RShift给红。仍需用RGB565等真实surface格式构造最小图像，分别让C1、C2/C3 run跨过右边界，动态确认可见色差。
+6. 本轮在若干图像封装类和游戏渲染文件中没有找到该函数的直接调用点（检索结果为空）；因此当前结论是“函数实现内存在可静态证明的通道位移不一致”，尚未证明具体游戏场景一定会调用到此函数。Android复刻不能照搬该异常分支，应统一使用通道打包函数，并覆盖四种裁剪关系测试。
+
+证据：
+- `LegendOfMir2_Client/WindHorn/WHDXGraphic.cpp` SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`：函数定义约3590行；普通像素右边界相交写入约3728-3752行；染色像素右边界相交写入约3872-3920行；相邻正常通道打包分支约3721、3782、3865、3974行。
+- 同文件 `DrawWithImageForCompClipRgnColor`（约3999行起）等绘制例程的RGB通道打包写法可作同文件交叉对照，但不替代真实像素格式测试。
+
+本轮属于超大文件深入理解的新增静态分析，不改变整文件阅读/理解审计计数。尚未建立可运行的DirectDraw替代测试、未使用真实WIL/WIX图片样本、未进行Android渲染验证；该函数的直接调用点仍待追踪。
