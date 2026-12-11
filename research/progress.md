@@ -575,3 +575,13 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 - 更正上一轮进度表：正式审计JSON当前仍为 495项、read=425、understood=true=422、已读未理解=3、pending=70；`progress.md`旧段落中“理解411”是历史快照，不是当前审计数。审计JSON本轮未修改，故正式计数不变。
 - 本轮是既有服务端专项文件的深入核验，不增加客户端逐文件阅读数量，也不启动服务端全量逐文件阅读。
 - Android独立复刻可执行度仍为0%，本轮无APK/模拟器截图/移动验收证据。
+
+
+## 2026-12-11 本轮续查：UnInitializingServer 清理范围确认
+
+- 固定源码 `legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。重新完整核对 `GameSvr/MainWndProc.cpp::UnInitializingServer`（函数位于文件约121-159行）。
+- 函数只释放并置空 `g_pMagicInfo`、`g_pMonGenInfo`、`g_pMonRaceInfo`、`g_pStdItemSpecial`、`g_pStdItemEtc`、`g_pMerchantInfo`、`g_pMoveMapEventInfo` 等数据数组；函数体内没有 `ClearSocket`、`closesocket`、`CloseHandle(g_hIOCP)`、`PostQueuedCompletionStatus` 或线程等待。
+- 因此前轮关于 Stop 菜单路径缺少 IOCP 唤醒动作的判断得到加强：Stop调用的UnInitializingServer本身确实是数据释放函数，不承担网络线程关闭/唤醒职责。Stop菜单在设置 `g_fTerminated` 后立即释放上述数组，而逻辑线程及IOCP worker尚无可见join屏障；共享数据并发访问风险有具体释放对象支撑。仍不能仅凭静态代码断言必然UAF，需核实各worker访问这些数组的时点及运行时退出时序。
+- 当前在 `ServerSockHandler.cpp` 中找到 `g_hIOCP` 的创建，但所查服务器停止函数及WM_CLOSE片段没有关闭该完成端口；尚未证明全仓库不存在其他间接关闭点，下一步做全树引用清点。
+- 正式审计JSON仍为495总项、425 read、422 understood、3 read-not-understood、70 pending；本轮是对已读文件的深入分析，不增加逐文件阅读计数。
+- Android无新构建/截图/移动验收证据，可执行度仍为0%。
