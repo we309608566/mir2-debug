@@ -383,3 +383,13 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 - 因此若断线线程与玩家处理线程交错，旧Operate调用栈可能在UserInfo槽重用后继续读取新会话字段；这是高优先级并发竞态假设，不是UAF，也未动态复现。潜在表现包括空指针访问、对新玩家对象执行旧周期调度或错误会话网络发送。
 - 正常CloseUserHuman路径与Gate异常断线路径不同：前者在清理末尾将m_fIsAlive=false并将UserInfo标空；后者没有调用CloseUserHuman，也未见将PlayerObject m_fIsAlive置false。PlayerObject自身m_bEmpty仍未在已检查路径中复位。
 - 本轮新增完整源码文件阅读0、首次连续行覆盖0；审计统计不变。下一步检查ProcessUserHuman线程的创建数量/启动关闭顺序、CStaticArray::GetFreeKey的同步保障，以及所有Operate调用入口。
+
+
+## 2026-12-11 本轮续查：链表无锁证据与Gate列表迭代器错误
+
+- 完整读取ProcessUserHuman.cpp（123行）、GameSvr.cpp（293行）、ThreadFuncForComm.cpp（30行）及Def/List.h（258行），并核验MainWndProc服务启停路径。
+- 新增确定事实：CWHList的CRITICAL_SECTION成员、构造/析构初始化及AddNewNode/RemoveNode/Clear/FindData内所有Enter/LeaveCriticalSection均被注释。在线g_xUserInfoList由ProcessUserHuman遍历，同时Gate worker会摘除、新登录会插入；因此链表并发访问没有容器级锁保护。此前发现的UserInfo操作期竞态还伴随节点本身可能被释放后继续遍历的结构性风险。
+- 另发现ProcessUserHuman中Gate列表遍历错误：循环从g_xGateList.GetHead()开始，却在循环尾使用g_xUserInfoList.GetNext(pListNode)。这属于确定的静态代码缺陷，运行时影响尚未复现。
+- MainWndProc的Start Service仅创建InitializingServer初始化线程；该线程加载地图、初始化命令并连接DB，不是ProcessUserHuman的可见启动点。Stop Service只设置g_fTerminated并调用清理函数，没有等待该初始化线程退出的显式同步。ProcessUserHuman真实启动位置和IOCP worker数量仍待从Server/IOCP其它目录查找。
+- 风险定性：链表无锁是源码直接证据；遍历节点释放竞态和UserInfo槽复用是高优先级风险推断，尚无动态复现。Gate迭代器错误为静态缺陷，待运行验证。
+- 本轮审计JSON未更新，统计继续保持425 read、422 understood、3 read-not-understood、70 pending；完整文件阅读计数不因本轮重读/深读自动增加。服务端全量逐文件任务仍未启动。
