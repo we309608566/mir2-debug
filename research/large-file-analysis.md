@@ -6006,3 +6006,38 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 - 门事件应独立于普通Walk/Run通行判定处理；服务端WalkXY存在CheckDoorEvent，客户端还需核验门消息与地图切换事件映射。
 
 本轮是大文件专项深入研究；不增加常规全仓库完整阅读数，不代表Android代码已经实现或通过实机验收。
+
+
+## 2026-12-11：客户端移动节拍与主循环调度核验
+
+固定源码：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+### 文件指纹与读取范围
+
+- `LegendOfMir2_Client/GameProcess/GameProc.cpp` SHA `08160d7c150f58b2a0b597f02b4b21c5fb6c43e7`，4208行；读取RenderScene约830–905行。
+- `LegendOfMir2_Client/GameProcess/Actor.cpp` SHA `c48e1469fca7c528b8d6a12bd1f35d32610c01d8`，6163行；读取CActor::UpdateMotionState/UpdateMove约1736–1910行，以及CHero::UpdateMove约2888–3010行。
+- `LegendOfMir2_Client/GameProcess/MapHandler.cpp` SHA `8f8f7ca6f7e1f15251139ba480eb82f882bc6838`，1323行；读取门状态和门索引处理约540–620行。
+
+### 主循环节拍
+
+1. `CGameProcess::RenderScene(nLoopTime)`累计静态变量`wMoveTime += nLoopTime`。
+2. 当`wMoveTime > 100`时，设置`bIsMoveTime=TRUE`并将`wMoveTime=0`。因此移动帧推进使用约100ms的节拍门控（严格判断为大于100，而非大于等于100）；渲染循环本身仍按每次RenderScene运行。
+3. 每轮渲染均调用主角`UpdateMotionState(nLoopTime,bIsMoveTime)`，随后调用`CheckMappedData`更新其他角色。移动动作只有在bIsMoveTime为TRUE的循环中推进动作帧；像素偏移则在非终止帧持续由SetMoving按当前帧重新计算。
+4. `CActor::UpdateMotionState`对非移动动作使用`m_wCurrDelay += nLoopTime`并与精灵动作数据中的`m_wDelay`比较推进帧；移动动作由UpdateMove接管，不走相同的普通帧延时分支。
+5. `CHero::UpdateMove`覆盖步行、跑步、骑马步行、骑马跑步等动作；每个移动节拍通常推进一帧，若收到`m_bMsgHurryCheck`则额外推进一帧。到达`m_dwEndFrame-m_bMoveNextFrmCnt`且尚未提交逻辑移动时调用SetMoved一次。
+6. 不能将100ms简单解释成所有移动动作的完整格子耗时：每个动作的帧数、首尾帧、MoveNextFrmCnt及每次节拍的加速标记都会影响整段动作时长。精灵资源的帧定义仍是运行时配置的一部分。
+
+### 门状态映射边界
+
+- 客户端MapHandler通过格子的`bDoorIdx`与`bDoorOffset`识别门和开门状态；`OpenDoor`按门索引更新邻近格子门偏移标志，`IsDoorOpen`读取门状态位。
+- 服务端`CheckDoorEvent`使用地图格事件位域和事件号；客户端本地门索引字段与服务端事件号并非已证明一一相同。
+- GameProc.cpp中检索到`SM_DOOROPEN`附近存在注释代码痕迹；当前不能据此认定客户端已具有完整的服务端开门消息处理闭环。门消息协议和客户端开门动画触发仍列为待核验。
+
+### Android实现约束补充
+
+- 应把渲染帧率与移动逻辑节拍解耦：渲染可每帧执行，逻辑移动帧按独立节拍推进。
+- 不应将所有动作硬编码为100ms一帧；应读取或解析对应精灵动作帧参数，并保留首尾帧、提前提交格坐标阈值和加速帧行为。
+- 若Android渲染帧率波动，应采用时间累计/固定逻辑步进的方式避免动作速度随帧率变化；但要注意原版超时后清零累计值的行为并非完整的多步追赶机制，复刻时应明确选择兼容策略。
+- 本轮未核实摇杆输入采样、消息到达与移动动画排队之间的完整时序；不能把源码中的100ms移动节拍直接等同于摇杆发送命令间隔。
+
+本轮仅增加超大文件专项理解，不增加常规逐文件阅读数，也不代表Android端已经实现。
