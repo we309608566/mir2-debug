@@ -851,3 +851,23 @@ Android端不应照搬裸指针队列：
 - `ObjectEngine.cpp` SHA `528852b610026b1a718c7427f510c9d2015885a8`：AddDelayProcess复制pszData、UpdateDelayProcessCheckParam1删除消息时释放pszData，以及当前已检查的活动调用点均传NULL。
 
 统计不变：常规源码完整阅读395/395、深入理解392/395；超大文件完整阅读7/7、专项理解闭环4/7。审计JSON生成时间仍为2026-12-11 15:51:57 UTC（425项read、422项understood），没有新的审计标记。未做动态测试、Android构建或移动验收。
+
+
+
+## 2026-12-11 18:18:00 UTC GameSvr延迟消息调用点跨文件抽查
+
+固定源码基线：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。为验证上一轮`AddDelayProcess()`非空`pszData`是否存在活动调用，读取GameSvr目录树列出的49个C++/头文件中的24个C++实现文件，逐文件检索调用点；本轮没有把未扫描的25个文件当作已覆盖。
+
+### 已检查范围与结果
+
+- 已检查ObjectEngine.cpp（前轮）、ObjectEvent.cpp、ObjectMerchant.cpp、ObjectMonster.cpp、ObjectNPC.cpp、ObjectPlayerAdmin.cpp、ObjectPlayerAdminSaid.cpp、ObjectPlayerClone.cpp、ObjectPlayerSaid.cpp、ObjectScripter.cpp、ProcessEvents.cpp、ProcessMonster.cpp、ProcessNPC.cpp、Handler_CommonDB.cpp、Handler_Item.cpp、Handler_Magic.cpp、Handler_Map.cpp、ProcessUserHuman.cpp、ProcessUserMsg.cpp、SockMsg_DBSrv.cpp、SockMsg_GateComm.cpp、ThreadFuncForComm.cpp、UserInfo.cpp、Global.cpp、GameSvr.cpp等24个实现文件。
+- 本轮在ObjectMonster.cpp找到3处活动AddDelayProcess调用：蜂王延迟召唤、蜂王/怪物延迟受击；逐项确认传入的pszData参数均为NULL。
+- 之前ObjectEngine.cpp内已找到的活动调用点也均传NULL。
+- 本轮其余已检查文件未找到AddDelayProcess调用。
+- 因此目前抽查的活动调用点没有证明非空pszData载荷会进入延迟队列；但尚有GameSvr目录其余25个C++/头文件未完成检索，结论不能扩展为全目录无此调用。
+
+### 结论
+
+延迟队列消费时未释放非空pszData仍是接口所有权不对称问题，但在当前已检查调用范围内没有发现触发该条件的调用点。后续必须完成剩余文件扫描，并继续检查宏、函数指针或封装调用是否隐藏真实调用。
+
+ObjectPlayer整文件专项理解仍未闭环；本轮是调用点覆盖扩展，不增加大文件理解计数。审计JSON仍为425项read、422项understood；常规源码阅读395/395、深入理解392/395；超大文件完整阅读7/7、专项理解闭环4/7。无动态测试及Android验收证据。
