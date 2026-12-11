@@ -272,3 +272,27 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 - `AddProcess`中的`new _TPROCESSMSG`结果有NULL检查；但`pszData`二次分配结果没有检查，且`memlen`长度/队列所有权需另行核验，暂不扩展定性。
 
 本轮为既有大文件的调用链深化：新增源码文件首次阅读0，新增连续行覆盖0；ObjectEngine理解状态仍为待闭环，不增加全仓库理解完成数。服务端全量研究仍未启动。
+
+
+## 2026-12-11：ObjectPlayer / ObjectMonster 召唤物生命周期交叉核验
+
+固定参考源码：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+本轮读取并交叉核验：
+- `GameSvr/ObjectPlayer.cpp` SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`，3211行；
+- `GameSvr/ObjectPlayer.h` SHA `efdb7948191daf0255caf9db3ac3a3730c90b3f6`，111行；
+- `GameSvr/ObjectMonster.cpp` SHA `a4ad2a88c8ecfd65dce09d5bcb0e3a7cf785f874`，2492行；
+- `GameSvr/ObjectMonster.h` SHA `4a03a5aeb32d2c6b7c2ae4b60a0a235eaaa90c9c`，335行；
+- `GameSvr/ObjectEngine.h` SHA `93a6a31cc18694a03dd99c8defea681f3b96d09d`，389行。
+
+已核验事实：
+1. `CPlayerObject`未声明自定义析构函数；其`m_xSlaveObjList`类型为`CWHList<CCharObject*>`。列表模板析构只清链表节点，不delete保存的召唤物指针，因此玩家列表本身不是召唤物实体所有者。
+2. `MakeSlave`创建怪物后设置`pMonsterObject->m_pMasterObject=this`，再将指针放入玩家列表。怪物`MakeClone`也复制master指针，并将克隆加入对应玩家的slave列表。
+3. `CPlayerObject::Run`只从列表移除死亡、Ghost或master指针不再指向当前玩家的条目，不负责delete召唤物。怪物`Die`会把自己的`m_pMasterObject`置NULL，再调用基类死亡处理；玩家下一轮Run会清除该失效关联。
+4. `MakeSlave`和`MakeClone`均未检查`AddNewNode`返回值；但当前`CWHList::AddNewNode`在GlobalAlloc失败时会先解引用NULL，因此不能简单把它描述成“返回FALSE后孤儿怪物”。这是链表分配失败路径本身的崩溃候选。
+5. `CPlayerObject::Run`遍历slave列表时，若节点数据指针为NULL，当前分支不会推进`pListNode`，理论上会卡在该节点形成无限循环。现有创建路径只把非NULL对象加入列表，尚未证明NULL节点可达，列为防御性健壮性问题而非已证实触发漏洞。
+6. `CMonsterObject::Die`在清空master指针前，会沿`m_pExpHitterObject`及其master指针发放经验；这条路径依赖相关对象仍然存活。玩家退出/回收时是否能保证其召唤物和所有引用先解除，仍需追踪玩家对象池回收、怪物调度和断线清理流程。
+
+理解边界：本轮补齐了玩家—召唤物双向引用的创建、克隆、死亡解绑及列表清理局部链路；尚未证明玩家销毁时所有召唤物都先行解绑，也未证明怪物销毁最终责任。ObjectPlayer仍为“深入理解中”，不将本轮跨文件核验冒充完整闭环。
+
+统计边界：本轮是既有大文件/头文件的调用链深化；不增加全仓库首次阅读文件数，也不把3211行历史覆盖重复计入新行覆盖。客户端常规全仓库统计仍需统一审计快照；服务端全量阶段仍未启动。
