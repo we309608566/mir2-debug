@@ -8952,3 +8952,39 @@ Android 不应照搬 DirectDraw COM 对象，但需保留其生命周期语义�
 - 由于 `ProcessUserHuman` 是专用循环线程，而 `AddProcess` 的生产者可能来自网络消息处理、门/服务线程或其他角色事件，GetCount 未锁读与 PushQ/PopQ 的写操作是否并发仍需查明各生产者线程归属。当前证据加强了“存在跨线程并发可能”的理由，但仍不足以断言已发生数据竞争。
 - 停服路径在该循环线程内调用 `CloseUserHuman()` 后移除用户列表节点；仍需确认该线程退出后谁负责释放 `CUserInfo/CPlayerObject` 静态数组槽位，以及列表操作是否有外部锁。
 - 本次发现补全了执行循环，不代表已定位线程创建点或对象销毁闭环。常规审计计数不变。
+
+
+## 2026-12-11 专项续查：IOCP 网络生产者与角色队列消费者闭环
+
+固定源码基线：legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad。
+
+新增核验文件及 Blob：
+- `LegendOfMir2_Server/GameSvr/SockMsg_GateComm.cpp`：`3c46eec7ac51ca2f863e1ecccc36e2fa2b0dfb8b`。
+- `LegendOfMir2_Server/GameSvr/UserInfo.cpp`：`47a1558ae6454acf102d57ade63b22b457fce7d6`。
+- `LegendOfMir2_Server/Def/List.h`：`5612e85c2e3af8b58cd9383a1c4271e7337b2f1c`。
+- `LegendOfMir2_Server/GameSvr/GateInfo.cpp`：`b03512a96b5e6e0f41c02bb3a561a2993d06689e`。
+
+### 队列生产者证据链
+
+- `ServerWorkerThread()` 通过 `GetQueuedCompletionStatus()` 获取 IOCP 完成包。
+- 处理 `GM_DATA` 时，检查用户模式和 socket 后调用 `pUserInfo->ProcessUserMessage(...)`。
+- `CUserInfo::ProcessUserMessage()` 对 CM_WALK、CM_RUN、CM_TURN、CM_SAY、CM_SPELL、拾取/丢弃/装备等客户端命令调用 `m_pxPlayerObject->AddProcess(...)`。
+- `CPlayerObject::AddProcess()` 将消息写入即时处理队列（普通 AddProcess 路径）；延迟消息由 AddDelayProcess 写入延迟队列。
+- 消费者路径为 `ProcessUserHuman()` 循环 -> `CUserInfo::Operate()` -> `CPlayerObject::Operate()` -> `GetCount()/PopQ()`。
+
+因此，源码明确给出了 IOCP 网络处理路径作为角色消息生产者、专门用户处理循环作为消费者的架构关系。若两类线程按各自入口并行运行，则队列 PushQ/PopQ 由 CWHQueue 内部锁保护，但 GetCount() 读取普通 m_nCount 不使用该锁，存在真实的跨线程数据竞争条件。由于本轮尚未定位 ProcessUserHuman 与 ServerWorkerThread 的创建代码/线程数量配置，结论仍写作“代码结构具备并发条件、风险高度具体”，不虚称已运行复现。
+
+### 额外观察：用户列表同步
+
+- `ProcessUserHuman()` 遍历 `g_xUserInfoList` 并调用用户 Operate。
+- `ServerWorkerThread()` 在 Gate 断连完成包（dwBytesTransferred==0）处理中遍历同一列表，按 Gate 指针匹配用户后调用 `RemoveNode()`。
+- `SockMsg_GateComm.cpp` 的 IOCP GM_OPEN 路径通过 `CGateInfo::OpenNewUser()` 将用户节点加入登录列表；登录流程完成后 `ProcessLogin.cpp` 又把用户节点加入 `g_xUserInfoList`。
+- `Def/List.h` 的 CWHList 模板实现中，AddNewNode/RemoveNode 周围的 EnterCriticalSection/LeaveCriticalSection 均为注释状态；GetHead/GetNext/GetCount 直接读链表字段。因此如果这些调用确实经由该头文件模板实例化，跨线程遍历与 RemoveNode/AddNewNode 存在更广泛的链表并发风险候选。
+- 仍需核对 List.cpp 的模板实现是否参与实际实例化、工程编译单元选择、列表实例类型与所有列表锁策略；本条先作为待核实风险记录，不下最终缺陷定论。
+
+### 本轮未闭环事项
+
+- `ProcessUserHuman`、`ServerWorkerThread`、`AcceptThread`、`ProcessLogin` 的创建点和数量配置。
+- CWHList 实际编译/实例化实现路径，以及用户列表迭代和删除之间的同步协议。
+- 用户下线后 CloseUserHuman、PlayerObject 槽位回收与可能正在执行的 Operate 之间的生命周期保护。
+- 本轮没有完整阅读审计文件，不增加常规阅读/理解统计。
