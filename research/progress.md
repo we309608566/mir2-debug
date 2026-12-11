@@ -2020,3 +2020,20 @@ Android/服务端复刻建议：
 - 同文件 `DrawWithImageForCompClipRgnColor`（约3999行起）等绘制例程的RGB通道打包写法可作同文件交叉对照，但不替代真实像素格式测试。
 
 本轮属于超大文件深入理解的新增静态分析，不改变整文件阅读/理解审计计数。尚未建立可运行的DirectDraw替代测试、未使用真实WIL/WIX图片样本、未进行Android渲染验证；该函数的直接调用点仍待追踪。
+
+
+
+## 2026-12-11 本轮补充：确认光照混合函数的类内分派入口，并修正调用链表述
+
+继续追踪上一轮 `DrawWithABlendCompDataWithLightedColor()` 的可达性，读取 `WHDXGraphic.h`：
+
+1. `CWHDXGraphicWindow::DrawWithImageForCompClipRgn(..., BOOL bLighted=FALSE)` 是内联分派包装器（约160-168行）。当 `bLighted` 为TRUE时，它直接调用 `DrawWithABlendCompDataWithLightedColor()`；否则走 `DrawWithImageForCompClipRgnBase()`。
+2. 因而上一轮“在若干图像封装类和游戏渲染文件中没有找到该函数的直接调用点”应精确表述为：没有找到游戏模块对该实现函数的直接调用；但类头文件存在明确的公开内联分派入口，且有一个布尔开关可使其执行。实际哪些资源绘制调用传入TRUE、具体游戏对象是否使用该模式，仍需全仓库调用点检索或构建期交叉引用确认。
+3. 头文件注释将该分支描述为对压缩图像执行“라이팅 상태로(밝게)”的亮化绘制；这与实现中的固定 `fBright=0.3f` 及通道分量增亮运算相符。它不是普通基础压缩绘制的必经路径，而是显式选择的亮化分支。
+4. 这使右边界红蓝通道错位的影响范围更明确：只影响通过该包装器并以 `bLighted=TRUE` 进入此函数、且压缩run跨越裁剪右边界的绘制；不能据此泛化为全部角色/地图贴图都有颜色错误。
+
+证据：
+- `LegendOfMir2_Client/WindHorn/WHDXGraphic.h` SHA `58a7a82d7c7a2ef74091d5e8018f3bba55f95f6a`：内联包装器约160-168行，声明和注释约188-195行。
+- `LegendOfMir2_Client/WindHorn/WHDXGraphic.cpp` SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`：对应实现约3590行起。
+
+本轮只增加函数入口与影响范围的静态证据，不改变源码审计计数。GitHub代码搜索对包装器调用表达式没有返回结果，实际bLighted=TRUE调用点仍未确认；尚无图像样本和动态像素测试。
