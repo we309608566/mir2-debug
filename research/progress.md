@@ -1170,3 +1170,44 @@ ObjectPlayer整文件专项理解仍未闭环；本轮是调用点覆盖扩展�
 - 因此“角色装备槽保存”和“普通装备记录持久化”是两个独立数据库对象/流程。装备耐久损耗没有UPDATE普通装备表时，登出只清空装备槽索引，并不会同步损坏后的耐久值；下次加载仍从`TBL_CHARACTER_ITEM.FLD_DURA`读取此前数据库值。该静态路径已跨GameSvr与DBSvr闭环，动态重登验证仍待执行。
 
 补充证据：`DBSvr/ProcessDBMsg.cpp` SHA `7a866757276d25428950114be6df3db989ea7ba3`；此前`GameSvr.h` SHA `30cc2a95b456c817df0755420814051208446d5c`，`UserInfo.cpp` SHA `47a1558ae6454acf102d57ade63b22b457fce7d6`。
+
+
+## 2026-12-11 普通装备数据库加载字段完整性复核：btValue[13]未初始化
+
+固定源码基线：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。在继续核对装备记录重登恢复路径时，发现此前属性映射问题之外还有一个独立的加载缺陷。
+
+### 1. DBSvr读取普通装备记录时漏读第14个属性槽
+
+`DBSvr/ProcessDBMsg.cpp::GetHumanItemRcd()`：
+- 对每条数据库记录执行`new _TUSERITEMRCD`，不是值初始化或`ZeroMemory`。
+- 逐项赋值`btValue[0]`至`btValue[12]`，对应`FLD_VALUE1`至`FLD_VALUE13`。
+- 没有给`btValue[13]`赋值，也没有先清零整个结构。
+- 随后将该结构加入普通装备链表，供GameSvr加载。
+
+而GameSvr的`UpdateItemToDB()` THROW/PICKUP/UPDATE SQL参数均包含`FLD_VALUE14`，并从`lpMakeItemRcd->btValue[13]`取值。因此：
+- 从DB加载的普通装备对象，其第14属性槽在C++层未初始化；
+- 如果该对象随后进入会写入VALUE14的THROW/PICKUP/UPDATE路径，可能把未初始化堆内存值写入数据库；
+- 该未初始化字段还可能参与后续装备属性/客户端数据处理，实际影响取决于标准装备逻辑是否读取第14槽。
+- 目前没有确认第14槽是否在所有装备类别中具有可见业务语义；不应把该字段直接等同于某个具体装备属性。
+
+### 2. 与此前btValue[4]/[5]错位是两个不同缺陷
+
+- 写入端SQL参数序列将`btValue[5]`重复用于VALUE5、VALUE6，漏掉`btValue[4]`，影响CREATE注释实现及活动THROW/PICKUP/UPDATE参数序列。
+- 读取端`GetHumanItemRcd()`只读取VALUE1-13，遗漏VALUE14，且没有清零目标结构。
+- 修复时必须分别处理：正确逐槽映射0-13，以及在读取前将结构初始化为零；不能只修复索引4/5就认为完整。
+
+### 3. DB→GameSvr加载链
+
+- DBSvr的`GetLoadHumanRcd()`先调用`GetHumanItemRcd()`取得普通装备列表，将每条`_TUSERITEMRCD`编码到`DBR_LOADHUMANRCD2`数据块。
+- GameSvr的`SockMsg_DBSrv.cpp`收到DBR_LOADHUMANRCD2后，将整块数据放入`CReadyUserInfo2::pszData`并加入ready队列。
+- `ProcessLogin.cpp::LoadPlayer(CReadyUserInfo2*, CUserInfo*)`随后按数量逐条解码完整`_TUSERITEMRCD`，加入`m_lpTItemRcd`。
+- 因此DB端未初始化的第14属性字节会被编码、传输并在GameSvr端完整解码，缺陷不会在传输层自动修复。
+
+### 证据文件SHA
+
+- `DBSvr/ProcessDBMsg.cpp`：`7a866757276d25428950114be6df3db989ea7ba3`
+- `GameSvr/ObjectPlayer.cpp`：`b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`
+- `GameSvr/SockMsg_DBSrv.cpp`：`4620b39f686b840d3dc2b2699454b556471de7b6`
+- `GameSvr/ProcessLogin.cpp`：`48460959b4948773e3a59564ca1fc00519392bcf`
+
+本轮为跨DBSvr/GameSvr字段完整性复核，不修改整文件审计标记。常规源码完整阅读395/395、深入理解392/395；超大文件完整阅读7/7、专项理解4/7。未进行内存检测、数据库故障注入或Android验收。
