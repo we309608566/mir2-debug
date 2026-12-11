@@ -2379,3 +2379,19 @@ Android/服务端重构建议：把跨图迁移改成有结果的事务式操作
 Android实现建议：消息对象采用RAII/托管所有权，入队失败或Ghost丢弃时立即释放；消息载荷使用自包含字节数组/不可变消息体；队列批量取消息应在同一锁内交换出队批次或提供原子Drain API，避免无锁GetCount快照。角色销毁时应明确排空并释放所有排队消息及其载荷。
 
 限制：静态源码和容器实现交叉阅读，未运行服务器、未进行堆分析或并发压力测试；泄漏路径由分配/释放控制流推导，尚无动态复现。审计文件阅读计数不变；超大文件专项仍7/7完整阅读、4/7深入理解。
+
+
+## 2026-12-11 本轮新增：延迟消息派发路径遗漏释放独立字符串载荷
+
+源码基线：`legend176/LegendOfMir2_VC`，固定commit `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+证据：
+- `LegendOfMir2_Server/GameSvr/ObjectEngine.cpp`，`CCharObject::AddDelayProcess()`约1104-1135行：分配`_TPROCESSMSG`后，若`pszData`非空，会另行`new char[nLen]`并复制载荷；消息随后进入`m_DelayProcessQ`。
+- `LegendOfMir2_Server/GameSvr/ObjectPlayer.cpp`，`CPlayerObject::Operate()`约2140-2270行：按延迟队列计数Pop消息，未到投递时间时重新Push；到期后执行switch分支，随后直接`delete lpProcessMsg`。与普通队列处理尾部约3150-3200行不同，延迟队列到期路径在删除结构前没有释放`lpProcessMsg->pszData`。
+- 同一`Operate()`普通队列处理末尾明确先`delete [] lpProcessMsg->pszData`并置空，再delete消息结构；因此两条队列的载荷释放策略不一致。
+
+结论：只要某条延迟消息通过`AddDelayProcess(..., pszData, ...)`传入非空载荷，并最终到期处理，该载荷就会在消息结构被删除时失去指针，形成条件性泄漏。当前本轮尚未完整枚举所有AddDelayProcess调用点，故不推断现有业务必然已触发；这是API允许的路径与消费端释放不匹配。延迟消息若一直未到期而角色销毁，队列析构也会删除消息结构但不会释放内部pszData，构成另一条相同所有权缺口。
+
+Android建议：延迟与普通消息统一使用RAII消息对象，载荷作为消息对象成员；任何投递、取消、替换、丢弃和队列析构路径均由同一析构函数释放。原版复刻时先枚举所有AddDelayProcess调用点，确认哪些实际传入非空pszData。
+
+限制：静态阅读和两条队列消费代码对照；未枚举全部调用点、未运行服务端或做堆分析，尚无动态泄漏复现。审计文件计数不变；超大文件专项仍7/7完整阅读、4/7深入理解。
