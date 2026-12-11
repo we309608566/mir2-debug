@@ -5783,3 +5783,12 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 - `UpdateProcess`和`UpdateDelayProcess`删除匹配消息时，会先释放非NULL的`pszData`再删除消息结构体；这与对象析构时队列ClearAll仅delete元素指针、不会释放内部pszData的路径不同。
 - 两种Update函数将非匹配消息Pop后重新PushQ，未检查重新入队结果；节点分配失败时消息可能丢失所有权。
 - 本轮只推进既读源码理解，不增加首次完整阅读文件数。
+
+
+## 2026-12-11：GameSvr目录AddProcess/DelayProcess调用点盘点补充
+
+- 扫描GameSvr目录主要剩余实现文件，发现更多玩家普通队列非空载荷：管理员物品前缀更新（ObjectPlayerAdmin.cpp:23）；客户端聊天、装备穿脱、吃药/丢弃物品等数据包负载（UserInfo.cpp:735,744,751）。AddProcess会复制字符串/数据到消息独立缓冲区，不保留原始网络包缓冲区地址。
+- 玩家普通队列消费路径统一释放pszData；因此已列举的正常消费路径没有发现载荷未释放。队列入队失败、析构残留消息仍为单独异常路径。
+- ObjectEvent.cpp:86的AddProcess调用不带非空pszData。
+- 本轮枚举到的GameSvr目录AddDelayProcess调用均传NULL载荷；此结论限定于当前已检查的GameSvr目录，尚不能代表整个仓库。
+- 这是既有源码调用点专项盘点，不增加全量阅读统计。
