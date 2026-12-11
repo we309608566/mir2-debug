@@ -51,3 +51,11 @@
 - ObjectEngine：确认物理/魔法受击减伤函数的护盾公式先对整数伤害做/100，低于100的伤害归零；设计意图待核，不直接定为缺陷。
 - WHDXGraphic：确认DrawWithSurface忽略Blt HRESULT并无条件返回TRUE；PutsHan忽略GetDC HRESULT，失败路径句柄处理风险；CreateGameFont空BackBuffer时局部高度未初始化，调用前置条件待查。
 - 本轮新增完整文件阅读0；新增调用链/函数语义核验3个大文件。常规阅读和理解计数不变。
+
+
+## 2026-12-11 新增核验：CM_DROPITEM回包缓冲区
+
+- 追踪UserInfo::ProcessUserMessage → CCharObject::AddProcess → CPlayerObject::Operate → fnDecode6BitBufA/fnEncode6BitBufA。
+- 解码函数对空/非法负载可返回0且只写实际解码字节；调用方未清零12字节目标数组，仍固定编码并回发，形成条件性未初始化栈数据回传风险。需要后续运行时验证报文可达性和实际泄漏字节。
+- 装备槽位参数仍缺少显式范围检查，数组容量尚未找到，不臆测上界。
+- 本轮新增完整文件阅读0；理解标记维持344/347；Android复刻验收仍无新证据。
