@@ -9463,3 +9463,12 @@ GameSvr.h 中 CUserInfo::GetUseItem(int nPosition) 是 inline 包装，调用 Ge
 调度边界：ProcessUserHuman仅对USERMODE_PLAYGAME会话调用Operate()。普通GM_CLOSE先切换USERMODE_LOGOFF，CloseUserHuman清理会话并将m_bEmpty设true，但未清除列表节点；因此“登出后队列仍然继续消费”不能成立为当前证据结论，需撤回此类推断。更准确的风险是Gate连接仍在时列表节点/静态会话槽复用；旧玩家对象的裸指针和队列仍需单独做可达性分析。
 
 本轮也重新确认CCharObject::~CCharObject仅显式清理m_xVisibleObjectList；普通/延迟队列成员随后由成员析构，但CWHQueue底层元素是BYTE消息指针，默认清理只能释放节点数据的外层指针，不自动释放消息内部pszData。该析构期风险仅在对象销毁时队列仍有非空字符串消息的条件下成立。
+
+
+## 2026-12-11 本轮追加：CWHList允许重复数据指针，广播重复投递后果
+
+Def/List.h中CWHList<T>::AddNewNode每次无条件分配新LINKEDLIST并追加lpData，不检查同一数据指针是否已经存在；因此同一个CUserInfo*可在g_xUserInfoList中对应多个节点。GM_CLOSE→USERMODE_LOGOFF→CloseUserHuman的普通路径不删除g_xUserInfoList节点；CloseUserHuman末尾仅将m_bEmpty=true。新OpenNewUser复用该槽并把相同CUserInfo*再次AddNewNode；若旧节点未被Gate socket断开清理移除，则同一指针重复入列。
+
+后果区分：GetUserHuman遇到第一个匹配项即返回，不能据此声称Whisper会重复投递；CryCry按列表逐节点遍历，满足条件时每个节点都AddProcess，因此重复节点可能对同一玩家重复排入同一广播。该后果由容器与调用路径静态推出，尚无动态复现。真正Gate socket断开路径会按m_pGateInfo删除匹配节点，与单用户GM_CLOSE不同。
+
+CUserInfo复用时OpenNewUser会将m_pxPlayerObject置NULL，但旧CPlayerObject的m_pUserInfo反向裸指针未在CloseUserHuman中清空；这是另一条需独立证明可达性的对象生命周期风险。
