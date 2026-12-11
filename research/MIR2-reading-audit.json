@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-10T23:39:14.468321+00:00",
+  "generated_at_utc": "2026-12-11T00:13:00+00:00",
   "file_count": 495,
   "files": [
     {
@@ -1415,8 +1415,8 @@
           "end_line": 554
         }
       ],
-      "understood": false,
-      "notes": "CMist以大尺寸四顶点billboard绘制mist.bmp，DrawMist每帧推进平移并使用低alpha和混合状态；Create加载mist.bmp但返回FALSE，Init/Destory为空。雨雪CRain/CSnow实现整段被注释，当前编译代码不提供雨雪类。CAirWave维护276×185双缓冲波场和512项位移查找表；UpdateAirWave以周围12点更新波高并用汇编右移阻尼；DropAirWaveMap向圆形区域注入波源；RenderAirWave锁定BackBuffer，根据相邻波高差查LUT采样偏移像素，再交换curr/new缓冲。风险：RenderAirWave的x+1/y+1在边缘访问越界；查表索引shDiff+256依赖波差始终[-256,255]；锁失败/无lpSurface时直接return但未见Unlock（无surface可能无需Unlock，需结合Lock返回值）；没有检查偏移后的采样坐标边界，可能读越界；UpdateAirWave边缘两圈不更新，依赖初始化为0；_asm为x86专用，Android需改写为可移植算术；CMist::Create成功后返回FALSE语义可疑，纹理生命周期依赖外部；m_bShowFog等状态需调用方核验。"
+      "understood": true,
+      "notes": "CMist以大尺寸四顶点billboard绘制mist.bmp，DrawMist每帧推进平移并使用低alpha和混合状态；Create加载mist.bmp但返回FALSE，Init/Destory为空。雨雪CRain/CSnow实现整段被注释，当前编译代码不提供雨雪类。CAirWave维护276×185双缓冲波场和512项位移查找表；UpdateAirWave以周围12点更新波高并用汇编右移阻尼；DropAirWaveMap向圆形区域注入波源；RenderAirWave锁定BackBuffer，根据相邻波高差查LUT采样偏移像素，再交换curr/new缓冲。风险：RenderAirWave的x+1/y+1在边缘访问越界；查表索引shDiff+256依赖波差始终[-256,255]；锁失败/无lpSurface时直接return但未见Unlock（无surface可能无需Unlock，需结合Lock返回值）；没有检查偏移后的采样坐标边界，可能读越界；UpdateAirWave边缘两圈不更新，依赖初始化为0；_asm为x86专用，Android需改写为可移植算术；CMist::Create成功后返回FALSE语义可疑，纹理生命周期依赖外部；m_bShowFog等状态需调用方核验。 本轮完整复核实现与头文件，并与GameProc.cpp调用点交叉核验：CMist在CGameProcess初始化/加载时调用Init/Create，退出时Destory，RenderScene仅在m_bShowMist为真时调用ProgressMist。Create加载mist.bmp并Restore纹理但无论成功失败都返回FALSE；Init/Destory为空；绘制每帧BeginScene/EndScene、保存恢复世界矩阵、以固定双向平移和极低alpha绘制billboard。当前GameProc未发现CAirWave任何调用，故CAirWave的波场模拟/反向采样渲染是孤立实现，不能声称实际游戏画面启用水波扭曲。其边界风险：RenderAirWave在x=275读取x+1，在y=184读取y+1，访问数组越界；位移查表索引shDiff+256没有限幅；采样源坐标未裁剪；Lock失败/空表面早退路径未Unlock（若Lock成功但lpSurface为空则需核验DirectDraw契约）。雨雪实现整段块注释，当前不可编译启用。"
     },
     {
       "path": "LegendOfMir2_Client/GameProcess/WeatherEffect.h",
@@ -1429,8 +1429,8 @@
           "end_line": 91
         }
       ],
-      "understood": false,
-      "notes": "头文件实际启用CMist与CAirWave；CRain和CSnow类声明被注释。CMist暴露活动/状态、billboard顶点、平移/缩放和创建/绘制/推进接口；CAirWave定义276×185波场维度、双缓冲索引及4位阻尼，提供初始化、波场更新、波源注入和BackBuffer扭曲绘制。该接口显示雨雪粒子系统当前不是此文件可编译的有效功能，而雾与空气/水面波纹是有效实现。"
+      "understood": true,
+      "notes": "头文件实际启用CMist与CAirWave；CRain和CSnow类声明被注释。CMist暴露活动/状态、billboard顶点、平移/缩放和创建/绘制/推进接口；CAirWave定义276×185波场维度、双缓冲索引及4位阻尼，提供初始化、波场更新、波源注入和BackBuffer扭曲绘制。该接口显示雨雪粒子系统当前不是此文件可编译的有效功能，而雾与空气/水面波纹是有效实现。 本轮完整复核实现与头文件，并与GameProc.cpp调用点交叉核验：CMist在CGameProcess初始化/加载时调用Init/Create，退出时Destory，RenderScene仅在m_bShowMist为真时调用ProgressMist。Create加载mist.bmp并Restore纹理但无论成功失败都返回FALSE；Init/Destory为空；绘制每帧BeginScene/EndScene、保存恢复世界矩阵、以固定双向平移和极低alpha绘制billboard。当前GameProc未发现CAirWave任何调用，故CAirWave的波场模拟/反向采样渲染是孤立实现，不能声称实际游戏画面启用水波扭曲。其边界风险：RenderAirWave在x=275读取x+1，在y=184读取y+1，访问数组越界；位移查表索引shDiff+256没有限幅；采样源坐标未裁剪；Lock失败/空表面早退路径未Unlock（若Lock成功但lpSurface为空则需核验DirectDraw契约）。雨雪实现整段块注释，当前不可编译启用。"
     },
     {
       "path": "LegendOfMir2_Client/GFun.cpp",
