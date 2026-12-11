@@ -5225,3 +5225,26 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 - `CCharObject::SearchViewRange` 对可见角色/物品/事件列表先清零可见标记，再按地图扫描更新标记；后续清理阶段负责对消失项发送通知、delete包装对象并移除链表节点。正常离开视野路径因此会回收包装对象；析构函数未覆盖物品/事件包装对象的缺口只在对象销毁时列表仍有残留项才成立。
 - `CPlayerObject::Run` 的 `m_xSlaveObjList` 只持有并检查 `CCharObject*`；无效关系时仅移除节点。主人与召唤对象分别保留对方的裸指针关系。仅凭这两个文件无法确定召唤实体的真正销毁者，因此不下UAF/泄漏结论，后续需追踪地图实体删除与怪物生命周期入口。
 - 无新增连续行覆盖；此记录用于约束风险定性和明确后续跨模块追踪目标。
+
+
+## 2026-12-11：GameProc.cpp 中段补读，完整行覆盖闭合
+
+参考源码：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+文件：`LegendOfMir2_Client/GameProcess/GameProc.cpp`，SHA `08160d7c150f58b2a0b597f02b4b21c5fb6c43e7`，共4208行。
+
+本轮补读此前缺失的连续区间：2401–2700、2701–3000、3001–3300、3301–3600、3601–3900，共1500行。结合此前已核验的1–2400和3901–4208，当前GameProc.cpp完整行覆盖为1–4208/4208。此项更新的是大型文件专项覆盖；不据此自动增加常规理解完成数量。
+
+本轮新增理解要点（仍需与网络协议、窗口及角色模块交叉验证）：
+1. `CommandAnalyze` 与 `RenderMapTileGrid` 提供调试视图开关：网格、地砖、Obj1/Obj2、阻挡点、FPS、天气/雾及状态显示；渲染调试叠层直接读取地图瓦片/Cell数据并按视口偏移换算屏幕矩形。
+2. `DefMainWndProc` 将Win32定时器、鼠标/键盘、控件输入和Socket事件分派到各自处理函数；Socket事件再交给客户端Socket对象。
+3. `OnMessageReceive` 对文本消息使用`!`、`#`、`*`分隔/确认语义；`OnSocketMessageRecieve`先解码`_TDEFAULTMESSAGE`，再按`wIdent`分派角色属性、背包、装备、地面物品、地面魔法、天气、组队/行会等消息。
+4. `ProcessDefaultPacket`处理`SM_DISAPPEAR/SM_CLEAROBJECT`，清理角色动作队列并按角色性别删除对应Actor/NPC；`ProcessPacket`再将普通动作包分派给主角或其他Actor队列，并在缺失Actor时根据FEATURE创建角色/NPC/怪物实例。
+5. `OnSvrMsgNewMap`更新主角瓦片坐标、视口起点、地图数据及光照；`OnSvrMsgLogon`创建主角、设置地图处理器并发起背包查询。至此，登录进入地图后的部分初始化链有了更完整的客户端证据。
+
+待核验风险点（本轮只记录代码路径，不直接定性为可远程利用问题）：
+- `SM_DROPITEM_FAIL`分支结束后没有`break`，会继续执行`SM_DURACHANGE`分支；需结合服务端发包字段确认实际副作用。
+- `SM_SENDUSEITEMS`和`SM_DURACHANGE`使用消息字段作为装备数组下标，当前分支未见范围检查；需核对服务端合法槽位及数组维度。
+- `SM_DELITEMS`解码物品索引后，终止符位置使用了此前物品名称解码的`nPos`，而不是索引解码返回值；需结合最大名称长度和解码函数边界进一步确认是否构成越界写。
+- 多处6-bit解码结果被直接用于数组终止符下标；需统一核对`fnDecode6BitBuf`的返回值契约是否保证严格小于目标容量。
+
+本轮首次补齐GameProc.cpp大文件专项的中间缺口；完整行覆盖由部分区间提升至4208/4208。理解状态仍为“部分理解/待跨模块闭环”，不将全行覆盖等同于完全理解。
