@@ -6234,3 +6234,32 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 - 读取`CWHList`/链表AddNewNode实现，确认失败返回语义与RemoveNode是否delete数据对象。
 - 检查地图格的门状态位与静态通行位，判断RunTo对关闭门的CanMove结果。
 - 检查MoveToMovingObject完整函数与所有调用者，确认AddNewObject失败后对象状态。
+
+
+## 2026-12-11：地图对象链表所有权与移动过程泄漏核验
+
+固定源码：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+### 本轮读取证据
+
+- 服务端 `LegendOfMir2_Server/Def/List.h` SHA `5612e85c2e3af8b58cd9383a1c4271e7337b2f1c`：读取完整模板实现，重点为`CWHList<T>::AddNewNode`、`RemoveNode`、`Clear`、析构。
+- 服务端 `LegendOfMir2_Server/Def/_OrzEx/list.h` SHA `bb4eafda14cf29f05624fc48be8ce86725e818c4`：读取`CList<T>::RemoveNode`和`CListNode<T>::Clear`，确认这是不同链表实现，不能与地图使用的CWHList混淆。
+- 服务端 `LegendOfMir2_Server/GameSvr/Handler_Map.cpp` SHA `a9db48abfd692d0e5fcae6cc77a6920c0c309a96`：读取CMapCellInfo构造/析构、MoveToMovingObject、RemoveObject、AddNewObject。
+- 服务端 `LegendOfMir2_Server/Def/Queue.h` SHA `bfaeba74c3e6903312b8b3730527319302050da3`：核对当前CWHQueue实际继承的模板队列入口；本轮地图链表结论不依赖Queue实现。
+
+### 关键新增结论
+
+1. 地图格实际使用的是`CWHList<_LPTOSOBJECT>`，定义在`Def/List.h`，不是`Def/_OrzEx/list.h`中的`CList`。两套链表必须区分。
+2. `CWHList::AddNewNode`使用`GlobalAlloc(GPTR, sizeof(LINKEDLIST))`分配节点，但没有检查返回值是否为NULL，就立即写入`lpCD->lpData`。因此分配失败时存在空指针解引用路径。
+3. `CWHList::RemoveNode`只调用`GlobalFree(lpList)`释放链表节点，并返回节点中的数据指针；它不会释放`lpData`所指向的对象。
+4. 地图`RemoveObject`调用`m_xpObjectList->RemoveNode(pListNode)`，但忽略返回的`_LPTOSOBJECT`。因此被移除节点所持有的`_TOSOBJECT`记录没有在此处释放。
+5. `MoveToMovingObject`每次成功移动都会先执行`RemoveObject`，再执行`AddNewObject`。结合上述所有权语义，正常移动也会遗失旧格的`_TOSOBJECT`记录；这不是只在内存分配失败时才触发的条件性泄漏，而是代码路径上可重复发生的记录泄漏。实际累积速度取决于移动频率与运行时间，尚未动态测量。
+6. `CWHList::Clear`循环调用`RemoveNode`，同样只释放节点、不释放其数据指针。若地图格析构前仍有列表项，列表析构也不会替调用方释放这些`_TOSOBJECT`记录。
+7. `AddNewObject`中先`new _TOSOBJECT`，再调用`AddNewNode`；由于AddNewNode不检查GlobalAlloc结果，不能把它描述为“返回FALSE后调用者可回滚”。当前实现的分配失败路径更可能是函数内部空指针写入。
+8. 之前关于MoveToMovingObject目标格插入失败后未回滚旧格的判断仍成立于其显式返回FALSE分支；但AddNewNode的GlobalAlloc失败并非可靠地返回FALSE，而可能在内部崩溃。需要将这两类失败分别描述，不能合并。
+
+### 后续工作
+
+- 查清地图对象记录`_TOSOBJECT`的其他释放点，确认是否有外围补偿释放；目前RemoveObject和CWHList析构均未释放该数据。
+- 追踪`CMapCellInfo::m_xpObjectList`本身何时delete，以及FreeMapData清理顺序。
+- 检查所有AddNewObject调用者及地图对象列表并发访问，判断节点操作的线程安全边界。
