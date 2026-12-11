@@ -6041,3 +6041,43 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 - 本轮未核实摇杆输入采样、消息到达与移动动画排队之间的完整时序；不能把源码中的100ms移动节拍直接等同于摇杆发送命令间隔。
 
 本轮仅增加超大文件专项理解，不增加常规逐文件阅读数，也不代表Android端已经实现。
+
+
+## 2026-12-11：门事件客户端消息链与服务端地图释放次序复核
+
+固定源码：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+### 文件指纹与范围
+
+- 客户端 `GameProcess/GameProc.cpp` SHA `08160d7c150f58b2a0b597f02b4b21c5fb6c43e7`，4208行；读取约3510–3570、3640–3705行。
+- 客户端 `GameProcess/MapHandler.cpp` SHA `8f8f7ca6f7e1f15251139ba480eb82f882bc6838`，1323行；读取LoadMapData/FreeMapData约190–345行及门状态约588–650行。
+- 客户端 `GameProcess/Actor.cpp` SHA `c48e1469fca7c528b8d6a12bd1f35d32610c01d8`，6163行；读取CMyHero::SetMotionState约4450–4550行。
+- 服务端 `GameSvr/Handler_Map.cpp` SHA `a9db48abfd692d0e5fcae6cc77a6920c0c309a96`，753行；读取FreeMapData约190–235、CheckDoorEvent约270–335、AddNewObject约390–425行。
+
+### 客户端开门消息链（修正先前结论）
+
+1. `CMyHero::SetMotionState`处理步行/骑马步行时，会扫描相邻方向的下一格；若发现门未打开，调用`SendOpenDoor(x,y,doorIndex)`，随后发送`CM_WALK`。
+2. 跑步/骑马跑步分支同样检查路径格门状态，发现关闭门时调用`SendOpenDoor`，然后发送`CM_RUN`。
+3. `GameProc.cpp`明确处理`SM_OPENDOOR_OK`：按消息坐标调用`GetDoor`，取得门索引后调用`OpenDoor`。
+4. `SM_OPENDOOR_LOCK`显示门锁定提示；`SM_CLOSEDOOR`取得门索引并调用`CloseDoor`。
+5. `MapHandler::OpenDoor/CloseDoor`在门坐标周边窗口内按低7位门索引匹配格子，并设置/清除`bDoorOffset`高位开门状态；`IsDoorOpen`据此判断。
+6. 先前看到的`SM_DOOROPEN`处理分支确实被注释，但这不等于客户端没有开门消息处理。实际可见的处理路径是SM_OPENDOOR_OK、SM_OPENDOOR_LOCK和SM_CLOSEDOOR。
+
+### 尚未闭合的门协议部分
+
+- 本轮没有从服务端完整追到`SendOpenDoor`对应命令的接收分派、服务端门事件检查、开门成功/失败回包以及关门广播发送点。
+- 因此目前能确认客户端请求和客户端回包处理端存在，但不能声称整个客户端—服务端门事件协议已经完全闭环。
+- `SM_DOOROPEN`旧分支注释内容使用另一种状态/索引表达方式，不应将其直接混入现行SM_OPENDOOR_OK路径。
+
+### 服务端FreeMapData释放次序问题（证据增强）
+
+`CMirMap::FreeMapData()`实际先执行`ZeroMemory(&m_stMapFH, sizeof(MAPFILEHEADER))`，之后才计算`nMapSize = m_stMapFH.shWidth * m_stMapFH.shHeight`。由于宽高已被清零，后续逐格释放循环次数为0。因此，如果释放时`m_pMapCellInfo[i].m_xpObjectList`仍持有动态分配的对象列表，这些列表不会被该循环逐个delete，随后仅执行`delete [] m_pMapCellInfo`。
+- 这是由函数语句顺序直接确定的循环失效缺陷；是否在运行中造成实际泄漏，仍取决于调用时各格对象列表是否非空，以及是否有其他所有权/析构机制释放列表。
+- 服务端构造/加载路径存在调用FreeMapData的情况；下一步需核实调用点时地图对象列表是否可能已建立，以及类析构是否另行释放。
+- 注意与客户端`CMapHandler::FreeMapData()`区分：客户端同样先清零地图头，但其当前实现直接SAFE_DELETE地图tile/cell数组指针，不依赖清零后的宽高循环释放对象列表；不可将服务端结论套用到客户端。
+
+### Android复刻提示
+
+- 客户端开门请求应作为移动路径中的独立交互：发现目标路径格关闭门时发开门请求，处理成功/锁定/关门消息，再根据权威状态继续移动。
+- 门格索引和开门状态应按资源/地图格式解码，不能只依赖普通通行位。
+- 服务端地图卸载的释放顺序属于服务端缺陷研究，不应原样移植到Android客户端；Android资源生命周期应使用明确的对象所有权和逐项释放。
