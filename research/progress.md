@@ -24,3 +24,12 @@
 - 另发现 g_xUserInfoList 被 ProcessUserHuman 遍历、被 ServerWorkerThread 断连路径删除；List.h 中 CWHList 的部分临界区调用被注释。实际模板实现和工程编译路径仍需确认，暂列风险候选。
 - 线程创建配置、用户对象退出回收闭环仍待查。
 - 专项补读不改变逐文件审计计数。
+
+
+## 2026-12-11 本轮专项核查补充
+
+- 重新核对 GitHub main：最新研究提交仍为 `42aeb56bf98d0fdd9c1df48cf322de273c6b6d55`；审计 JSON 统计仍为 425/495 已读、422/495 已理解。统计快照时间仍为 08:56 UTC，本轮专项补读不改变数字。
+- 新核实 `CStaticArray::GetFreeKey()` 游标没有容量回绕；在游标超过容量、数组再次全满的特定槽位复用序列下，可能访问数组末尾之外的下标。尚未运行复现。
+- 新核实 `ProcessUserHuman.cpp` 的 Gate 列表循环从 `g_xGateList` 取头和数据，却用 `g_xUserInfoList.GetNext()` 推进，属于链表对象来源不一致的静态缺陷候选。
+- 已阅读 `CloseUserHuman()` 清理路径：保存角色数据、清理可见对象/物品/魔法列表、从地图移除角色、关闭账号并置 `m_bEmpty=true`。PlayerObject 槽位释放和普通断线完整回收路径仍待核实。
+- 本轮没有新增 Android APK 实机安装、截图或连续移动验收证据，可执行度仍为 0%。
