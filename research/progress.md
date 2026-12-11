@@ -521,3 +521,39 @@ Android端不应照搬裸指针队列：
 - `GameSvr/UserInfo.cpp` SHA `47a1558ae6454acf102d57ade63b22b457fce7d6`：CloseUserHuman退出清理未见清空玩家对象两条消息队列。
 
 本轮新增跨文件控制流理解，不构成一个大文件完整专项理解闭环，审计计数保持常规源码阅读395/395、深入理解392/395；大文件阅读7/7、专项理解闭环4/7。未执行多Gate连接压力测试、链表节点复用测试或服务器运行验证。
+
+
+## 2026-12-11 17:49:00 UTC CStaticArray玩家对象分配器实现闭环与游标越界缺陷
+
+固定源码基线：`legend176/LegendOfMir2_VC` / `master`。本轮找到上一轮未定位的实际模板实现 `LegendOfMir2_Server/Def/StaticArray.h`，对玩家对象槽位问题完成关键闭环，并发现分配器独立的边界错误。
+
+### 1. 玩家对象槽位无法正常回收：分配器依赖IsEmpty
+
+`Def/StaticArray.h` SHA `0f6a9f65aae58a7ba95e9c9edeee1a268e72cfd4`：
+- `CStaticArray<T>::GetFreeKey()`只通过 `m_pElements[nFind].IsEmpty()`决定槽位是否空闲。
+- `CPlayerObject::IsEmpty()`直接返回对象成员 `m_bEmpty`。
+- `CPlayerObject::Constructor()`把 `m_bEmpty=true`作为初始空闲状态。
+- 两条 `LoadPlayer()`分配路径取得槽位后均把对象 `m_bEmpty=false`。
+- `CUserInfo::CloseUserHuman()`退出时将 `CUserInfo::m_bEmpty=true`，但该函数没有把 `m_pxPlayerObject->m_bEmpty`复位为true。已检查的`ObjectPlayer.cpp`中除构造函数外没有其他`m_bEmpty`写入；`ProcessLogin.cpp`只有两处分配时置false。
+- 因为GetFreeKey完全依赖对象IsEmpty，而退出清理未复位对象标志，所以该玩家对象槽位在当前已核实生命周期路径下不会重新被GetFreeKey选中。与上一轮不同，这次已经找到分配器实现，故“退出后该对象槽位未被释放”从待确认风险提升为代码路径直接支持的缺陷结论。影响为反复登录登出会消耗固定数组槽位；达到容量后无法再分配玩家对象。具体容量和用户可观察错误信息仍需核实。
+- 注意：这里确认的是玩家对象数组槽位回收缺陷，不代表整个服务端所有对象都不能回收。
+
+### 2. 新发现：GetFreeKey的m_nCursor单调递增，回绕后可能越界读取
+
+同一模板的完整实现显示：
+- 构造时 `m_nCursor=0`。
+- 找到空槽时，无论是在第一段还是回绕扫描段，都只执行 `m_nCursor++`，并不将游标重置为找到的下标后继，也不限制其最大值。
+- 第二段循环上界是 `nFind < m_nCursor`，而不是 `nFind < m_nSize`或`min(m_nCursor,m_nSize)`。
+- 当最初填满N个槽位后，游标为N；若有低位槽位释放并在第二段找到该槽，游标增加到N+1。此后如果数组处于全满状态，再调用GetFreeKey，第一段不执行，第二段会在检查完合法的0..N-1后继续访问下标N，超出`m_pElements[0..N-1]`范围，形成越界读取。即使对象释放标志问题另行修复，这个游标算法仍有独立越界缺陷。
+- 此触发序列是按源码控制流推导的静态结论，尚未运行ASan/调试构建或容量边界测试。建议修复为严格有界的环形扫描，游标更新使用`(foundIndex + 1) % m_nSize`，循环总次数不超过m_nSize；同时保护分配操作的并发互斥。
+
+### 3. 证据文件
+
+- `LegendOfMir2_Server/Def/StaticArray.h` SHA `0f6a9f65aae58a7ba95e9c9edeee1a268e72cfd4`：完整81行模板实现。
+- `LegendOfMir2_Server/GameSvr/ObjectPlayer.cpp` SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`：构造函数初始化m_bEmpty=true；IsEmpty直接返回m_bEmpty。
+- `LegendOfMir2_Server/GameSvr/ProcessLogin.cpp` SHA `48460959b4948773e3a59564ca1fc00519392bcf`：两条LoadPlayer分配路径GetFreeKey后设置m_bEmpty=false。
+- `LegendOfMir2_Server/GameSvr/UserInfo.cpp` SHA `47a1558ae6454acf102d57ade63b22b457fce7d6`：CloseUserHuman只在结尾设置UserInfo自身m_bEmpty=true。
+
+### 4. 统计边界
+
+本轮完成的是跨文件分配器/对象生命周期闭环和新缺陷分析，不等于完成ObjectPlayer.cpp整文件专项理解，审计计数仍为常规源码阅读395/395、深入理解392/395；大文件阅读7/7、专项理解闭环4/7。尚未动态验证反复登录登出槽位耗尽、GetFreeKey数组越界或并发分配竞争；也没有新的Android构建/截图/移动验收结果。
