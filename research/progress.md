@@ -1531,3 +1531,28 @@ Gate断线线程删除在线用户节点后，ProcessUserHuman主循环不再应
 - `GameSvr/ObjectPlayer.cpp`：`b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`
 
 本轮是新增跨会话标量状态残留的静态数据流记录，不修改395项源码阅读/理解标记。未执行断线快速重连、技能触发或战斗动态测试。
+
+
+## 2026-12-11 LongHit/WideHit技能开关状态跨会话残留复核
+
+固定源码基线：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+### 1. 新确认的状态残留
+
+- `CUserInfo::CUserInfo()`将`m_fLongHitSkill`、`m_fWideHitSkill`初始化为FALSE。
+- `CUserInfo::AllowLongHitSkill()`和`AllowWideHitSkill()`分别直接修改对应布尔开关；`ObjectPlayer.cpp`的技能快捷使用路径会切换这两个开关，学习/使用对应技能书的路径也可能自动启用开关。
+- `CGateInfo::OpenNewUser()`重用用户槽时重置身份、玩家对象、模式、马匹指针等字段，但没有重置`m_fLongHitSkill`和`m_fWideHitSkill`。
+- `CUserInfo::CloseUserHuman()`清理普通物品、通用物品和魔法记录链表后标记槽位为空，但没有重置这两个开关。
+- 活动`LoadPlayer(CReadyUserInfo2*, CUserInfo*)`载入新角色时重建普通物品、通用物品和魔法记录链表，但没有重置LongHit/WideHit开关。
+
+因此正常登出后复用槽位，以及Gate异常断线直接标空后复用槽位，都存在LongHit/WideHit开关继承旧会话布尔值的静态路径。与此前FireHit状态残留相比，这两个开关没有基于时间的自动超时清理；不过实际战斗影响仍需继续核对开关消费者、技能指针重建和新角色技能组合，不能仅凭布尔值残留就断言新角色一定获得对应技能效果。
+
+### 2. 证据与边界
+
+- `GameSvr/UserInfo.cpp` SHA：`47a1558ae6454acf102d57ade63b22b457fce7d6`（构造、开关函数、CloseUserHuman）
+- `GameSvr/GateInfo.cpp` SHA：`b03512a96b5e6e0f41c02bb3a561a2993d06689e`（OpenNewUser）
+- `GameSvr/ProcessLogin.cpp` SHA：`48460959b4948773e3a59564ca1fc00519392bcf`（活动LoadPlayer）
+- `GameSvr/ObjectPlayer.cpp` SHA：`b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`（技能开关调用点）
+- `GameSvr/GameSvr.h` SHA：`30cc2a95b456c817df0755420814051208446d5c`（字段声明）
+
+本轮是跨文件状态字段静态数据流补充，不修改逐文件阅读/理解标记。未执行断线重连或战斗动态测试。
