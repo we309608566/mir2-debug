@@ -5292,3 +5292,17 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 5. `ObjectEngine.cpp` 2850–3344主要覆盖魔法区域效果及Socket发送封包，并未找到`m_ProcessQ/m_DelayProcessQ`实际消费循环。Socket发送把消息复制到发送缓冲队列，和对象处理队列是不同队列，不能混淆。
 
 本轮没有新增完整阅读文件或连续行覆盖；新增的是服务端移动规则、延迟战斗消息载荷、克隆与死亡解绑时序理解。仍不下UAF结论。C++专项历史统计维持347/347阅读、344/347理解；大文件专项状态不变，服务端全量任务仍未启动。
+
+
+## 2026-12-11 后续：拾取地图物品时消息载荷与实体释放顺序核验
+
+固定参考：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+读取 `GameSvr/ObjectPlayer.cpp`（SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`）1–510行，交叉复核 `GameSvr/ObjectEngine.cpp`（SHA `528852b610026b1a718c7427f510c9d2015885a8`）消息入队语义，以及 `Def/List.h`（SHA `5612e85c2e3af8b58cd9383a1c4271e7337b2f1c`）非拥有链表语义。
+
+1. `CPlayerObject::PickUp()`拾取金币成功分支：先从地图移除`pMapItem`，再`AddRefMsg(RM_ITEMHIDE, 0, (int)pMapItem, x, y, NULL)`，随后立即`delete pMapItem`。
+2. 普通物品拾取成功分支：完成数据库/物品记录更新后，同样先排入带有`(int)pMapItem`的`RM_ITEMHIDE`引用消息，再立即`delete pMapItem`。这证明消息载荷中保存的地址在消息消费前已被释放；是否形成实际UAF，取决于RM_ITEMHIDE消费者是否解引用该参数，必须找到消费者确认。至少可确定该指针不能再被安全地当作有效CMapItem对象使用。
+3. 这也解释了为何不能仅凭AddRefMsg复制消息结构就判断安全：复制的只是指针数值，不是对象本身。旧Delphi注释版本也呈现先SendRefMsg后Dispose(pmi)的相同顺序，说明是移植自旧客户端/服务端语义的遗留行为，但不构成安全证明。
+4. `CMonsterObject::Die()`的经验分支存在另一待核验异常：当`m_pExpHitterObject`是怪物且其`m_pMasterObject`非空时，代码dynamic_cast到`CPlayerObject*`后未检查结果即调用`CalcGetExp/GainExp`。若主人允许是非玩家怪物，该分支可能空指针解引用；需核验召唤物主人类型不变量。
+5. `CWHList::AddNewNode`对GlobalAlloc结果无NULL检查的结论由原始List.h 1–90行再次确认；链表Clear/RemoveNode只释放节点，不释放lpData，仍属非拥有型容器。
+
+本轮新增首次阅读文件0、此前文件补充阅读区间ObjectPlayer.cpp 1–510（与既有覆盖可能重叠，暂不计入新增完整覆盖）；新增理解：拾取路径在排队RM_ITEMHIDE后立即释放地图物品实体。此为明确的生命周期顺序问题，但在找到RM_ITEMHIDE消费代码前，不将其标记为已证实UAF。C++专项总数保持历史口径347/347阅读、344/347理解。
