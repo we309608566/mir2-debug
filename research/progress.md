@@ -1494,3 +1494,40 @@ Gate断线线程删除在线用户节点后，ProcessUserHuman主循环不再应
 - `GameSvr/UserInfo.cpp`：`47a1558ae6454acf102d57ade63b22b457fce7d6`
 
 本轮新增的是在线用户链表跨线程删除与遍历的静态UAF风险闭环，不修改整文件阅读/理解标记。常规源码完整阅读395/395、深入理解392/395；超大文件完整阅读7/7、专项理解4/7。未执行并发压力测试、PageHeap或ASan动态验证。
+
+
+## 2026-12-11 复用CUserInfo时技能状态字段未重置
+
+固定源码基线：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。本轮沿Gate断线后的用户槽复用继续检查普通标量字段，不重复计算整文件阅读进度。
+
+### 1. 新确认：FireHit临时技能状态只在构造时初始化
+
+`UserInfo.cpp::CUserInfo()`初始化：
+- `m_fFireHitSkill = FALSE`
+- `m_dwLatestFireHitTime = 0`
+- 同时初始化`m_fLongHitSkill`、`m_fWideHitSkill`为FALSE。
+
+`CUserInfo::AllowFireHitSkill()`在允许时将`m_fFireHitSkill=TRUE`并记录`GetTickCount()`到`m_dwLatestFireHitTime`。
+
+核对`CGateInfo::OpenNewUser()`的完整赋值列表：它重置socket、玩家对象指针、用户ID/角色名、认证、版本、Gate/用户索引、Gate指针、模式、马匹指针及空槽标志；没有重置上述FireHit状态字段。
+
+核对`CUserInfo::CloseUserHuman()`完整清理尾段：保存角色，移除可见对象，清理普通物品、通用物品和技能链表，关闭账号并标记空槽；也没有重置`m_fFireHitSkill`或`m_dwLatestFireHitTime`。
+
+因此不论走Gate异常断线直接回收槽位路径，还是正常CloseUserHuman后回收槽位路径，FireHit标志和最近启用时间都可能保留到后续会话。新角色`LoadPlayer()`只替换角色记录、玩家对象及三类物品/技能链表内容，没有清除这两个字段。
+
+### 2. 影响边界
+
+`CPlayerObject::Operate()`每次运行都会检查`m_pUserInfo->m_fFireHitSkill`；当标志为TRUE且距记录时间超过20秒时才清除并发送超时提示。若槽位被快速复用且新会话进入游戏时旧时间尚未超过20秒，旧会话的FireHit状态可能短暂延续到新角色。具体战斗影响取决于其它攻击处理路径是否读取该标志；本轮没有确认它改变了哪种伤害计算，因此不扩大为已证实的战斗属性污染。
+
+### 3. 其他状态字段的核对边界
+
+`m_fLongHitSkill`、`m_fWideHitSkill`在构造函数中初始化；本轮没有完成全仓库所有读写点的闭环，不据此宣称它们必然跨会话残留。马匹指针`m_lpTHorseRcd`在OpenNewUser中明确置NULL；其旧分配对象所有权需另行追踪。物品/技能链表与数量计数的跨会话残留问题仍由Gate异常断线未调用CloseUserHuman的既有路径覆盖。
+
+### 4. 证据文件SHA
+
+- `GameSvr/UserInfo.cpp`：`47a1558ae6454acf102d57ade63b22b457fce7d6`
+- `GameSvr/GateInfo.cpp`：`b03512a96b5e6e0f41c02bb3a561a2993d06689e`
+- `GameSvr/ProcessLogin.cpp`：`48460959b4948773e3a59564ca1fc00519392bcf`
+- `GameSvr/ObjectPlayer.cpp`：`b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`
+
+本轮是新增跨会话标量状态残留的静态数据流记录，不修改395项源码阅读/理解标记。未执行断线快速重连、技能触发或战斗动态测试。
