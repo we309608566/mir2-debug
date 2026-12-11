@@ -147,3 +147,13 @@
 - `MakeGhost()` 先设置Ghost标志再调用 `Disappear()`，后者广播 `RM_DISAPPEAR`。广播筛选的是非Ghost接收者，但消息发送者指针仍是Ghost对象；RM_DISAPPEAR自身消费者主要序列化发送者地址，不足以单独证明UAF。重点仍是Ghost前已入队、稍后会解引用发送者的旧消息。
 - `AddProcess()` 对Ghost接收者的分配泄漏仍是“分支成立则确定、调用可达性未穷尽”；`AddRefMsg()` 常规广播会过滤Ghost接收者。
 - 本轮没有新增完整文件阅读；只增加函数级/跨文件生命周期理解证据。审计JSON未更新，累计统计仍按其生成时间2026-12-11 10:59:32 UTC：425/495完整阅读、422/495理解；C/C++ 347/347阅读、344/347理解。Android真机验收没有新证据。
+
+
+## 2026-12-11 非空消息负载来源收敛
+
+- 固定源码提交：`23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。逐条列出 `ObjectMonster.cpp` 中可见的 `AddRefMsg` 调用：实际启用的调用均传 `NULL`；唯一传入 `szTemp` 的 `RM_MONSTERSAY` 调用处于注释代码中。因此不能据基类通用字符串复制逻辑，直接认定怪物必然生成非空pszData消息。
+- 进一步核对 `ObjectEngine.cpp`：基类 `CCharObject::TurnTo/TurnXY` 会用 `m_szName` 调用 `AddRefMsg(RM_TURN,...)`；但本轮未找到足够证据证明Monster AI实际走到这两个函数，暂不把它计为怪物真实非空负载调用点。
+- `ObjectMonster.cpp::InheritedRun` 调用 `CCharObject::Run()`；怪物普通移动的Walk/Run路径在基类分别发出RM_WALK/RM_RUN且pszData为NULL。该路径本身不产生字符串负载。
+- 因此Ghost怪物析构时嵌套pszData泄漏风险仍然是条件性：需要存在可达的怪物非空负载入队路径并在Ghost停止Operate时残留。当前确认的玩家RM_WHISPER字符串负载不能直接外推到怪物队列。
+- `ObjectEngine.h` 中两个队列是CCharObject成员；析构函数体结束后成员按声明逆序析构（延迟队列先于普通队列），队列外层消息指针会由队列节点清理，但_TPROCESSMSG内部pszData仍没有析构器负责释放。
+- 本轮没有新增完整文件阅读；新增的是调用点分类与继承路径核验。累计统计仍以审计JSON生成时间2026-12-11 10:59:32 UTC为准：425/495阅读、422/495理解，C/C++ 347/347阅读、344/347理解。Android验收无新证据。
