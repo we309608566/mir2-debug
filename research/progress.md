@@ -2807,3 +2807,34 @@ Windows `GetTickCount()`是32位毫秒计数，会周期回绕。当前这种绝
 
 ### C. 进度边界
 本轮继续超大文件专项深读，不增加首次阅读计数。审计495项阅读426、理解423；C/C++ 347/347阅读、344/347理解；超大文件7/7完整阅读、4/7深入理解。无图形动态测试、队列故障注入或内存检测器验证。
+
+
+## 2026-12-11 本轮继续：WHDX右裁剪错误已追到角色特效实际调用路径
+
+源码基线：`legend176/LegendOfMir2_VC` commit `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+### A. 两个同名重载必须分开审查
+
+`WHDXGraphic.h`第206-207行声明了两个`DrawWithImageForCompClipRgnColor()`重载：
+- 重载一：参数尾部为`BOOL bFocused, BOOL bBlend`。
+- 重载二：参数尾部为`WORD wChooseColor1, WORD wChooseColor2`。
+
+此前定位的右边界红蓝shift互换属于第一个BOOL重载（`WHDXGraphic.cpp`约3999-4325行）。不能将此结论直接套用到第二个颜色选择重载（约4326行起）。
+
+### B. 第一个重载存在明确的角色特效调用路径
+
+读取`Actor.cpp`（6163行）约177-212行：
+- `CActor::DrawWithEffected(..., bFocused, ..., wState)`按角色状态进入颜色处理分支。
+- `_STATE_RED/GREEN/BLUE/YELLOW/FUCHSIA/GRAY`均调用`g_xMainWnd.DrawWithImageForCompClipRgnColor(..., wState, bFocused, TRUE/FALSE)`。
+- `m_wABlendDelay`决定传入`bBlend`为TRUE还是FALSE；`bFocused`也被传入绘制函数。
+- 因参数类型与声明顺序匹配，这些调用明确落到BOOL重载，而不是颜色选择重载。
+
+因此，第一重载的右边界通道映射错误不只是一个无人调用的函数内部疑点：它处于角色状态着色/焦点绘制的实际调用链中。仍需实际游戏画面与RGB565测试确定具体可见范围；本轮没有运行客户端。
+
+### C. 第二个重载的结论保持隔离
+
+本轮读取第二重载开头及C1/C2/C3部分。它采用另一套颜色重映射算法，不能仅凭同名函数推定也有相同右边界shift互换。当前不把第一个重载的缺陷归因到第二个重载；需要单独完成第二重载所有右边界写回表达式及调用点核对。
+
+### D. 统计与验证边界
+
+本轮继续对已完整阅读的超大文件做深入调用链分析，不增加首次阅读计数。审计495项阅读426、理解423；C/C++ 347/347阅读、344/347理解；超大文件7/7完整阅读、4/7深入理解。无客户端运行、无RGB565动态测试、无图像对照截图。
