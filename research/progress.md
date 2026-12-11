@@ -2198,3 +2198,22 @@ Android复刻意义：
 - `RestoreHealSpell()`处理`m_IncSpell`的分支，在分段量大于等于`m_btPerSpell`时执行`nHP += m_btPerSpell`，随后递减`m_IncSpell`；小于分段量的分支则加到`nMP`。这是同一MP待恢复队列在两种数量分支中写入不同输出变量，静态上高度可疑，建议后续核对历史版本或动态测试；仍不宣称已动态复现。
 
 审计统计不变；本轮只补充研究日志，没有修改源仓库。
+
+
+## 2026-12-11 本轮新增：确认持续恢复药效中 MP 分段路径误加到 HP
+
+源码基线：`legend176/LegendOfMir2_VC`，`master`，commit `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+证据：
+- `LegendOfMir2_Server/GameSvr/ObjectPlayer.cpp` SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`，`CPlayerObject::EatItem()` 约202-218行：普通非shape-1药品把 `wDuraMax` 累加到 `m_IncHealth`，把 `dwRSource` 累加到 `m_IncSpell`；shape-1则直接调用 `IncHealthSpell(HP, MP)`。
+- `LegendOfMir2_Server/GameSvr/ObjectEngine.cpp` SHA `528852b610026b1a718c7427f510c9d2015885a8`，`CCharObject::RestoreHealSpell()` 约476-494行：处理 `m_IncSpell` 时，若 `m_IncSpell < m_btPerSpell`，执行 `nMP += m_IncSpell`；否则执行 `nHP += m_btPerSpell` 并从 `m_IncSpell` 扣除分段量。
+- 同文件 `CCharObject::IncHealthSpell()` 约1775-1795行：`nHP` 明确加到HP，`nMP` 明确加到MP。
+- `LegendOfMir2_Server/GameSvr/ObjectEngine.h` SHA `93a6a31cc18694a03dd99c8defea681f3b96d09d`，约304行声明 `IncHealthSpell(int nHP, int nMP)`。
+
+结论：`m_IncSpell` 的来源是药品MP恢复量；其不足一个分段时进入MP，达到/超过一个分段时却进入HP。结合 `IncHealthSpell(nHP,nMP)` 的参数语义，这不是单纯变量命名歧义，而是静态数据流已闭合的分支不一致，极可能是将 `nMP += m_btPerSpell` 误写为 `nHP += m_btPerSpell`。影响条件是单次待处理MP恢复量达到当前 `m_btPerSpell` 分段值；实际运行结果仍未动态复现，也未核对历史版本，因此保留“源码高度疑似缺陷”定性。
+
+Android复刻建议：不要无条件照搬该疑似错误；将MP持续恢复分段写入MP通道，并以原始客户端/目标版本实测确认行为。若目标是严格兼容该服务端二进制行为，应把“修复”与“兼容模式”分开。
+
+本轮另行追踪恢复调度：`ProcessUserHuman.cpp` 主循环约88-98行对游戏用户调用 `CUserInfo::Operate()`；`UserInfo.cpp` 约893-908行再调用玩家对象的 `Operate()`；`ObjectPlayer.h` 声明了虚函数 `Operate()` 与 `Run()`，但本轮尚未找到玩家对象 `Operate()` 的具体实现/Run调度点。因此目前只能确认用户主循环的入口，不能据此推算 `CPlayerObject::Run()` 的执行频率；该调度链仍列为待查。
+
+证据类型：固定commit静态数据流与调用入口分析；未运行服务端、未动态复现药品效果、未进行Android验证。源码审计阅读/理解计数不变。
