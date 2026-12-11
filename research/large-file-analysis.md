@@ -8115,3 +8115,53 @@ Android 协议/UI 层还需要处理装备耐久、负重、金币、经验、�
 3. Stop时先关闭监听socket并停止新会话，再投递IOCP退出包/取消待处理I/O，等待所有网络工作线程退出，随后停止逻辑线程。
 4. 所有工作线程Join完成后，才能释放网关连接、玩家会话、玩家对象、地图、队列和全局数据。
 5. 线程管理应有明确状态机和失败回滚，而不是仅依赖一个全局布尔停止标志。
+
+## 2026-12-11 续：停止入口与监听/IOCP唤醒路径补充核验
+
+固定源码仍为 legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad。
+
+新增/复核证据：
+- GameSvr/MainWndProc.cpp，SHA 15b96bfb9f8f5eee6b8a8e7a8677d44304b43042，复读120–280行。
+- GameSvr/SockMsg_GateComm.cpp，SHA 3c46eec7ac51ca2f863e1ecccc36e2fa2b0dfb8b，完整245行。
+- GameSvr/GateInfo.cpp，SHA b03512a96b5e6e0f41c02bb3a561a2993d06689e，完整256行。
+- Def/ServerSockHandler.cpp，SHA 877461768c7f6c2ae1e554f1529f657b9e0152b0，复读1–110及240–285行。
+- GameSvr/Global.cpp，SHA 9243d4080a89eda83695944b173e6a761935ee94，完整144行。
+- GameSvr/Global.h，SHA c81a2afa5beb627ee6ee1c01a63315ac58206f40，完整84行。
+
+### 1. 修正监听socket关闭结论
+
+- IDM_STOPSERVICE本身只设置g_fTerminated、切换菜单、调用UnInitializingServer()与UnInitAdminCommandList()；没有调用ClearSocket(g_ssock)。
+- 但程序退出路径WM_CLOSE在调用OnCommand(IDM_STOPSERVICE)之后，会调用ClearSocket(g_ssock)，然后WSACleanup()并PostQuitMessage(0)。
+- 因此应准确表述为：用户通过停止菜单停止服务时，监听socket不会在该停止处理函数内关闭；只有随后关闭整个主窗口/程序的WM_CLOSE路径才明确调用ClearSocket(g_ssock)。
+- ClearSocket()设置SO_LINGER后调用closesocket并把句柄置为INVALID_SOCKET。关闭监听socket可能解除AcceptThread中阻塞的WSAAccept，但当前代码没有等待AcceptThread退出的Join；仅凭静态代码不声称具体操作系统调度结果。
+
+### 2. IOCP工作线程仍缺少显式退出唤醒
+
+- WM_CLOSE中的ClearSocket只针对监听socket g_ssock；本轮核验路径没有看到对g_hIOCP调用CloseHandle，也没有看到PostQueuedCompletionStatus投递专用退出包。
+- AcceptThread接受连接后，将每个网关socket关联到g_hIOCP；随后调用CGateInfo::Recv()投递WSARecv。
+- ServerWorkerThread从GetQueuedCompletionStatus取回完成包；当dwBytesTransferred==0时，会移除对应会话、关闭该网关socket、从网关列表移除并删除CGateInfo。
+- 这说明已连接网关socket的关闭/断连完成事件会走每连接清理分支；但WM_CLOSE只关闭监听socket，并不遍历关闭所有已接受网关socket。
+- 若当时没有待处理I/O完成包，工作线程仍可能阻塞在INFINITE等待；当前已检查的停止路径没有显式IOCP退出完成包或Join。是否另有未检查的外部退出机制仍需全仓库确认。
+
+### 3. IOCP创建失败与启动失败回滚风险
+
+- InitServerSocket()调用CreateIOCPWorkerThread(1)时没有检查其返回值，随后继续尝试启动AcceptThread。
+- CreateIOCPWorkerThread()先创建IOCP，再按CPU逻辑处理器数量循环创建worker；如果中途某个_beginthreadex失败，立即返回-1，但此前已创建的worker线程和IOCP没有回滚。
+- InitServerSocket()也没有在CreateIOCPWorkerThread返回-1时停止启动AcceptThread或清理监听socket/IOCP。
+- 因此存在静态可证明的“部分启动失败后仍继续”的错误处理缺口；具体触发及后续影响未动态复现。
+- CreateIOCPWorkerThread()的入口判断是g_hIOCP != INVALID_HANDLE_VALUE，而全局初值是NULL；NULL与INVALID_HANDLE_VALUE不同，因此首次调用会进入创建分支。函数中没有看到成功后关闭旧IOCP或防止重复创建的生命周期保护。
+
+### 4. 线程停止结论更新
+
+已确认：
+- 默认IOCP配置启动AcceptThread和CPU逻辑处理器数量对应的ServerWorkerThread。
+- AcceptThread句柄与每个worker句柄创建后立即CloseHandle，不交由服务生命周期对象持有。
+- 停止菜单只设置全局停止标志并释放部分共享服务数据。
+- 退出WM_CLOSE随后关闭监听socket，但没有看到关闭所有已接受网关socket、投递IOCP退出包、关闭IOCP句柄或等待线程的完整步骤。
+- ServerWorkerThread对断连完成包有清理逻辑，但没有显式专用退出包分支。
+
+风险边界：
+- 可以确认线程句柄管理、停止入口与显式IOCP退出协议存在缺口。
+- 监听socket关闭可能使Accept阻塞调用返回；这不等于线程已经退出。
+- 不应把“没有在已检查的路径中找到退出包”扩大成“整个仓库绝对不存在退出包”。后续还需检查所有目录的调用者、宏分支和其他构建配置。
+- 所有潜在挂起、竞态、部分启动残留仍属于静态风险判断，尚无动态复现记录。
