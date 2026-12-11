@@ -512,3 +512,12 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 - 目录内新增AddProcess调用：`ObjectEvent.cpp:86`向目标对象投递`RM_MAGSTRUCK_MINE`，未传非空载荷。
 - 当前已检索到的AddDelayProcess调用点（ObjectEngine、ObjectPlayer、ObjectMonster等）均以NULL作为pszData；这只覆盖已枚举的GameSvr源文件调用点，不外推到仓库其他目录，仍需全仓库复核。
 - 本轮是对已读源文件的调用图/参数所有权专项核验，不增加审计JSON完整阅读数。常规统计仍为425 read、422 understood、3 read-not-understood、70 pending；服务端全量逐文件任务未启动。
+
+
+## 2026-12-11 本轮续查：GameSvr之外服务端目录调用点核验
+
+- 固定源码版本：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。通过Git Trees递归接口确认服务端树共182个C/C++源文件/头文件，目录覆盖AdminCmd、DBSvr、Def、GameGate、GameSvr、LoginGate、LoginSvr、ManConsole、SelGate、Tools、VirtualClient。
+- 本轮对GameSvr之外的主要消息处理实现文件全文检索`AddProcess`/`AddDelayProcess`，覆盖AdminCmd/AdminCmd.cpp；DBSvr的GameGateSockMsg、GateCommSockMsg、GlobalUserList、ProcessDBMsg、ProcessGateMsg、ProcessServerMsg、ServerCommSockMsg；GameGate的ClientSockMsg、ServerSockMsg、ThreadFuncForComm、ThreadFuncForMsg；LoginGate的ClientSockMsg、IOCPFunc、ServerSockMsg、ThreadFuncForComm、ThreadFuncForMsg；LoginSvr的AddSvrListFunc、GateCommSockMsg、GateInfo、ServerListProc、ThreadFuncForMsg；SelGate的ClientSockMsg、IOCPFunc、ServerSockMsg、ThreadFuncForComm、ThreadFuncForMsg；VirtualClient的DlgFunc、InitClient、VirtualClient；ManConsole的ConsoleSocket、ManConsole。
+- 上述本轮抽查的GameSvr之外文件中未发现`AddProcess`或`AddDelayProcess`调用。由此当前已定位的对象消息队列投递入口仍集中在GameSvr对象逻辑；但这不是对182项所有文件逐项源码阅读，不能宣称整个服务端已完成调用点穷尽。
+- 结合上一轮GameSvr目录盘点，当前已识别的非空载荷投递点集中于玩家普通队列，正常消费路径会释放载荷；延迟队列调用点已检索者均传NULL。仍需审查宏/函数指针/别名包装等非字面调用形式，并确认对象销毁时残留队列消息及线程停机同步。
+- 本轮只做服务端已读文件的定向全文检索与调用图深化，不更新常规审计JSON，不增加完整阅读文件数。正式统计保持425 read、422 understood、3 read-not-understood、70 pending；服务端全量逐文件任务仍未启动。
