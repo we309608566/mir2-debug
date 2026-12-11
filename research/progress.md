@@ -2130,3 +2130,24 @@ Android复刻意义：
 - 本地预测可以改善手感，但必须允许服务端结果校正。
 
 证据类型：服务端静态调用链分析；未进行伪造坐标包测试、联机抓包或Android动态验证。该结论不改变文件阅读/理解审计计数。
+
+
+## 2026-12-11 本轮新增：步行与跑步的服务端周期资源扣减不同
+
+源码基线：`legend176/LegendOfMir2_VC`，`master`，commit `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+证据：
+- `LegendOfMir2_Server/GameSvr/ObjectEngine.cpp`，`CCharObject::WalkXY()` 与 `CCharObject::RunXY()`，约1712-1780行。
+- `LegendOfMir2_Server/GameSvr/ObjectPlayer.cpp`，CM_WALK/CM_RUN分派约2300-2355行。
+
+静态对照：
+1. `WalkXY()` 成功移动后：更新坐标/方向，并执行 `m_dwHealthTick -= 20`。
+2. `RunXY()` 成功移动后：更新坐标/方向，执行 `m_dwHealthTick -= 150`、`m_dwSpellTick -= 10`，将 `m_dwSpellTick` 限制到不小于0，并分别递减 `m_btPerHealth` 与 `m_btPerSpell`。
+3. 这些扣减仅发生在 `MoveToMovingObject()` 成功后；失败的移动不会走到对应扣减语句。
+4. 因而原版跑步与步行不仅移动距离、阻挡检查、地图事件路径不同，成功移动后的服务端计时/周期计数也不同。不能把WalkXY的成功尾部原样复用给RunXY，或反过来。
+
+Android复刻意义：
+- 若目标是忠实复刻服务端规则，应将步行/跑步的移动成功副作用分开建模；单机模式若模拟原版节奏，也应明确是否保留不同的HP/MP周期计数推进。
+- 这些字段的完整语义（tick单位、计数器消费点及最终对HP/MP恢复的影响）仍需继续追踪调用方，不能仅凭减法语句推断实际恢复量或时间比例。
+
+证据类型：固定commit静态源码对照；未做服务器运行时计时测量或Android动态验证。审计文件阅读/理解计数不变。
