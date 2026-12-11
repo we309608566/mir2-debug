@@ -5085,3 +5085,10 @@ ObjectPlayer.cpp全文件理解状态仍为部分完成：物品更新/删除的
 - `WHWilTexture::CopyDataToSurface`按`lPitch`逐行写Surface，stride处理正确；但源RLE流无长度参数，Lock HRESULT不检查，Restore忽略复制函数错误并可能仍返回S_OK。
 - `WHImage::XOptimize`每行临时WORD缓冲为`width*2`，而RLE字面段和透明段混合可使编码开销超过2 WORD/像素，存在容量不足候选；BMP辅助工具路径，与WIL运行时帧解码分开记录。
 - 本轮新增源码行覆盖0，属于已读文件理解深化；WHDX仍待调用方全链路与像素语义表核验，不能标记理解完成。
+
+
+## 2026-12-11 03:25 UTC：源码文件范围审计
+
+- 固定仓库快照中`.cpp` 187个、`.h` 160个，共347个C++源码/头文件，全部已完整阅读（347/347）。其中理解待闭环3个：客户端`WHDXGraphic.cpp`；服务端`ObjectEngine.cpp`、`ObjectPlayer.cpp`。
+- 其余70条未阅读记录全部经扩展名核验为IDE/构建元数据、图标位图光标、exe/obj编译产物，不是可读源码。审计JSON已逐项加`scope=excluded_non_source`及排除理由。它们不计源码阅读行数，但保留在仓库清单中。
+- 本轮不新增源代码行覆盖，不将范围分类等同于理解完成。
