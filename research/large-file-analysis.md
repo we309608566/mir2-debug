@@ -5532,3 +5532,37 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 4. 槽位耗尽问题仍维持高置信：PlayerObject槽位由自身`m_bEmpty`控制，已检查的LoadPlayer置false；正常登出与Gate异常断线未见置true。当前未扫描全仓库所有服务端源文件，仍不宣称绝对不存在其他复位调用。
 
 本轮新增完整源码文件阅读0、首次连续行覆盖0；属于既有大型文件及断线处理代码的跨文件深化。需要下一轮追查PlayerObject的调度入口、Gate异常断线后的队列处置和旧对象活性状态。
+
+
+## 2026-12-11：ProcessUserHuman调度与Gate断线并发窗口
+
+固定参考：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+本轮继续追踪旧PlayerObject在Gate断线后是否仍会被执行，读取：
+- `GameSvr/ProcessUserHuman.cpp` SHA `9fc896a8d16b56caf85c913d4971c69667b1e46a`；
+- `GameSvr/UserInfo.cpp` SHA `47a1558ae6454acf102d57ade63b22b457fce7d6`；
+- `GameSvr/GateInfo.cpp` SHA `b03512a96b5e6e0f41c02bb3a561a2993d06689e`；
+- `GameSvr/SockMsg_GateComm.cpp` SHA `3c46eec7ac51ca2f863e1ecccc36e2fa2b0dfb8b`；
+- `GameSvr/MainWndProc.cpp` SHA `15b96bfb9f8f5eee6b8a8e7a8677d44304b43042`；
+- `GameSvr/Global.cpp` SHA `9243d4080a89eda83695944b173e6a761935ee94`。
+
+### 调度链闭环
+1. `Global.cpp`定义`g_xUserInfoArr(10000)`与`g_xPlayerObjectArr(10000)`。
+2. `ProcessUserHuman()`循环遍历`g_xUserInfoList`；对列表中`m_btCurrentMode == USERMODE_PLAYGAME`的UserInfo调用`pUserInfo->Operate()`。
+3. `CUserInfo::Operate()`先使用`m_pxPlayerObject`进行视野刷新/昼夜变化检查，最后调用`m_pxPlayerObject->Operate()`。此函数本身没有检查`m_bEmpty`，也没有对UserInfo整个操作过程加锁。
+4. Gate异常断线位于IOCP的`ServerWorkerThread()`：对匹配Gate的UserInfo先Lock，仅将`m_bEmpty=true`后Unlock；随后从地图移除PlayerObject，再将该UserInfo从`g_xUserInfoList`摘除。它没有调用`CloseUserHuman()`。
+5. `CGateInfo::OpenNewUser()`通过`g_xUserInfoArr.GetFreeKey()`寻找空槽，然后Lock该UserInfo，重设socket、`m_pxPlayerObject=NULL`、Gate指针、模式等字段并置`m_bEmpty=false`，最后Unlock。GetFreeKey的槽位判断来自IsEmpty；该分配扫描与列表调度之间没有在本轮看到统一互斥协议。
+
+### 风险定性修正
+- 上一轮“旧PlayerObject断线后会持续被ProcessUserHuman调度”的表述不能成立为常态：断线处理会把其UserInfo从`g_xUserInfoList`移除，因此在摘除完成后的后续正常循环中，旧UserInfo不再由该调度器遍历。这显著收窄了跨会话风险窗口。
+- 但存在需要重点验证的并发竞态：`ProcessUserHuman`读取列表节点、检查模式并进入`CUserInfo::Operate`时，IOCP线程可并发把该UserInfo标空、摘除列表；`CUserInfo::Operate`没有持有UserInfo锁，也不检查`m_bEmpty`。与此同时，`OpenNewUser`只在重置UserInfo字段时短暂持锁，而没有等待已进入的旧Operate完成。因此，若新Gate连接在旧Operate尚未退出时复用同一个静态UserInfo槽，旧调用栈可能在字段已被重写后继续访问新的`m_pxPlayerObject`或会话数据。具体表现可能是空指针访问、对新玩家对象执行一次旧周期调度，或通过新会话字段发送数据；是否可达取决于线程交错，需要运行时/完整线程模型进一步验证。
+- 这不是传统UAF：UserInfo是静态数组对象，地址未释放；核心是无生命周期隔离/无操作期同步导致的槽位复用竞态（stale logical identity / cross-session state race）。
+- Gate异常断线时只在置空标志的短临界区内加锁，随后才移除地图实体与在线列表节点；OpenNewUser的GetFreeKey扫描是否也与所有断线线程/登录线程串行，需要继续审计。
+- 正常登出`CloseUserHuman`会在尾部将UserInfo标空并设置PlayerObject的`m_fIsAlive=false`，但依然没有重置PlayerObject的`m_bEmpty`。Gate异常断线则既未走该完整清理流程，也未设置`m_fIsAlive=false`。两条路径需分开分析。
+
+### 当前可确认与待验证边界
+- 可确认：常规调度入口仅从`g_xUserInfoList`进入；Gate断线分支移除节点；`CUserInfo::Operate`无锁且不检查空槽标志；OpenNewUser重置槽位字段时持有锁，但没有可见的“等待旧Operate结束”协议。
+- 高优先级竞态假设：旧Operate与断线/槽位复用交错，导致旧调用栈观察到新UserInfo会话字段。尚未有动态复现，不定性为已触发漏洞。
+- 待追：`InitializingServer`启动的ProcessUserHuman线程数量/退出顺序；UserInfo数组GetFreeKey实现的线程安全性；所有调用Operate的入口；Gate重连及多worker并发对列表的保护；PlayerObject m_fIsAlive在各断线/登出路径的状态差异。
+
+本轮新增完整源码文件阅读0、首次连续行覆盖0；属于既有服务端文件的调度链和并发时序深化。
