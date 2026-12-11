@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-11T00:13:00+00:00",
+  "generated_at_utc": "2026-12-11T00:25:00Z",
   "file_count": 495,
   "files": [
     {
@@ -1480,8 +1480,8 @@
           "end_line": 256
         }
       ],
-      "understood": false,
-      "notes": "完整读取1–256行；CLogin::Create初始化2个输入框、3个按钮和4个图像；键盘Enter/Tab切换账号密码并可触发登录；鼠标按下更新输入焦点/按钮状态，释放按钮处理新账号、退出和登录；Render绘制WIL图像、按钮及账号/密码文本；SetFocusBefore/After在自绘输入状态与Win32编辑控件之间同步。文件名为ChgPwd.cpp但实际类为CLogin，需核验目录/类命名历史。"
+      "understood": true,
+      "notes": "完整读取1–256行；CLogin::Create初始化2个输入框、3个按钮和4个图像；键盘Enter/Tab切换账号密码并可触发登录；鼠标按下更新输入焦点/按钮状态，释放按钮处理新账号、退出和登录；Render绘制WIL图像、按钮及账号/密码文本；SetFocusBefore/After在自绘输入状态与Win32编辑控件之间同步。文件名为ChgPwd.cpp但实际类为CLogin，需核验目录/类命名历史。 本轮补充理解闭环：与ChgPwd.h、define.h、typedef.h联读。实现实际类名为CLogin，承担账号/密码输入UI而非完整改密业务：键盘回车/Tab切换输入焦点，满足长度条件后调用ClientSocket.OnLogin；三个按钮分别转新账号输入、临时退出、提交登录。Render绘制输入框/按钮并将密码显示为星号。风险：Pass[16]只按密码长度memset星号，没有显式终止符；NewSetIndex结果未检查；密码输入限制10但底层缓冲区为MAX_PATH；LIMIT_USERID被定义为1，登录ID校验条件实际只要求长度>=1。"
     },
     {
       "path": "LegendOfMir2_Client/LoginProcess/Change Pwd/ChgPwd.h",
@@ -1494,8 +1494,8 @@
           "end_line": 47
         }
       ],
-      "understood": false,
-      "notes": "完整读取1–47行；CLogin继承CBMWnd，持有2个INPUTSTATE、4个登录图像信息、3个CMirButton、用户输入状态和WIL图像指针；声明输入焦点切换及鼠标/键盘/渲染覆盖。头文件名为ChgPwd.h但类实际为CLogin，且未见修改密码专用状态/逻辑。"
+      "understood": true,
+      "notes": "完整读取1–47行；CLogin继承CBMWnd，持有2个INPUTSTATE、4个登录图像信息、3个CMirButton、用户输入状态和WIL图像指针；声明输入焦点切换及鼠标/键盘/渲染覆盖。头文件名为ChgPwd.h但类实际为CLogin，且未见修改密码专用状态/逻辑。 本轮补充理解闭环：确认CLogin成员与ChgPwd.cpp对应：两个INPUTSTATE、三按钮、四图像、焦点状态；类名/文件目录名与实际职责不一致。输入结构缓冲区MAX_PATH，但逻辑nSize为10。资源指针为借用指针，未见所有权释放。"
     },
     {
       "path": "LegendOfMir2_Client/LoginProcess/Common/BMWnd.cpp",
@@ -1508,8 +1508,8 @@
           "end_line": 71
         }
       ],
-      "understood": false,
-      "notes": "完整读取1–71行；基础登录窗口类实现，默认鼠标/键盘事件处理为空，Render为空；坐标消息重载将屏幕消息拆成POINT后转发。"
+      "understood": true,
+      "notes": "完整读取1–71行；基础登录窗口类实现，默认鼠标/键盘事件处理为空，Render为空；坐标消息重载将屏幕消息拆成POINT后转发。 本轮补充理解闭环：确认CBMWnd是登录流程窗口基类：管理active/focused和窗口矩形；LPARAM转POINT并分派到虚拟重载；所有输入与Render默认空实现。基类不处理绘制和命中测试。"
     },
     {
       "path": "LegendOfMir2_Client/LoginProcess/Common/BMWnd.h",
@@ -1522,8 +1522,8 @@
           "end_line": 52
         }
       ],
-      "understood": false,
-      "notes": "完整读取1–52行；定义窗口激活/焦点/矩形状态、打开关闭、鼠标键盘输入和Render虚函数，以及矩形命中判断。SetFocused仅见声明，需追实现与焦点管理调用方。"
+      "understood": true,
+      "notes": "完整读取1–52行；定义窗口激活/焦点/矩形状态、打开关闭、鼠标键盘输入和Render虚函数，以及矩形命中判断。SetFocused仅见声明，需追实现与焦点管理调用方。 本轮补充理解闭环：与BMWnd.cpp闭环：公开窗口开关、鼠标/键盘/渲染虚函数，protected保存激活/焦点/矩形。其本身无控件树、Z序或事件路由，需要由登录管理器/派生类负责。"
     },
     {
       "path": "LegendOfMir2_Client/LoginProcess/Common/define.h",
@@ -1536,8 +1536,8 @@
           "end_line": 169
         }
       ],
-      "understood": false,
-      "notes": "完整读取1–169行；集中定义登录按钮ID、WIL图像索引、按钮尺寸、登录/选区/新账号界面坐标、连接状态、流程状态、账号限制、服务端地址端口和素材文件路径。发现LIMIT_USERID定义为1，结合CLogin中的>=判断意味着账号至少1字符；Mir2Ei.ini常量实际文件名字符串为Mir3.ini；LOGIN_GATE_SERVER_IP和端口为硬编码默认值。"
+      "understood": true,
+      "notes": "完整读取1–169行；集中定义登录按钮ID、WIL图像索引、按钮尺寸、登录/选区/新账号界面坐标、连接状态、流程状态、账号限制、服务端地址端口和素材文件路径。发现LIMIT_USERID定义为1，结合CLogin中的>=判断意味着账号至少1字符；Mir2Ei.ini常量实际文件名字符串为Mir3.ini；LOGIN_GATE_SERVER_IP和端口为硬编码默认值。 本轮补充理解闭环：理解为登录子系统共享常量表：按钮/图片帧号、登录和新账号窗口坐标、AVI/MP3与WIL路径、INI服务器配置键、默认Gate IP/端口及协议状态码。发现BTN_EXIT_ID重复定义且前值被后值覆盖；文件名MIR2EI_INI_FILE_NAME实际值为Mir3.ini；LIMIT_USERID=1使登录检查退化为非空检查。"
     },
     {
       "path": "LegendOfMir2_Client/LoginProcess/Common/typedef.h",
@@ -1550,8 +1550,8 @@
           "end_line": 41
         }
       ],
-      "understood": false,
-      "notes": "完整读取1–41行；定义ServerList、_LOGINIMAGEINFO、_SERVERBUTTON、INPUTSTATE。INPUTSTATE以MAX_PATH固定数组保存输入，包含控件ID/位置/尺寸/提示/长度。结构体是登录UI和选区列表的数据契约，需核验调用方的拷贝和字符编码。"
+      "understood": true,
+      "notes": "完整读取1–41行；定义ServerList、_LOGINIMAGEINFO、_SERVERBUTTON、INPUTSTATE。INPUTSTATE以MAX_PATH固定数组保存输入，包含控件ID/位置/尺寸/提示/长度。结构体是登录UI和选区列表的数据契约，需核验调用方的拷贝和字符编码。 本轮补充理解闭环：定义登录服务器列表、图像位置、服务器按钮外观和INPUTSTATE。INPUTSTATE包含nSize逻辑长度及MAX_PATH数据缓冲；ServerList字段各20字节。结构是登录UI本地数据，不是网络协议封包结构。"
     },
     {
       "path": "LegendOfMir2_Client/LoginProcess/Intro/LoginAvi.cpp",
@@ -1564,8 +1564,8 @@
           "end_line": 132
         }
       ],
-      "understood": false,
-      "notes": "完整阅读。实现登录引导AVI与Logo AVI的创建、启动/停止切换及静态登录背景回退；视频目标区域为640×480窗口内(0,60)-(640,420)。Create绑定声音DirectSound对象并创建ei_login.avi、ei_logo.avi；Render按状态绘制，Intro播放结束转静态背景，Logo播放分支当前DrawBlend调用被注释。尚需核验调用方的状态切换、AVI文件缺失处理与设备资源释放。"
+      "understood": true,
+      "notes": "完整阅读。实现登录引导AVI与Logo AVI的创建、启动/停止切换及静态登录背景回退；视频目标区域为640×480窗口内(0,60)-(640,420)。Create绑定声音DirectSound对象并创建ei_login.avi、ei_logo.avi；Render按状态绘制，Intro播放结束转静态背景，Logo播放分支当前DrawBlend调用被注释。尚需核验调用方的状态切换、AVI文件缺失处理与设备资源释放。 本轮补充理解闭环：与LoginAvi.h及CBMWnd基类联读。创建并初始化两个AVI播放器，目标矩形640x480内的(0,60)-(640,420)；状态切换先停旧播放器再启动新播放器。Intro播放结束转静态背景；Logo DrawBlend调用被注释，当前LOGO状态Render分支不绘制也不检测结束，可能停留。析构停止并释放AVI资源。"
     },
     {
       "path": "LegendOfMir2_Client/LoginProcess/Intro/LoginAvi.h",
@@ -1578,8 +1578,8 @@
           "end_line": 48
         }
       ],
-      "understood": false,
-      "notes": "完整阅读。CLoginAvi继承CBMWnd，暴露Create、SetRenderAviState、StopAllAvis、输入消息空实现和Render；持有图像资源指针、两路CAvi、渲染状态和源矩形。需结合调用方确认SetFocusBefore/After是否有实现/是否实际调用。"
+      "understood": true,
+      "notes": "完整阅读。CLoginAvi继承CBMWnd，暴露Create、SetRenderAviState、StopAllAvis、输入消息空实现和Render；持有图像资源指针、两路CAvi、渲染状态和源矩形。需结合调用方确认SetFocusBefore/After是否有实现/是否实际调用。 本轮补充理解闭环：确认CLoginAvi派生CBMWnd，持有两个CAvi对象、共享图像数据指针、状态与源矩形；图像指针未见所有权转移。鼠标输入重载为空。"
     },
     {
       "path": "LegendOfMir2_Client/LoginProcess/Login/Login.cpp",
@@ -3538,8 +3538,8 @@
           "end_line": null
         }
       ],
-      "understood": false,
-      "notes": "此前已实际完整阅读并核验；本轮迁移既有研究记录，未重复计为本轮新阅读。"
+      "understood": true,
+      "notes": "此前已实际完整阅读并核验；本轮迁移既有研究记录，未重复计为本轮新阅读。 本轮补充理解闭环：理解ANSI 6bit编码每3源字节转4字符（每字符偏移0x3c），解码按6bit组装字节；EncodeMessageA直接编码_TDEFAULTMESSAGE。ANSI编码器长度边界判断可能在剩余槽不足时仍写chMade与尾chRest，需精确核验调用方nDestLen。ANSI解码memlen依赖终止符且返回已写字节数；无效字符会清零输出长度。Unicode解码存在sizeof(pszSrc)作为WideCharToMultiByte目标容量的指针大小错误，且写终止符前未保留容量；Unicode编码末尾写终止符也可能越界。此文件不等同于完整封包帧解析。"
     },
     {
       "path": "LegendOfMir2_Server/Def/EnDecode.h",
@@ -3622,8 +3622,8 @@
           "end_line": null
         }
       ],
-      "understood": false,
-      "notes": "此前已实际完整阅读并核验；本轮迁移既有研究记录，未重复计为本轮新阅读。"
+      "understood": true,
+      "notes": "此前已实际完整阅读并核验；本轮迁移既有研究记录，未重复计为本轮新阅读。 本轮补充理解闭环：理解为客户端/服务端共享协议常量与结构定义中心：定义登录、选角、游戏C2S/S2C、服务器间RM、数据库DB/DBR消息号；包含人物/物品/魔法/查询角色结构。THUMANRCD等部分结构在pack(1)下布局，文件末尾恢复pack(8)，结构大小依赖该作用域。宏编号不能单独证明双方实际处理一致，需与客户端头文件及消息分发器逐项核验。"
     },
     {
       "path": "LegendOfMir2_Server/Def/Queue.cpp",
