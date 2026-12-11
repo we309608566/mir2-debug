@@ -7749,3 +7749,25 @@ Android 协议/UI 层还需要处理装备耐久、负重、金币、经验、�
 - 本轮只抽查了GameSvr核心文件集合，不代表49个文件全部完成调用点检索，也不代表整个仓库调用点审计完毕。仍需继续检查剩余GameSvr文件、其他服务端目录及宏/包装调用路径。
 
 本轮新增的是跨文件调用点证据，不改变常规审计JSON文件阅读/理解计数；ObjectMonster.cpp和Handler_Magic.cpp的局部读取不等于对这两个文件完成常规逐文件理解审计。
+
+
+## 2026-12-11 续：GameSvr延迟消息调用点审计扩展
+
+源码版本固定为 `legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。在上一轮已检查的核心文件基础上，本轮继续读取以下GameSvr文件并逐行检索 `AddDelayProcess(` 与 `UpdateDelayProcessCheckParam1(`：
+
+- `ObjectPlayerAdmin.cpp`、`ObjectPlayerAdminSaid.cpp`、`ObjectPlayerClone.cpp`、`ObjectPlayerSaid.cpp`、`ObjectEvent.cpp`、`ProcessUserMsg.cpp`；
+- `ThreadFuncForComm.cpp`、`SockMsg_DBSrv.cpp`、`SockMsg_GateComm.cpp`、`SockMsg_LogSvr.cpp`、`MainWndProc.cpp`、`ConfigDlgFunc.cpp`；
+- `DataHandler.h`、`FrontEngine.h`、`ItemHandler.h`、`MagicHandler.h`、`ObjectEngine.h`、`ObjectPlayer.h`。
+
+### 本轮结果
+
+- 上述新增读取的业务源文件和头文件中，除 `ObjectEngine.h` 的两个函数声明外，没有发现新的直接调用点。
+- `ObjectEngine.h:285`声明 `UpdateDelayProcessCheckParam1(..., char *pszData, int nDelay)`；`ObjectEngine.h:288`声明 `AddDelayProcess(..., char *pszData, int nDelay)`。这再次确认接口允许字符串载荷，但声明本身不代表实际调用传入非空字符串。
+- 结合此前核验的 `ObjectEngine.cpp`、`ObjectMonster.cpp`、`Handler_Magic.cpp`，当前已查明的业务生产调用仍均传入 `NULL`。
+- 本轮新增文件检索没有发现其他字符串生产点；但GameSvr目录49个C/C++文件尚未全部逐个读取完，且其他目录、宏展开、函数指针/别名调用仍未排除。故不能将当前结果称为整个服务端的全量调用点证明。
+
+### 当前技术结论
+
+延迟队列消费端的载荷释放不对称仍然是已确认的静态代码事实；目前检索到的实际业务生产调用均使用NULL，所以“存在可触发的非空字符串泄漏”仍未被证明。后续应优先补完GameSvr剩余文件，再扩大到服务端其他目录，并检查PushQ失败、队列清空和析构路径中的对象所有权。
+
+本轮为跨文件静态检索，不改变常规逐文件审计JSON中的文件阅读与理解统计；局部读取不计作对应文件完整理解。
