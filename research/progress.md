@@ -157,3 +157,14 @@
 - 因此Ghost怪物析构时嵌套pszData泄漏风险仍然是条件性：需要存在可达的怪物非空负载入队路径并在Ghost停止Operate时残留。当前确认的玩家RM_WHISPER字符串负载不能直接外推到怪物队列。
 - `ObjectEngine.h` 中两个队列是CCharObject成员；析构函数体结束后成员按声明逆序析构（延迟队列先于普通队列），队列外层消息指针会由队列节点清理，但_TPROCESSMSG内部pszData仍没有析构器负责释放。
 - 本轮没有新增完整文件阅读；新增的是调用点分类与继承路径核验。累计统计仍以审计JSON生成时间2026-12-11 10:59:32 UTC为准：425/495阅读、422/495理解，C/C++ 347/347阅读、344/347理解。Android验收无新证据。
+
+
+## 2026-12-11 怪物目标指针与玩家登出状态交叉核验
+
+- 固定源码基准：`legend176/LegendOfMir2_VC`，commit `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。本轮复读 `ObjectMonster.cpp`、`ObjectEngine.cpp`、`ProcessLogin.cpp`、`UserInfo.cpp`、`ProcessUserHuman.cpp` 的目标选择、AI运行、玩家池分配和登出路径。
+- 怪物目标由 `SelectTarget(pVisibleObject->pObject)` 保存为裸指针；`CMonsterObject::Run()` 在目标存在时只检查焦点超时、`m_fIsDead`、`m_fIsGhost` 和坐标距离，没有检查玩家实体的 `m_fIsAlive` 或其所属会话是否仍在线。
+- `CMonsterObject::Think()` 每约3秒调用 `IsProperTarget(m_pTargetObject)`；其玩家分支调用 `CPlayerObject::IsEmpty()`。但该方法返回 `m_bEmpty`，而此前对GameSvr全部49个C++/头文件的写点核验表明，玩家实体的 `m_bEmpty` 只在构造时置true、两条LoadPlayer路径置false，登出时没有复位。
+- `CUserInfo::CloseUserHuman()` 保存玩家数据、清空该玩家自己的可见对象列表、从地图移除玩家并将 `m_fIsAlive=FALSE`；没有把玩家实体标记为dead/Ghost，没有清空玩家自身的 `m_pTargetObject`，也没有遍历其他怪物以清除指向该玩家的目标指针。玩家对象来自静态10,000项数组，普通登出并不delete该对象。
+- 因此当前源码证据更支持“登出后目标指针仍指向一个存活于静态池内、但逻辑上已离线的玩家对象”的陈旧目标/状态清理缺陷，而不是立即释放导致的UAF。由于 `m_bEmpty` 仍为false、`m_fIsDead/m_fIsGhost` 未被登出流程置位，怪物的目标有效性检查可能继续通过；同地图时 `AttackTarget` 还会读取该离线对象的位置。怪物是否能进一步对离线角色执行有效伤害/状态变更，仍需继续追踪攻击函数对 `m_fIsAlive` 的使用和地图移除后的具体分支，暂不写成已动态证实。
+- `CCharObject::AddRefMsg` 的广播接收者来自地图格对象列表，并过滤Ghost；玩家登出时从地图移除，后续广播通常不再把该玩家当接收者。但这不等价于清除已经由怪物保存的 `m_pTargetObject` 裸指针。
+- 本轮新增跨文件生命周期理解，没有完成新的常规完整文件阅读；审计JSON未更新，累计仍按其生成时间2026-12-11 10:59:32 UTC报告：425/495完整阅读、422/495理解；C/C++ 347/347完整阅读、344/347理解。三个大文件仍是完整覆盖、understood=false。Android真机验收无新证据。
