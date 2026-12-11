@@ -557,3 +557,37 @@ Android端不应照搬裸指针队列：
 ### 4. 统计边界
 
 本轮完成的是跨文件分配器/对象生命周期闭环和新缺陷分析，不等于完成ObjectPlayer.cpp整文件专项理解，审计计数仍为常规源码阅读395/395、深入理解392/395；大文件阅读7/7、专项理解闭环4/7。尚未动态验证反复登录登出槽位耗尽、GetFreeKey数组越界或并发分配竞争；也没有新的Android构建/截图/移动验收结果。
+
+
+## 2026-12-11 17:52:00 UTC 玩家数组容量与登录分配失败路径核验
+
+固定源码基线：`legend176/LegendOfMir2_VC` / `master`。本轮读取 `Global.cpp`、`ProcessLogin.cpp`、`StaticArray.h`，继续核实玩家对象槽位耗尽后的容量和登录行为，并发现登录列表扫描游标错误。
+
+### 1. 玩家对象数组容量为10000
+
+- `GameSvr/Global.cpp` SHA `9243d4080a89eda83695944b173e6a761935ee94`声明并定义 `CStaticArray<CPlayerObject> g_xPlayerObjectArr(10000)`，玩家对象池容量固定为10000。
+- 结合前述已闭环的生命周期：`GetFreeKey()`只通过`CPlayerObject::IsEmpty()`判定槽位，LoadPlayer成功分配后置`m_bEmpty=false`，CloseUserHuman未复位该字段；若不存在其他未发现的复位写入，则每个成功分配的槽位在退出后仍被占用。长期累计到10000个成功分配后，后续玩家对象分配将失败。该数字是数组容量，不等于同时在线人数限制；若正确释放槽位，本应可复用。
+- 两个LoadPlayer重载对分配失败的处理不一致：
+  - `BOOL LoadPlayer(CReadyUserInfo2*, CUserInfo*)`在`GetFreeKey()<0`时返回FALSE；调用方当前会保留登录请求，后续循环仍可能重试。
+  - `void LoadPlayer(CUserInfo*)`在`GetFreeKey()<0`时没有处理新建的`CReadyUserInfo`，函数退出时未见delete，存在该分配失败路径的内存泄漏候选。
+- 第二个重载分配失败时没有发送明确的“玩家对象池已满”错误通知，也没有释放刚分配的`CReadyUserInfo`；需要追踪其上游调用者和连接状态确认用户可见行为。
+
+### 2. 新发现：ProcessLogin内层Ready列表循环没有推进正确游标
+
+`GameSvr/ProcessLogin.cpp` SHA `48460959b4948773e3a59564ca1fc00519392bcf`：
+- 外层遍历`g_xLoginOutUserInfo`使用`pListNode`。
+- 登录分支开始内层遍历`g_xReadyUserInfoList2`，游标变量是`pReadyListNode`（约第247行）。
+- 内层循环尾部却写成`pListNode = g_xReadyUserInfoList2.GetNext(pReadyListNode)`（约第269行），而不是更新`pReadyListNode`。
+- 因此，当当前ready节点与用户ID/角色名不匹配，或匹配但LoadPlayer因玩家池耗尽返回FALSE时，`pReadyListNode`保持原值，while条件始终为真，ProcessLogin线程可能在该内层循环无限循环；同时错误覆盖外层`pListNode`，但在无限循环中尚不会返回外层。
+- 若第一个节点成功匹配并加载，分支会在推进语句之前break，不触发上述循环；故问题取决于ready列表头节点是否成功匹配且成功分配。
+- 这是直接的控制变量错误，静态证据明确；尚未通过构造不匹配ready队列或池耗尽场景动态复现。建议把循环尾部变量改为`pReadyListNode`，并为失败路径明确移除/保留/超时处理策略。
+
+### 3. 证据文件
+
+- `GameSvr/Global.cpp` SHA `9243d4080a89eda83695944b173e6a761935ee94`：玩家对象数组固定容量10000。
+- `GameSvr/ProcessLogin.cpp` SHA `48460959b4948773e3a59564ca1fc00519392bcf`：两个LoadPlayer重载的分配失败分支；ProcessLogin的ready列表内层游标赋值错误。
+- `LegendOfMir2_Server/Def/StaticArray.h` SHA `0f6a9f65aae58a7ba95e9c9edeee1a268e72cfd4`：GetFreeKey仅调用IsEmpty并使用未有界m_nCursor。
+
+### 4. 统计边界
+
+本轮新增容量/失败控制流与登录列表循环分析，但没有完成任何未理解大文件的整文件专项闭环。统计保持常规源码阅读395/395、深入理解392/395；超大文件完整阅读7/7、专项理解闭环4/7。未进行10000次登录登出压力测试、ProcessLogin线程挂起复现、内存泄漏检测或Android构建/运行验收。
