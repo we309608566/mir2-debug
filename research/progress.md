@@ -88,3 +88,17 @@ GetDress/GetUseItem 的定义尚未定位；Git Trees API 确认 GameSvr 目录�
 5. 重新检查 Def/List.h 的 CWHList::GetNext()，它只读取传入节点 next，不依赖 this，因此此前跨列表实例调用被判为缺陷的结论继续保持撤回。
 
 审计统计：本轮没有新增完整文件阅读，继续使用审计 JSON 的既有快照（2026-12-11T11:48:19.530641+00:00），完整阅读 425/495，理解 422/495。Android 真机验收无新增证据。
+
+
+## 2026-12-11 本轮补充：登出列表路径与装备查找实现
+
+固定源码仓库 legend176/LegendOfMir2_VC，commit 23a64e435468ccbb198eff9c31d6dfcbc0c236ad。
+
+本轮核对 ProcessLogin.cpp、SockMsg_GateComm.cpp、GameSvr.h、UserInfo.cpp、ProcessUserHuman.cpp：
+1. 登录成功的 LoadPlayer(CReadyUserInfo2*, CUserInfo*) 在初始化玩家对象后执行 g_xUserInfoList.AddNewNode(pUserInfo)。
+2. 普通 USERMODE_LOGOFF 路径调用 CloseUserHuman()，随后只从 g_xLoginOutUserInfo 移除节点；该分支未见从 g_xUserInfoList 移除。
+3. 断开 Gate 连接的 ServerWorkerThread(dwBytesTransferred==0) 路径会遍历 g_xUserInfoList，按 m_pGateInfo 匹配，设置 CUserInfo::m_bEmpty=true、从地图移除玩家对象，并从 g_xUserInfoList 移除节点。该路径和普通 USERMODE_LOGOFF 不同，不能混为一谈。
+4. 因此普通登出是否导致 g_xUserInfoList 残留，需要结合协议/调用路径确认：若普通登出没有随后触发 Gate 断开清理，则 GetUserHuman() 可能仍枚举到该 CUserInfo。GetUserHuman() 只检查 m_pxPlayerObject 非空及玩家对象 !m_fIsDead，没有检查 m_fIsAlive 或 CUserInfo::m_bEmpty。其已知调用方 CPlayerObject::Whisper() 会把 RM_WHISPER 加入目标对象队列，但离线对象队列是否继续消费仍未证实。
+5. GameSvr.h 定义 CUserInfo::GetUseItem(int nPosition) 为 inline：直接调用 GetItem(m_THumanRcd.szTakeItem[nPosition])；GetDress() 调用 GetUseItem(U_DRESS)。UserInfo.cpp 的 GetItem() 遍历 m_lpTItemRcd，以 _MAKEITEMINDEX 比较装备索引；列表为空或找不到匹配记录时返回 NULL。因此装备查找的空链表/缺失项语义已确认是返回 NULL，不应解引用为有效物品。GetUseItem 的 nPosition 本身没有边界检查，调用者位置参数合法性仍需按调用点核查。
+6. 本轮未完成任何新的整文件审计；审计快照仍为 2026-12-11T11:48:19.530641+00:00，完整阅读 425/495，理解 422/495。
+7. Android 真机截图与连续移动测试本轮无新增证据。
