@@ -9380,3 +9380,10 @@ CloseUserHuman() 未将 CUserInfo::m_pxPlayerObject 置NULL，也未将旧 CPlay
 
 ### 风险边界
 该结论是静态路径连接，尚未动态复现。前提是怪物保留旧目标且后续攻击成功进入StruckDamage；还需核验是否存在未检索到的目标清理或 m_pUserInfo 重置路径，以及 AddProcess 发消息时对新会话连接字段的影响。不能将其描述成已证实的线上串号事故。
+
+
+## 2026-12-11 跨会话风险的消息消费与网络发送边界
+
+新增静态证据：`CCharObject::SendSocket()` 直接从 `m_pUserInfo` 读取 Gate索引、用户槽索引、socket，并使用 `m_pGateInfo` 发送队列；因此若旧玩家对象的消息消费链在登出后仍运行，复用后的 CUserInfo 指针可能影响消息路由。`CCharObject::AddProcess()` 则只是把消息压入接收对象自己的普通队列，不能据此推断消息已经消费或发出。`CUserInfo::Operate()` 以 `m_pxPlayerObject->Operate()` 驱动玩家对象；登出后 CUserInfo 的 `m_pxPlayerObject` 会在新连接初始化时被置NULL，旧玩家对象本身的 `m_fIsAlive` 置FALSE，但对象槽的 `m_bEmpty` 和 `m_pUserInfo` 未复位。
+
+结论分级：跨会话 CUserInfo 裸指针复用及旧对象访问新会话装备数据仍是已连接的条件性静态路径；跨会话消息实际出队、调用 SendSocket 并被新 socket 接收尚未证实。后续优先追踪 ProcessPlayer/Operate 队列消费与消息处理分支，以及 UserInfo.h 中 GetDress/GetUseItem/SetEmpty* 的具体实现。
