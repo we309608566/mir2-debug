@@ -476,3 +476,14 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 - 复核Monster队列（ObjectMonster.cpp约891–970行）：延迟消息和普通消息均直接delete结构体，延迟未到期时重新PushQ且不检查返回值。仍需全仓库查找是否有非NULL载荷投递给Monster对象。
 - 重要风险边界：普通玩家消息确有非NULL载荷，但对应普通队列消费会释放；不能将其误报为正常消费泄漏。队列残留析构、Ghost状态AddProcess、入队失败和延迟重新入队失败是不同路径，分别记录。
 - 本轮只做已读大文件的专项跨文件分析，没有增加首次完整阅读文件数；审计JSON仍是2026-12-11T00:45:00Z版本，正式统计保持425 read、422 understood、3 read-not-understood、70 pending。服务端全量逐文件任务尚未启动。
+
+
+## 2026-12-11 本轮续查：玩家聊天载荷与队列回收路径
+
+- 固定源码版本：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+- 复核 `GameSvr/ObjectEngine.cpp`（SHA `528852b610026b1a718c7427f510c9d2015885a8`）1071–1132行：普通消息在Ghost状态下仍先分配`_TPROCESSMSG`，随后整个分支不入队也不delete，确认存在Ghost条件下的消息结构体泄漏；延迟消息路径不受该Ghost判断。
+- 同一位置确认普通与延迟消息都在复制非空`pszData`后直接调用PushQ，未检查返回值。结合此前Queue/List源码，节点分配失败时队列不接管消息指针，调用端也不回收，形成条件性泄漏。
+- 复核 `ObjectPlayer.cpp` 580–596行：Whisper构造聊天字符串并以非NULL载荷投递给目标玩家普通队列；`ProcessUserHuman.cpp` 49行也向玩家普通队列投递系统消息字符串。玩家普通队列消费路径（约3198–3205行）统一释放`pszData`，所以这两类已确认的非空载荷不会因正常消费而泄漏。
+- 复核 `ObjectPlayer.cpp` 2118–2260行：玩家延迟队列消息到期后直接delete结构体，没有释放`pszData`；本段可见延迟消息分支中生成的后续消息均传NULL。延迟消息重排时PushQ失败也没有回滚处理。
+- 复核 `ObjectMonster.cpp` 891–970行：怪物延迟队列到期后直接delete结构体；普通队列消费区亦需继续核对其统一删除尾段及跨文件非空载荷投递点。本轮未据局部片段推断所有怪物消息都无载荷。
+- 本轮是已读文件的跨文件/路径深化，不增加审计JSON中的完整阅读数。仍需完成全仓库AddProcess/AddDelayProcess投递点盘点、队列残留消息析构与线程停机屏障核验。
