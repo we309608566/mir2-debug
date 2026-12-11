@@ -565,3 +565,13 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 - 由此可以更具体地确认：Stop菜单与进程退出的线程处理不完整；Stop时AcceptThread可能仍阻塞，IOCP worker可能永久等待完成包；关闭窗口时关闭监听socket只针对Accept路径，不能替代IOCP worker退出通知及join。需在真实运行时验证线程数量/CPU/句柄表现，但静态调用链证据明确。
 - 注意：当前`SockMsg_GateComm.cpp`中的AcceptThread和ServerWorkerThread是GameSvr的Gate监听IOCP实现；不能将它们与DB连接后的四个逻辑线程混为一组。
 - 正式审计JSON仍为495总项、425 read、422 understood、3 read-not-understood、70 pending；本轮深化既读文件，不提升全量逐文件计数。
+
+
+## 2026-12-11 01:35 UTC 本轮追加：IOCP/Accept 停止唤醒链复核
+
+- 固定源文件：`LegendOfMir2_Server/Def/ServerSockHandler.cpp` SHA `877461768c7f6c2ae1e554f1529f657b9e0152b0`；`SockMsg_GateComm.cpp` SHA `3c46eec7ac51ca2f863e1ecccc36e2fa2b0dfb8b`；`MainWndProc.cpp` SHA `15b96bfb9f8f5eee6b8a8e7a8677d44304b43042`。
+- `ServerWorkerThread` 的循环在每轮开头调用一次 `GetQueuedCompletionStatus(..., INFINITE)`，之后才检查 `g_fTerminated`。因此仅设置终止标志不能唤醒空闲 worker；必须有完成包/端口关闭等事件使阻塞调用返回。当前检查到的 GameSvr Stop 菜单路径只设置标志并调用 `UnInitializingServer`，未见显式 `PostQueuedCompletionStatus` 或关闭 `g_hIOCP`；本轮所读线程文件中也未见退出完成包协议。结论是“静态可见的唤醒/退出闭环缺失”，不是已经运行时证明永久挂死。
+- `AcceptThread` 在 `WSAAccept(g_ssock,...)` 阻塞返回后才检查 `g_fTerminated`。Stop菜单路径本身没有调用 `ClearSocket(g_ssock)`；WM_CLOSE路径随后会清监听socket，但仍未见IOCP worker的join/wait。需继续查 `UnInitializingServer`、所有 socket 清理点及服务重启流程。
+- 更正上一轮进度表：正式审计JSON当前仍为 495项、read=425、understood=true=422、已读未理解=3、pending=70；`progress.md`旧段落中“理解411”是历史快照，不是当前审计数。审计JSON本轮未修改，故正式计数不变。
+- 本轮是既有服务端专项文件的深入核验，不增加客户端逐文件阅读数量，也不启动服务端全量逐文件阅读。
+- Android独立复刻可执行度仍为0%，本轮无APK/模拟器截图/移动验收证据。
