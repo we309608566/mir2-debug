@@ -464,3 +464,15 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 - 与`ObjectEngine.cpp`的`AddProcess/AddDelayProcess`结合：调用`m_ProcessQ.PushQ((BYTE*)lpProcessMsg)`或延迟队列PushQ后没有检查返回值，也没有失败回滚。若链表节点分配失败，消息结构体及其可能拥有的pszData都留在调用方之外、队列之外，构成明确的条件性泄漏路径（触发前提是节点分配失败）。
 - 该结论比“队列插入失败未处理”的初步判断更具体：失败点是链表节点分配；失败时队列并未取得消息指针所有权。仍需注意旧版编译环境对new失败行为的配置，当前仅按源码中的NULL检查路径记录。
 - 本轮仍是已读容器源码与ObjectEngine的跨文件理解，不增加常规审计文件数。服务端全量逐文件阅读尚未启动。
+
+
+## 2026-12-11 本轮续查：玩家聊天载荷与队列回收路径
+
+- 固定源码版本：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+- 复核 `GameSvr/ObjectEngine.cpp`（SHA `528852b610026b1a718c7427f510c9d2015885a8`）1071–1132行：AddProcess在Ghost状态下仍先分配消息对象，随后跳过入队且没有delete；AddDelayProcess不检查Ghost，但两者都不检查PushQ返回值。字符串载荷用独立new char[]复制，入队失败时无回滚。
+- 复核 `GameSvr/ObjectPlayer.cpp`（SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`）580–596行：Whisper构造szChatMsg并向目标玩家AddProcess传入非NULL载荷。玩家普通队列Operate消费后在统一清理段释放pszData，因此正常消费路径具备释放。
+- 复核 `GameSvr/ProcessUserHuman.cpp`（SHA `9fc896a8d16b56caf85c913d4971c69667b1e46a`）35–55行：地图范围系统消息向玩家AddProcess传入pszSaying；同样进入玩家普通队列。ProcessUserHuman主循环在PLAYGAME模式调用UserInfo::Operate，继续进入PlayerObject::Operate。
+- 复核Player延迟队列（ObjectPlayer.cpp约2154–2260行）：未到期消息PopQ后PushQ，失败未处理；到期消息直接delete结构体，不释放pszData。已知当前延迟消息投递点多传NULL，但尚未完成仓库级穷尽。
+- 复核Monster队列（ObjectMonster.cpp约891–970行）：延迟消息和普通消息均直接delete结构体，延迟未到期时重新PushQ且不检查返回值。仍需全仓库查找是否有非NULL载荷投递给Monster对象。
+- 重要风险边界：普通玩家消息确有非NULL载荷，但对应普通队列消费会释放；不能将其误报为正常消费泄漏。队列残留析构、Ghost状态AddProcess、入队失败和延迟重新入队失败是不同路径，分别记录。
+- 本轮只做已读大文件的专项跨文件分析，没有增加首次完整阅读文件数；审计JSON仍是2026-12-11T00:45:00Z版本，正式统计保持425 read、422 understood、3 read-not-understood、70 pending。服务端全量逐文件任务尚未启动。
