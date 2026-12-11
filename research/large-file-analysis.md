@@ -6365,3 +6365,43 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 - 从真实WIL/WIX素材提取包含C0/C1/C2/C3的压缩帧，建立与原版输出一致的逐像素测试样本。
 - 查明 `CPlayerObject::Operate` 的线程归属、`m_DelayProcessQ`所有生产者以及PushQ失败处理。
 - 继续核对地图对象列表的析构、清空和所有权转移路径，并将IsValidObject的空指针风险加入测试清单。
+
+## 2026-12-11 续：纠正消息队列实现来源并核验析构/入队失败路径
+
+### 实现来源纠正（重要）
+
+此前查阅到的 `LegendOfMir2_Server/Def/Queue.cpp` 是旧版循环队列实现；对应的循环数组 `CWHQueue` 类定义整段位于 `Def/Queue.h` 注释块内，不是当前编译使用的实现。当前生效的定义是：
+
+- `Def/Queue.h`：`CWHQueue : public CQueue<BYTE>, public CIntLock`。
+- `Def/_OrzEx/queue.h`：`CQueue<T> : public CList<T>`，`Enqueue` 调用 `CList::Insert`，`Dequeue` 调用 `RemoveNode(m_pHead)`。
+- `Def/_OrzEx/syncobj.h/.cpp`：`CIntLock` 是 `CCriticalSection` 别名，Lock/Unlock 实际使用 Win32 CRITICAL_SECTION。
+
+因此，不能把 Queue.cpp 中旧版 `QUEUE_MAX` 固定容量、环形读写位置和旧 PushQ/PopQ 实现当成当前服务端队列行为。当前队列是链表节点队列，节点分配失败时 Enqueue 可返回 false。
+
+### 当前实现的锁与计数
+
+- `CWHQueue::PushQ` 和 `PopQ` 分别在 `Enqueue` / `Dequeue` 外围调用 Lock/Unlock。
+- `GetCount()` 是从 `CList` 继承的方法，直接读取 `m_nCount`，不经过 `CWHQueue` 的 Lock/Unlock。
+- 因而如果同一队列的生产者与消费者可能并发运行，GetCount读取与插入/摘除之间存在未受同一临界区保护的访问。是否在实际服务器线程模型中构成可触发竞态，仍须查明对象调度线程和所有调用方，当前只能标为并发风险。
+
+### 延迟消息的真实所有权与失败路径
+
+- `_TPROCESSMSG` 定义在 `GameSvr/ObjectEngine.h`，其中 `pszData` 是单独分配的 `char*`，没有自定义析构函数。
+- `AddDelayProcess` 通过 `new _TPROCESSMSG` 创建消息，若 `pszData` 非空再通过 `new char[nLen]` 创建独立缓冲，最后调用 `m_DelayProcessQ.PushQ`；调用方没有检查 PushQ 返回值。
+- `CList::Insert` 在新链表节点分配失败时返回 false，且不会接管或释放传入的数据指针。因此 PushQ 失败时，消息对象及其 pszData 缓冲都可能失去所有者。
+- `Operate` 和 `UpdateDelayProcessCheckParam1` 在重新入队时同样未检查 PushQ 返回值；重新入队失败后，消息指针不再属于队列，也没有错误分支负责释放。
+- `CWHQueue::~CWHQueue` 调用 `ClearAll()`。其默认 `bClearData=true`，而 `CListNode::Clear(false)` 对存储的 `BYTE*` 执行普通 `delete`。队列析构因此会尝试释放尚未出队的消息指针，但此处静态类型是 `BYTE*`，实际分配类型是 `_TPROCESSMSG*`；这是不匹配的delete类型，按C++对象生命周期规则存在未定义行为风险。
+- 即使底层内存被回收，`ClearAll` 也只删除消息对象，不会先对其 `pszData` 执行 `delete[]`，所以仍在队列中的消息若持有 pszData，析构清理会遗留该独立缓冲。
+- `CCharObject::~CCharObject` 函数体没有显式清理这两条消息队列；函数体结束后成员对象析构，随后触发 CWHQueue 析构清理。因此上面的问题位于隐式成员析构路径，而不是 CCharObject 析构函数体中的显式清理代码。
+
+### 影响边界
+
+以上是对当前源代码路径的静态所有权分析。尚未证明这些分支在实际运行中必然触发，也未做内存压力或多线程动态复现。后续需用故障注入模拟链表节点分配失败、保留含 pszData 的待处理消息后销毁角色对象，并检查实际线程调度关系。
+
+### Android实现约束
+
+Android重写不应照搬该容器的隐式释放方式。建议以强类型消息对象和显式队列所有权实现：
+- 入队成功后队列接管消息；入队失败时调用者仍持有并负责释放。
+- 消息对象使用RAII管理可选数据缓冲。
+- 队列长度读取与Push/Pop使用同一同步策略，或统一限定为单线程actor模型。
+- 角色销毁时显式停止生产者、排空队列并逐条销毁消息。
