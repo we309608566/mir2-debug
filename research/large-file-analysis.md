@@ -5351,3 +5351,31 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 - `RM_ITEMHIDE/RM_HIDEEVENT`地址载荷在对应消费case中仅作为网络标识数值使用，不应标为该处UAF。
 
 本轮新增完整阅读文件0，新增连续行覆盖0；新增专项成果是队列消费调用链及裸指针实际解引用位置。全仓库阅读/理解计数不变。
+
+## 2026-12-11：消息载荷进一步分类及缓存引用的析构边界
+
+固定参考源码：legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad。
+本轮复核：
+- GameSvr/ObjectPlayer.cpp SHA b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162，2050–2265、2600–3035、3035–3211。
+- GameSvr/ObjectEngine.cpp SHA 528852b610026b1a718c7427f510c9d2015885a8，1138–1225、65–105。
+- GameSvr/ObjectPlayer.h（本轮读取类声明）。
+- GameSvr/ObjectMonster.cpp SHA a4ad2a88c8ecfd65dce09d5bcb0e3a7cf785f874，70–145。
+- GameSvr/ProcessMonster.cpp SHA e2e77e5e43c071bff4c65f2e05b91d63836fff37，Ghost回收循环。
+
+### 新增证据与风险分类
+1. RM_MAGICFIRE消费分支把lParam3作为DWORD原样编码发给客户端，不将其转成服务端角色对象解引用。因此CPlayerObject::SpellXY调用AddRefMsg(RM_MAGICFIRE,...,(LONG)pTargetObject,...)时，即使目标实体随后销毁，该消费分支本身也只是发送数值地址；不能把它与RM_DELAYMAGIC的真实对象访问混为一谈。
+2. RM_STRUCK与RM_STRUCK_MAG消费分支不同：当pCharObject非空时会读取其HP、MaxHP、外观与状态并调用GetFeatureToLong()，是真正的对象解引用。RM_STRUCK延迟消息链需要确保攻击者对象在接收玩家消费时仍有效。
+3. RM_DELAYMAGIC消费时将lParam3转成CCharObject*，调用GetMagStruckDamage、读取坐标/名称/类型，并可能再次向目标排队RM_MAGSTRUCK。这同样是真实解引用路径。
+4. RM_TRANSPARENT延迟消费时通过pCharObject调用MagMakePrivateTransparent，也是实际解引用路径。
+5. RM_MAGSTRUCK延迟分支会把原消息的pCharObject重新传给AddProcess，随后普通队列RM_MAGSTRUCK消费还会读取其HP/MaxHP/外观/状态。因此这一链条跨越延迟队列与普通队列，攻击者对象需要存活到第二次消费完成，而不只是第一次出队。
+6. CCharObject::~CCharObject当前可见实现只遍历并释放m_xVisibleObjectList中的包装对象；没有看到它清空m_ProcessQ、m_DelayProcessQ或其他角色的m_xCacheObjectList。ObjectPlayer.h未声明~CPlayerObject，ObjectPlayer.cpp未找到自定义析构实现。该观察只说明本轮所读析构实现未显示这些清理动作；玩家对象池/退出复用机制仍未查完，不能据此断言队列消息必然泄漏或UAF。
+7. AddRefMsg的附近玩家缓存是非拥有型裸指针列表。刷新时Clear()仅释放链表节点后重扫地图；复用时先解引用缓存指针读取m_fIsGhost，然后才检查地图和坐标。若接收玩家可在缓存有效期内被直接析构且没有先从缓存地图视野中失效，这会形成潜在悬空引用；需要追踪玩家断线/踢出/对象池回收的精确时序。
+8. MakeGhost先设置Ghost标记、时间，再从地图移除并广播消失；怪物AI回收线程在3分钟后delete Ghost怪物。尚未证明所有跨玩家延迟队列的消息最大寿命都短于该保留期，也尚未核验玩家队列消费与怪物AI销毁之间是否有全局锁/引用计数。因此不把三分钟缓冲当作安全证明。
+
+### 当前结论
+- 已证实真实对象解引用：RM_STRUCK、RM_STRUCK_MAG、RM_DELAYMAGIC、RM_TRANSPARENT。
+- 已证实数值地址转发而非服务端解引用：RM_MAGICFIRE、RM_ITEMHIDE、RM_HIDEEVENT对应消费分支。
+- RM_MAGSTRUCK存在延迟→普通队列的二段传递，延长了对象有效期约束。
+- 缓存与队列均有裸指针风险面，但对象池/断线回收同步关系尚未闭环；当前没有足够证据宣布已证实UAF。
+
+本轮新增完整阅读文件0，新增可计入的连续行覆盖0；新增的是消息类型逐项消费语义和两段式消息生命周期理解。
