@@ -659,3 +659,43 @@ Android端不应照搬裸指针队列：
 ### 4. 统计与纠偏
 
 本轮纠正一个此前记录的错误缺陷判断，不增加源码阅读或理解完成数量。常规源码统计仍为395/395完整阅读、392/395深入理解；超大文件专项仍为7/7完整阅读、4/7深入理解闭环。后续报告不再把Gate遍历作为已确认缺陷，相关旧提交保留为历史研究记录，但本日志明确撤销其结论。
+
+
+## 2026-12-11 17:58:00 UTC CWHList活动实现确认与Gate列表并发释放风险
+
+在上一条Gate遍历误判纠正基础上，继续核对GameSvr项目实际编译文件、头文件包含关系和IOCP worker调用路径。本轮确认：GameSvr使用的是`List.h`中的无锁模板实现，而不是`List.cpp`文本中的另一份锁实现；并发现Gate节点并发释放风险。
+
+### 1. 确认GameSvr实际使用的CWHList实现
+
+- `GameSvr/StdAfx.h` SHA `bf265937af47d0a582c4b3ec2658cdaefbd13f9c`直接包含`..\\Def\\List.h`。
+- `GameSvr/GameSvr.dsp` SHA `cb3361588bf51159ee47dcdd1f13df39f68119f7`将`..\\Def\\List.h`列为项目文件，并没有将`..\\Def\\List.cpp`列为编译源文件。
+- `List.h`中`CRITICAL_SECTION m_cs`字段声明被注释；构造/析构中的临界区初始化销毁被注释；AddNewNode、RemoveNode、RemoveNodeByData等操作的Enter/LeaveCriticalSection也全部被注释。
+- 因此当前GameSvr项目实际使用的CWHList模板没有内部同步保护。此前看到的`List.cpp`锁实现不适用于当前GameSvr项目的这份构建配置，不能据此认为全局列表已加锁。
+
+### 2. 新发现：Gate列表存在跨线程删除与遍历竞争
+
+证据链：
+- `SockMsg_GateComm.cpp` SHA `3c46eec7ac51ca2f863e1ecccc36e2fa2b0dfb8b`中的`ServerWorkerThread()`是IOCP worker线程；当Gate socket断开（`dwBytesTransferred == 0`）时，调用`g_xGateList.RemoveNodeByData(pGateInfo)`，随后`delete pGateInfo`。
+- `ProcessUserHuman.cpp` SHA `9fc896a8d16b56caf85c913d4971c69667b1e46a`中的`ProcessUserHuman()`独立处理循环会遍历`g_xGateList`，从节点读取`CGateInfo*`并调用`pGateInfo->xSend()`。
+- 两条路径操作同一个全局Gate列表，但当前实际CWHList实现没有锁。
+- `List.h::RemoveNodeByData()`在命中后先调整链表链接，再`GlobalFree(lpNode)`释放链表节点；IOCP线程之后还会delete Gate对象。
+- 如果ProcessUserHuman线程正持有该节点或Gate对象指针，IOCP worker并发删除节点和对象，遍历线程可能读取已释放节点、调用已释放的CGateInfo，或沿已释放节点推进。属于有明确并发访问证据支持的use-after-free/数据竞争风险。
+- 该风险是静态并发分析，尚未通过Gate断线压力测试、PageHeap/ASan或并发调试复现。修复方向不能仅给GetNext改名；需要为Gate对象和链表节点建立统一同步/生命周期保护，例如在锁内取得稳定引用、删除时标记并延迟释放，或使用线程安全队列/快照。
+
+### 3. Gate遍历结论最终纠偏
+
+- `ProcessUserHuman.cpp` Gate遍历尾部调用`g_xUserInfoList.GetNext(pListNode)`，并不构成游标错误，因为`List.h`的GetNext只读取传入节点自身的next字段，不依赖调用对象的列表头尾。
+- 此前“错误列表对象导致Gate遍历跳项/越界”的结论正式撤销。
+- 本轮确认的真实风险是Gate列表缺少同步保护且Gate断线线程会释放正在被另一线程遍历/使用的节点和对象，两者不可混淆。
+
+### 4. 证据文件
+
+- `GameSvr/StdAfx.h` SHA `bf265937af47d0a582c4b3ec2658cdaefbd13f9c`：实际包含List.h。
+- `GameSvr/GameSvr.dsp` SHA `cb3361588bf51159ee47dcdd1f13df39f68119f7`：项目文件列表包含List.h而非List.cpp。
+- `Def/List.h` SHA `5612e85c2e3af8b58cd9383a1c4271e7337b2f1c`：无锁CWHList模板及节点释放实现。
+- `GameSvr/SockMsg_GateComm.cpp` SHA `3c46eec7ac51ca2f863e1ecccc36e2fa2b0dfb8b`：IOCP worker断线移除Gate节点并delete对象。
+- `GameSvr/ProcessUserHuman.cpp` SHA `9fc896a8d16b56caf85c913d4971c69667b1e46a`：独立循环遍历Gate并调用xSend。
+
+### 5. 统计边界
+
+本轮未增加源码完整阅读或大文件专项理解数量。常规源码阅读395/395、深入理解392/395；超大文件完整阅读7/7、专项理解闭环4/7。此前Gate遍历游标误判已纠正；新增Gate列表并发释放风险仍为静态分析，未动态复现。没有新的Android构建、截图或移动验收结果。
