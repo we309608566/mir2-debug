@@ -1814,3 +1814,24 @@ Android/服务端复刻建议：
 - `ObjectPlayer.cpp`: `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`
 
 本轮新增的是跨文件事件链理解证据，不改变整文件阅读/深入理解审计统计。静态路径已闭合；未运行服务器验证阻挡后传送，也未验证跑步经过地图事件的实际行为。未构建 APK、未做模拟器或实机验收。
+
+
+## 2026-12-11 本轮新增：SpaceMove 跨地图迁移失败路径
+
+固定源码基线：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+本轮进一步检查 `CCharObject::SpaceMove()` 与地图对象插入/释放路径，得到以下静态结论：
+
+1. `ObjectEngine.cpp:1220-1249`：`SpaceMove()` 先从旧地图当前格调用 `RemoveObject()`；成功后清空角色可见对象列表，随后立即将 `m_pMap` 改成目标地图并覆盖 `m_nCurrX/m_nCurrY`，最后才调用新地图 `AddNewObject()`。
+2. `Handler_Map.cpp:393-425`：`AddNewObject()` 只有目标格存在且 `m_chFlag & 0x01` 时才创建/插入对象节点；目标格无效、不可通行或对象节点分配失败都会返回 FALSE。
+3. 因此，若旧地图移除成功但新地图添加失败，角色的地图指针和逻辑坐标已经指向目标地图/目标格，但目标地图对象列表没有该角色；旧地图列表也已移除。此时没有回滚到旧地图的代码，形成角色地图归属与格对象列表不一致的潜在严重状态。新地图加入失败时也不会排入 `RM_CLEAROBJECTS`、`RM_CHANGEMAP`、`RM_SPACEMOVE_SHOW`，客户端可能仍停留在旧地图显示。
+4. `ObjectPlayer.cpp:2137-2151`：事件消费端在调用 `SpaceMove()` 后无条件将有效范围内的 `m_nEvent` 置为 -1；`SpaceMove()` 是 void，失败无法反馈给事件消费端重试或回滚。
+5. 若 `GetMap()` 返回 NULL，事件消费端不会调用 `SpaceMove()`，但仍会把 `m_nEvent` 清为 -1；该事件不会在后续周期自动重试。这是另一条静态失败语义。
+6. 复刻建议：先验证目标地图、目标坐标和格子可插入性，再以地图级事务/锁完成源格移除与目标格插入；插入失败必须恢复源格对象及原地图/坐标。让 `SpaceMove` 返回明确结果，事件编号仅在成功消费后清除；若失败应记录原因并按策略重试或清理。
+
+证据：
+- `ObjectEngine.cpp` SHA `528852b610026b1a718c7427f510c9d2015885a8`，`SpaceMove`。
+- `Handler_Map.cpp` SHA `a9db48abfd692d0e5fcae6cc77a6920c0c309a96`，`AddNewObject`、`RemoveObject`。
+- `ObjectPlayer.cpp` SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`，`Operate` 中地图事件消费。
+
+本轮为跨文件函数级静态分析，不改变整文件阅读/理解审计统计。尚未进行目标格插入失败故障注入、地图切换运行时测试或客户端联机验证；未构建 APK、未进行模拟器或实机验收。
