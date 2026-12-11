@@ -9184,3 +9184,24 @@ Gate 断线分支直接将 UserInfo `m_bEmpty=true`、从地图移除 PlayerObje
 - Operate到期处理RM_DELAYMAGIC时重新核验目标与施法点范围，再将RM_MAGSTRUCK投递给目标队列；技能效果与受击表现分为两个队列阶段。
 
 本轮为已有完整阅读文件的函数级复核，不增加常规完整文件阅读数，也暂不将三份大文件的理解标记提前改为完成。
+
+
+## 2026-12-11 后续核验：装备报文边界、伤害算术与图形错误传播
+
+### ObjectPlayer.cpp
+- 从UserInfo.cpp网络消息分派追到ObjectPlayer::Operate：CM_TAKEONITEM/CM_TAKEOFFITEM报文中的槽位参数经AddProcess后被直接转WORD传入穿脱函数；所查链路没有显式范围校验。
+- ServerGetTakeOnItem、ServerGetTakeOnGenItem、ServerGetTakeOffItem均直接用wWhere访问szTakeItem数组；CheckTakeOnItem未先校验槽位。确认缺少显式边界验证，存在越界访问风险；数组精确容量及更上游封包验证仍待查。
+- 普通装备穿戴路径检查性别、负重和等级/DC/MC/SC需求；通用物品穿戴路径直接写槽位并重算能力值，需继续比较其设计约束。
+- DoSpell按技能ID处理治疗、攻击、范围、穿透、护盾、护符消耗和召唤；攻击效果通过延迟队列二阶段结算。
+
+### ObjectEngine.cpp
+- GetHitStruckDamage和GetMagStruckDamage的护盾减伤表达式都对int nDamage先做/100整数除法；低于100的伤害在后续乘法前归零。算术行为已确认，设计意图尚未确认，保留为数值逻辑候选。
+- _Attack链路：DC随机值/技能加成→目标合法性及命中点判断→AC减伤→攻击者武器耐久→目标HP伤害→延迟受击消息。HitXY校验坐标与服务端当前位置一致，并做600ms节流计数。
+
+### WHDXGraphic.cpp
+- DrawWithSurface忽略Blt HRESULT且只要BackBuffer存在便返回TRUE，确认失败状态无法向调用方传播。
+- 两个PutsHan重载忽略GetDC HRESULT，随后使用hDC调用GDI；失败路径可能使用未初始化句柄。
+- CreateGameFont在BackBuffer为空时nYsize未赋值却仍传入CreateFont；调用时序保证仍待核。
+- Lock路径虽然未检查HRESULT，但先将lpSurface置NULL并在使用前检查，因此不把它误报为直接空指针解引用；RLE源流缺少显式缓冲区长度参数，需核验上游解码器是否先行做完整边界校验。
+
+本轮仍为函数级/调用链级复核，未新增完整文件阅读；三份大型文件的理解状态暂不提前改为完成。
