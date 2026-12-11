@@ -362,3 +362,14 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 - Gate异常断线分支只将UserInfo置空、从地图移除玩家并摘除在线列表；未见完整CloseUserHuman清理，也未见PlayerObject的m_fIsAlive或m_bEmpty复位。旧PlayerObject的m_pUserInfo可能继续指向随后被新连接复用的UserInfo数组槽。由于UserInfo是静态数组对象而非立即释放内存，当前将其标记为跨会话陈旧反向引用风险，不直接称为UAF；还需追踪所有m_pUserInfo读取点确认可触发影响。
 - 本轮抽查了若干服务端相关文件，未发现PlayerObject m_bEmpty置true路径，但没有扫描全部182个服务端C/C++/头文件，故槽位耗尽结论保持“已检查生命周期路径中无复位点”的高置信结论，不宣称全仓库穷尽。
 - 本轮新增完整源码文件阅读0、首次连续行覆盖0；属于已读文件的生命周期交叉核验。服务端全量逐文件研究尚未启动。
+
+
+## 2026-12-11 本轮续查：旧PlayerObject的m_pUserInfo实际解引用路径
+
+- 审计JSON重新复算：495项记录，425 read，422 understood，3个已读待理解（WHDXGraphic.cpp、ObjectEngine.cpp、ObjectPlayer.cpp），70 pending；无统计变化。
+- 本轮读取ObjectEngine.h、ObjectEngine.cpp、ObjectPlayer.h、ObjectPlayer.cpp、Global.h、SockMsg_GateComm.cpp相关区间。确认m_pUserInfo是CCharObject持有的CUserInfo裸指针，构造时保存传入指针，析构不负责解绑。
+- 关键证据：CCharObject::SendSocket通过m_pUserInfo读取Gate索引、UserInfo索引和socket，并通过m_pUserInfo->m_pGateInfo投递网络发送；CPlayerObject::Operate只检查m_pUserInfo非空，随后访问技能状态和普通消息队列；玩家对象的装备、物品、魔法、角色记录等方法也大量解引用该指针。
+- Gate断线分支已确认从地图移除玩家并将UserInfo标记为空，但不清旧PlayerObject的m_pUserInfo；OpenNewUser可复用UserInfo槽并将其m_pxPlayerObject清空。旧指针仍指向有效静态数组地址，因此简单NULL检查无法识别“地址有效但会话语义已改变”。
+- 风险定性更新为：高严重度、触发条件待验证的跨会话状态混淆/错误会话投递风险。若旧PlayerObject在UserInfo槽被新会话占用后仍有Operate、战斗、延迟消息或发送路径执行，可能访问新会话UserInfo或经新会话Gate/socket发包。尚未证明断线后旧PlayerObject仍被调度，因此不声称已复现。
+- 下一步重点：追查CPlayerObject::Operate调度入口、Gate断线后的消息队列是否清空/冻结、旧PlayerObject的m_fIsAlive和m_pMap状态转换，以及所有PlayerObject槽位复位点。
+- 本轮新增完整源码文件阅读0、首次连续行覆盖0；常规审计与理解计数不变。服务端全量逐文件研究尚未启动。
