@@ -9279,3 +9279,11 @@ Gate 断线分支直接将 UserInfo `m_bEmpty=true`、从地图移除 PlayerObje
 - 怪物MakeGhost先设置Ghost标志和时间，再Disappear从地图移除；ProcessMonster线程对Ghost停止Operate，超过3分钟后delete怪物并从生成列表移除。
 - AddRefMsg向玩家队列发送的_TPROCESSMSG保存发送者this裸指针；因此玩家队列中可能存在指向Ghost怪物的pCharObject，怪物随后会被销毁。是否构成可触发UAF尚待消息处理分支和队列排空时序验证。
 - 后续核验重点：UpdateProcess/UpdateDelayProcessCheckParam1消费时的pCharObject使用、Ghost广播消息分支、队列在玩家断线/对象复用时是否被清空。
+
+
+## 2026-12-11 队列消费端裸指针解引用
+
+- `CPlayerObject::Operate()` 消费延迟队列和普通队列时，没有对 `_TPROCESSMSG::pCharObject` 做统一存活验证。延迟 `RM_STRUCK`、`RM_TRANSPARENT` 以及普通 `RM_TURN/RM_WALK/RM_RUN`、`RM_STRUCK`、`RM_OPENHEALTH`、`RM_CHANGELIGHT`、`RM_USERNAME` 等分支均直接读取或调用发送者对象。
+- `CMonsterObject::Operate()` 的延迟 `RM_STRUCK` 分支也直接读取发送者的 `m_wObjectType`；魔法伤害路径继续把发送者指针传入攻击者/仇恨逻辑。
+- 结合Ghost怪物3分钟后delete的确定路径，如果玩家队列在删除后仍保存早先入队的怪物发送者指针，则消费时会发生悬空指针解引用。代码没有显示全局队列清理/指针存活校验；实际触发仍取决于3分钟后残留消息或并发时序，不能宣称必现。
+- 这将风险从“消息结构保存裸指针”推进到“存在明确的消费者解引用点”。后续应列出各类会把怪物作为发送者的消息及其最长可能滞留时间，并核验线程停顿、队列饥饿与Ghost删除之间的同步。
