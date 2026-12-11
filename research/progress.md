@@ -403,3 +403,12 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 - GetFreeKey成功时仅m_nCursor++，第二轮循环上界使用m_nCursor而不是m_nSize。游标经过反复复用可能超过数组长度；若之后数组满载，扫描可越过合法数组边界，构成条件性越界读风险，尚未动态复现。
 - ServerWorkerThread处理GM_DATA时IsEmpty、模式、socket和消息处理不是一个完整锁保护区；GM_CLOSE直接写模式并添加退出链表，也需要后续同步契约核验。
 - 本轮没有更新审计JSON，完整阅读/理解统计保持425/422；新增的是旧文件的线程模型深化，不计为新增审计文件。客户端审计与WHDX专项仍继续；服务端全量逐文件研究尚未启动。
+
+
+## 2026-12-11 本轮续查：静态池游标越界状态推演
+
+- 复核StaticArray.h、ProcessLogin.cpp、MainWndProc.cpp、GameSvr.h、Global.h和ServerSockHandler.cpp。
+- 对GetFreeKey建立明确状态序列：容量N，初始游标0；首次分配可使游标到N；随后每次从第二段找到已释放槽仍递增游标且不封顶。当游标达到N+1且数组无空槽时，第二段循环会访问索引N，越过最后合法元素。属于条件性但可达的静态越界读缺陷，尚未动态复现。
+- ProcessLogin.cpp的LoadPlayer同样通过g_xPlayerObjectArr.GetFreeKey分配静态PlayerObject槽，随后才Lock选中对象并置m_bEmpty=false；并发登录分配存在同类重复选槽窗口。不同LoadPlayer重载对UserInfo字段的锁保护也不一致，需追调用方。
+- MainWndProc的InitializingServer只负责地图/命令初始化和DB连接；没有发现它启动ProcessUserHuman或调用InitServerSocket。InitServerSocket自身在IOCP模式固定创建CPU逻辑核数worker并启动AcceptThread，但GameSvr具体调用点仍未定位。
+- 审计JSON未改，统计保持495条记录、425 read、422 understood、70 pending；本轮是深化而非新增完整审计文件。服务端全量逐文件任务仍未启动。
