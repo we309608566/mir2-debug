@@ -8165,3 +8165,48 @@ Android 协议/UI 层还需要处理装备耐久、负重、金币、经验、�
 - 监听socket关闭可能使Accept阻塞调用返回；这不等于线程已经退出。
 - 不应把“没有在已检查的路径中找到退出包”扩大成“整个仓库绝对不存在退出包”。后续还需检查所有目录的调用者、宏分支和其他构建配置。
 - 所有潜在挂起、竞态、部分启动残留仍属于静态风险判断，尚无动态复现记录。
+
+## 2026-12-11 续：网关断连完成包与服务关闭边界复核
+
+固定源码：legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad。
+
+本轮读取：
+- Def/ServerSockHandler.cpp，SHA 877461768c7f6c2ae1e554f1529f657b9e0152b0，重点96–285行。
+- Def/ServerSockHandler.h，SHA 859ef3f2702f1ac83ffa283b46fa368f0057d529，完整44行。
+- GameSvr/SockMsg_GateComm.cpp，SHA 3c46eec7ac51ca2f863e1ecccc36e2fa2b0dfb8b，完整245行。
+- GameSvr/GateInfo.cpp，SHA b03512a96b5e6e0f41c02bb3a561a2993d06689e，完整256行。
+- GameSvr/ThreadFuncForComm.cpp，SHA 667520ee9586d177922d42f536e508470a7b7da8，完整约30行。
+- GameSvr/MainWndProc.cpp，SHA 15b96bfb9f8f5eee6b8a8e7a8677d44304b43042，复核服务停止与WM_CLOSE路径。
+
+### 1. 网关断连完成包是“每连接清理”，不是“服务退出协议”
+
+- ServerWorkerThread取得IOCP完成包后，若dwBytesTransferred==0，会扫描g_xUserInfoList，标记该网关下用户为空并从地图移除玩家；随后关闭该网关socket、从g_xGateList移除CGateInfo并delete对象。
+- 这是连接断开时的会话清理路径，不等价于服务级线程退出信号。
+- AcceptThread接受连接后立即将新socket关联到g_hIOCP，并调用CGateInfo::Recv()投递WSARecv；完成包与每个socket的OVERLAPPED结构关联。
+- 监听socket g_ssock与已接受网关socket是不同对象。WM_CLOSE中的ClearSocket(g_ssock)只关闭监听socket，不会自动遍历g_xGateList关闭每个已接受socket。
+- 当前代码片段没有显示服务停止时统一关闭g_xGateList内全部socket的循环。
+
+### 2. 服务退出的可见调用链
+
+- IDM_STOPSERVICE：设置g_fTerminated，切换菜单，调用UnInitializingServer()和UnInitAdminCommandList()；没有显式关闭g_ssock、遍历g_xGateList、关闭g_hIOCP或等待工作线程。
+- WM_CLOSE：若工具栏状态表明服务仍在运行，先调用OnCommand(IDM_STOPSERVICE)；随后调用ClearSocket(g_ssock)、WSACleanup()和PostQuitMessage(0)。
+- 因此服务菜单停止和进程退出是两个不同层次：前者释放服务数据但未关闭监听socket；后者再关闭监听socket并清理Winsock库。
+- 线程循环的停止标志检查位于阻塞API返回之后；仅设置g_fTerminated不保证阻塞中的线程立即醒来。
+- 关闭已接受socket可能导致对应I/O完成事件进入IOCP并由worker执行每连接清理，但本轮没有找到服务退出时主动关闭所有已接受socket的实现，也没有找到服务级IOCP退出包和Join。
+
+### 3. 其他线程文件排查
+
+- GameSvr/ThreadFuncForComm.cpp只有OnTimerProc()，处理数据库连接重试定时器并调用ConnectToServer()；它不是Accept/IOCP worker的停止管理器。
+- Def/ServerSockHandler.h声明了socket结构、OVERLAPPED标志和InitServerSocket/ClearSocket接口；未提供线程生命周期管理对象。
+- 对PostQueuedCompletionStatus、CloseHandle g_hIOCP、g_hAcceptThread、WSACancelBlockingCall、CancelIoEx等符号的GitHub代码搜索未返回命中。由于代码搜索索引可能不完整，零命中仅作为线索，不能单独证明全仓库不存在。
+- 当前最可靠结论仍限于已读的ServerSockHandler.cpp、SockMsg_GateComm.cpp、MainWndProc.cpp和相关调用链：这些可见路径没有构成完整的服务级IOCP退出协议。
+
+### 4. 仍待核验
+
+1. 其他目录/文件是否有关闭g_xGateList所有socket的隐藏调用。
+2. 所有构建配置的宏定义，确认默认IOCP分支是否为实际发行配置。
+3. UnInitializingServer()完整释放清单与网络线程共享对象的交叉引用。
+4. CGateInfo对象及其发送队列在断连时的未完成异步I/O所有权；需要核对结构定义和异步完成顺序。
+5. 在可运行Windows环境中验证关闭监听socket、关闭网关socket、设置停止标志后的线程退出时序。
+
+以上均为静态源码审计；没有动态复现或运行日志，不把风险推断写成已发生故障。
