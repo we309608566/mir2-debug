@@ -1742,3 +1742,35 @@ Gate断线线程删除在线用户节点后，ProcessUserHuman主循环不再应
 Android复刻建议：移动结束时统一由逻辑位移 `(deltaTileX, deltaTileY)` 驱动地图缓存平移；将视口起点与角色逻辑坐标一致性作为断言/测试项。八方向测试至少覆盖纯X、纯Y、斜向，以及普通跑2格和骑马跑3格，记录是否意外触发全量地图重建。
 
 本轮仅增加函数级跨文件理解证据，不增加整文件阅读/理解计数；没有构建APK、模拟器截图或实机移动验收。
+
+
+## 2026-12-11 本轮新增：服务端地图对象移动与地图释放路径复核
+
+固定源码版本：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+本轮读取并交叉核对：
+- `LegendOfMir2_Server/GameSvr/ObjectEngine.cpp`，SHA `528852b610026b1a718c7427f510c9d2015885a8`。
+- `LegendOfMir2_Server/GameSvr/Handler_Map.cpp`，SHA `a9db48abfd692d0e5fcae6cc77a6920c0c309a96`。
+
+### A. 地图格对象迁移的非原子操作风险
+- `Handler_Map.cpp:316-350`：`CMirMap::MoveToMovingObject()` 先 `RemoveObject(old)`，再 `AddNewObject(target)`。目标添加失败时只返回 FALSE，没有把对象回滚到原格。
+- `Handler_Map.cpp:352-392`：`RemoveObject()` 在对象链表中找到对应对象后立即删除节点；相关临界区进入/退出代码均被注释。
+- `Handler_Map.cpp:393-425`：`AddNewObject()` 要求目标格有效且 `m_chFlag & 0x01`，然后分配对象节点并加入目标格链表。
+- `ObjectEngine.cpp:1722-1745`：`WalkXY()` 先调用 `CanMove()`，再调用 `MoveToMovingObject()`；只有迁移成功才更新角色逻辑坐标和广播 `RM_WALK`。
+- `ObjectEngine.cpp:1663-1712`、`1748-1775`：`RunTo()` 对跑步路径逐格预检查 `CanMove()`，最后 `RunXY()` 再执行格对象迁移。预检查与真正删除/添加之间不是一个原子事务。
+- `Handler_Map.cpp:226-275`：`CanMove()` 遍历目标格对象列表时锁代码同样被注释。
+
+静态结论：若目标格在预检查与迁移之间发生变化，或目标格添加失败，角色可能已从旧格列表移除、但未能进入目标格；调用者因迁移失败而不更新逻辑坐标，形成“逻辑坐标仍在旧格、地图对象链表却不在旧格”的潜在不一致。共享对象链表没有有效锁保护，扩大了并发窗口。尚未做多线程压力或故障注入，不能声称已动态复现。
+
+### B. 新发现：地图释放时对象列表可能泄漏
+- `Handler_Map.cpp:204-225`：`CMirMap::FreeMapData()` 先执行 `ZeroMemory(&m_stMapFH, sizeof(MAPFILEHEADER))`，随后才计算 `nMapSize = m_stMapFH.shWidth * m_stMapFH.shHeight`。因此循环次数必为0，原本应逐格 delete 的 `m_xpObjectList` 不会被释放。
+- `Handler_Map.cpp:1-20`：`CMapCellInfo::~CMapCellInfo()` 为空，没有替 `m_xpObjectList` 释放资源。
+- `Handler_Map.cpp:132-160`：`LoadMapData()` 在读入新地图前会调用 `FreeMapData()`；`CMirMap::~CMirMap()` 也调用该释放函数。因此在地图格已经创建对象列表的情况下，地图重载或析构会遗留这些列表分配。
+- 这是静态资源生命周期缺陷。影响规模取决于曾创建过对象列表的格子数量和地图释放/重载频率；当前没有运行时内存计数验证。
+
+Android/服务端复刻建议：
+1. 地图对象移动应使用单一地图锁或按固定顺序锁定源格/目标格，检查并提交作为一个事务；失败必须回滚源格对象。
+2. 释放地图时先保存宽高或格子总数，再遍历释放每个格子的对象列表，最后释放格子数组并清零头信息；也可将列表所有权交给 `CMapCellInfo` 析构函数，但必须明确唯一所有权。
+3. 增加目标格添加失败故障注入、并发同格移动测试、地图反复加载/释放的堆内存计数测试。
+
+本轮仅新增跨文件函数级理解证据，不改变整文件阅读/理解统计。未构建APK，未进行模拟器或实机验收。
