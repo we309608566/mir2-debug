@@ -5512,3 +5512,23 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 - Gate断线不仅可能遗留PlayerObject槽位，还可能让旧PlayerObject保留指向可复用UserInfo槽位的反向裸指针。需要沿`CCharObject::m_pUserInfo`全部使用点、对象调度及消息队列继续验证。
 
 本轮仍是既有文件的交叉深化：新增完整源码文件阅读0、首次连续行覆盖0，不改变客户端审计计数。
+
+
+## 2026-12-11：旧PlayerObject反向UserInfo指针的实际解引用面
+
+固定参考源码：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+本轮继续追踪上一轮发现的Gate断线后`CPlayerObject::m_pUserInfo`可能指向可复用UserInfo槽位的问题。新增读取与核验：
+- `GameSvr/ObjectEngine.h` SHA `93a6a31cc18694a03dd99c8defea681f3b96d09d`：基类`CCharObject`持有`CUserInfo* m_pUserInfo`。
+- `GameSvr/ObjectEngine.cpp` SHA `528852b610026b1a718c7427f510c9d2015885a8`：`CCharObject(CUserInfo*)`构造时直接保存传入指针；析构函数只清理可见对象包装节点，没有重置/解绑`m_pUserInfo`。多处战斗/装备路径经该指针访问UserInfo；`CCharObject::SendSocket`在3260–3262行读取UserInfo的Gate索引、用户索引、socket，并在3312–3313行通过UserInfo的Gate指针投递发送缓冲。
+- `GameSvr/ObjectPlayer.cpp` SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`：`CPlayerObject::Operate()`入口仅检查`m_pUserInfo`非空，随后读取/修改UserInfo技能状态；其普通消息处理包含背包、丢弃物品等直接调用`m_pUserInfo`的路径。文件中还大量通过该指针读取角色记录、装备、魔法、Gate和网络会话字段。
+- `GameSvr/SockMsg_GateComm.cpp` SHA `3c46eec7ac51ca2f863e1ecccc36e2fa2b0dfb8b`：Gate异常断线分支将UserInfo置空、从地图移除旧PlayerObject，但没有同步清除旧PlayerObject的`m_pUserInfo`，也没有将该PlayerObject自身的`m_bEmpty`复位。
+- `GameSvr/ObjectPlayer.h` SHA `efdb7948191daf0255caf9db3ac3a3730c90b3f6`确认`m_bEmpty`是PlayerObject自身字段；`Global.h` SHA `c81a2afa5beb627ee6ee1c01a63315ac58206f40`声明全局静态数组。
+
+### 结论更新
+1. 先前的“旧PlayerObject可能保留指向被新会话复用UserInfo槽的指针”已从单纯字段残留提升为**可确认的危险解引用面**：该指针不是只用于调试/标识，CPlayerObject业务方法会大量解引用它，并可读写账号角色状态、物品/技能数据及Gate网络会话字段。若旧PlayerObject在UserInfo槽被新会话占用后仍有任何Operate/战斗/延迟消息/发送路径执行，就可能把旧角色操作映射到新会话UserInfo，或向新会话Gate/socket发送数据。
+2. 目前仍不能断言该跨会话影响已经实际触发：本轮尚未证明Gate断线后旧PlayerObject是否还会被调度执行，以及哪些旧队列消息可在槽位复用后到达。应将其标为高严重度、触发条件待验证的跨会话状态混淆/错误会话投递风险，而不是已复现漏洞。
+3. `CPlayerObject::Operate()`的非空检查无法防御此问题，因为旧指针仍指向有效的静态UserInfo数组地址；槽位被新会话复用后，指针地址仍有效但语义已变成另一个用户会话。
+4. 槽位耗尽问题仍维持高置信：PlayerObject槽位由自身`m_bEmpty`控制，已检查的LoadPlayer置false；正常登出与Gate异常断线未见置true。当前未扫描全仓库所有服务端源文件，仍不宣称绝对不存在其他复位调用。
+
+本轮新增完整源码文件阅读0、首次连续行覆盖0；属于既有大型文件及断线处理代码的跨文件深化。需要下一轮追查PlayerObject的调度入口、Gate异常断线后的队列处置和旧对象活性状态。
