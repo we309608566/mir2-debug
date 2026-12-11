@@ -188,3 +188,15 @@
 - 这使上一轮攻击路径产生更深的条件性风险：怪物若在登出后仍攻击该静态池玩家对象，StruckDamage() 会继续尝试通过残留 m_pUserInfo 访问会话数据。若对应用户记录链已被CloseUserHuman清空，访问通常可能返回空；但若CUserInfo对象被重新分配给其他会话，旧玩家对象的 m_pUserInfo 就可能指向被复用的会话容器，存在跨会话数据访问/错误装备耐久修改的风险候选。必须继续核验 CUserInfo 对象池/复用策略及 GetDress/GetUseItem 在清空后和复用后的具体行为，暂不能断言已发生跨用户污染。
 - 玩家对象的 HP 变化只发生在内存中的 m_WAbility.HP；CloseUserHuman() 在登出时先 SaveHumanToDB()，之后才执行地图移除和 m_fIsAlive=false。怪物在登出后造成的HP变化不会自动通过本调用链再次触发 SaveHumanToDB；因此目前没有证据证明该伤害会持久化到角色数据库或影响重登HP。
 - 本轮未新增完整文件阅读；审计数字不变。Android真机验收无新证据。
+
+
+## 2026-12-11 静态用户会话池复用与旧玩家对象残留指针
+
+- 固定源码版本：legend176/LegendOfMir2_VC commit 23a64e435468ccbb198eff9c31d6dfcbc0c236ad。
+- 新追到 CUserInfo 的分配入口 GateInfo.cpp::OpenNewUser：通过 g_xUserInfoArr.GetFreeKey() 从全局 CStaticArray<CUserInfo>(10000) 取槽，写入会话信息并将 m_bEmpty=false。
+- StaticArray.h::GetFreeKey() 通过元素 IsEmpty() 搜索空槽；CUserInfo::CloseUserHuman() 最后把自身 m_bEmpty=true。因此登出后的 CUserInfo 槽确实会重新进入可分配集合。该点不再只是推测。
+- CloseUserHuman() 没有将 m_pxPlayerObject 置NULL，也没有把玩家对象的 m_pUserInfo 置NULL。玩家对象池另有 CStaticArray<CPlayerObject>(10000)；CPlayerObject::Constructor() 将 m_bEmpty=true，但 LoadPlayer() 把占用对象设为false，CloseUserHuman() 没有把它恢复为true。因此旧玩家对象仍作为静态池元素保留，且其 m_pUserInfo 继续指向原 CUserInfo 槽。
+- 后续 GateInfo::OpenNewUser() 重新分配同一 CUserInfo 槽时，只把 CUserInfo::m_pxPlayerObject 设NULL；它不会反向清除旧玩家对象中的 m_pUserInfo。LoadPlayer() 给新玩家对象写入该 CUserInfo 指针。于是旧玩家对象和新玩家对象可能同时持有同一个已复用的 CUserInfo*。
+- 怪物仍保存旧玩家对象指针时，IsProperTarget() 只用旧玩家对象的 IsEmpty()（其 m_bEmpty 未复位，仍为false）做玩家池有效性检查；攻击进入旧对象 StruckDamage() 后会通过旧对象残留的 m_pUserInfo 访问当前复用槽中的新会话数据。StruckDamage() 调用 GetDress()/GetUseItem() 并可降低装备耐久、清空装备位置、调用 AddProcess() 及 RecalcAbilitys()。因此跨会话装备数据误访问/修改的静态路径已被完整连接。
+- 证据边界：这是有条件触发的静态代码路径，前提是怪物在旧玩家登出前已持有该玩家目标，且目标/攻击路径未被其他未发现机制清理；尚未运行时复现。还需继续核对同一 CUserInfo 槽复用时，旧玩家对象的 m_pUserInfo 是否可能被其他路径重置，以及 AddProcess/发消息时是否进一步访问新会话 socket/gate 指针。
+- 本轮未新增完整源码文件阅读；审计 JSON不变：425/495完整阅读、422/495理解（审计生成时间2026-12-11 10:59:32 UTC）。三个大文件仍完整覆盖但深层理解未闭环；Android真机验收无新证据。
