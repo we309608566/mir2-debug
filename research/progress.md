@@ -2866,3 +2866,35 @@ Windows `GetTickCount()`是32位毫秒计数，会周期回绕。当前这种绝
 - 已确认 `Actor.cpp` 的 `CActor::DrawWithEffected()` 状态色路径调用的是第一个BOOL重载；该调用证据不能证明第二个颜色选择重载的实际调用点。
 - 本轮GitHub代码搜索未返回该函数的全仓调用结果，因此第二个重载的真实调用者仍待通过完整调用点扫描确认。
 - 本轮仅增加已读超大文件的深入分析，不增加首次阅读计数；无动态图像、越界检测或运行时验证。
+
+
+## 2026-12-11 本轮继续：复核延迟队列重入队失败的消息所有权边界
+
+源码基线仍为 `legend176/LegendOfMir2_VC` commit `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+### A. 队列API的失败语义已从底层实现确认
+
+- `LegendOfMir2_Server/Def/Queue.h`：`CWHQueue::PushQ()`在加锁后调用`Enqueue()`，将bool结果原样返回；析构函数调用`ClearAll()`。
+- `LegendOfMir2_Server/Def/_OrzEx/queue.h`：`CQueue::Enqueue()`直接返回`CList<T>::Insert(pData)`。
+- `LegendOfMir2_Server/Def/_OrzEx/list.h`：`Insert()`在节点分配失败分支返回false；节点的`Clear(false)`执行`delete m_pData`。
+- `ObjectEngine.h`的`_TPROCESSMSG`只保存裸`char* pszData`，没有自定义析构函数。
+
+因此，队列节点分配失败时，调用者仍需自行处理消息对象所有权；队列析构删除消息结构体时，也不会自动释放其独立的`pszData`数组。
+
+### B. 三类PushQ失败结果均未被调用方处理
+
+- `CCharObject::AddProcess()`与`AddDelayProcess()`创建消息及可选载荷后调用`PushQ()`，未检查返回值。
+- `CPlayerObject::Operate()`处理未到期延迟消息时，将消息重新放回延迟队列，但不检查`PushQ()`返回值。
+- `CCharObject::UpdateDelayProcessCheckParam1()`保留不匹配的延迟消息时，也重新入队且忽略返回值；`UpdateProcess()`普通队列的保留消息有相同模式。
+
+若底层Insert以false返回，以上重入队路径会丢失调用方持有的消息指针；若消息带非空`pszData`，结构体和载荷都可能失去释放机会。该结论以Insert节点分配失败并返回false为条件；未进行内存压力或故障注入测试，不断言该分支在当前编译配置下可稳定触发。
+
+### C. 延迟消息到期消费与取消路径的区别再次核实
+
+- `CPlayerObject::Operate()`到期分派后直接`delete lpProcessMsg`，没有配套`delete[] pszData`；这是正常消费路径的条件性载荷泄漏。
+- `UpdateDelayProcessCheckParam1()`删除匹配旧消息时，会先释放非空`pszData`再删除结构体；该取消路径是正确清理，不应和正常消费路径混为一谈。
+- 延迟时间仍使用`GetTickCount()+nDelay`并以普通大小比较判定到期；32位计数回绕问题仍需独立模拟验证。
+
+### D. 研究边界与统计
+
+本轮是对已读大文件的跨文件所有权核验，没有新增首次阅读文件数，也没有执行服务端运行、故障注入或内存检测。审计统计仍为495项阅读426、理解423；C/C++ 347/347阅读、344/347理解；超大文件7/7完整阅读、4/7深入理解。
