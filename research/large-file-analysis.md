@@ -9161,3 +9161,26 @@ Gate 断线分支直接将 UserInfo `m_bEmpty=true`、从地图移除 PlayerObje
 - 新确认缺陷候选：CM_DROPITEM在pszData为空时构造失败响应，但仍将未初始化的栈数组szDecodeData前12字节编码并发送。需继续核验消息入口能否产生空pszData；修复应清零缓冲区或避免失败分支编码该数组。
 
 此轮新增函数语义理解与协议链核验，不增加完整文件阅读数；C/C++ understood计数维持344/347，待三个文件完成剩余专项后再更新。
+
+
+## 2026-12-11 本轮续读：图像绘制、战斗结算与技能消息
+
+### WHDXGraphic.cpp
+- 继续核验DrawWithImage：16位WORD目标像素、0透明键、按DirectDraw pitch寻址，屏幕裁剪后逐像素拷贝。
+- DrawWithSurface通过Blt + DDBLT_KEYSRC；RLE合成路径使用0xC0/0xC1/0xC2/0xC3控制码解析行内透明/像素/选色段。
+- 混合函数按RGB通道和bOpa对源/目标像素插值；Present执行FrontBuffer Blt，遇SURFACELOST尝试Restore，遇WASSTILLDRAWING重试；RestoreSurfaces检查RestoreAllSurfaces HRESULT。
+- Lock调用的HRESULT未被直接检查，失败路径的Unlock配对仍需结合DirectDraw契约和调用方继续审查，暂列风险候选。
+
+### ObjectEngine.cpp
+- GetAttackPower为基础值加[0,nVal]随机增量；旧源码注释中的Luck修正已停用。
+- 物理攻击按AC区间随机减伤，魔法攻击按MAC区间随机减伤；魔法护盾另按等级比例减伤并消耗护盾耐久。
+- _Attack覆盖PowerHit/FireHit增伤、LongHit/WideHit范围副攻击、目标合法性/命中点、武器耐久损耗、目标受伤和延迟表现消息；HitXY还处理600ms攻击节流、位置校验和连击技能计数。
+- 候选数值问题：GetMagStruckDamage护盾减伤表达式中nDamage/100为整数除法，低于100的伤害可能先截断为0；设计意图待核，不作为已确认缺陷。
+
+### ObjectPlayer.cpp
+- EatItem区分即时补给和持续恢复池，持续恢复累计值有500上限条件。
+- CheckTakeOnItem核验性别、负重和属性需求；穿脱成功后更新装备索引、角色外观、能力值并向客户端发送消息。
+- DoSpell按技能ID分派治疗/攻击/范围/穿透效果，攻击法术多经延迟队列结算。
+- Operate到期处理RM_DELAYMAGIC时重新核验目标与施法点范围，再将RM_MAGSTRUCK投递给目标队列；技能效果与受击表现分为两个队列阶段。
+
+本轮为已有完整阅读文件的函数级复核，不增加常规完整文件阅读数，也暂不将三份大文件的理解标记提前改为完成。
