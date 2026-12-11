@@ -33,3 +33,14 @@
 - 新核实 `ProcessUserHuman.cpp` 的 Gate 列表循环从 `g_xGateList` 取头和数据，却用 `g_xUserInfoList.GetNext()` 推进，属于链表对象来源不一致的静态缺陷候选。
 - 已阅读 `CloseUserHuman()` 清理路径：保存角色数据、清理可见对象/物品/魔法列表、从地图移除角色、关闭账号并置 `m_bEmpty=true`。PlayerObject 槽位释放和普通断线完整回收路径仍待核实。
 - 本轮没有新增 Android APK 实机安装、截图或连续移动验收证据，可执行度仍为 0%。
+
+
+## 2026-12-11 本轮续查补充：PlayerObject 槽位回收疑点
+
+- 最新 main 已包含前一轮提交 `4951d463a48521abb5854c3de1359b288080541e` 与 `cb94f7960f8af497ed1fd45bbc4b3d5c5980c430`；审计 JSON 仍为 425/495 已读、422/495 已理解，统计快照仍停留在 08:56 UTC。
+- 本轮核对 `LoadPlayer()`：通过 `g_xPlayerObjectArr.GetFreeKey()` 分配 PlayerObject，置对象 `m_bEmpty=false`。
+- `CPlayerObject::Constructor()` 置 `m_bEmpty=true`，`IsEmpty()` 返回该字段；`Initialize()` 未重置该字段。
+- `CUserInfo::CloseUserHuman()` 清理角色并置 UserInfo 的 `m_bEmpty=true`，但已核验的函数中没有将对应 PlayerObject 的 `m_bEmpty` 置回 true。
+- 因而当前可确认“下线清理路径没有同步复位 PlayerObject 空闲标记”；若其他编译单元不存在复位逻辑，可能导致 PlayerObject 固定数组槽位逐渐耗尽（容量10000）。全 GameSvr 赋值点扫描和运行时验证仍待完成。
+- 特别区分：Gate 断连代码中的 `pUserInfo->m_bEmpty=true` 释放的是 UserInfo 槽位，不等于 PlayerObject 槽位释放。
+- 本轮无 Android 实机安装、截图或连续移动验收证据，可执行度仍为0%。
