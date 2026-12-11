@@ -7771,3 +7771,55 @@ Android 协议/UI 层还需要处理装备耐久、负重、金币、经验、�
 延迟队列消费端的载荷释放不对称仍然是已确认的静态代码事实；目前检索到的实际业务生产调用均使用NULL，所以“存在可触发的非空字符串泄漏”仍未被证明。后续应优先补完GameSvr剩余文件，再扩大到服务端其他目录，并检查PushQ失败、队列清空和析构路径中的对象所有权。
 
 本轮为跨文件静态检索，不改变常规逐文件审计JSON中的文件阅读与理解统计；局部读取不计作对应文件完整理解。
+
+
+## 2026-12-11 续：核实CWHQueue实际生效实现及消息队列所有权
+
+源码固定版本：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。本轮沿 `ObjectEngine.cpp` 的消息队列调用继续追到服务端基础容器，读取：
+
+- `LegendOfMir2_Server/Def/Queue.h`（SHA `bfaeba74c3e6903312b8b3730527319302050da3`）
+- `LegendOfMir2_Server/Def/_OrzEx/queue.h`（SHA `9d34c0a7bb518389294f7b7ab9ba77e10318002a`）
+- `LegendOfMir2_Server/Def/_OrzEx/list.h`（SHA `bb4eafda14cf29f05624fc48be8ce86725e818c4`）
+- `LegendOfMir2_Server/Def/_OrzEx/syncobj.h`（SHA `e251277431d16eb46cd2b564358b3f28acaae03a`）
+- `LegendOfMir2_Server/Def/_OrzEx/syncobj.cpp`（SHA `d791a9f56470788003789c3561a78299b091ade2`）
+- `LegendOfMir2_Server/GameSvr/ObjectEngine.cpp`（SHA `528852b610026b1a718c7427f510c9d2015885a8`，重点复读995–1145行）
+
+### 1. 更正队列实现识别
+
+- 当前生效的 `CWHQueue` 在 `Queue.h` 中继承 `CQueue<BYTE>` 与 `CIntLock`。
+- `PushQ()` 对 `Enqueue()` 加锁，`PopQ()` 对 `Dequeue()` 加锁。
+- `CQueue<T>` 实际继承 `CList<T>`，使用双向链表节点；并非头文件下方注释掉的旧版百万槽环形队列。
+- `CWHQueue::~CWHQueue()`调用 `ClearAll()`，默认参数为 `bClearData=true, bDeleteArray=false`。
+- 因而此前若将注释区的环形队列实现当作当前生效实现，是不准确的；本节以活动的链表实现为准。
+
+### 2. 消息载荷的确定性释放缺口
+
+- `CListNode<T>::Clear(false)`对节点数据执行普通 `delete m_pData`；队列元素类型为 `BYTE`，实际传入的是强制转换后的 `_TPROCESSMSG*`。
+- 清空链表时会释放消息对象的存储，但没有访问并释放消息对象内部的 `pszData`。因此若队列析构/清空时仍有带字符串的消息，字符串缓冲区会遗失。
+- 该清理路径不是完全不释放消息体，而是没有执行消息类型级析构/载荷清理。把 `_TPROCESSMSG*` 转成 `BYTE*` 再以 `delete BYTE*` 删除非BYTE对象，按C++对象删除规则属于不匹配的删除类型风险（对象不是BYTE数组或BYTE对象）；实际ABI下内存释放行为可能看似可用，但不能作为定义良好的C++所有权实现。
+- `ClearAll(false)`会只释放链表节点、不释放消息对象；当前 `CWHQueue` 析构调用的是默认 `ClearAll()`，即清数据路径。
+
+### 3. 入队失败导致消息与载荷泄漏
+
+- `CList<T>::Insert()`先分配链表节点；节点分配失败返回false，且不会接管或释放传入的`pData`。
+- `CWHQueue::PushQ()`返回`Enqueue()`的bool结果。
+- 但 `CCharObject::AddProcess()` 与 `AddDelayProcess()` 都先分配 `_TPROCESSMSG`，可选分配并复制 `pszData`，随后调用 `PushQ()`，没有检查返回值。
+- 因此当链表节点分配失败时，消息对象及其可选字符串缓冲区没有回收路径。这是由调用/容器契约直接推出的失败路径泄漏；触发需要节点分配失败，尚未动态注入故障复现。
+- `UpdateDelayProcessCheckParam1()`和`UpdateProcess()`在遍历时将未匹配消息重新PushQ，也未检查PushQ失败；失败时同样可能丢失仍被本地指针持有的消息及其载荷。
+
+### 4. GetCount并未获得队列锁保护
+
+- `PushQ()/PopQ()`内部加锁，但 `CWHQueue`没有重写`GetCount()`。
+- `GetCount()`继承自`CList<T>`，直接读取普通整数`m_nCount`，没有加锁。
+- `UpdateDelayProcessCheckParam1()`、`UpdateProcess()`等调用者先在锁外读取`GetCount()`，再循环执行独立的Pop/Push操作。
+- 如果同一队列确实由多个线程并发访问，锁外读取与锁内修改`m_nCount`构成数据竞争风险；是否每个具体队列实例均存在跨线程并发，需要结合对象线程归属继续确认。不能仅凭接口可并发就认定每个调用点都发生竞争。
+
+### 5. Android复刻约束与后续验证
+
+1. 队列必须存放拥有明确析构语义的消息对象，而不是将结构体裸指针擦除成`BYTE*`。
+2. 入队返回失败时，生产者必须回收消息及载荷；重新入队失败也必须有明确的回退/销毁策略。
+3. 清空/析构应逐条执行消息析构，释放字符串、缓冲区和其他拥有型字段。
+4. 队列长度查询必须在同一同步保护下完成，或使用具备明确内存序的原子计数。
+5. 为验证失败路径，应对链表节点分配注入失败，并检查消息对象、字符串载荷和队列节点是否全部回收。
+
+本轮把此前“队列清空/析构可能只用delete释放BYTE指针”的疑点进一步落实为活动容器路径的所有权问题，并发现PushQ失败未处理这一独立风险。以上均为固定源码版本的静态分析，未进行动态故障注入。
