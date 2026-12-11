@@ -5262,3 +5262,18 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 - `AddProcess`中的`new _TPROCESSMSG`结果有NULL检查；但`pszData`二次分配结果没有检查，且`memlen`长度/队列所有权需另行核验，暂不扩展定性。
 
 本轮为既有大文件的调用链深化：新增源码文件首次阅读0，新增连续行覆盖0；ObjectEngine理解状态仍为待闭环，不增加全仓库理解完成数。服务端全量研究仍未启动。
+
+
+## 2026-12-11 00:53 UTC：ObjectEngine异步消息队列载荷与清理语义继续核验
+
+固定参考源码：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+本轮重新读取 `GameSvr/ObjectEngine.cpp`（SHA `528852b610026b1a718c7427f510c9d2015885a8`）的1000–1185行及1185–1620行，复核 `UpdateProcess`、`UpdateDelayProcessCheckParam1`、`AddProcess`、`AddDelayProcess` 和 `SearchViewRange`：
+
+1. `AddProcess`将 `pCharObject`、`lParam1..3`按值写入`_TPROCESSMSG`，不会复制这些指针指向的实体；只有`pszData`另行分配并复制。因此RM_ITEMHIDE/RM_HIDEEVENT队列载荷是底层地图物品/事件裸指针，实体必须至少存活到消息消费或取消。
+2. `UpdateProcess`并非执行队列消息，而是删除当前队列中所有`wIdent`相同的消息，保留其他消息，再重新调用`AddProcess`入队。延迟队列的`UpdateDelayProcessCheckParam1`按`wIdent+lParam1`双键取消旧项，再调用`AddDelayProcess`。
+3. `AddDelayProcess`与`AddProcess`一样保存实体指针，不复制实体；两者的`pszData`分配均未检查NULL，分配失败后memmove可能崩溃。普通AddProcess仅在`!m_fIsGhost`时入队，AddDelayProcess没有相同Ghost条件。
+4. 当前已读区间尚未定位真正弹出并执行`m_ProcessQ/m_DelayProcessQ`的消费循环，也未定位地图物品/事件实体销毁的完整调用链。因此不能判断裸指针载荷是否会在消费前失效，不下UAF结论。
+5. `SearchViewRange`物品超时分支直接delete`_TOSOBJECT`包装节点并从地图格链表移除，没有显式delete`pOSObject->pObject`（CMapItem实体）。实体是否由其他容器/定时清理器拥有仍未知。
+
+本轮新增完整阅读文件0、连续行覆盖0；属于ObjectEngine既有行段的消息队列语义深化。C++专项历史统计不变（347/347阅读、344/347理解）；ObjectEngine仍待生命周期闭环，服务端全量研究未启动。
