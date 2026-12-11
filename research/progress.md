@@ -460,3 +460,34 @@ Android端不应照搬裸指针队列：
 ### 4. 本轮范围与统计
 
 本轮对`ObjectPlayer.cpp`的技能延迟结算、角色消息分发和队列清理路径新增了源码证据，但没有闭环整个文件；不更新审计计数：常规源码阅读`395/395`、深入理解`392/395`；超大文件完整阅读`7/7`、专项深入理解闭环`4/7`。未做并发压力、断线回包竞态、对象销毁或Android动态测试。
+
+
+## 2026-12-11 17:43:00 UTC 玩家对象槽位回收路径交叉核验
+
+固定源码基线：`legend176/LegendOfMir2_VC` / `master`。本轮重新读取 `ProcessLogin.cpp`、`ObjectPlayer.cpp`、`ObjectPlayer.h`、`UserInfo.cpp`，对上一轮提出的玩家对象空闲标志问题作进一步核验。
+
+### 1. 已确认的分配与退出状态不对称
+
+- `ProcessLogin.cpp::LoadPlayer(CReadyUserInfo2*, CUserInfo*)`通过 `g_xPlayerObjectArr.GetFreeKey()`取得槽位，然后设置该对象 `m_bEmpty=false`，并记录 `m_nArrIndex`、`m_pUserInfo`。
+- 另一重载 `LoadPlayer(CUserInfo*)`也调用同一个 `GetFreeKey()`，并在启动DB加载前设置 `m_bEmpty=false`。
+- `ObjectPlayer.h`确认 `CPlayerObject`继承 `CStaticArray<CPlayerObject>::IArrayData`；`ObjectPlayer.cpp::IsEmpty()`直接返回 `m_bEmpty`。
+- `CUserInfo::CloseUserHuman()`在退出清理中将玩家对象 `m_fIsAlive=false`，但该函数结尾只设置 `CUserInfo::m_bEmpty=true`；在已读取的完整函数体内没有将 `m_pxPlayerObject->m_bEmpty`恢复为true，也没有将 `m_pxPlayerObject`置空。
+- 因此，分配时被标记为非空的玩家对象，在该退出路径中没有对应的显式空闲标志复位；用户信息对象与玩家对象是两个独立的空闲状态字段，不能把前者复位当作后者复位。
+
+### 2. 结论边界
+
+- 已确认分配/退出代码存在状态不对称，是高优先级静态缺陷候选。
+- `CStaticArray`实现文件在当前仓库路径检索中未能取回，因此尚未直接核实 `GetFreeKey()`是否确实只依赖 `IArrayData::IsEmpty()`，以及是否存在其他回收入口会复位 `m_bEmpty`。
+- 所以目前可确认“CloseUserHuman路径没有复位玩家对象m_bEmpty”，但仍不把“玩家槽位必然永久泄漏/最终耗尽”标记为已证实。下一步必须找到容器实现或全仓对象回收调用点。
+- `CloseUserHuman()`还保留 `m_pxPlayerObject`指针，且玩家对象回包路径使用对象指针回查 `m_pUserInfo`；这使断线后异步回包和对象复用问题更值得优先核验，但尚无动态复现。
+
+### 3. 本轮源码证据
+
+- `GameSvr/ProcessLogin.cpp` SHA `48460959b4948773e3a59564ca1fc00519392bcf`：两条LoadPlayer分配路径调用GetFreeKey并置m_bEmpty=false。
+- `GameSvr/ObjectPlayer.cpp` SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`：Constructor初始化m_bEmpty=true，IsEmpty返回该字段。
+- `GameSvr/ObjectPlayer.h` SHA `efdb7948191daf0255caf9db3ac3a3730c90b3f6`：继承CStaticArray<CPlayerObject>::IArrayData。
+- `GameSvr/UserInfo.cpp` SHA `47a1558ae6454acf102d57ade63b22b457fce7d6`：CloseUserHuman完整清理路径及退出标志赋值。
+
+### 4. 统计与验证
+
+本轮新增的是跨文件分配/退出状态核验，不构成新的整文件理解闭环，不改变审计计数：常规源码完整阅读395/395、深入理解392/395；超大文件完整阅读7/7、专项理解闭环4/7。未执行服务器运行压力测试、反复登录退出测试或Android构建/运行验收。
