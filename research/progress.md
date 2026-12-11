@@ -1792,3 +1792,25 @@ Android/服务端复刻建议：
 证据：`Handler_Map.cpp` SHA `a9db48abfd692d0e5fcae6cc77a6920c0c309a96`（`CanMove`、`CheckDoorEvent`、`MoveToMovingObject`）；`ObjectEngine.cpp` SHA `528852b610026b1a718c7427f510c9d2015885a8`（`WalkTo`、`RunTo`、`WalkXY`、`RunXY`）；`ObjectPlayer.cpp` SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`（`CM_WALK/CM_RUN`方向请求分派）。
 
 本轮为跨函数语义分析，不增加整文件阅读/深入理解审计计数。尚未进行服务端运行时门事件测试、并发移动测试或Android构建/实机验收。
+
+
+## 2026-12-11 本轮新增：地图移动事件的延迟执行链
+
+固定源码基线：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+本轮继续闭合上一轮留下的 `m_nEvent` 地图移动事件调用链，跨文件检查 `Handler_Map.cpp`、`ObjectEngine.cpp` 与 `ObjectPlayer.cpp`：
+
+1. `Handler_Map.cpp:279-301`：`CMirMap::CheckDoorEvent()` 先从目标格 `m_sLightNEvent` 解析事件编号写入引用参数 `nEvent`；若门事件标志存在且地图移动事件标志 `0x08` 存在，则根据高位标志返回 `_DOOR_MAPMOVE_BACK` 或 `_DOOR_MAPMOVE_FRONT`。否则返回普通 `_DOOR_OPEN`。
+2. `ObjectEngine.cpp:1712-1724`：`CCharObject::WalkXY()` 在调用 `CanMove()` 之前调用 `CheckDoorEvent(nX,nY,m_nEvent)`。普通开门时排入 `RM_DOOROPEN`；地图移动返回值不在这里立即执行传送，但事件编号已经写入角色成员 `m_nEvent`。
+3. `ObjectPlayer.cpp:2137-2151`：角色下一次执行 `CPlayerObject::Operate()` 时，若 `m_nEvent >= 0` 且小于 `g_nNumOfMoveMapEventInfo`，按该编号查找 `g_pMoveMapEventInfo`，取得目标地图文件名和目标坐标，调用 `GetMap()` 与 `SpaceMove()`，随后把 `m_nEvent` 重置为 -1。因此地图移动是延迟到玩家后续 Operate 周期处理，而不是在 `WalkXY()` 内同步切图。
+4. `ObjectEngine.cpp:1220-1249`：`SpaceMove()` 从旧地图当前格移除角色、清空可见对象列表、切换 `m_pMap` 和逻辑坐标，再向新地图添加角色；成功后排入清除对象、地图变更和空间移动显示消息。
+5. **新识别的失败路径风险（静态推断）**：`WalkXY()` 先设置 `m_nEvent`，后执行 `CanMove()`。如果目标格带地图移动事件但随后被 `CanMove()` 判定阻挡，函数返回 FALSE，却没有清除刚设置的 `m_nEvent`；玩家后续 `Operate()` 仍会消费该事件并尝试 `SpaceMove()`。这意味着“本次行走被阻挡”仍可能触发地图传送。尚未动态构造该地图格和阻挡对象验证。
+6. **跑步路径差异**：`RunTo()` 只逐格调用 `CanMove()`，`RunXY()` 直接迁移终点；当前这条跑步调用链没有调用 `CheckDoorEvent()`。因此仅通过 `WalkXY()` 触发的格子地图移动事件，不会由普通跑步路径同样触发。是否有其他跑步事件机制仍需继续检查。
+7. `ObjectPlayer.cpp:2845-2855` 负责把 `RM_CHANGEMAP` 编码为 `SM_CHANGEMAP` 并发送新地图名；`RM_DOOROPEN` 则编码为 `SM_DOOROPEN`。这区分了真正地图切换通知与普通开门动画/状态消息。
+
+证据文件及 SHA：
+- `Handler_Map.cpp`: `a9db48abfd692d0e5fcae6cc77a6920c0c309a96`
+- `ObjectEngine.cpp`: `528852b610026b1a718c7427f510c9d2015885a8`
+- `ObjectPlayer.cpp`: `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`
+
+本轮新增的是跨文件事件链理解证据，不改变整文件阅读/深入理解审计统计。静态路径已闭合；未运行服务器验证阻挡后传送，也未验证跑步经过地图事件的实际行为。未构建 APK、未做模拟器或实机验收。
