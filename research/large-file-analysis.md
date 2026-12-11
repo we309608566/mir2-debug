@@ -6081,3 +6081,47 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 - 客户端开门请求应作为移动路径中的独立交互：发现目标路径格关闭门时发开门请求，处理成功/锁定/关门消息，再根据权威状态继续移动。
 - 门格索引和开门状态应按资源/地图格式解码，不能只依赖普通通行位。
 - 服务端地图卸载的释放顺序属于服务端缺陷研究，不应原样移植到Android客户端；Android资源生命周期应使用明确的对象所有权和逐项释放。
+
+
+## 2026-12-11：服务端门事件触发端与地图对象列表生命周期补充
+
+固定源码：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+### 新增文件与范围
+
+- 客户端 `Common/ClientSocket.cpp` SHA `cef64015f3f15c76f1b54c187dd000cdffea0148`，读取约465–495行。
+- 服务端 `GameSvr/ObjectEngine.cpp` SHA `528852b610026b1a718c7427f510c9d2015885a8`，读取约1138–1225、1680–1760行。
+- 服务端 `GameSvr/Handler_Map.cpp` SHA `a9db48abfd692d0e5fcae6cc77a6920c0c309a96`，读取约60–235、270–335、390–425行。
+- 服务端 `GameSvr/SockMsg_GateComm.cpp` SHA `3c46eec7ac51ca2f863e1ecccc36e2fa2b0dfb8b`，读取约1–320行。
+
+### 客户端开门请求封包确认
+
+`CClientSocket::SendOpenDoor(x,y,index)`明确调用：
+`fnMakeDefMessage(&DefMsg, CM_OPENDOOR, nIdx, nX, nY, 0)`，随后`SendPacket`。
+因此客户端发送的请求标识是`CM_OPENDOOR`，门索引放入wParam，坐标放入后续消息字段。与`CMyHero::SetMotionState`中发现关闭门后调用SendOpenDoor的行为一致。
+
+### 服务端行走触发门事件
+
+`CCharObject::WalkXY`在目标格先调用`CheckDoorEvent`：
+- 若返回非零且等于`_DOOR_OPEN`，调用`AddRefMsg(RM_DOOROPEN, 1, m_nEvent, 0, 0, NULL)`。
+- 随后再执行`CanMove`和`MoveToMovingObject`，成功才广播`RM_WALK`并更新坐标。
+- `RunXY`本身未出现同样的CheckDoorEvent调用；RunTo的路径格仍执行CanMove检查，但不能据此说跑步也会触发相同开门事件。客户端跑步输入会先发CM_OPENDOOR请求，但服务端处理闭环仍需查。
+
+`CCharObject::AddRefMsg`会在可见范围内遍历地图格对象列表，将消息通过接收者的`AddProcess`投递给非Ghost玩家对象；因此RM_DOOROPEN至少存在服务端向附近玩家投递的广播入口。接收端如何将该内部消息编码成客户端SM消息，仍需继续定位。
+
+### 服务端地图对象列表的分配和释放条件
+
+- `CMirMap::LoadMapData`创建`CMapCellInfo[nMapSize]`；逐格复制静态地图属性时，预分配对象列表的代码处于注释状态。
+- `CMirMap::AddNewObject`在需要时才为目标格动态创建`CWHList<_LPTOSOBJECT>`，并为对象记录分配`_TOSOBJECT`，再插入链表。
+- `CMirMap::FreeMapData`先清零地图头，再计算宽高乘积，因此若卸载时某些格已经动态创建对象列表，逐格delete循环会跳过这些列表；随后释放地图格数组。
+- `CMirMap::~CMirMap`调用`FreeMapData`，因此析构也经过相同路径。
+- 这构成有条件的对象列表泄漏路径：需地图格列表曾经被动态创建且未在卸载前由其他逻辑清空。尚未运行服务端验证泄漏规模。
+- `AddNewObject`中`new CWHList`和`AddNewNode`结果处理不充分；尤其AddNewNode失败仍返回TRUE，且已分配的`_TOSOBJECT`未见回滚。这是独立的插入失败处理缺陷，失败可达性和链表接口语义待进一步核实。
+
+### 门协议仍未闭合的部分
+
+目前证据可连接：
+客户端`SendOpenDoor -> CM_OPENDOOR`；
+服务端`WalkXY -> CheckDoorEvent -> RM_DOOROPEN -> AddRefMsg/AddProcess`；
+客户端收到`SM_OPENDOOR_OK/SM_OPENDOOR_LOCK/SM_CLOSEDOOR`后更新本地门状态。
+但仍未找到并证明CM_OPENDOOR在服务端的接收分派，以及RM_DOOROPEN如何编码为SM_OPENDOOR_OK或其他回包。因此不能把上述三段拼成已证实的完整请求—响应协议。
