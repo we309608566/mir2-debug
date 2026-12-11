@@ -5725,3 +5725,27 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 - 核验队列插入失败时消息对象及载荷是否被调用方释放。
 
 本轮为ObjectEngine已读大文件的专项深化，不增加审计JSON中的完整文件阅读数或首次覆盖行数。
+
+
+## 2026-12-11：消息队列消费端与载荷释放差异
+
+固定源码：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+### 消费端源码证据
+- `GameSvr/ObjectMonster.cpp` SHA `a4ad2a88c8ecfd65dce09d5bcb0e3a7cf785f874`，`CMonsterObject::Operate`约891行开始：先消费`m_DelayProcessQ`，再消费`m_ProcessQ`。延迟消息未到期时PopQ后PushQ回队列；到期后switch处理并直接`delete lpProcessMsg`。普通消息消费完也直接delete结构体。两个路径均未显式释放`pszData`。
+- `GameSvr/ObjectPlayer.cpp` SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`，`CPlayerObject::Operate`约2154行开始：延迟队列消息到期后直接delete结构体，未释放`pszData`；普通队列消费在约3198–3205行统一检查`pszData`、执行`delete[]`后再delete消息结构体。
+- `GameSvr/ObjectEngine.cpp` AddProcess/AddDelayProcess均允许复制非NULL字符串载荷；分配载荷后未检查new[]结果，队列PushQ失败时也未见调用方检查返回值并回收消息及载荷。
+
+### 风险边界修正
+1. Monster普通/延迟消费端和Player延迟消费端都缺少pszData释放，但是否形成实际泄漏取决于相应消息是否携带非NULL载荷。已逐项检查`ObjectMonster.cpp`本文件的AddProcess/AddDelayProcess调用，传入的载荷均为NULL；尚未穷尽所有跨文件投递者，因此当前标为条件性缺陷路径，而非已复现泄漏。
+2. Player普通队列消费端具有明确载荷释放逻辑；不能把怪物和延迟队列结论泛化到全部队列。
+3. 已检查的Player延迟消息、Monster延迟消息调用均使用NULL载荷；仍需跨文件核验所有投递点。
+4. 队列析构ClearAll默认删除队列元素指针，但不会释放消息结构体内部pszData；与消费端释放差异共同构成需要统一所有权策略的证据。
+
+### 后续工作
+- 全仓库查明所有`AddProcess/AddDelayProcess`调用目标及pszData实参；
+- 查明`PushQ`底层Enqueue失败时是否存在回滚；
+- 追踪普通/延迟消息中裸对象指针的有效期；
+- 查明对象销毁前队列排空及线程停机屏障。
+
+本轮仅增加已读大文件的跨文件理解，不增加审计JSON阅读文件数或首次覆盖行数。
