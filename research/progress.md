@@ -2324,3 +2324,19 @@ Android复刻建议：不要无条件照搬该疑似错误；将MP持续恢复�
 Android建议：解析器对未知控制字必须立即返回格式错误，禁止无进展循环；每次迭代都要求源游标严格前进；同时校验行剩余WORD数、run计数、像素载荷长度及累计宽度。原版兼容模式也应把未知标记处理为可诊断错误，而不是死循环。
 
 限制：无真实资源样本、无运行时挂起复现、无Android实现测试。审计计数不变；超大文件专项仍7/7完整阅读、4/7深入理解。
+
+
+## 2026-12-11 本轮新增：SpaceMove失败后调用方仍清除事件并继续Run，角色可能脱离地图对象表
+
+源码基线：`legend176/LegendOfMir2_VC`，固定commit `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+证据：
+- 服务端`LegendOfMir2_Server/GameSvr/ObjectEngine.cpp` SHA `528852b610026b1a718c7427f510c9d2015885a8`，`CCharObject::SpaceMove()`约1220-1251行：先调用旧地图`m_pMap->RemoveObject(m_nCurrX,m_nCurrY,OS_MOVINGOBJECT,this)`；成功后清空可见对象列表，将`m_pMap`切换为目标地图并写入目标坐标；最后尝试`m_pMap->AddNewObject(...)`。若目标插入失败，函数没有回滚旧地图对象、地图指针、坐标或可见列表，也没有返回成功/失败状态（返回类型void）。
+- `LegendOfMir2_Server/GameSvr/ObjectPlayer.cpp` SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`，`CPlayerObject::Operate()`约2137-2150行：地图移动事件有效时调用`GetMap()`；只要目标地图指针非空就调用`SpaceMove()`；随后无条件将`m_nEvent=-1`，接着继续执行`Run()`。调用方无法获知目标格插入失败，也不会保留事件重试。
+- `LegendOfMir2_Server/GameSvr/Handler_Map.cpp` SHA `a9db48abfd692d0e5fcae6cc77a6920c0c309a96`，`CMirMap::AddNewObject()`约393-424行：只有目标格存在且`m_chFlag & 0x01`成立，并成功分配对象记录，才会插入并返回TRUE；地图外坐标、不可放置格或分配失败都会返回FALSE。
+
+结论：地图移动事件只检查目标地图是否存在，没有在调用SpaceMove前确认目标坐标可插入。若旧地图RemoveObject成功而目标AddNewObject失败，角色的`m_pMap`和坐标已指向新地图/新坐标，但它不在新地图对象列表中；旧地图列表也已删除，且事件被调用方清除。后续Run仍会执行，角色可能成为无法被地图格对象遍历发现的“脱图对象”。这是由静态调用链和插入条件推出的失败状态，不代表已在运行服务器复现。
+
+Android/服务端重构建议：把跨图迁移改成有结果的事务式操作；迁移前验证目标地图边界、目标格标志与占用策略，成功插入后再提交对象地图指针/坐标并清理旧状态；失败时恢复旧地图占位与可见对象状态，或保留事件并明确失败原因。需注意现有`MoveToMovingObject()`也呈现先Remove再Add且无回滚的同类非原子结构，迁移问题并非SpaceMove独有。
+
+限制：静态源码分析，未运行服务器、未注入目标格不可放置/内存分配失败，也未验证实际地图事件配置是否存在此类目标坐标。审计计数不变；超大文件专项仍7/7完整阅读、4/7深入理解。
