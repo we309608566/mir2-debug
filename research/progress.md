@@ -39,3 +39,13 @@
 1. 追踪客户端 _MSG_GOOD/_MSG_FAIL 的协议解析、确认和拒绝恢复路径。
 2. 继续核验客户端相机滚动、移动偏移与地图渲染合成。
 3. 持续推进常规未读文件和三个未标记理解的大文件，保持两条研究线独立统计。
+
+
+## 2026-12-11 继续核验补充
+
+- 本轮实际定点重读 `WHDXGraphic.cpp`（Create/CreateDXG/CreatePrimarySurface）、`ObjectEngine.cpp`（GetNextPosition/WalkTo/RunTo/WalkXY/RunXY/AddRefMsg/SpaceMove）及 `ObjectPlayer.cpp`（Operate 的延迟/即时命令队列）。
+- 新增确认：CreateDXG 的 `FAILED(hr == CreatePrimarySurface())` 先比较再检查，可能漏检主表面创建失败。
+- 新增静态缺陷候选：GetNextPosition 的 DR_UPRIGHT、DR_DOWNLEFT 边界判断与坐标增量方向不匹配；调用点和运行时影响待验证。
+- 补全服务端 Walk/Run 差异：WalkXY 检查门事件；RunTo 普通2格/骑马3格逐格 CanMove；Operate 在移动处理后发送 GOOD/FAIL。
+- 常规阅读/理解计数不变：C/C++源码 347/347 已读、344/347 已标记理解；3个大文件仍未完成整文件级理解。专项分析新增本轮定点结果，不能据此宣称整文件完成。
+- Android 实机验收仍无新增证据。
