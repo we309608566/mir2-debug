@@ -1157,3 +1157,16 @@ ObjectPlayer整文件专项理解仍未闭环；本轮是调用点覆盖扩展�
 - `ObjectEngine.cpp`：`528852b610026b1a718c7427f510c9d2015885a8`
 
 本轮为跨文件调用/数据结构生命周期闭环，不新增整文件阅读标记。常规源码完整阅读395/395、深入理解392/395；超大文件完整阅读7/7、专项理解4/7。未进行DB动态重登测试或Android验收。
+
+
+### DBSvr侧补充核验：普通装备加载与角色装备槽保存分离
+
+在前述闭环基础上继续读取`DBSvr/ProcessDBMsg.cpp`，补齐DB端证据：
+
+- `SaveHumanRcd()`只执行`UPDATE TBL_CHARACTER`，写入角色属性以及10个装备槽MakeIndex字段；没有更新`TBL_CHARACTER_ITEM`普通装备表。
+- `DB_SAVEHUMANRCD`分支依次调用`SaveHumanRcd()`、`SaveHumanMagicRcd()`和`SaveGenItemRcd()`，没有普通装备链表写回。
+- `GetHumanItemRcd()`从`TBL_CHARACTER_ITEM`按角色名查询普通装备行，逐条恢复MakeIndex、标准索引、`FLD_DURA`、`FLD_DURAMAX`及属性槽，并放入待回传列表。
+- `GetLoadHumanRcd()`在加载角色时单独读取普通装备记录，并把每条`_TUSERITEMRCD`编码回GameSvr。
+- 因此“角色装备槽保存”和“普通装备记录持久化”是两个独立数据库对象/流程。装备耐久损耗没有UPDATE普通装备表时，登出只清空装备槽索引，并不会同步损坏后的耐久值；下次加载仍从`TBL_CHARACTER_ITEM.FLD_DURA`读取此前数据库值。该静态路径已跨GameSvr与DBSvr闭环，动态重登验证仍待执行。
+
+补充证据：`DBSvr/ProcessDBMsg.cpp` SHA `7a866757276d25428950114be6df3db989ea7ba3`；此前`GameSvr.h` SHA `30cc2a95b456c817df0755420814051208446d5c`，`UserInfo.cpp` SHA `47a1558ae6454acf102d57ade63b22b457fce7d6`。
