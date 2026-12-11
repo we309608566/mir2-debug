@@ -168,3 +168,13 @@
 - 因此当前源码证据更支持“登出后目标指针仍指向一个存活于静态池内、但逻辑上已离线的玩家对象”的陈旧目标/状态清理缺陷，而不是立即释放导致的UAF。由于 `m_bEmpty` 仍为false、`m_fIsDead/m_fIsGhost` 未被登出流程置位，怪物的目标有效性检查可能继续通过；同地图时 `AttackTarget` 还会读取该离线对象的位置。怪物是否能进一步对离线角色执行有效伤害/状态变更，仍需继续追踪攻击函数对 `m_fIsAlive` 的使用和地图移除后的具体分支，暂不写成已动态证实。
 - `CCharObject::AddRefMsg` 的广播接收者来自地图格对象列表，并过滤Ghost；玩家登出时从地图移除，后续广播通常不再把该玩家当接收者。但这不等价于清除已经由怪物保存的 `m_pTargetObject` 裸指针。
 - 本轮新增跨文件生命周期理解，没有完成新的常规完整文件阅读；审计JSON未更新，累计仍按其生成时间2026-12-11 10:59:32 UTC报告：425/495完整阅读、422/495理解；C/C++ 347/347完整阅读、344/347理解。三个大文件仍是完整覆盖、understood=false。Android真机验收无新证据。
+
+
+## 2026-12-11 离线玩家仍被怪物攻击的静态调用链确认
+
+- 在上一轮“怪物目标指针跨玩家登出生命周期”基础上，继续核对 CMonsterObject::Attack()、CCharObject::_Attack() 和 CCharObject::StruckDamage() 调用链。
+- CMonsterObject::Attack() 将保存的 m_pTargetObject 传入 _Attack(CM_HIT,...)；_Attack 对目标调用 IsProperTarget，成功后计算伤害并调用 pObject->StruckDamage(nPower)。本路径没有在攻击前检查目标玩家的 m_fIsAlive。
+- 与 CloseUserHuman() 的行为合并：登出仅设置 m_fIsAlive=FALSE 并从地图移除，未设置dead/Ghost、未清空怪物目标指针；玩家实体静态池槽位仍保留且 m_bEmpty 未复位。怪物Run/Think的有效性检查因此仍可能把该玩家视为有效目标。
+- 由此确认固定源码中存在“离线玩家对象仍可能被怪物AI作为目标并执行StruckDamage”的静态调用路径。这里的“确认”指代码路径与缺失状态检查已被交叉验证，不代表已在服务器运行时复现，也不推断离线玩家数据最终是否会被持久化覆盖；实际触发仍依赖登出瞬间怪物已持有该玩家目标且后续AI攻击条件成立。
+- 仍需继续检查 StruckDamage() 对离线对象的HP/状态写入、m_pUserInfo 的会话重用影响，以及怪物是否会在地图移除后因目标坐标/地图状态最终清空目标。
+- 本轮仍未新增完整文件阅读；阅读/理解审计统计不变，Android真机验收无新证据。
