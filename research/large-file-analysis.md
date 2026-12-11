@@ -5143,3 +5143,16 @@ ObjectPlayer.cpp全文件理解状态仍为部分完成：物品更新/删除的
 - 修正此前笔记中“读取VALUE1..14”的说法：实际仅读取VALUE1..13，VALUE14完全漏读；写入侧VALUE5/VALUE6仍存在btValue[5]重复映射。
 
 本轮新增源码文件阅读0、覆盖行0；完成了DB物品记录的DB读取→进程间编码→GameSvr解码→客户端物品构造链核验。
+
+
+## 2026-12-11 物品VALUE14与客户端输出的边界澄清
+
+本轮新增核验GameSvr/Handler_Item.cpp（SHA 535128404c6e7c95ab5963425b03ad5d3feedfb1），确认活动CStdItemSpecial::GetUpgradeStdItem仅读取武器btValue[0..7]，防具/饰品btValue[0..4]，不会读取btValue[13]，也不会将其复制到_TCLIENTITEMRCD。因此，先前“VALUE14未初始化可能影响客户端可见字段”的推测撤回：没有证据表明该字节进入客户端物品结构。
+
+但VALUE14仍存在明确的持久化风险：DBSvr::GetHumanItemRcd漏读FLD_VALUE14，导致新分配_TUSERITEMRCD的btValue[13]未初始化；该完整结构跨进程传到GameSvr。GameSvr::UpdateItemToDB的THROW/PICKUP/UPDATE SQL均将lpMakeItemRcd->btValue[13]写入FLD_VALUE14。因此数据库加载后若物品被拾取、丢弃或更新，未初始化字节可能被写回数据库，破坏VALUE14。运行时写入值尚未实测。
+
+进一步确认VALUE5/VALUE6错位会影响属性重建：活动GetUpgradeStdItem武器分支读取btValue[4]作为MAC低字节加成、btValue[5]作为AC高字节加成；但SQL把FLD_VALUE5与FLD_VALUE6都写自btValue[5]，因此btValue[4]无法正确持久化，重载后属性可能发生变化。
+
+装备槽消息链精确为：客户端_TDEFAULTMESSAGE.wParam → CUserInfo::ProcessUserMessage的AddProcess lParam2 → CPlayerObject::Operate转WORD → ServerGetTakeOn/OffItem的wWhere。Protocol.h有效常量0..8，数组szTakeItem[10][12]，但入口到写数组均未见范围检查；wParam>=10可触发越界访问。标准物品nStdIndex风险仍属于上游数据完整性候选，尚未证明客户端可控。
+
+本轮新增普通源码文件阅读0，行覆盖0；深化既有物品数据库与装备消息路径理解。ObjectPlayer.cpp继续保持understood=false。
