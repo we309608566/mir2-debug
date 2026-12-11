@@ -921,3 +921,34 @@ ObjectPlayer整文件专项理解仍未闭环；本轮是调用点覆盖扩展�
 - GameSvr 48/48源码文件完成两类调用点检索。
 
 本轮没有完成ObjectPlayer整文件或三个大文件的整文件理解闭环，不增加理解审计标记。常规源码完整阅读395/395、深入理解392/395；超大文件完整阅读7/7、专项理解闭环4/7。审计JSON仍为425项read、422项understood。无动态测试及Android运行验收证据。
+
+
+
+## 2026-12-11 19:20:00 UTC ObjectPlayer断线清理与角色消息队列生命周期复核
+
+固定源码基线：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。继续核对`ObjectPlayer.cpp`、`ObjectEngine.cpp/.h`与`UserInfo.cpp`中玩家对象初始化、断线清理、队列消费及析构关系。
+
+### 源码证据
+
+- `CCharObject::CCharObject()`初始化角色基础字段，但没有显式清空`m_ProcessQ`或`m_DelayProcessQ`；两队列是`ObjectEngine.h`中的对象成员。
+- `CCharObject::~CCharObject()`只显式遍历并释放`m_xVisibleObjectList`，函数体内没有显式清空普通/延迟消息队列。
+- `CPlayerObject::Initialize()`恢复坐标、地图、方向并加入登录/属性等消息；函数内没有显式清空两条消息队列。
+- `CUserInfo::CloseUserHuman()`保存玩家位置和等级、调用SaveHumanToDB、删除可见对象并从地图移除玩家、设置`m_fIsAlive=FALSE`，清理用户物品/普通物品/魔法列表并将`CUserInfo::m_bEmpty=true`；没有对玩家对象的普通队列或延迟队列执行Pop/Drain/Cancel。
+- `CPlayerObject::Operate()`延迟队列到期消息在switch处理后直接`delete lpProcessMsg`，没有逐消息释放`pszData`；普通队列则在删除消息结构前显式`delete[] pszData`。
+- `CPlayerObject::Operate()`队列消费以当前GetCount快照循环出队；若断线清理后不再调度该对象，队列内未消费消息没有在CloseUserHuman中得到主动排空。
+- `CPlayerObject::Constructor()`设置`m_bEmpty=true`；活动登录分配时设置false。此前已确认CloseUserHuman只重置CUserInfo的m_bEmpty，不重置CPlayerObject的m_bEmpty，因此该玩家对象槽位不会重新成为GetFreeKey可用槽位。
+
+### 结论与边界
+
+1. **断线清理没有显式取消/排空玩家对象的两条消息队列**，这是当前源码可直接确认的生命周期缺口。若断线时队列仍有未消费消息，则这些消息会滞留在玩家对象中；是否造成可观测资源累积，取决于断线时队列是否非空、对象何时析构及底层队列析构行为。
+2. 该问题与玩家对象槽位退出后未复位`m_bEmpty`叠加：对象不进入正常复用路径，队列中的待处理消息也没有通过后续角色重新登录的Initialize自然清理。不能据此断言每次断线必然存在队列消息泄漏，因为队列可能为空。
+3. 析构函数未显式清队列不等于成员对象完全不析构；成员队列仍会按C++成员析构顺序析构。此前对CWHQueue底层ClearAll删除类型与消息指针分配类型不匹配的分析仍需结合实际析构触发时机判断，不能把“CloseUserHuman未清队列”直接等同于“析构必然发生错误delete”。
+4. 本轮没有动态断线压力测试，也没有改变审计JSON的整文件理解标记。
+
+证据文件SHA：
+- `ObjectPlayer.cpp`：`b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`
+- `UserInfo.cpp`：`47a1558ae6454acf102d57ade63b22b457fce7d6`
+- `ObjectEngine.cpp`：`528852b610026b1a718c7427f510c9d2015885a8`
+- `ObjectEngine.h`：`93a6a31cc18694a03dd99c8defea681f3b96d09d`
+
+常规源码完整阅读395/395、深入理解392/395；超大文件完整阅读7/7、专项理解闭环4/7。审计JSON仍为425项read、422项understood。无动态测试及Android验收证据。
