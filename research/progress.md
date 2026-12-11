@@ -54,3 +54,12 @@
 - 因此已有两条具体清理路径都未见同步释放 PlayerObject 空闲标记；若无其他编译单元复位机制，存在固定数组槽位耗尽风险。仍需全局赋值点扫描和运行时验证。
 - GitHub 代码搜索本轮对 `m_bEmpty` 等关键词没有返回结果，不能视为全局扫描完成。
 - 常规审计统计未改变；Android 实机验收无新增证据，可执行度仍为0%。
+
+
+## 2026-12-11 专项补查：两条 PlayerObject 分配入口
+
+- 重新读取固定基线的 `ProcessLogin.cpp`，确认存在两个 `LoadPlayer` 重载，分别接收 `(CReadyUserInfo2*, CUserInfo*)` 和 `(CUserInfo*)`；两者都调用 `g_xPlayerObjectArr.GetFreeKey()`，绑定到 UserInfo 并将 PlayerObject 的 `m_bEmpty=false`。
+- 第一个重载继续执行 `Initialize()` 并设置 `m_fIsAlive=TRUE`；第二个重载异步调用 `LoadHumanFromDB`。
+- 对照 `CloseUserHuman()`：会设置 PlayerObject `m_fIsAlive=FALSE`，但设置 `m_bEmpty=true` 的是 UserInfo 自身字段；不能把两者当作同一槽位释放。
+- 本轮有限检查 `ObjectPlayerAdmin.cpp`、`ObjectPlayerClone.cpp`、`ProcessUserMsg.cpp`、`GameSvr.cpp`，未发现相关字段赋值命中；不等于完成 GameSvr 全49个源文件扫描。
+- 当前槽位耗尽仍是有具体分配/清理路径支撑的静态风险，尚未动态复现。常规审计统计不变，Android实机验收仍无新证据。
