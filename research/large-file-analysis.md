@@ -9243,3 +9243,14 @@ Gate 断线分支直接将 UserInfo `m_bEmpty=true`、从地图移除 PlayerObje
 - Gate `ThreadFuncForMsg.cpp`解析文本帧body长度后构造GM_DATA转发；GameSvr `SockMsg_GateComm.cpp`的GM_DATA分支检查UserInfo索引、游戏状态和socket匹配后直接调用`ProcessUserMessage`，未在该分支按GM_DATA长度核验CM_DROPITEM的最小payload长度。
 - `UserInfo::ProcessUserMessage`对CM_DROPITEM无条件传`pszPacket + sizeof(_TDEFAULTMESSAGE)`；零长度消息体时这仍是非NULL尾后指针。`CCharObject::AddProcess`遇非NULL指针调用`memlen`后复制，因此是否造成越界扫描/复制取决于上游接收缓冲区是否额外NUL终止及分配/清零方式，仍需核验。
 - `ObjectPlayer::Operate`的CM_DROPITEM分支若`pszData == NULL`，仍将未初始化`szDecodeData[16]`的前12字节编码回传；若非NULL但6-bit解码返回0/非法，同样未清零剩余字节。条件性未初始化栈数据回传静态路径明确，触发可达性和动态泄漏尚未验证。
+
+
+## 2026-12-11 消息队列析构、嵌套负载与裸指针生命周期
+
+- 沿 GameSvr/StdAfx.h 确认实际包含 Def/Queue.h；CWHQueue 继承 CQueue<BYTE>，析构调用 ClearAll()。
+- Def/_OrzEx/queue.h 的 Dequeue 只摘除节点并返回 BYTE*；Def/_OrzEx/list.h 的 ClearAll 默认 bClearData=true、bDeleteArray=false，最终由 CListNode<BYTE>::Clear(false) 对队列数据指针执行 delete。
+- ObjectEngine.h 的 _TPROCESSMSG 含独立 char* pszData；ObjectEngine.cpp 的 AddProcess/AddDelayProcess 对非空 pszData 单独 new char[nLen] 并复制。队列 ClearAll 不会释放 _TPROCESSMSG::pszData。
+- 因此对象析构时若队列残留带非空 pszData 的消息，外层消息内存虽被队列清理，但内部字符串分配会泄漏。已发现真实非空负载入队调用：ObjectEngine.cpp 的 AddRefMsg 转发 m_szName / 地图物品 szName，ObjectPlayer.cpp 的 RM_WHISPER 使用 szChatMsg。是否在销毁瞬间仍残留，需进一步追踪对象销毁与队列排空时序；当前结论限定为条件性泄漏风险。
+- CWHQueue 锁住 PushQ/PopQ，但析构 ClearAll 未加锁；对象析构期间是否仍有并发生产者/消费者，需结合玩家对象销毁线程和调度停止顺序核验。
+- _TPROCESSMSG::pCharObject 是裸指针，队列本身未提供引用计数；延迟事件在目标对象销毁后是否可能解引用，仍需核对实体移除/销毁路径。
+- 本轮仅新增函数/跨文件理解核验；不增加常规完整文件阅读计数。三个大型文件仍保持 read=true、understood=false。
