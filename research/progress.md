@@ -1211,3 +1211,41 @@ ObjectPlayer整文件专项理解仍未闭环；本轮是调用点覆盖扩展�
 - `GameSvr/ProcessLogin.cpp`：`48460959b4948773e3a59564ca1fc00519392bcf`
 
 本轮为跨DBSvr/GameSvr字段完整性复核，不修改整文件审计标记。常规源码完整阅读395/395、深入理解392/395；超大文件完整阅读7/7、专项理解4/7。未进行内存检测、数据库故障注入或Android验收。
+
+
+## 2026-12-11 btValue[13]业务语义边界复核（收窄未初始化字段影响判断）
+
+固定源码基线：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。本轮针对上一轮发现的`GetHumanItemRcd()`未写入`btValue[13]`，继续核对结构定义、装备属性计算和随机生成代码，避免把“14槽数组中的第14字节”未经证据就称为实际业务属性。
+
+### 1. 结构与读取/写入事实
+
+- `Def/Protocol.h`定义`_TMAKEITEMRCD::btValue[14]`和`_TUSERITEMRCD::btValue[14]`，两者均固定包含14个BYTE。
+- `DBSvr/ProcessDBMsg.cpp::GetHumanItemRcd()`只读取VALUE1-13至索引0-12；新分配的`_TUSERITEMRCD`没有整体清零，因此索引13在该加载函数中未初始化。
+- `ObjectPlayer.cpp::UpdateItemToDB()`的THROW/PICKUP/UPDATE SQL参数会把索引13传给VALUE14，故未初始化字节存在被写回数据库的静态数据流。
+- 该仓库SQL脚本定义了14个TINYINT列，但脚本表名为旧式`TBL_USERITEM`，当前DBSvr查询使用`TBL_CHARACTER_ITEM`；不能直接用此脚本断言部署表schema完全一致。运行代码明确引用FLD_VALUE14，足以确认代码契约预期有该列，但部署schema仍需核实。
+
+### 2. btValue[13]是否参与装备业务属性：当前证据不足
+
+- `Handler_Item.cpp::GetUpgradeStdItem()`中一段旧实现整体被注释；活动实现的属性合成只明确读取索引0-7，并在部分分支读取索引10作为NeedIdentify标记。
+- `UpgradeRandomItem()`活动实现目前可见的随机强化写入索引0-7；没有发现对索引13的赋值。
+- 本轮读取的活动装备属性生成/合成逻辑未发现索引13被直接用于攻击、防御、魔法、道术或耐久计算。
+- 因此，当前可确认的是“索引13未初始化，且可沿THROW/PICKUP/UPDATE写入VALUE14”；不能确认其会直接改变角色战斗属性、装备显示或伤害计算。它可能是保留槽、扩展槽或被其他未覆盖模块使用，需全仓进一步检索后才能定性。
+
+### 3. 重要影响分层
+
+1. **确定问题**：DB加载结构未初始化btValue[13]，且没有从VALUE14读取。
+2. **确定传播路径**：该字节随完整`_TUSERITEMRCD`跨DBSvr/GameSvr编码传输。
+3. **条件性写回风险**：对象后续进入THROW/PICKUP/UPDATE SQL路径时，索引13可能被写入VALUE14。
+4. **尚未证实**：该字节影响游戏属性、客户端表现或造成实际数据破坏；尚无堆内存检测、SQL记录对照或动态装备操作复现。
+
+建议修复时仍将整个`_TUSERITEMRCD`先清零，并按部署schema逐项读取VALUE1-14；即使索引13当前没有业务消费者，也应保证协议结构初始化确定性。
+
+### 证据文件SHA
+
+- `Def/Protocol.h`：`7a7c2ac9222fa0b7fc3ef99548c2e877cc78d968`
+- `DBSvr/ProcessDBMsg.cpp`：`7a866757276d25428950114be6df3db989ea7ba3`
+- `GameSvr/ObjectPlayer.cpp`：`b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`
+- `GameSvr/Handler_Item.cpp`：`535128404c6e7c95ab5963425b03ad5d3feedfb1`
+- `SQL_Scripts/create_tbl_useritem.sql`：`c072b1746b2d1ac95a84c6b8364f4aa593b348cc`
+
+本轮是已有发现的业务语义复核和结论收窄，不修改整文件阅读/理解标记。常规源码完整阅读395/395、深入理解392/395；超大文件完整阅读7/7、专项理解4/7。无动态验证或Android验收。
