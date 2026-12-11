@@ -422,3 +422,13 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 - 新闭环：DXG3DDeviceEnumCallback先分配pddsdModes，若筛选后dwNumModes为0就提前返回且不增加g_bNumDevices；FreeDXGEnumModeResources只释放0至g_bNumDevices-1，因此该缓冲不在统一清理范围，后续槽复用ZeroMemory还会覆盖指针，形成有代码证据的泄漏路径。
 - Present遇SurfaceLost只调用Restore且忽略结果，随后返回旧hr、不在当前调用重试Blt；CreateDXG仍有FAILED(hr == CreatePrimarySurface())的比较表达式错误。
 - 本轮属于WHDX大文件深度理解，不是新增完整文件阅读/首次行覆盖。常规审计统计保持495条、425 read、422 understood、70 pending；C/C++及头文件347项均已read，三个已读待理解仍为WHDXGraphic.cpp、ObjectEngine.cpp、ObjectPlayer.cpp。服务端全量逐文件研究仍未启动。
+
+
+## 2026-12-11 本轮续查：WHDX设备枚举表与Surface边界
+
+- 复核WHDXGraphic.cpp的设备枚举、Present、灰度与交叠混合函数，并读取WHDXGraphic.h、WHEngine.h、WHWindow.cpp。
+- 新证据：设备枚举全局数组容量为10（_MAX_DEVICES=10），DXG3DDeviceEnumCallback索引g_stDXGEnumDeviceInfo[g_bNumDevices]前未检查容量；第11个有效枚举项会越界写，尚未在目标设备复现。
+- 设备回调分配pddsdModes后若筛选结果dwNumModes为0即提前返回且不增加设备计数；后续回调复用同槽ZeroMemory可能覆盖该指针，FreeDXGEnumModeResources按g_bNumDevices清理时也跳过未计数槽，存在条件性泄漏路径。
+- DrawWithGrayBackBuffer硬编码800×500，而默认屏幕尺寸800×600；默认下底部100行不参与灰化，较小Surface下有越界可能（调用约束待查）。Present遇到SURFACELOST只Restore并随后返回原错误，没有重新Blt；Restore结果未检查。
+- 交叠混合函数的双交集为同一屏幕交叠区域在不同局部坐标系下的平移表示，理论宽高一致；实现仍缺少IntersectRect返回值、分配结果和Lock HRESULT检查。后续继续做几何边界和压缩流容量契约验证。
+- 审计JSON不变：495条记录、425 read、422 understood、70 pending；本轮没有新增完整审计文件或首次行覆盖。客户端三个已读待理解重点仍未闭环；服务端全量逐文件研究尚未启动。
