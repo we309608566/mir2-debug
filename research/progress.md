@@ -90,3 +90,11 @@
 - 对WHDX ToMem/Blend上游资源边界进行交叉核验：WIL/WIX SetIndex缺少索引和偏移边界；NewSetIndex先访问索引数组后检查上界；WIX/WIL ReadFile实际字节数未验证；帧dwImageLength未进入ToMem显式容量契约。WHWilTexture按Surface pitch写入正确，但压缩源无容量参数、Lock结果未检查且Restore吞掉复制失败。
 - BMP辅助压缩XOptimize临时行缓冲仅width*2 WORD，编码最坏情况可能超过容量，记录为风险候选；不混同WIL正式数据路径。
 - 服务端全量研究仍未启动，需等客户端可读源码审计完成；Android复刻可执行度0%。
+
+
+## 2026-12-11 03:25 UTC：源码范围审计与覆盖口径校准
+
+- 对495条清单按扩展名重新分组：C++源文件`.cpp` 187个、头文件`.h` 160个，共347个；347个均已完整阅读。其中文件理解完成数按审计字段分别统计，待理解仍为3个（客户端WHDXGraphic.cpp、服务端ObjectEngine.cpp/ObjectPlayer.cpp）。
+- 原统计中未完整阅读的70项全部是非源码：IDE/构建元数据（.ncb/.opt/.plg/.positions/.suo/.aps/.scc）、二进制资源（.ico/.bmp/.cur）及编译产物（.exe/.obj）。已在审计清单为这些文件添加`scope=excluded_non_source`和逐类排除原因，避免把二进制/IDE缓存混作源码未读。它们仍保留在495条仓库文件记录中，不伪报为已阅读源码。
+- C++/头文件阅读覆盖率为347/347（100%）；理解完成数与客户端完成条件仍以逐文件understood标记为准，不能据此提前启动服务端全量研究。
+- 本轮没有新增源代码行覆盖；本轮工作为覆盖范围审计、分类和口径修正。Android复刻可执行度0%。
