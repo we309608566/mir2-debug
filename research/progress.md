@@ -171,3 +171,20 @@ GetDress/GetUseItem 的定义尚未定位；Git Trees API 确认 GameSvr 目录�
 4. CloseUserHuman()第一次执行后仍不清空 m_pxPlayerObject，也不把玩家对象 m_pMap 清空；所以第二次调用仍会再次进入玩家保存/移除/CloseAccount分支。物品和魔法链表已在第一次清空，第二次相应清理循环则为空。
 
 风险分级：重复列表节点可导致终止清理对同一会话指针重复执行CloseUserHuman，是代码结构直接支持的条件路径；重复数据库保存与账号关闭消息是已确认的直接调用后果；数据库/认证服务端的最终影响仍未知；地图RemoveObject重复调用的第二次失败是可预期结果，尚无证据证明造成破坏。常规审计仍为425/495完整阅读、422/495理解完成；未新增完整文件审计标记。三个超大文件专项状态未变，本轮工作集中在会话清理闭环。
+
+## 2026-12-11 本轮追加：DB_SAVEHUMANRCD重复写入语义与CloseAccount通道疑点
+
+固定源码 legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad。本轮读取 DBSvr/ProcessDBMsg.cpp 的 ProcessDBMsg、SaveHumanRcd、SaveHumanMagicRcd、SaveGenItemRcd，以及 GameSvr/MainWndProc.cpp、Global.cpp、SockMsg_LogSvr.cpp、LoginSvr/GateCommSockMsg.cpp、LoginSvr/GateInfo.cpp、LoginGate/ServerSockMsg.cpp。
+
+DB保存链新增确认：
+1. DBSvr::ProcessDBMsg() 的 DB_SAVEHUMANRCD 分支依次调用 SaveHumanRcd、SaveHumanMagicRcd、SaveGenItemRcd；不是单一事务函数。
+2. SaveHumanRcd执行按角色名WHERE条件的UPDATE；SaveHumanMagicRcd先DELETE该角色全部魔法记录，再逐条INSERT当前快照；SaveGenItemRcd先DELETE该角色全部通用物品记录，再逐条INSERT当前快照。
+3. 因而对完全相同的角色快照顺序重复处理，角色字段UPDATE与魔法/通用物品的DELETE+INSERT在最终数据层面通常趋于幂等（最后状态重建为同一快照），不能简单定性为重复保存必然破坏数据。但各步骤没有在这几段代码中体现统一事务；若中途SQL失败，魔法/通用物品表可能留下已删除但未完整重建的状态。若两份快照不同，后处理请求会覆盖前一份状态。DB线程是否可能并行、数据库层事务隔离和执行失败细节仍待核验。
+
+账号关闭通道新增疑点：
+1. CUserInfo::CloseAccount()发出的协议形态为 `%S<loginID>/<certification>$`。
+2. LoginSvr/GateCommSockMsg.cpp 的 case 'S' 调用 CGateInfo::ReceiveServerMsg()；该函数将收到的字符串按斜杠分割，然后执行 UPDATE TBL_ACCOUNT SET FLD_CERTIFICATION=<cert> WHERE FLD_LOGINID='<loginID>'。所以它的可见语义是更新账号认证编号，不是直接删除账号或清理会话。
+3. 但 GameSvr/MainWndProc.cpp 当前启动路径中，DBServer连接使用 g_csock；LoginSvr连接 g_clsock 的 ConnectToServer 行被注释。Global.cpp 将 g_clsock 初始化为 INVALID_SOCKET；SockMsg_LogSvr.cpp 只处理该socket事件，没有显示连接建立逻辑。本轮尚未穷尽全仓对 g_clsock 的赋值，故结论是“当前可见启动连接路径未建立该通道”，而不是断言所有运行配置下必然无效。需继续全仓检查是否有其它赋值或动态重连路径。
+4. LoginGate/ServerSockMsg.cpp 中的 `%X` 处理为客户端socket断开通知；这与 `%S` 认证编号更新协议是不同通道，不能混为一谈。
+
+常规审计未新增完整文件：仍为425/495完整阅读、422/495理解完成。三个大文件仍完整阅读、深入理解未完成；本轮对WHDXGraphic.cpp仅复核了绘制函数目录，没有将其专项理解进度上调。
