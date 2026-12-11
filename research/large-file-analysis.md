@@ -5592,3 +5592,36 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 - **待验证**：ProcessUserHuman线程的启动位置、worker线程数量、退出等待；Gate list具体维护路径；上述错误循环的实际运行影响。
 
 本轮对`ProcessUserHuman.cpp`、`GameSvr.cpp`、`MainWndProc.cpp`、`ThreadFuncForComm.cpp`、`List.h`完成完整文件读取，但这些文件此前是否已在审计JSON中计为read需以JSON为准，本轮不擅自增加审计计数。首次连续行覆盖仅对原本未覆盖区间计数，未对审计记录重算，因此总新增完整阅读数不在此处宣称。服务端全量逐文件研究尚未启动。
+
+
+## 2026-12-11：IOCP worker数量、静态槽分配器与Gate断线入口复核
+
+固定参考：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+本轮完整读取/复核：
+- `Def/StaticArray.h` SHA `0f6a9f65aae58a7ba95e9c9edeee1a268e72cfd4`（81行）；
+- `Def/ServerSockHandler.cpp` SHA `877461768c7f6c2ae1e554f1529f657b9e0152b0`（285行）；
+- `GameSvr/SockMsg_GateComm.cpp` SHA `3c46eec7ac51ca2f863e1ecccc36e2fa2b0dfb8b`（246行）；
+- `GameSvr/GateInfo.cpp` SHA `b03512a96b5e6e0f41c02bb3a561a2993d06689e`（257行）；
+- `GameSvr/Global.h` SHA `c81a2afa5beb627ee6ee1c01a63315ac58206f40`（85行）。
+
+### 新确认事实
+1. `ServerSockHandler.cpp::CreateIOCPWorkerThread(int nThread)`读取`SYSTEM_INFO.dwNumberOfProcessors`，创建`processor_count * nThread`个`ServerWorkerThread`。`InitServerSocket`在非异步socket路径调用`CreateIOCPWorkerThread(1)`，因此该监听服务配置的IOCP worker数为逻辑处理器数（仍需把GameSvr具体监听初始化调用点完全闭合，不能泛化为所有服务线程）。每个worker句柄创建后立即CloseHandle，但线程继续运行；这不等于线程被停止或等待。
+2. `ServerWorkerThread`实际定义在`GameSvr/SockMsg_GateComm.cpp`。它在同一IOCP上处理Gate连接的收发完成事件；多个worker可能同时处理不同Gate连接。Gate异常断线分支会遍历`g_xUserInfoList`、标空匹配用户并RemoveNode，确认链表无锁风险确实跨IOCP worker与ProcessUserHuman线程。
+3. `CStaticArray<T>::GetFreeKey()`没有任何锁或原子操作。它读写共享`m_nCursor`并调用元素`IsEmpty()`，而`OpenNewUser`是在调用GetFreeKey之后才对选中的UserInfo加锁。因此多个IOCP worker可以同时观察到同一空槽并返回相同index；元素锁并没有保护“查找+占槽”这一完整事务。该并发重复分配风险为源码直接支持的高优先级竞态假设。
+4. `GetFreeKey`成功时只执行`m_nCursor++`，没有将游标规范化到合法范围；第二轮循环上界为`m_nCursor`而不是`m_nSize`。游标在反复复用第二轮空槽后可能超过数组长度；当数组再次满载且没有空槽时，第二轮可能读取`m_pElements[m_nSize]`及更高越界位置，而不是安全返回-1。这是条件性静态越界风险，尚未动态复现。触发需要游标累计超过容量且扫描时槽位全部占用。
+5. `ServerWorkerThread`对GM_DATA先调用`IsEmpty()`，再读取模式、socket并处理消息；这几个操作不是一个完整的锁保护区。GM_CLOSE直接写模式并加入登录退出链表，也没有在该分支对UserInfo加锁。后续需核对这些字段与ProcessUserHuman/CloseUserHuman的同步契约。
+
+### 线程模型当前可证范围
+- IOCP worker创建数：在`InitServerSocket`使用`nThread=1`时等于系统处理器数；GameSvr监听socket调用点尚需补齐。
+- AcceptThread由`InitThread(AcceptThread)`创建，创建成功后立即CloseHandle；AcceptThread循环Accept并把Gate socket关联到IOCP。
+- ProcessUserHuman的创建点仍未定位，不能报告其线程数。
+- 多个IOCP worker可并发执行Gate处理；链表本身无锁，GetFreeKey本身无锁，OpenNewUser仅对选中元素短暂加锁，未覆盖分配事务。
+
+### 风险分级
+- 确认：GetFreeKey无同步；锁发生在分配之后；IOCP worker数按CPU数乘nThread创建；ServerWorkerThread在IOCP worker中处理Gate消息。
+- 高优先级并发假设：多个worker并发OpenNewUser时重复分配同一空槽；槽位游标竞争；UserInfo链表并发修改。
+- 条件性静态越界：m_nCursor超过m_nSize且数组满载时，GetFreeKey第二轮越界读。
+- 待验证：GameSvr监听初始化调用点、ProcessUserHuman启动位置、服务停止时IOCP/AcceptThread/ProcessUserHuman的退出与join顺序。
+
+本轮没有更新常规审计JSON；统计仍按原文件记录。此次是既有服务端源码的线程模型与槽分配器专项深化，不能把重读文件数算作新增完整审计文件。服务端全量逐文件研究仍未启动。
