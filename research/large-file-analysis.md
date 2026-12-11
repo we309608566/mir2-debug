@@ -5034,3 +5034,11 @@ ObjectPlayer.cpp全文件理解状态仍为部分完成：物品更新/删除的
 - `EnDecode.cpp`（SHA `dfe61f20ac882cb5fa17b432fcddf5481af818d0`，208行）与`Protocol.h`（SHA `7a7c2ac9222fa0b7fc3ef99548c2e877cc78d968`，493行）完成常规理解闭环。6bit编码与解码边界、ANSI/Unicode差异及协议结构pack布局已登记在常规审计；后续需以调用点确定真实缓冲容量与兼容性。
 - `ObjectEngine.cpp`（SHA `528852b610026b1a718c7427f510c9d2015885a8`，3344行）和`ObjectPlayer.cpp`（SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`，3211行）重新核验文件完整性。二者整文件行覆盖此前已完成，本轮不新增行覆盖；仍需对消息分发、技能/物品状态和队列所有权做逐分支理解闭环。
 - 服务端全量研究仍是客户端完成后的第三阶段，不提前将当前少数服务端文件研究折算成服务端全量进度。
+
+
+## 2026-12-11 00:40 UTC：CharacterProcess角色列表协议闭环
+
+- 固定源码`CharacterProcess.cpp` SHA `eb10e8c7c8b3d4711edecbb18d41f7bf96f2a21f`，完整886行。
+- 客户端有效`SM_QUERYCHR`路径将6bit解码负载解析为斜线文本字段；旧的二进制`CHRINFO`解析整段被注释，不会执行。角色选择/开始/AVI切场链路已核对；创建角色按钮核心处理也处于注释代码中，当前UI状态转换不能等同于真实创建请求。
+- 与服务端`DBSvr::QueryCharacter`核对：服务端编码`_TQUERYCHR`数组；`GameGate`对GM_DATA只重编码消息头并原样复制payload，不做角色字段转换。确认当前快照客户端/服务端角色列表协议不兼容。此项已理解闭环，但属于实现缺陷/版本错配，不能当作已修复。
+- 另记录重复角色查询未清`m_CList`、字符串解析缺边界校验、按钮对象释放不完整等风险。
