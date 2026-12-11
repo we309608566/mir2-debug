@@ -952,3 +952,40 @@ ObjectPlayer整文件专项理解仍未闭环；本轮是调用点覆盖扩展�
 - `ObjectEngine.h`：`93a6a31cc18694a03dd99c8defea681f3b96d09d`
 
 常规源码完整阅读395/395、深入理解392/395；超大文件完整阅读7/7、专项理解闭环4/7。审计JSON仍为425项read、422项understood。无动态测试及Android验收证据。
+
+
+
+## 2026-12-11 19:28:00 UTC CWHQueue析构、队列节点所有权与玩家对象池驻留复核
+
+固定源码基线：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。在上轮断线队列清理检查基础上，继续下钻`CWHQueue`、模板`CQueue/CList`和全局玩家对象池，区分运行期驻留与进程退出时析构行为。
+
+### 已核实的底层实现
+
+- 活动`CWHQueue`定义在`Def/Queue.h`，继承`CQueue<BYTE>`；析构函数调用`ClearAll()`。
+- `CQueue<T>::Enqueue()`转发到`CList<T>::Insert()`，`Dequeue()`转发到`RemoveNode(m_pHead)`。
+- `CList<T>::ClearAll()`默认参数为`bClearData=true,bDeleteArray=false`；逐节点调用`CListNode<T>::Clear(false)`，再删除链表节点。
+- `CListNode<T>::Clear(false)`执行`delete m_pData`。对`CWHQueue : CQueue<BYTE>`而言，m_pData静态类型是`BYTE*`。
+- 但GameSvr的`AddProcess()`与`AddDelayProcess()`实际将`new _TPROCESSMSG`得到的`_TPROCESSMSG*`强转为`BYTE*`入队。因此队列ClearAll在析构剩余消息时通过`delete BYTE*`回收最初由`new _TPROCESSMSG`分配的对象，分配/释放静态类型不匹配，属于未定义行为风险；且消息结构的`pszData`独立分配，ClearAll没有读取或释放该成员。
+- `CPlayerObject`对象存储于全局`CStaticArray<CPlayerObject> g_xPlayerObjectArr(10000)`，数组构造时一次性`new T[nSize]`，正常运行期间玩家对象不是每次登录动态new、每次断线delete。
+- 活动登录`LoadPlayer()`从数组取槽并设置`m_bEmpty=false`；`CloseUserHuman()`没有将玩家对象的`m_bEmpty`复位。因此已登录过的槽位不会按IsEmpty条件重新进入空闲集合，且玩家对象及其两个队列在服务器进程运行期间继续驻留。
+- `CloseUserHuman()`不主动Drain两条队列。故断线时若队列仍有未消费消息，这些消息和其数据缓冲会留在静态玩家对象的队列中，至少持续到进程退出时对象数组析构；不是断线时立刻释放。
+- `AddProcess()`和`AddDelayProcess()`都忽略`PushQ()`返回值。底层`CList::Insert()`在分配链表节点失败时返回false；该情况下消息对象（以及可能已分配的pszData）没有入队，也没有在调用者释放，构成内存分配失败条件下的消息载荷泄漏路径。未进行内存故障注入。
+
+### 结论分层
+
+1. **运行期驻留：** 断线清理未排空消息队列 + 玩家对象池槽位未复位，意味着残留队列消息不会通过后续登录复用该槽自然清理；若队列非空，消息驻留到服务器进程结束。这是由静态对象池和活动登录/登出路径共同支持的条件性结论。
+2. **进程退出析构：** CWHQueue析构会ClearAll剩余节点，但通过BYTE*删除原本new _TPROCESSMSG的对象，释放类型不匹配；同时不会释放消息内部单独分配的pszData。需要把它与普通运行期消息消费的显式delete[]区分。
+3. **入队失败：** CList节点分配失败时PushQ返回false，但AddProcess/AddDelayProcess忽略返回值，造成未入队消息对象泄漏；这是低内存/分配失败条件，不代表常规队列已满，因为当前活动CList是动态链表而非固定容量循环队列。
+4. 不将以上静态风险报告为已动态复现；需要后续用断线队列残留测试、内存故障注入和ASan/兼容运行环境验证。
+
+### 证据文件SHA
+
+- `Queue.h`：`bfaeba74c3e6903312b8b3730527319302050da3`
+- `_OrzEx/queue.h`：`9d34c0a7bb518389294f7b7ab9ba77e10318002a`
+- `_OrzEx/list.h`：`bb4eafda14cf29f05624fc48be8ce86725e818c4`
+- `StaticArray.h`：`0f6a9f65aae58a7ba95e9c9edeee1a268e72cfd4`
+- `Global.cpp`：全局玩家数组定义在第48行，文件SHA `9243d4080a89eda83695944b173e6a761935ee94`
+- `ObjectEngine.cpp`：`528852b610026b1a718c7427f510c9d2015885a8`
+- `ProcessLogin.cpp`：`48460959b4948773e3a59564ca1fc00519392bcf`
+
+本轮不改变整文件阅读/理解审计数字。常规源码完整阅读395/395、深入理解392/395；超大文件完整阅读7/7、专项理解闭环4/7；审计JSON仍为425项read、422项understood。无动态测试及Android验收证据。
