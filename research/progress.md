@@ -136,3 +136,14 @@
 - 重要边界：`AddRefMsg()` 枚举视野对象时会先过滤Ghost接收者，所以其常规广播路径不会触发这个分支。尚未完成全GameSvr调用点的穷尽搜索，暂定为“条件成立时确定泄漏、调用可达性待核验”，不能写成每次Ghost广播都会泄漏。
 - 另外，AddDelayProcess没有同样的Ghost判断，函数在成功分配后会正常初始化并入队；Ghost对象本身停止Operate后，其延迟队列如何处理仍需与最终delete路径一起核查。
 - 本轮未增加完整源码文件阅读数；本审计清单中剩余70项经扩展名核对均为IDE中间文件、资源/图标、可执行文件或目标文件，不是尚未阅读的C/C++源码。常规C/C++ 347/347完整阅读的统计仍成立，但其余非源码资产的元数据/格式审计尚未完成。
+
+
+## 2026-12-11 Ghost 队列停摆与析构清理进一步核验
+
+- 固定源码提交仍为 `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。本轮重新读取 `ObjectEngine.cpp`、`ObjectMonster.cpp`、`ProcessMonster.cpp` 的对应函数。
+- `ProcessMonster` 对非Ghost怪物才调用 `Operate()`；Ghost怪物在三分钟等待期间不再消费普通/延迟消息队列，超时后直接 `delete`。
+- `CCharObject::~CCharObject()` 只清理 `m_xVisibleObjectList`，没有显式遍历并释放 `m_ProcessQ` / `m_DelayProcessQ` 中 `_TPROCESSMSG::pszData`。队列成员析构会清理BYTE节点持有的外层消息指针，但不会自动释放消息结构内部单独new[]的pszData。
+- 因此若Ghost对象停止Operate时仍积压带非空pszData的消息，最终析构可能泄漏内部负载。仍需核实怪物对象非空字符串负载入队的真实调用实例及队列成员析构顺序，不能扩大为所有Ghost必然泄漏。
+- `MakeGhost()` 先设置Ghost标志再调用 `Disappear()`，后者广播 `RM_DISAPPEAR`。广播筛选的是非Ghost接收者，但消息发送者指针仍是Ghost对象；RM_DISAPPEAR自身消费者主要序列化发送者地址，不足以单独证明UAF。重点仍是Ghost前已入队、稍后会解引用发送者的旧消息。
+- `AddProcess()` 对Ghost接收者的分配泄漏仍是“分支成立则确定、调用可达性未穷尽”；`AddRefMsg()` 常规广播会过滤Ghost接收者。
+- 本轮没有新增完整文件阅读；只增加函数级/跨文件生命周期理解证据。审计JSON未更新，累计统计仍按其生成时间2026-12-11 10:59:32 UTC：425/495完整阅读、422/495理解；C/C++ 347/347阅读、344/347理解。Android真机验收没有新证据。
