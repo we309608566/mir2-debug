@@ -498,3 +498,17 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 - 复核UpdateProcess/UpdateDelayProcess：它们从队列取出匹配消息时会先检查并delete[] pszData，再delete消息结构体；这提供了部分队列消息的显式取消清理路径。非匹配消息会重新PushQ，返回值未检查；对象销毁时残留消息仍依赖队列析构，而队列析构不会释放结构体内部pszData。
 - AddDelayProcess的已检索调用点主要传NULL载荷（攻击、治疗、显血、透明、召唤等）；玩家私聊/系统广播的非空载荷走普通AddProcess。尚未完成全仓库所有调用目标与实参审计。
 - 本轮是已读大文件的可达性与消息清理路径深化，不增加常规审计完整阅读数。服务端全量逐文件任务仍未启动。
+
+
+## 2026-12-11 本轮续查：服务端目录消息队列投递点盘点
+
+- 固定源码版本：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+- 通过GitHub Contents API列出`LegendOfMir2_Server/GameSvr`目录全部C/C++源文件及头文件，并对主要剩余实现文件逐个全文检索`AddProcess`/`AddDelayProcess`。本轮覆盖ObjectPlayerAdmin、ObjectPlayerAdminSaid、ObjectPlayerClone、ObjectPlayerSaid、ObjectScripter、ProcessEvents、ProcessLogin、ProcessMerchants、ProcessMonster、ProcessNPC、ConfigDlgFunc、GameSvr、GateInfo、Global、Handler_*、MainWndProc、ObjectEvent、ObjectMerchant、ObjectNPC、ProcessUserMsg、SockMsg_*、ThreadFuncForComm、UserInfo等文件。
+- 新确认非空普通消息载荷投递点：
+  - `ObjectPlayerAdmin.cpp:23`：物品前缀名称字符串投递到玩家普通队列。
+  - `UserInfo.cpp:735,744,751`：客户端CM_SAY、CM_TAKEONITEM/CM_TAKEOFFITEM、CM_EAT/CM_DROPITEM等数据包负载指针传入玩家普通队列；AddProcess复制数据到独立缓冲区，不直接保存网络包指针。
+  - 此前已确认`ObjectPlayer.cpp:595`私聊字符串、`ProcessUserHuman.cpp:49`系统消息字符串也走玩家普通队列。
+- 上述已找到的非空载荷均进入玩家普通队列；Player普通队列消费尾段有统一`delete[] pszData`，匹配消息取消路径UpdateProcess也会释放载荷。故这些正常消费/取消路径具备载荷回收；仍需单独核验队列节点入队失败、对象析构残留队列消息等异常路径。
+- 目录内新增AddProcess调用：`ObjectEvent.cpp:86`向目标对象投递`RM_MAGSTRUCK_MINE`，未传非空载荷。
+- 当前已检索到的AddDelayProcess调用点（ObjectEngine、ObjectPlayer、ObjectMonster等）均以NULL作为pszData；这只覆盖已枚举的GameSvr源文件调用点，不外推到仓库其他目录，仍需全仓库复核。
+- 本轮是对已读源文件的调用图/参数所有权专项核验，不增加审计JSON完整阅读数。常规统计仍为425 read、422 understood、3 read-not-understood、70 pending；服务端全量逐文件任务未启动。
