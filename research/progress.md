@@ -233,3 +233,18 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 - 交叉检查 `ObjectPlayer.cpp` 全文件：存在两个 `CPlayerObject` 构造函数，均调用 `Constructor()`；未定义 `CPlayerObject::~CPlayerObject`，因此玩家对象最终使用继承的 `CCharObject::~CCharObject` 清理路径。此项进一步确认上条关于基类可见性列表析构行为适用于玩家对象。
 - `CPlayerObject::Run` 对 `m_xSlaveObjList` 遍历时，仅在召唤对象死亡、Ghost或主人指针不再指向当前玩家时移除列表节点；没有delete被引用的对象。召唤创建路径设置 `pMonsterObject->m_pMasterObject=this` 并把裸指针加入列表。现阶段将其解释为非拥有型跟踪列表较合理，但召唤怪物的真正销毁责任仍需追到怪物/地图生命周期，不能仅凭此处断言泄漏或悬空引用。
 - 因此本轮深化了对象生命周期边界，但没有新增长文件首次阅读或连续行覆盖。统计保持347/347阅读、344/347理解；ObjectEngine、ObjectPlayer、WHDXGraphic仍为三个待理解项。
+
+
+## 2026-12-11 后续专项：玩家召唤物引用与可见列表清理时序
+
+固定参考版本：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+本轮重新读取 `ObjectEngine.cpp`（SHA `528852b610026b1a718c7427f510c9d2015885a8`，3344行）及 `ObjectPlayer.cpp`（SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`，3211行）：
+
+- `CCharObject::~CCharObject` 只逐项delete `m_xVisibleObjectList` 的 `CVisibleObject`，随后移除节点；没有同等遍历 `m_xVisibleItemList` 和 `m_xVisibleEventList`。
+- `SearchViewRange` 的常规清理采用两阶段标记：先将现存项标记为0，再扫描地图更新标记为1/2，最后对仍为0的可见项发送消失/清理通知并delete包装对象、移除节点。故正常视野退出会释放物品/事件包装对象；析构时若仍有残留项则仍存在泄漏路径。此处进一步明确正常清理时序，避免误报常态泄漏。
+- `CPlayerObject::Run` 扫描 `m_xSlaveObjList`，当从属对象死亡、Ghost或其 `m_pMasterObject` 不再指向当前玩家时，仅移除链表节点。召唤关系是双向裸指针语义：玩家列表跟踪从属对象，从属对象保存主人指针。该函数没有对象销毁动作。
+- 本轮未能从已核验的两个完整文件证明召唤物最终释放责任；也未证明地图移除后对象立即销毁。因此将召唤物销毁责任保持为“待追踪”，不把裸指针列表直接定性为UAF或泄漏。
+- 新增阅读文件0、理解统计不变；本轮是同一大文件内对视野清理与召唤对象关系的进一步闭环尝试。
+
+当前C++审计基线仍为347/347阅读、344/347理解，待理解文件为 `WHDXGraphic.cpp`、`ObjectEngine.cpp`、`ObjectPlayer.cpp`。服务端全量逐文件研究尚未启动。
