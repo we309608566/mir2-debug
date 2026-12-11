@@ -5092,3 +5092,12 @@ ObjectPlayer.cpp全文件理解状态仍为部分完成：物品更新/删除的
 - 固定仓库快照中`.cpp` 187个、`.h` 160个，共347个C++源码/头文件，全部已完整阅读（347/347）。其中理解待闭环3个：客户端`WHDXGraphic.cpp`；服务端`ObjectEngine.cpp`、`ObjectPlayer.cpp`。
 - 其余70条未阅读记录全部经扩展名核验为IDE/构建元数据、图标位图光标、exe/obj编译产物，不是可读源码。审计JSON已逐项加`scope=excluded_non_source`及排除理由。它们不计源码阅读行数，但保留在仓库清单中。
 - 本轮不新增源代码行覆盖，不将范围分类等同于理解完成。
+
+
+## 2026-12-11：ObjectPlayer.cpp CM_DROPITEM缺失负载分支与6bit解码边界复核
+
+- 固定源：`LegendOfMir2_Server/GameSvr/ObjectPlayer.cpp`，SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`；复核2475–2506行；`LegendOfMir2_Server/Def/EnDecode.cpp`，SHA `dfe61f20ac882cb5fa17b432fcddf5481af818d0`，完整函数`fnDecode6BitBufA`。
+- **新增确认的条件性栈数据泄露路径**：CM_DROPITEM声明未初始化的`char szDecodeData[16]`。当`lpProcessMsg->pszData`非空时，解码函数最多写入12字节，随后在返回位置写NUL；但当pszData为空时，代码只构造SM_DROPITEM_FAIL，仍无条件调用`fnEncode6BitBufA((unsigned char*)szDecodeData, ..., 12, ...)`，把该栈数组前12字节编码并随失败响应发给客户端。故无负载分支读取并外发未初始化栈内容；实际触发取决于CM_DROPITEM空负载是否可由消息入口到达，入口侧需继续核验。该结论限定于此分支，不泛化到所有丢弃请求。
+- **纠正此前的缓冲区风险候选**：同一Operate中的CM_TAKEONITEM/CM_TAKEOFFITEM/CM_EAT/CM_DROPITEM调用`fnDecode6BitBufA(..., szDecodeData, 12)`；服务端解码实现返回的是实际写入字节数`nDestPos`，并在每次写入前检查`nDestPos >= nDestLen`。目标数组为16字节，故返回值范围0–12，随后写`szDecodeData[nPos]='\\0'`落在数组有效范围内。不能再把这些调用的终止符下标描述为已证实越界；剩余问题是业务层对解码后字段长度/格式的验证是否充分。
+- 6bit解码还会在遇到小于0x3c的输入字符时将输出长度清零并退出；此后业务代码仍继续按字符串首字符或物品ID处理空串，需在各业务函数核验空串/短串防护。
+- 本轮属于已完整覆盖文件的理解深化，**新增文件数0、新增行覆盖0**；ObjectPlayer.cpp仍保持understood=false，直到物品DB更新、装备校验、所有技能分支及状态时序完成闭环。
