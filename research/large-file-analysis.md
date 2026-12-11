@@ -8310,3 +8310,37 @@ Android 协议/UI 层还需要处理装备耐久、负重、金币、经验、�
 - 因此目前只能记录为需要追踪的潜在 use-after-free 生命周期风险，不能仅凭当前片段断言已发生 UAF。下一步需完整检查 `Recv()`、`Send()`、`xSend()` 的重叠操作投递、完成包分支和错误返回路径，并确认是否有取消/排空/引用计数机制。
 
 本节为固定 commit 的静态源码阅读结果；未做 Windows 运行时断连压力测试、IOCP 完成顺序故障注入或内存检测器验证。
+
+
+## 2026-12-11 追加：GateInfo 重叠收发提交与完成处理审计
+
+固定源码基准仍为 `legend176/LegendOfMir2_VC` commit `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。本轮完整读取 `GateInfo.cpp` 的收发实现，以及 `SockMsg_GateComm.cpp` 中 IOCP worker 的接收/发送完成分支。
+
+### 1. 接收路径
+
+- `CGateInfo::Recv()` 使用内嵌的 `OverlappedEx[0]` 发起 `WSARecv`，缓冲区指向 `Buffer + bufLen`，长度为 `DATA_BUFSIZE - bufLen`，然后清零 OVERLAPPED 并返回 WSARecv 的返回值。
+- IOCP worker 收到 `OVERLAPPED_RECV` 完成包后，将 `dwBytesTransferred` 累加到 `bufLen`，按完整消息循环提取并分发，然后再次调用 `Recv()`。
+- 重投递接收若返回 SOCKET_ERROR 且错误不是 `ERROR_IO_PENDING`，当前代码仅写日志，没有关闭 socket、摘除 GateInfo 或进入统一失败回收状态。此处是明确的错误处理缺口；不能据此断言一定泄漏或 UAF。
+- worker 在接收完成处理中直接使用 completion key 对应的 `pGateInfo`，并访问其内嵌 OVERLAPPED 缓冲区。因此对象必须至少存活到所有相关完成包都处理结束。
+
+### 2. 发送路径
+
+- `CGateInfo::Send()` 将新缓冲入队；若 `m_fDoSending` 已为 TRUE 就直接返回。否则从队列取出多个缓冲，拼接到内嵌 `OverlappedEx[1].Buffer`，释放已出队的 `_TSENDBUFF`，随后调用 `WSASend`。
+- 当前代码在调用 `WSASend` 后无条件将 `m_fDoSending=TRUE`，没有按返回值区分同步失败、立即完成或 `WSA_IO_PENDING`。因此发送投递失败时也可能留下“正在发送”的状态；需要验证具体错误路径与后续恢复行为。
+- `CGateInfo::xSend()` 也会从队列取数据、拼接缓冲并调用 `WSASend`，但该函数没有检查 WSASend 返回值。
+- `ServerWorkerThread()` 的 `OVERLAPPED_SEND` 完成分支目前只更新发送流量统计；原本重置 `m_fDoSending=FALSE` 并调用 `Send(NULL)` 继续发送队列的代码整段被注释掉。
+- 由此可以确认：在走 `Send()` 的队列续发机制时，发送完成后没有执行该段续发逻辑；若队列中仍有待发数据，存在队列不再被自动推进的风险。是否所有生产者都走该入口、`xSend()` 是否另有调用，需要继续做全仓调用点核验。
+
+### 3. 与 GateInfo 释放风险的关系
+
+- `OVERLAPPED_RECV` 与 `OVERLAPPED_SEND` 分别内嵌于 `CGateInfo`；IOCP completion key 也保存 GateInfo 指针。
+- 零字节完成分支关闭 socket 后立即从列表摘除并 delete GateInfo。当前已读代码没有展示等待另一个方向 I/O 完成、取消后排空 completion packet、或引用计数归零后释放的步骤。
+- 因此“一个方向先完成并触发删除，而另一个方向仍有挂起 I/O”是必须验证的潜在生命周期竞争；仅凭已读片段还不能确认 Windows 实际完成顺序下必然发生 UAF。下一步需检查 socket 关闭产生的所有完成通知处理、错误完成包、以及其他工作线程并发处理同一 GateInfo 的保护。
+
+### 4. 当前可确认与待核验边界
+
+可确认：Recv 重投递失败只记录日志；Send 无条件设置发送中标志；发送完成分支中原续发代码已注释；发送和接收 OVERLAPPED 均嵌入 GateInfo。
+
+待核验：`Send()`/`xSend()` 的全仓调用点、`xSend()` 是否实际可达、发送完成后队列是否由其他路径触发、socket 关闭后多个完成包的顺序及 GateInfo 的安全回收协议。
+
+以上为固定版本静态源码审计，未进行 Windows IOCP 运行时测试或故障注入。
