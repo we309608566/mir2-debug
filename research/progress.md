@@ -554,3 +554,14 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 - 这使得“服务端网络层工作线程没有可见的统一停止/等待句柄管理”从GameSvr四个逻辑线程扩展到IOCP worker与Accept线程。当前仍未找到Stop路径对IOCP投递退出包、关闭完成端口并等待worker结束的配套流程；需继续检查完整worker实现/其他子系统是否有共享定义，不能仅因句柄关闭就断言线程终止。
 - 更精确地说：关闭线程句柄本身是合法的脱离式线程管理，不等于线程泄漏；真正问题是后续缺乏可观察的完成等待与有序关闭证据，而服务停止会清理共享数据。
 - 本轮再次读取审计JSON：495总项、425 read、422 understood、3 read-not-understood、70 pending；无新完整阅读文件，计数不变。
+
+
+## 2026-12-11 本轮续查：IOCP worker阻塞唤醒与Accept停服行为
+
+- 固定源码：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。完整读取`GameSvr/SockMsg_GateComm.cpp`（246行）及`MainWndProc.cpp`关闭窗口尾段。
+- `ServerWorkerThread`在循环顶部调用`GetQueuedCompletionStatus(..., INFINITE)`，返回后才检查`g_fTerminated`。因此仅设置终止标志不会唤醒正阻塞在完成端口上的worker；本次未在GameSvr停止路径发现`PostQueuedCompletionStatus`退出包或关闭IOCP句柄以唤醒/结束worker。
+- `AcceptThread`在循环中先执行阻塞式`WSAAccept(g_ssock,...)`，返回后才检查`g_fTerminated`。菜单Stop路径只设置标志并清理数据，没有关闭监听socket；所以线程若正阻塞Accept，单靠标志不会令它立即返回。窗口WM_CLOSE后才执行`ClearSocket(g_ssock)`，这才可能解除监听阻塞。
+- WM_CLOSE顺序是：若服务运行则先调用Stop命令（设置标志并释放服务数据），随后ClearSocket监听socket，再WSACleanup。没有等待AcceptThread/IOCP workers退出的操作；IOCP worker的INFINITE等待也没有显式完成包唤醒。
+- 由此可以更具体地确认：Stop菜单与进程退出的线程处理不完整；Stop时AcceptThread可能仍阻塞，IOCP worker可能永久等待完成包；关闭窗口时关闭监听socket只针对Accept路径，不能替代IOCP worker退出通知及join。需在真实运行时验证线程数量/CPU/句柄表现，但静态调用链证据明确。
+- 注意：当前`SockMsg_GateComm.cpp`中的AcceptThread和ServerWorkerThread是GameSvr的Gate监听IOCP实现；不能将它们与DB连接后的四个逻辑线程混为一组。
+- 正式审计JSON仍为495总项、425 read、422 understood、3 read-not-understood、70 pending；本轮深化既读文件，不提升全量逐文件计数。
