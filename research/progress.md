@@ -44,3 +44,13 @@
 - 因而当前可确认“下线清理路径没有同步复位 PlayerObject 空闲标记”；若其他编译单元不存在复位逻辑，可能导致 PlayerObject 固定数组槽位逐渐耗尽（容量10000）。全 GameSvr 赋值点扫描和运行时验证仍待完成。
 - 特别区分：Gate 断连代码中的 `pUserInfo->m_bEmpty=true` 释放的是 UserInfo 槽位，不等于 PlayerObject 槽位释放。
 - 本轮无 Android 实机安装、截图或连续移动验收证据，可执行度仍为0%。
+
+
+## 2026-12-11 专项续查：Gate 断线也未见 PlayerObject 槽位回收
+
+- 重新核对 `SockMsg_GateComm.cpp`：IOCP Gate 断线分支将 CUserInfo 的 `m_bEmpty=true`，把关联 PlayerObject 从地图移除，从 `g_xUserInfoList` 删除用户节点，然后关闭并删除 Gate。
+- 该分支已核验代码没有调用 `CloseUserHuman()`，也没有显式复位 PlayerObject 的 `m_bEmpty` 或 `m_fIsAlive`。
+- 与 `CloseUserHuman()` 对照：正常清理会保存数据、清理可见对象/物品/魔法、移除地图对象、设置 `m_fIsAlive=FALSE`，但仍未见复位 PlayerObject 的 `m_bEmpty`。
+- 因此已有两条具体清理路径都未见同步释放 PlayerObject 空闲标记；若无其他编译单元复位机制，存在固定数组槽位耗尽风险。仍需全局赋值点扫描和运行时验证。
+- GitHub 代码搜索本轮对 `m_bEmpty` 等关键词没有返回结果，不能视为全局扫描完成。
+- 常规审计统计未改变；Android 实机验收无新增证据，可执行度仍为0%。
