@@ -5958,3 +5958,51 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 尚未读取地图类中`CanMove`、`MoveToMovingObject`、`CheckDoorEvent`的定义；尚未核验客户端Actor侧动作持续时间、帧序列、移动插值和视口跟随。故此处是服务端移动算法主体已读，完整移动闭环仍未完成。
 
 本轮只更新大文件专项理解，不增加常规完整阅读计数，也不代表Android端已实现或通过移动验收。
+
+
+## 2026-12-11：地图通行性、对象占位与客户端移动插值交叉核验
+
+固定源码：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+### 文件指纹与实际读取范围
+
+- 服务端 `GameSvr/Handler_Map.cpp`，SHA `a9db48abfd692d0e5fcae6cc77a6920c0c309a96`，753行；读取地图加载、CanMove、CheckDoorEvent、MoveToMovingObject、RemoveObject、AddNewObject实现（约1–460行）。
+- 客户端 `GameProcess/MapHandler.cpp`，SHA `8f8f7ca6f7e1f15251139ba480eb82f882bc6838`，1323行；读取GetNextTileCanMove（约850–965行）。
+- 客户端 `GameProcess/Actor.cpp`，SHA `c48e1469fca7c528b8d6a12bd1f35d32610c01d8`，6163行；读取SetMoving、SetMoved、UpdateMove（约698–970、1810–1900、2900–2975行）。
+
+### 服务端地图规则已核验
+
+1. `CMirMap::CanMove(x,y,fFlag)`先通过GetMapCellInfo取格子；格子不存在或`m_chFlag & 0x01`未置位时不可走。静态格标记通过后，再遍历该格对象列表；若遇到活着、非Inspector、非HideMode的移动对象，且`fFlag==FALSE`，则拒绝移动。即服务端通行性由静态格标记与动态对象占位共同决定。
+2. `CheckDoorEvent`读取格子`m_sLightNEvent`位域：bit 0x02表示门事件；从`(value & 0x3FFF)>>4`提取事件号；若bit 0x08同时置位，则根据0xC000位返回地图切换方向，否则返回普通开门；没有门事件返回`_DOOR_NOT`。
+3. `MoveToMovingObject`本身不是完整碰撞检测：它先RemoveObject旧格对象，再AddNewObject目标格对象。目标格静态可走标记在AddNewObject中检查，但AddNewObject不遍历目标格已有移动对象。普通WalkXY在此之前调用CanMove；RunTo在每一段路径上调用CanMove。因此移动合法性依赖上游检查，不应把MoveToMovingObject单独视为原子碰撞判定。
+4. `AddNewObject`在可走格创建对象记录并调用链表AddNewNode；当前函数没有检查AddNewNode的返回结果，分配/入链失败处理需继续审计。
+5. Handler_Map.cpp中多个格子对象列表的临界区Enter/Leave调用被注释；移动占位的检查与Remove/Add也不是一个可见的原子临界区。静态代码显示并发交错风险，但是否可达及运行后果需结合服务器线程调度与对象处理模型验证，不能直接断言必现重叠。
+6. 额外发现一个待专项复核的释放次序问题：`FreeMapData`先ZeroMemory清空`m_stMapFH`，随后用其宽高计算nMapSize，因此循环次数为0；而`CMapCellInfo`析构函数中的临界区清理也被注释。若m_pMapCellInfo各格仍持有动态对象列表，则这些列表不会由该循环逐个delete，需结合地图关闭/析构路径确认是否造成泄漏。当前作为静态疑点，不扩展为已动态证实问题。
+
+### 客户端地图格通行检查已核验
+
+`CMapHandler::GetNextTileCanMove(x,y,dir,gap,target)`：
+
+- 按八方向和gap计算目标格坐标；
+- 通过GetTileAttribute判断目标格是否为`_CAN_WALK`；
+- 再遍历本地Actor列表，若目标格已有非死亡角色，则拒绝；
+- 只有地图属性和本地角色占位均通过才返回TRUE。
+- 该方法同时承担本地预测/路径目标筛选职责，不能取代服务端最终权威检查。
+
+### 客户端移动插值已核验
+
+1. `CActor::UpdateMove`对_WALK、_RUN、_HORSEWALK、_HORSERUN等动作推进动画帧；每个移动时间片推进当前帧，若收到加速提示`m_bMsgHurryCheck`则额外推进帧。
+2. 当当前帧达到`m_dwEndFrame - m_bMoveNextFrmCnt`且尚未移动时，调用`SetMoved()`一次，设置逻辑瓦片偏移；这意味着逻辑位置更新时点位于动作动画结束之前，而非单纯在动画结束时跳格。
+3. `SetMoving()`按方向、动作帧范围和`m_bMoveSpeed`计算像素偏移；`SetMoved()`则按方向写入瓦片偏移。两套偏移分别表达格内平滑过渡与逻辑格跨越。
+4. 动作帧走到终点后清零瓦片/像素偏移，重置移动标记并切回站立动作；这构成一次移动动画的闭环。
+5. 具体每帧时长还需继续追踪主循环如何设置bIsMoveTime、m_wDelay和动作帧边界；本轮不推定固定毫秒数。
+
+### Android复刻可执行设计约束（源码推导，非已实现）
+
+- 客户端预测检查至少应考虑地图静态通行属性和本地角色占位；服务端回执/广播仍是权威修正源。
+- 移动状态应同时保存逻辑格坐标、格内像素偏移、瓦片跨格偏移、方向、动作帧区间、移动速度和一次性SetMoved标记。
+- 应在动作帧阈值处提交逻辑格移动，在动作结束时清除偏移并回站立；不要每个渲染帧直接累加逻辑坐标。
+- 跑步路径的逐格检查与骑马速度/步数需与服务端算法保持一致。
+- 门事件应独立于普通Walk/Run通行判定处理；服务端WalkXY存在CheckDoorEvent，客户端还需核验门消息与地图切换事件映射。
+
+本轮是大文件专项深入研究；不增加常规全仓库完整阅读数，不代表Android代码已经实现或通过实机验收。
