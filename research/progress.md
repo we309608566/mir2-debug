@@ -2544,3 +2544,39 @@ Android建议：延迟与普通消息统一使用RAII消息对象，载荷作为
 2. CPlayerObject玩家槽位当前看到的下线流程没有复位其空闲标志，可能逐步耗尽玩家对象数组；不能假设玩家对象槽位可正常复用来触发上述游标问题。
 
 限制：静态源码推演；未运行服务端、ASan、满容量压力测试或登录/下线循环。审计计数不变：426/495阅读、423/495理解；C/C++ 347/347阅读、344/347理解；超大文件7/7完整阅读、4/7深入理解。本轮对既有文件补充理解，不增加文件阅读数量。
+
+
+
+## 2026-12-11 本轮新增：AddProcess在Ghost对象上调用时存在确定的消息结构泄漏
+
+源码基线：`legend176/LegendOfMir2_VC`，commit `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+本轮补读/复核：
+- `LegendOfMir2_Server/GameSvr/ObjectEngine.cpp` SHA `528852b610026b1a718c7427f510c9d2015885a8`，重点复核构造/析构、`UpdateDelayProcessCheckParam1`、`UpdateProcess`、`AddProcess`、`AddDelayProcess`。
+- `LegendOfMir2_Server/GameSvr/ObjectEngine.h` SHA `93a6a31cc18694a03dd99c8defea681f3b96d09d`，核对队列接口声明。
+- `LegendOfMir2_Server/GameSvr/ObjectPlayer.cpp` SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`，复核`Operate()`延迟消息处理路径。
+- `LegendOfMir2_Server/GameSvr/ObjectMonster.cpp`，补核Ghost状态设置入口。
+
+### A. AddProcess的Ghost分支泄漏
+
+`ObjectEngine.cpp:1067-1101`：
+1. 函数入口先执行`new _TPROCESSMSG`；
+2. 随后才判断`if (!m_fIsGhost)`；
+3. 只有非Ghost分支会填充消息并Push进`m_ProcessQ`；
+4. Ghost分支没有delete刚分配的`lpProcessMsg`，也没有将它交给队列所有权管理。
+
+因此，只要对已处于Ghost状态的对象调用一次`AddProcess()`，就会泄漏一个`_TPROCESSMSG`。这是由分配和分支控制流直接确定的静态缺陷；泄漏频率取决于实际运行时是否存在Ghost对象上的调用，本轮没有运行服务器统计调用次数。
+
+### B. AddDelayProcess与析构清理边界
+
+`ObjectEngine.cpp:1104-1138`显示`AddDelayProcess()`没有像`AddProcess()`一样检查`m_fIsGhost`，仍会创建并推入延迟队列。其`pszData`非空时会复制出一块独立字符缓冲区。
+
+`CCharObject::~CCharObject()`（同文件约前90-110行）显式遍历并删除可见对象列表，但析构函数本体没有显式Drain`m_ProcessQ`或`m_DelayProcessQ`。队列节点和消息载荷是否由成员队列析构完整释放，必须结合`CWHQueue`与`CList`的析构实现继续判定；不能仅凭当前析构函数就断言所有队列消息均泄漏。
+
+`CPlayerObject::Operate()`（`ObjectPlayer.cpp:2130`起）处理到期消息时会`delete lpProcessMsg`，但本轮所读片段没有在该消费路径中释放`lpProcessMsg->pszData`。此前调用点扫描显示当前活跃`AddDelayProcess`调用均传`NULL`，所以目前不能把潜在非空载荷泄漏描述成已发生的常见运行时泄漏；应继续核对消息结构定义、所有队列消费路径和队列析构。
+
+### C. 对复刻的工程启示
+
+Android/Kotlin复刻不应照搬“裸指针消息+隐式队列所有权”。建议消息对象由队列明确拥有，消息载荷使用不可变值或受控缓冲区；Ghost状态下拒绝入队时不得先分配，或必须在拒绝分支立即释放。对象销毁前应明确Drain两条队列并释放载荷。对象引用宜改用稳定ID/代际句柄，避免延迟消息保存可失效的裸地址。
+
+本轮只增加了既有大文件的控制流理解，没有新增源码文件的首次阅读计数。审计计数维持：426/495阅读、423/495理解；C/C++ 347/347阅读、344/347理解；超大文件7/7完整阅读、4/7深入理解。结论为静态分析，未运行服务器、ASan或泄漏检测器。
