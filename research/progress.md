@@ -214,3 +214,13 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 析构所有权进一步闭环：CWHList::~CWHList调用Clear，但Clear只释放链表节点GlobalAlloc块，不释放lpData。CCharObject::~CCharObject显式遍历并delete m_xVisibleObjectList中的CVisibleObject，却没有释放m_xVisibleItemList的CVisibleMapItem和m_xVisibleEventList的CVisibleEvent；当对象销毁时这些列表仍有条目，包装对象泄漏。正常SearchViewRange离开视野路径会delete对应包装对象，因此限定为销毁时仍留存的条目。m_xCacheObjectList保存的是借用的CCharObject*，只清节点、不delete目标对象则是正确的非拥有语义。
 
 本轮核验行段：ObjectEngine.cpp 1–130、1000–1135、1260–1605；无新增连续行覆盖，仍在深化对象队列/视野/实体生命周期闭环。
+
+
+## 2026-12-11 00:45 UTC：ObjectEngine 可见性列表与通用链表分配失败核验
+
+- 参考仓库固定提交：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+- 新核验文件：`GameSvr/ObjectEngine.cpp`（SHA `528852b610026b1a718c7427f510c9d2015885a8`）与 `GameSvr/Def/List.h`（SHA `5612e85c2e3af8b58cd9383a1c4271e7337b2f1c`）。
+- `CWHList<T>::AddNewNode` 使用 `GlobalAlloc` 分配节点后未检查空指针，立即写 `lpCD->lpData`；分配失败时存在明确空指针解引用路径。
+- `CCharObject::UpdateVisibleObject/Item/Event` 分别创建包装对象、填字段并调用 `AddNewNode`，没有检查节点插入结果。此处还需结合编译器异常设置确认普通 `new` 失败行为；不将其与GlobalAlloc的确定性空指针问题混为一谈。
+- 所有权核验修正：`SearchViewRange` 在正常视野退出路径会释放三类包装对象；但 `CCharObject::~CCharObject` 仅显式delete可见角色包装对象。物品/事件列表成员析构最终调用 `CWHList::Clear`，而Clear/RemoveNode只释放链表节点，不释放节点数据。因此实体在这两类列表仍有元素时直接销毁，存在包装对象泄漏路径；不代表正常每次视野刷新都会泄漏。
+- 本轮没有新增首次完整阅读或大文件连续行覆盖；属于固定版本源码交叉核验和理解深化。客户端C++统计仍为347/347阅读、344/347理解，待理解3个文件。服务端全量逐文件研究仍未启动。
