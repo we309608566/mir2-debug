@@ -5851,3 +5851,20 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 ### 当前判断与边界
 
 静态证据支持“IOCP worker缺少可见的确定性唤醒/退出/等待闭环”，以及“Accept线程的终止依赖监听socket操作解除阻塞”。尚未核实 `UnInitializingServer` 内部是否间接关闭完成端口或触发所有挂起IO；因此不能断言所有停服路径必然挂死。下一步追踪该函数、g_hIOCP所有写入/关闭点、Accept socket错误处理和重启时的句柄/端口重建。
+
+
+## 2026-12-11：UnInitializingServer 清理对象与网络关闭职责核验
+
+### 直接源码事实
+
+- `MainWndProc.cpp::UnInitializingServer` 只释放并置空若干全局数据数组：Magic、怪物生成/种族、标准物品特殊/其他数据、商人信息、移动地图事件信息。
+- 该函数没有调用 `ClearSocket` / `closesocket`，没有关闭 `g_hIOCP`，没有投递 `PostQueuedCompletionStatus`，也没有 `WaitForSingleObject` / `WaitForMultipleObjects`。
+- `IDM_STOPSERVICE` 的顺序是先置 `g_fTerminated=TRUE`，再调用 `UnInitializingServer`。因此服务数据数组释放并不等待逻辑线程或IOCP worker退出。
+
+### 风险界定
+
+这将前轮“Stop路径缺少显式网络线程唤醒”的证据链补强：被调用的清理函数明确只处理数据数组，没有承担网络关闭。对仍在执行当前迭代的worker而言，终止标志只会在下一次循环检查时生效；若其正在使用上述数组，存在释放与读取重叠的可能。尚未证明具体哪一个线程在释放后必然访问已释放数组，故记录为高优先级并发/UAF候选，而非已复现缺陷。
+
+### 下一步
+
+对固定提交全树清点 `g_hIOCP`、`g_hAcceptThread`、`g_ssock`、`ClearSocket`、`closesocket`、`CloseHandle`、`PostQueuedCompletionStatus` 的引用与调用点，随后追查服务重启时完成端口是否重复创建、旧worker是否残留。
