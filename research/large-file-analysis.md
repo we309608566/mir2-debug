@@ -6208,3 +6208,29 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 1. 扫描服务端所有直接构造 `SM_CLOSEDOOR`、`SM_OPENDOOR_LOCK` 或调用 `SendSocket` 的路径。
 2. 检查地图、定时器、脚本事件是否会主动关闭门或拒绝开门。
 3. 继续确认跑步跨门是否依赖客户端预发送请求、服务端其他状态或确属原版行为缺口。
+
+
+## 2026-12-11：WalkTo/RunTo与地图对象移动链再核验
+
+固定源码：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+### 本轮读取文件及范围
+
+- `LegendOfMir2_Server/GameSvr/ObjectEngine.cpp` SHA `528852b610026b1a718c7427f510c9d2015885a8`，读取约1580–1785行，覆盖WalkNextPos、WalkTo、RunTo、WalkXY、RunXY。
+- `LegendOfMir2_Server/GameSvr/Handler_Map.cpp` SHA `a9db48abfd692d0e5fcae6cc77a6920c0c309a96`，读取约330–470行，覆盖RemoveObject、AddNewObject及地图对象列表操作。
+- `LegendOfMir2_Server/GameSvr/ObjectPlayer.cpp` SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`，读取约2270–2355行，确认CM_WALK/CM_RUN分别调用WalkTo/RunTo。
+
+### 新增核验结论
+
+1. `RunTo`先根据方向逐格累加目标坐标；普通角色检查两格，骑马角色检查三格。每一格都调用`m_pMap->CanMove(nX,nY)`，任何一格失败即返回FALSE，只有全部通过才调用`RunXY`。
+2. `RunXY`本身没有调用`CheckDoorEvent`，只调用`MoveToMovingObject`，成功后广播`RM_RUN`并更新坐标/方向。
+3. `WalkTo`计算相邻格后调用`WalkXY`；`WalkXY`先对目标格调用`CheckDoorEvent`，满足`_DOOR_OPEN`时广播`RM_DOOROPEN`，再执行`CanMove`和对象移动。
+4. 因此，走路和跑步在服务端的门事件处理顺序确实不同：走路路径明确包含CheckDoorEvent；跑步路径没有。是否导致跑步无法穿过某类关闭门，仍取决于门格CanMove标志及地图数据，不能仅凭缺少该调用断言所有门都无法跑过。
+5. `MoveToMovingObject`内部先RemoveObject旧格，再AddNewObject目标格。若目标格AddNewObject失败，旧格对象已经移除，函数返回失败；本轮代码片段未见将对象回滚到旧格的逻辑。该失败路径的可达性、对象残留和后续恢复仍需结合分配失败条件与调用方分析。
+6. `AddNewObject`按需new对象列表、new对象记录，随后调用`AddNewNode`，但没有检查AddNewNode返回值；若链表节点分配失败，函数仍返回TRUE且新对象记录可能失去管理。还需读取CWHList实现确认失败返回与节点/数据所有权。
+
+### 后续核验
+
+- 读取`CWHList`/链表AddNewNode实现，确认失败返回语义与RemoveNode是否delete数据对象。
+- 检查地图格的门状态位与静态通行位，判断RunTo对关闭门的CanMove结果。
+- 检查MoveToMovingObject完整函数与所有调用者，确认AddNewObject失败后对象状态。
