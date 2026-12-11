@@ -9307,3 +9307,13 @@ Gate 断线分支直接将 UserInfo `m_bEmpty=true`、从地图移除 PlayerObje
 5. `AddProcess` 对Ghost接收者的分配泄漏仍是“分支成立则确定、调用可达性未穷尽”；`AddRefMsg` 的常规广播会过滤Ghost接收者。
 
 该增量属于函数级专项理解，不改变完整阅读统计；Android实现与真机验收状态不变。
+
+
+## 非空消息负载来源收敛（2026-12-11）
+
+- 逐条检查 `ObjectMonster.cpp` 中可见的 `AddRefMsg` 调用：启用调用均传NULL；唯一传入字符串的怪物说话调用处于注释代码。故不能把基类字符串负载路径直接认定为怪物必然触发。
+- 基类 `CCharObject::TurnTo/TurnXY` 会以 `m_szName` 发出RM_TURN，但本轮未证明Monster AI实际调用这两个函数，暂不计为真实怪物非空负载来源。
+- `CMonsterObject::InheritedRun` 调用基类Run；怪物Walk/Run移动路径发出RM_WALK/RM_RUN时pszData为NULL。
+- CCharObject成员中的两个队列在析构函数体结束后按逆序析构；外层消息指针会由队列节点清理，内部pszData没有独立析构释放路径。
+- Ghost怪物字符串负载泄漏因此继续保留为条件性风险，待确认可达的非空负载生产者；不可将玩家RM_WHISPER的字符串消息外推为怪物队列消息。
+- 本轮只增加调用点分类和继承路径理解证据，不增加完整文件阅读数。
