@@ -2174,3 +2174,27 @@ Android复刻意义：
 - 本轮没有取得 `HEALTHFILLTICK`、`SPELLFILLTICK` 的宏定义数值，也没有测量 `RestoreHealSpell()` 实际调度频率，因此不宣称自然恢复的精确秒数。
 - 静态读取发现 `RestoreHealSpell()` 中 `m_IncSpell` 的分支在某条路径将分段量加到 `nHP`，而不是 `nMP`；这是值得单独核验的疑似实现错误，本章节不将其定性为已动态复现缺陷。
 - 以上均为固定commit静态调用/字段分析；未运行服务器或进行Android动态验证。审计阅读/理解计数不变。
+
+
+## 2026-12-11 本轮补充：自然恢复阈值宏已定位，Run()调用入口仍待确认
+
+源码基线仍为 `legend176/LegendOfMir2_VC` commit `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+新增证据：
+- `LegendOfMir2_Server/GameSvr/ObjectEngine.cpp` SHA `528852b610026b1a718c7427f510c9d2015885a8`，文件开头约第6-7行定义：
+  - `HEALTHFILLTICK = 1500`
+  - `SPELLFILLTICK = 800`
+- 同文件 `RestoreHealSpell()`约378-450行：`GetTickCount`差值除以20，源码注释为每秒50单位；分别在1500/800阈值恢复，触发后tick归零。
+- `LegendOfMir2_Server/GameSvr/ObjectPlayer.cpp` SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`，`CPlayerObject::Run()`约1558行调用`RestoreHealSpell()`。
+- `LegendOfMir2_Server/GameSvr/ObjectMonster.cpp` SHA `a4ad2a88c8ecfd65dce09d5bcb0e3a7cf785f874`，`CMonsterObject::InheritedRun()`约1211行调用`RestoreHealSpell()`，随后调用`CCharObject::Run()`。
+
+推导（以代码注释的50单位/秒为前提）：
+- HP自然恢复计时阈值1500，对应约30秒；
+- MP自然恢复计时阈值800，对应约16秒。
+- 这只是计时阈值换算，不代表每个角色在所有情况下固定每30/16秒恢复；移动/攻击扣减tick、HP/MP已满时不恢复、计时归零逻辑都会影响实际节奏。
+- 已知`CPlayerObject::Run()`和怪物继承Run路径执行恢复，但本轮尚未追到角色Run()的调度频率/调用者，故不将50单位/秒与Run()调用频率混为一谈。
+
+进一步确认的疑似代码错误：
+- `RestoreHealSpell()`处理`m_IncSpell`的分支，在分段量大于等于`m_btPerSpell`时执行`nHP += m_btPerSpell`，随后递减`m_IncSpell`；小于分段量的分支则加到`nMP`。这是同一MP待恢复队列在两种数量分支中写入不同输出变量，静态上高度可疑，建议后续核对历史版本或动态测试；仍不宣称已动态复现。
+
+审计统计不变；本轮只补充研究日志，没有修改源仓库。
