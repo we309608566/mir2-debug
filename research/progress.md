@@ -1660,3 +1660,20 @@ Gate断线线程删除在线用户节点后，ProcessUserHuman主循环不再应
 结论：当用户槽已经通过DB回包分配马匹记录，之后执行 `CloseUserHuman()` 并再次被 `OpenNewUser()` 复用时，旧指针没有被释放便被覆盖为NULL，造成确定的条件性堆内存泄漏路径。此前“泄漏候选、所有权待核验”现可提升为“源码生命周期路径已闭环”。仍未做运行时重复登录/登出压力测试，也未证明实际部署环境中每次会话都带马匹记录；因此不报告具体泄漏字节数或增长速率。
 
 本轮未更改整文件阅读/理解审计标记；该结论属于跨文件生命周期分析，不代表三个未完成超大文件已完成深入理解。
+
+## 2026-12-11 ObjectPlayer 马匹功能与移动距离调用链核验
+
+固定源码基线：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+本轮围绕 `ObjectPlayer.cpp` 的马匹功能继续跨函数追踪，确认“马匹记录存在”“骑乘切换请求”“移动距离”是三个不同层次：
+
+- `GameSvr/ObjectPlayer.cpp`（SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`）约1258–1270行：`CPlayerObject::DoRideHorse(int nDir, int fRideFlag)` 中原本改变骑乘状态、广播 `RM_RIDE` 的逻辑全部注释，函数实际无条件 `return FALSE`。
+- 同文件约1273–1282行：`MakeFeature()` 从 `CUserInfo::GetHorseFeatureEx()` 读取马匹类型，写入 `m_tFeatureEx.btHorse`。
+- 同文件约2350–2385行：收到 `CM_RIDE` 后调用 `DoRideHorse`，并根据返回值发送成功/失败文本；由于该函数始终返回FALSE，当前实现中的骑乘切换请求始终失败。
+- 同文件约2590行附近：处理 `RM_RIDE` 的分支为空，不向客户端构造骑乘状态更新包。
+- `Def/Protocol.h`（SHA `7a7c2ac9222fa0b7fc3ef99548c2e877cc78d968`）定义 `CM_RIDE=3031`、`RM_RIDE=10033`，并定义马匹特征字段 `btHorseType`。
+- `GameSvr/ObjectEngine.cpp`（SHA `528852b610026b1a718c7427f510c9d2015885a8`）约1663–1708行：`CCharObject::RunTo()` 默认预检查2格；只要 `m_tFeatureEx.btHorse` 非零，就将步数改为3格，逐格调用 `CanMove`，最后一次性调用 `RunXY` 提交终点。
+
+静态结论：当前服务端的骑乘切换命令没有可用实现；但DB加载的马匹类型会进入角色扩展特征，并直接改变跑步距离（2格变3格）。因此“骑乘请求失败”不等于“马匹特征完全不起作用”。尚未执行客户端联机验证，不能推断客户端最终如何绘制骑乘动作，也未确认数据库中不同马匹类型对应的具体外观资源映射。
+
+本轮仅新增跨函数/跨文件分析，不增加ObjectPlayer.cpp整文件深入理解完成数；该超大文件仍需继续完成构造/状态初始化、战斗与移动消息、对象销毁等完整模块闭环。
