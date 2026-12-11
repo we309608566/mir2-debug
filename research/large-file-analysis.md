@@ -5775,3 +5775,11 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 - 玩家Whisper（`ObjectPlayer.cpp`约595行）和系统广播（`ProcessUserHuman.cpp`约49行）均向玩家普通队列投递非空字符串；玩家普通队列消费路径有`delete[] pszData`，正常消费可回收载荷。
 - 玩家延迟队列消费及延迟消息未到期重新入队路径仍未检查PushQ失败；到期删除没有显式释放载荷。已检查的相关延迟消息实参为NULL，故载荷泄漏仍属条件性风险。
 - 该记录属于已读源码深入分析，不增加全仓库完整阅读文件统计。
+
+
+## 2026-12-11：Ghost投递可达性与显式队列取消清理
+
+- `MakeGhost`在死亡后延时路径置位；`Disappear`调用`AddRefMsg`，而`AddRefMsg`对接收者检查`!m_fIsGhost`后才投递AddProcess。因此常规可见范围广播会过滤Ghost接收者。AddProcess的Ghost分支泄漏仍是条件性代码缺陷，但目前未证明常规广播可以触发。
+- `UpdateProcess`和`UpdateDelayProcess`删除匹配消息时，会先释放非NULL的`pszData`再删除消息结构体；这与对象析构时队列ClearAll仅delete元素指针、不会释放内部pszData的路径不同。
+- 两种Update函数将非匹配消息Pop后重新PushQ，未检查重新入队结果；节点分配失败时消息可能丢失所有权。
+- 本轮只推进既读源码理解，不增加首次完整阅读文件数。
