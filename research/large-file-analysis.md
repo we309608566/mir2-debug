@@ -9361,3 +9361,22 @@ CUserInfo::CloseUserHuman() 保存角色数据后，清理并释放该会话的�
 - CloseUserHuman() 的 SaveHumanToDB() 发生在登出清理和 m_fIsAlive=false 之前。后续怪物攻击造成的HP内存变化没有自动再次保存数据库的证据，因此不应声称它必然污染重登HP。
 
 该结论把“离线玩家仍可被攻击”进一步拆分为实体HP内存变化、装备耐久/UserInfo依赖和数据库持久化三个不同层次；目前仅前两者存在静态路径，持久化影响未证实。
+
+
+## CUserInfo静态池复用导致旧玩家对象跨会话引用（2026-12-11）
+
+固定源码提交：23a64e435468ccbb198eff9c31d6dfcbc0c236ad。
+
+### 静态池复用证据
+- Global.cpp 定义 g_xUserInfoArr 为 CStaticArray<CUserInfo>(10000)，g_xPlayerObjectArr 为 CStaticArray<CPlayerObject>(10000)。
+- GateInfo.cpp::OpenNewUser() 调用 g_xUserInfoArr.GetFreeKey() 分配会话槽，随后设置 CUserInfo::m_bEmpty=false。
+- Def/StaticArray.h::GetFreeKey() 通过元素 IsEmpty() 寻找空槽；CUserInfo::CloseUserHuman() 末尾设置自身 m_bEmpty=true，故登出后的用户信息槽可被重新分配。
+- 玩家对象池独立管理。CPlayerObject::Constructor() 置 m_bEmpty=true，LoadPlayer() 将实际使用的对象置false；CloseUserHuman() 未把玩家对象 m_bEmpty 置true，因此旧玩家对象槽仍被视为占用。
+
+### 指针跨会话连接
+CloseUserHuman() 未将 CUserInfo::m_pxPlayerObject 置NULL，也未将旧 CPlayerObject::m_pUserInfo 置NULL。GateInfo::OpenNewUser() 在复用 CUserInfo 槽时会把该槽自己的 m_pxPlayerObject 置NULL，但无法清除旧玩家对象中指向该槽的反向裸指针。新 LoadPlayer() 又会将同一 CUserInfo* 赋给新玩家对象。
+
+因此同一 CUserInfo 槽复用后，旧玩家对象与新玩家对象可能同时持有同一个 CUserInfo*。若怪物保留旧玩家对象指针，怪物攻击旧对象时，旧对象 StruckDamage() 会沿其 m_pUserInfo 访问已复用的新会话容器；该函数会查找新会话装备记录并可能扣耐久、清空装备栏位、发送属性变化消息及重算属性。这构成有条件的跨会话装备数据误访问/误修改路径。
+
+### 风险边界
+该结论是静态路径连接，尚未动态复现。前提是怪物保留旧目标且后续攻击成功进入StruckDamage；还需核验是否存在未检索到的目标清理或 m_pUserInfo 重置路径，以及 AddProcess 发消息时对新会话连接字段的影响。不能将其描述成已证实的线上串号事故。
