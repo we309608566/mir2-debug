@@ -63,3 +63,13 @@
 - 对照 `CloseUserHuman()`：会设置 PlayerObject `m_fIsAlive=FALSE`，但设置 `m_bEmpty=true` 的是 UserInfo 自身字段；不能把两者当作同一槽位释放。
 - 本轮有限检查 `ObjectPlayerAdmin.cpp`、`ObjectPlayerClone.cpp`、`ProcessUserMsg.cpp`、`GameSvr.cpp`，未发现相关字段赋值命中；不等于完成 GameSvr 全49个源文件扫描。
 - 当前槽位耗尽仍是有具体分配/清理路径支撑的静态风险，尚未动态复现。常规审计统计不变，Android实机验收仍无新证据。
+
+
+## 2026-12-11 09:19 UTC 状态复核更正
+
+- 本次重新核对 main 最近提交：`c700ff3a8d77d1d9fc1a89c797148c9d379c8c8c`（进度更新）、`a527d8f03dd1fe15294bc5abc95d5bf2ca3e555d`（双 LoadPlayer 分配入口专项）、`1cb2abcffb7dab1d3c5f0013486d714e9c00d0e6`、`cf58a54a48e1b2b4c1d4552dbb3c936ad4563ce8`。
+- 前文“最新研究提交仍为 42aeb...”是旧快照，现以以上 main 提交链为准。
+- 本轮重新读取审计 JSON：file_count=495，status=read 为425，understood=true为422；C/C++子集347个，已阅读347、已理解344。JSON生成时间仍为2026-12-11T08:06:17.035010Z，故统计快照没有刷新。
+- 最新专项记录确认 ProcessLogin.cpp 存在两个 LoadPlayer 重载，两者均通过 g_xPlayerObjectArr.GetFreeKey() 分配并设置 PlayerObject m_bEmpty=false。该补充属于专项研究，不计入常规逐文件统计。
+- 本轮仅做状态复核与记录更正，没有新增源码缺陷结论；PlayerObject 槽位回收疑点仍需完成 GameSvr 全部相关赋值点核查及运行时验证。
+- Android 独立复刻可执行度仍为0%，没有新的 APK 实机安装、场景截图和连续移动验收证据。
