@@ -9331,3 +9331,15 @@ Gate 断线分支直接将 UserInfo `m_bEmpty=true`、从地图移除 PlayerObje
 6. 地图移除会阻止后续常规地图广播把该玩家列为接收者，但并不会自动改写已经保存在怪物 `m_pTargetObject` 中的指针；两者生命周期不同。
 
 该发现与“怪物Ghost销毁后其他对象消息队列可能UAF”是两类问题：前者是玩家实体静态存活但会话已结束的陈旧目标；后者是怪物实体最终delete后的潜在悬空发送者指针。不能混为一谈。
+
+
+## 离线玩家目标仍进入怪物攻击伤害路径（2026-12-11）
+
+固定源码提交：23a64e435468ccbb198eff9c31d6dfcbc0c236ad。
+
+- CMonsterObject::Attack() 调用 _Attack(CM_HIT, m_pTargetObject)。
+- CCharObject::_Attack() 在目标存在且 IsProperTarget(pObject) 返回true后，继续执行伤害计算，并直接调用 pObject->StruckDamage(nPower)；该路径没有检查目标玩家的 m_fIsAlive。
+- CMonsterObject::Run() 对当前目标只检查目标焦点时间、dead/Ghost标记和坐标距离；Think()/IsProperTarget() 对玩家目标使用的 IsEmpty() 读取 m_bEmpty，而登出流程没有复位该对象池标志。
+- CUserInfo::CloseUserHuman() 仅从地图移除玩家并设置 m_fIsAlive=FALSE，不将玩家实体标记为dead/Ghost，也不清除怪物已保存的目标指针。玩家实体来自静态池，不会因普通登出立即释放。
+
+因此静态调用链成立：如果怪物在玩家登出前已持有其目标指针，且后续AI攻击条件满足，离线玩家对象仍可能通过目标校验并进入 StruckDamage()。这比单纯陈旧目标更具体，但尚未进行运行时复现；也尚未证明HP变化会被保存到数据库或影响重登后的角色数据。继续核验伤害状态写入和UserInfo重用风险。
