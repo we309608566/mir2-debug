@@ -258,3 +258,17 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 - 记录待交叉验证点：SM_DROPITEM_FAIL缺少break而落入SM_DURACHANGE；装备数组索引缺少显式范围检查；SM_DELITEMS使用物品名称解码长度作为索引字符串终止位置；多处6-bit解码返回长度直接用于NUL终止。
 - 本轮为已部分阅读大文件的缺口补读，不新增源码文件首次阅读数量；不自动增加理解完成数量。GameProc.cpp目前是完整行覆盖、理解仍待跨模块闭环。
 - 全仓库常规阅读/理解快照和C++专项统计口径尚未重新统一，本记录不擅自改写既有总数。
+
+
+## 2026-12-11 后续交叉核验：可见性包装对象与异步消息载荷分离
+
+固定参考版本：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+本轮重新核验 `GameSvr/ObjectEngine.cpp`（SHA `528852b610026b1a718c7427f510c9d2015885a8`）和 `GameSvr/Def/List.h`（SHA `5612e85c2e3af8b58cd9383a1c4271e7337b2f1c`）：
+- `CWHList<T>` 是非拥有型通用链表：`Clear/RemoveNode`只释放GlobalAlloc节点，不释放`lpData`。因此包装对象的释放责任必须由调用方明确承担。
+- `SearchViewRange` 对三类可见包装对象采用标记→地图扫描→消失项清理的流程。角色/物品/事件包装对象在正常离开视野时均有显式delete；事件分支先移除链表节点再delete包装对象，物品分支先delete包装对象再移除节点。两者都没有把被引用的地图实体本身delete。
+- 新核验 `CCharObject::AddProcess`（ObjectEngine.cpp 1067–1100）：将`pCharObject`和`lParam1..3`按值存入`_TPROCESSMSG`队列；只有`pszData`会另行分配并复制。因此RM_ITEMHIDE/RM_HIDEEVENT入队时传递的是底层地图物品/事件指针，而不是刚被释放的可见性包装对象指针。由此撤销“释放包装对象可能直接使这些消息队列悬空”的猜测；底层地图实体指针的有效期仍需结合地图事件/物品删除路径核验。
+- 析构差异仍成立：`CCharObject::~CCharObject`只显式释放可见角色包装对象；列表模板析构只清节点，所以若角色对象析构时可见物品/事件包装对象仍残留，仍存在泄漏路径。正常视野清理会回收，不将其描述为常态泄漏。
+- `AddProcess`中的`new _TPROCESSMSG`结果有NULL检查；但`pszData`二次分配结果没有检查，且`memlen`长度/队列所有权需另行核验，暂不扩展定性。
+
+本轮为既有大文件的调用链深化：新增源码文件首次阅读0，新增连续行覆盖0；ObjectEngine理解状态仍为待闭环，不增加全仓库理解完成数。服务端全量研究仍未启动。
