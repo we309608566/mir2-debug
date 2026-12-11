@@ -8274,3 +8274,39 @@ Android 协议/UI 层还需要处理装备耐久、负重、金币、经验、�
 - 发送队列与异步发送缓冲必须有明确单一所有权和完成回调释放规则。
 
 本节所有问题均为固定版本源码静态审计结果；没有Windows动态复现、故障注入或线程检测器结果。
+
+
+## 2026-12-11 追加：CGateInfo 声明、网关列表删除与发送队列析构语义
+
+固定源码基准：`legend176/LegendOfMir2_VC`，`master` 对应审计 commit `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。本节补齐此前未找到的 `CGateInfo` 声明，并追踪网关对象的常规断连删除路径。
+
+### 1. CGateInfo 的准确声明位置与析构
+
+- 准确声明位于 `LegendOfMir2_Server/GameSvr/GameSvr.h`，不是此前猜测的 `GateInfo.h`。文件 SHA：`30cc2a95b456c817df0755420814051208446d5c`。
+- 类包含 `m_sock`、`m_fDoSending`、`CWHQueue m_xSendBuffQ` 和内嵌数组 `OVERLAPPEDEX OverlappedEx[2]`。
+- 类声明只有 `CGateInfo()`，没有声明显式析构函数；`GateInfo.cpp` 也只定义构造函数，没有 `CGateInfo::~CGateInfo()`。因此销毁对象时会调用编译器生成的隐式析构函数，并析构成员 `m_xSendBuffQ`。
+- 构造函数只初始化 `m_fDoSending=FALSE` 并清零 `OverlappedEx`；构造函数本身没有建立额外的异步 I/O 生命周期管理。
+
+### 2. 发送队列析构的实际语义
+
+- `GameSvr.h` 中 `m_xSendBuffQ` 的实际类型为 `CWHQueue`。
+- `Def/Queue.h` 当前启用的实现是 `CWHQueue : CQueue<BYTE>`，析构函数调用无参数 `ClearAll()`。
+- `Def/_OrzEx/queue.h` 中 `CQueue<T>` 继承 `CList<T>`；`Def/_OrzEx/list.h` 的 `ClearAll(bool bClearData=true, bool bDeleteArray=false)` 默认会对每个节点调用 `Clear(false)`，随后删除节点。
+- `CListNode<BYTE>::Clear(false)` 执行 `delete m_pData`，即按静态类型 `BYTE*` 删除队列数据指针；而 `GateInfo.cpp` 的生产者分配的是 `new _TSENDBUFF`，再将其转换为 `BYTE*` 入队。正常发送消费路径会先将指针恢复为 `_LPTSENDBUFF` 并 `delete lpSendBuff`，但对象析构时残留队列项走的是 `BYTE*` 删除表达式。
+- 因此，队列并非简单丢弃残留指针：它会尝试释放残留数据；但分配类型与析构删除时的静态指针类型不一致，属于需要修正/验证的类型安全问题。不能将其描述为已证明的“队列残留必然泄漏”。
+- 当前启用的 `CWHQueue` 是链表队列，不是文件中注释掉的百万槽循环队列。
+
+### 3. 网关列表节点与 CGateInfo 对象的所有权
+
+- `Global.cpp` 定义 `CWHList<CGateInfo*> g_xGateList`；`Global.h` 声明该全局列表。
+- `Def/List.h` 中 `CWHList<T>::RemoveNodeByData()` 只从链表摘除匹配节点并 `GlobalFree(lpNode)`，不删除节点中的 `lpData` 指针。
+- 常规断连路径位于 `GameSvr/SockMsg_GateComm.cpp` 的 `ServerWorkerThread()`：收到 `dwBytesTransferred==0` 后执行 `closesocket(pGateInfo->m_sock)`、`g_xGateList.RemoveNodeByData(pGateInfo)`，随后 `delete pGateInfo`。因此在这条路径上，列表节点与网关对象是分别释放的；此前不能把“RemoveNodeByData”本身说成会释放 GateInfo。
+- `CWHList<T>::Clear()`/析构只逐个移除并释放链表节点，不删除其中保存的对象指针。若全局列表在进程退出时仍含 GateInfo 指针，列表自身析构不会替调用方删除这些对象；但本轮没有证明正常运行期间一定存在未清理节点。
+
+### 4. 尚未闭合的异步 I/O 生命周期风险
+
+- `CGateInfo` 将两个 `OVERLAPPEDEX` 对象内嵌在自身内存中，因此其生命周期与 GateInfo 对象绑定。
+- 断连处理在零字节完成包分支中关闭 socket 并立即删除 GateInfo；本轮尚未完整核验同一 socket 是否可能仍有另一个未完成的发送/接收操作，以及其完成通知是否可能稍后到达并引用已释放的 `OVERLAPPEDEX` / completion key。
+- 因此目前只能记录为需要追踪的潜在 use-after-free 生命周期风险，不能仅凭当前片段断言已发生 UAF。下一步需完整检查 `Recv()`、`Send()`、`xSend()` 的重叠操作投递、完成包分支和错误返回路径，并确认是否有取消/排空/引用计数机制。
+
+本节为固定 commit 的静态源码阅读结果；未做 Windows 运行时断连压力测试、IOCP 完成顺序故障注入或内存检测器验证。
