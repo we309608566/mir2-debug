@@ -412,3 +412,13 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 - ProcessLogin.cpp的LoadPlayer同样通过g_xPlayerObjectArr.GetFreeKey分配静态PlayerObject槽，随后才Lock选中对象并置m_bEmpty=false；并发登录分配存在同类重复选槽窗口。不同LoadPlayer重载对UserInfo字段的锁保护也不一致，需追调用方。
 - MainWndProc的InitializingServer只负责地图/命令初始化和DB连接；没有发现它启动ProcessUserHuman或调用InitServerSocket。InitServerSocket自身在IOCP模式固定创建CPU逻辑核数worker并启动AcceptThread，但GameSvr具体调用点仍未定位。
 - 审计JSON未改，统计保持495条记录、425 read、422 understood、70 pending；本轮是深化而非新增完整审计文件。服务端全量逐文件任务仍未启动。
+
+
+
+## 2026-12-11 本轮续查：WHDX设备枚举资源生命周期
+
+- 继续专项复核WHDXGraphic.cpp，并完整核对WHDXGraphic.h、WHEngine.h。
+- 新闭环：设备信息数组容量为10，DXG3DDeviceEnumCallback使用g_bNumDevices作为写入下标但没有边界检查；第11个合格设备会越界写（条件性）。
+- 新闭环：DXG3DDeviceEnumCallback先分配pddsdModes，若筛选后dwNumModes为0就提前返回且不增加g_bNumDevices；FreeDXGEnumModeResources只释放0至g_bNumDevices-1，因此该缓冲不在统一清理范围，后续槽复用ZeroMemory还会覆盖指针，形成有代码证据的泄漏路径。
+- Present遇SurfaceLost只调用Restore且忽略结果，随后返回旧hr、不在当前调用重试Blt；CreateDXG仍有FAILED(hr == CreatePrimarySurface())的比较表达式错误。
+- 本轮属于WHDX大文件深度理解，不是新增完整文件阅读/首次行覆盖。常规审计统计保持495条、425 read、422 understood、70 pending；C/C++及头文件347项均已read，三个已读待理解仍为WHDXGraphic.cpp、ObjectEngine.cpp、ObjectPlayer.cpp。服务端全量逐文件研究仍未启动。
