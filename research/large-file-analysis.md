@@ -5749,3 +5749,11 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 - 查明对象销毁前队列排空及线程停机屏障。
 
 本轮仅增加已读大文件的跨文件理解，不增加审计JSON阅读文件数或首次覆盖行数。
+
+
+## 2026-12-11：消息队列入队失败路径
+
+- `Def/_OrzEx/queue.h` SHA `9d34c0a7bb518389294f7b7ab9ba77e10318002a`：`CQueue<T>::Enqueue`直接返回`CList<T>::Insert(pData)`结果。
+- `Def/_OrzEx/list.h` SHA `bb4eafda14cf29f05624fc48be8ce86725e818c4`：`CList::Insert`创建头/尾节点失败时返回false；只有节点创建成功才保存pData并返回true。
+- `ObjectEngine.cpp`的普通与延迟消息入队调用未检查PushQ返回值，也未在失败时delete消息结构体或释放pszData。因此链表节点分配失败时，消息及载荷可能失去所有者并泄漏。这是由源码控制流支持的条件性路径，触发前提为节点分配失败；不声称已动态复现。
+- 后续仍需确认CWHQueue::PushQ对Enqueue返回值的原样传递、目标编译器new失败行为，以及所有调用点是否有外围补偿（目前AddProcess/AddDelayProcess本身没有）。
