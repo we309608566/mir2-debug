@@ -6645,3 +6645,40 @@ Android/服务端对象生命周期应区分“对象内存仍存在”“角色
 - 本次只完成 `Operate()` 分派区间的进一步理解；后续仍需继续读完剩余命令分支，并追踪被调用的物品、战斗、地图和网络函数实现。
 
 本轮实际新增阅读区间为 2311–3050 行（740 行源码范围）。常规审计仍保持 425/495 阅读、422/495 理解；大文件专项既有 12,850 行覆盖统计暂不更改，待统一核对审计口径后再调整。
+
+
+## 2026-12-11 续：ObjectPlayer::Operate 消息分派尾段与消息释放（源码行 3051–3240）
+
+继续阅读固定源码版本 `legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad` 的 `LegendOfMir2_Server/GameSvr/ObjectPlayer.cpp` 第 3051–3240 行。源文件 blob SHA：`b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`。本段覆盖 `Operate()` 的消息分派尾段和每条消息的释放代码。
+
+### 新确认的消息映射
+
+- `RM_ITEMHIDE` → `SM_ITEMHIDE`：地面物品隐藏。
+- `RM_DURACHANGE` → `SM_DURACHANGE`：装备耐久变化。
+- `RM_WEIGHTCHANGED` → `SM_WEIGHTCHANGED`：负重、穿戴负重和手持负重刷新。
+- `RM_GOLDCHANGED` → `SM_GOLDCHANGED`：金币数刷新。
+- `RM_WINEXP` → `SM_WINEXP`：经验增加。
+- `RM_SHOWEVENT/RM_HIDEEVENT` → 显示/隐藏场景事件。
+- `RM_CHANGENAMECOLOR` → `SM_CHANGENAMECOLOR`：角色名字颜色变化。
+- `RM_FLYAXE`、`RM_LIGHTING`：把关联对象的坐标/附加参数编码进扩展消息，再发送飞斧或雷电效果。
+- `RM_ITEMUPDATE` → `SM_ITEMUPDATE`：发送物品更新数据。
+- `RM_USERNAME` → `SM_USERNAME`：发送角色名和名字颜色。
+- `RM_CHANGEFACE` → `SM_CHANGEFACE`：变更外观并附带角色特征、状态。
+
+### 消息释放路径：本段能确认什么
+
+完成 `switch (lpProcessMsg->wIdent)` 后，代码统一检查 `lpProcessMsg->pszData`：非空则用 `delete []` 释放并置空；随后对消息本体执行 `delete lpProcessMsg` 并置空局部指针。
+
+这补充了前面消息队列所有权研究的一项重要证据：在该消费路径中，`pszData` 是由消息消费端单独释放的，消息结构体本身随后单独释放。因此，先前对 `CWHQueue::ClearAll/CListNode<BYTE>::Clear(false)` 在队列析构/清空时是否按 `_TPROCESSMSG` 正确析构、是否释放其 `pszData` 的疑问仍然成立为待核验点，但必须区分“正常消费路径有显式释放”与“队列被清空/析构时的清理路径”。不能再笼统描述为所有路径都没有释放 `pszData`。
+
+### 对客户端复刻的意义
+
+Android 协议/UI 层还需要处理装备耐久、负重、金币、经验、地面物品显隐、场景事件、名字颜色、飞斧/雷电效果、物品更新和角色改脸等独立事件。它们不是单纯角色移动数据；建议按协议事件类别分派到角色状态、背包/装备状态、地图对象层和特效层。
+
+### 尚待核验
+
+- `RM_FLYAXE/RM_LIGHTING` 将 `lParam3` 作为对象指针使用，当前片段仅判断非零，没有证明对象在消费时仍有效；需要追踪生产者、队列延迟和对象回收。
+- `RM_ITEMUPDATE/RM_USERNAME` 对 `pszData` 调用 `memlen` 并传入 6-bit 编码函数；需核对消息构造端是否保证以 NUL 结尾、长度上限是否匹配缓冲区。
+- 本段结束了当前可见的 `Operate()` 分派和消费端释放路径，但并不等于整个 `ObjectPlayer.cpp` 或其所有被调用业务函数都已理解。
+
+本轮新增实际源码阅读范围为 3051–3240 行（190 行）。本轮累计对 `ObjectPlayer.cpp` 连续新增阅读区间为 2311–3240 行（930 行）。常规审计 JSON 尚未重算，因此常规统计仍为 425/495 阅读、422/495 理解；专项文档行覆盖统计也暂不更改，待统一审计时再调整。
