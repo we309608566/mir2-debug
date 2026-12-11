@@ -427,3 +427,36 @@ Android方面本轮没有构建、截图或移动测试；常规阅读审计与�
 ### 5. 统计与验收
 
 本轮增加了数据库schema、普通装备持久化和丢弃补偿路径的源码证据，但没有达到`ObjectPlayer.cpp`整文件理解闭环，不更新审计计数：常规代码类阅读`395/395`、深入理解`392/395`；超大文件阅读`7/7`、深入理解闭环`4/7`。没有执行数据库故障注入、客户端/服务器动态测试或Android构建验收。
+
+
+## 2026-12-11 17:38:17.726 UTC ObjectPlayer::Operate 与角色消息队列/延迟效果生命周期分析
+
+固定源码基线：`legend176/LegendOfMir2_VC` / `master`。本轮继续阅读`GameSvr/ObjectPlayer.cpp`后段（2079-3211）并对照`ObjectEngine.cpp`、`ObjectEngine.h`、`ProcessUserHuman.cpp`、`ProcessLogin.cpp`、`UserInfo.cpp`。
+
+### 1. Operate 双队列处理模型已梳理
+
+- `CCharObject`持有`m_ProcessQ`与`m_DelayProcessQ`两条队列；`_TPROCESSMSG`包含消息ID/参数、投递时间、裸`CCharObject*`发送者/关联对象指针和可选字符串。
+- `AddProcess()`创建消息并复制字符串，`dwDeliveryTime=0`；`AddDelayProcess()`以`GetTickCount()+nDelay`设定到期时间。二者均把`pCharObject`裸指针原样存入消息。
+- `CWHQueue::PushQ/PopQ`通过`CIntLock`保护入队/出队操作；但调用方对`GetCount()`取快照、遍历和跨队列逻辑并没有形成整体事务锁。旧版`m_cs`临界区调用仍被注释。
+- `CPlayerObject::Operate()`先处理延迟队列：未到期消息重新入队，到期消息按ID结算；随后处理普通消息队列并把动作、技能、装备、拾取、地图广播等消息分发到对应函数。每次先取队列计数，因此处理过程中新增消息通常留到下一轮。
+- 延迟魔法`RM_DELAYMAGIC`把`lParam3`解释为目标`CCharObject*`，到期后直接调用目标伤害计算并向目标投递`RM_MAGSTRUCK`；`RM_STRUCK`等消息也直接解引用消息中的`pCharObject`。消息结构没有引用计数、稳定对象ID或generation校验字段。
+- 因而目标在延迟到期前死亡、移除或对象存储复用时，存在过期裸指针被使用的风险。静态代码未显示该队列消息对目标对象持有引用；仍需检查怪物/玩家对象销毁策略与对象数组生命周期后才能确定可触发性。
+
+### 2. 玩家断开清理与队列生命周期发现
+
+- `CUserInfo::CloseUserHuman()`保存角色数据，移除地图占格，清理可见对象、普通物品、通用物品和技能链表；该函数片段没有清空`CPlayerObject`继承来的`m_ProcessQ/m_DelayProcessQ`。
+- `CPlayerObject::Initialize()`初始化坐标、地图、角色能力并投递登录/属性/技能等消息，但没有清空上述两条队列。
+- `CloseUserHuman()`结束时设置的是`CUserInfo::m_bEmpty`；玩家对象另有独立的`CPlayerObject::m_bEmpty`，登录分配时设为false。当前核对到的文件中未见玩家对象的对应释放赋值，需继续全仓核对静态数组管理和对象回收函数，不能据此断言玩家对象一定复用。
+- `DBR_MAKEITEMRCD2`回包仍通过`DefMsg.nRecog`里的原始`CPlayerObject*`反查`m_pUserInfo`。若玩家关闭期间异步回包到达，回包处理没有看到空指针、会话代次或认证ID校验。玩家对象和UserInfo的实际存储/释放关系尚待查清，所以当前定性为高优先级生命周期风险，而非已证实UAF。
+
+### 3. Android复刻架构启示
+
+Android端不应照搬裸指针队列：
+- 消息应携带稳定的`entityId + generation`，执行前校验实体仍存活且代次一致。
+- 延迟技能应持有目标句柄或在到期时按地图/坐标/实体ID重新解析目标，不得保存可悬空的对象地址。
+- 角色退出时显式取消该角色的普通/延迟消息、释放消息载荷并使会话令牌失效。
+- 输入命令队列、权威模拟队列和表现事件队列分离；摇杆只产生移动意图，服务端/权威模拟决定坐标，表现层平滑插值。
+
+### 4. 本轮范围与统计
+
+本轮对`ObjectPlayer.cpp`的技能延迟结算、角色消息分发和队列清理路径新增了源码证据，但没有闭环整个文件；不更新审计计数：常规源码阅读`395/395`、深入理解`392/395`；超大文件完整阅读`7/7`、专项深入理解闭环`4/7`。未做并发压力、断线回包竞态、对象销毁或Android动态测试。
