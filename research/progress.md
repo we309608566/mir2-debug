@@ -118,3 +118,14 @@ GetDress/GetUseItem 的定义尚未定位；Git Trees API 确认 GameSvr 目录�
 7. Whisper() 将消息加入 GetUserHuman() 返回对象的队列；ProcessUserHuman只对列表中USERMODE_PLAYGAME会话调用Operate()。离线消息消费、旧对象队列处理仍未证明。
 
 常规审计快照未改动：2026-12-11T11:48:19.530641+00:00。未读70项全部为非源码/辅助文件（扩展名统计见审计清单），待处理C/C++/Pascal等代码文件为0；因此源码文件阅读覆盖已完成，剩余工作重点转向辅助工件分类、理解深化和缺陷链验证。理解完成422/495；未新增完整文件阅读或理解标记。
+
+
+## 2026-12-11 本轮追加：GM_CLOSE列表残留复核与消息队列消费路径
+
+固定源码 legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad。本轮读取 UserInfo.cpp 910–1030、GateInfo.cpp 1–90、ProcessLogin.cpp 225–270、ProcessUserHuman.cpp 全文相关调度段、SockMsg_GateComm.cpp 80–130，以及 ObjectEngine.cpp 1–110/990–1140、ObjectPlayer.cpp 2135–2270/3170–3211。
+
+会话槽问题进一步核实：CloseUserHuman()在保存角色数据、清理可见对象/地图对象、释放物品和魔法记录后，将m_bEmpty=true，但不把m_pxPlayerObject置NULL、不把m_pUserInfo反向引用清空，也不删除g_xUserInfoList节点。OpenNewUser()复用槽时清空m_szCharName并将m_pxPlayerObject置NULL；后续LoadPlayer成功才将pUserInfo加入g_xUserInfoList。GM_CLOSE的CloseOpenedUser()是向Gate发送关闭该用户连接的GM_CLOSE消息；它不等于GameSvr Gate socket断开。真正Gate socket断开时，ServerWorkerThread按m_pGateInfo遍历并移除g_xUserInfoList中匹配节点。因此旧列表节点在Gate保持连接时可能残留到槽复用；复用后同一会话地址可能出现多个列表节点。具体线程交错/重复节点及副作用尚未动态复现。
+
+消息队列消费边界补充：ProcessUserHuman线程只对m_btCurrentMode==USERMODE_PLAYGAME的会话调用CUserInfo::Operate()；因此普通登出后即使旧玩家对象仍有消息队列，也不能据此断言队列继续被消费。CPlayerObject::Operate()先处理延迟队列，再处理普通队列；普通队列消息在switch后会释放pszData再delete消息，RM_WHISPER通过普通队列投递，正常消费路径会释放复制字符串。延迟队列分支当前代码在switch后直接delete消息，没有释放pszData；但本文件中已检索到的AddDelayProcess调用均传NULL，暂未形成该分支字符串泄漏的实际调用证据。消息结构pCharObject仍是裸指针，消费分支有直接解引用，需继续核验对象存活时序。
+
+常规阅读与理解审计保持不变：425/495完整阅读，422/495理解完成；未读70项仍全部为非代码辅助文件，代码源文件待读数为0。未新增完整文件阅读或审计状态变更。
