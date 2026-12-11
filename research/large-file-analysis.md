@@ -5474,3 +5474,16 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 - 追查设备枚举调用方如何清理`g_stDXGEnumDeviceInfo`中的模式数组，核实零模式分支泄漏是否被外层清理覆盖。
 - 用几何边界样例验证`DrawWithABlendForIntersectCompData`的源/目标交集尺寸不变量及回写坐标。
 - 回查WHDX头文件及调用者，补齐ToMem目标缓冲分配容量与资源帧长度的契约。
+
+
+## 2026-12-11 复核修正：WHDX设备枚举的清理边界
+
+固定源码：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`，`WHDXGraphic.cpp` SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`。本轮重新读取5986–6295行，核验`DXGDriverEnumCallbackEx`、`DXGEnumDisplayModeCallback`与`DXG3DDeviceEnumCallback`，修正风险定性：
+
+1. **零模式设备的分配泄漏尚不能定性为确定泄漏。** 设备回调为全局设备槽位分配`pddsdModes`，若筛选后`dwNumModes==0`则提前返回且不增加`g_bNumDevices`。外层`DXGDriverEnumCallbackEx`在`EnumDevices`返回后只释放局部驱动信息的模式数组；全局设备数组是否有其他统一清理路径尚未查明。因此暂记“槽位分配未在当前回调释放，需追踪全局数组生命周期”。
+2. **设备枚举数组越界是条件性静态风险。** `DXG3DDeviceEnumCallback`先索引`g_stDXGEnumDeviceInfo[g_bNumDevices]`，没有先检查`g_bNumDevices < _MAX_DEVICES`；实际越界还取决于可枚举设备数量是否超过容量，需继续查数组定义、计数器初始化和调用路径。
+3. **显示模式扩容缺少显式失败处理。** `DXGEnumDisplayModeCallback`对`new DDSURFACEDESC2[n+1]`没有显式处理分配失败。C++默认new失败通常抛出异常，不应未经编译配置核实就描述为必然NULL解引用。
+4. `DXGDriverEnumCallbackEx`在`EnumDisplayModes`失败后仍继续qsort并枚举设备，未依据失败状态中止。
+5. `Present()`在SurfaceLost后调用两次Restore但不检查结果，也不在本次调用内重新Blt；返回的是原始Blt HRESULT，下一帧才可能重试。
+
+本轮新增完整源码文件阅读0；新增首次连续覆盖0（5986–6295此前已有完整覆盖，本轮为复核）。
