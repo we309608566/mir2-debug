@@ -591,3 +591,38 @@ Android端不应照搬裸指针队列：
 ### 4. 统计边界
 
 本轮新增容量/失败控制流与登录列表循环分析，但没有完成任何未理解大文件的整文件专项闭环。统计保持常规源码阅读395/395、深入理解392/395；超大文件完整阅读7/7、专项理解闭环4/7。未进行10000次登录登出压力测试、ProcessLogin线程挂起复现、内存泄漏检测或Android构建/运行验收。
+
+
+## 2026-12-11 17:54:00 UTC 登录分配失败路径调用点复核与结论收窄
+
+固定源码基线：`legend176/LegendOfMir2_VC` / `master`。本轮回看 `ProcessLogin.cpp`、`UserInfo.cpp`、`SockMsg_DBSrv.cpp`、`Global.cpp`，进一步区分活动登录路径与遗留/注释路径，避免把候选问题写成已发生故障。
+
+### 1. 确认活动登录链使用的是CReadyUserInfo2重载
+
+- `SockMsg_DBSrv.cpp`的`DBR_LOADHUMANRCD2`分支解码出`CReadyUserInfo2`，并将其加入`g_xReadyUserInfoList2`。
+- `ProcessLogin.cpp::ProcessLogin()`从`g_xReadyUserInfoList2`查找匹配用户/角色记录，调用`LoadPlayer(CReadyUserInfo2*, CUserInfo*)`；这是当前可见的活动登录数据链。
+- `UserInfo.cpp`中`LoadPlayer(CUserInfo*)`调用位于历史代码注释块内（围绕约1130行的旧账单检查逻辑），当前文件中没有活动调用点。
+- 因此此前记录的该重载在对象池分配失败时未delete新建`CReadyUserInfo`，只能标记为“遗留/注释代码路径中的潜在泄漏”，不能列为当前活动登录流程的已触发内存泄漏。若后续启用该旧调用路径，需补齐失败清理；当前活动路径不应按此项计入运行缺陷。
+- 活动重载在对象池分配失败时返回FALSE；`ProcessLogin()`随后仍在同一个ready节点循环中，由于循环推进变量写错而可能卡死。这是更直接的活动路径故障候选。
+
+### 2. 登录Ready队列与错误游标影响链确认
+
+- `Global.cpp`声明`g_xReadyUserInfoList2`为`CWHList<CReadyUserInfo2*>`。
+- `SockMsg_DBSrv.cpp`把数据库加载成功的记录加入该列表。
+- `ProcessLogin.cpp`遍历该列表时，游标为`pReadyListNode`，但循环末尾将`g_xReadyUserInfoList2.GetNext(pReadyListNode)`赋给外层`pListNode`，未更新`pReadyListNode`。
+- 若ready队列头节点不是当前用户/角色，或匹配但活动LoadPlayer返回FALSE（例如玩家对象池耗尽），内层while将持续处理同一ready节点；ProcessLogin线程无法继续服务其余登录/登出请求。
+- 这条路径是跨DB回包生产者、ready列表、登录消费者的闭环静态证据。尚未做运行时复现。
+
+### 3. 本轮纠偏
+
+- 将`LoadPlayer(CUserInfo*)`分配失败时的未释放问题降级为“注释/遗留路径的潜在问题”，不再把它描述成当前活动登录流程的内存泄漏。
+- 玩家对象池回收缺陷、StaticArray游标越界候选，以及活动ProcessLogin ready游标错误的结论保持不变；均尚无动态压力测试证据。
+
+### 4. 证据与统计
+
+- `GameSvr/ProcessLogin.cpp` SHA `48460959b4948773e3a59564ca1fc00519392bcf`：活动ready队列消费者与活动LoadPlayer重载。
+- `GameSvr/UserInfo.cpp` SHA `47a1558ae6454acf102d57ade63b22b457fce7d6`：旧LoadPlayer(CUserInfo*)调用处在注释块内。
+- `GameSvr/SockMsg_DBSrv.cpp` SHA `4620b39f686b840d3dc2b2699454b556471de7b6`：DBR_LOADHUMANRCD2构造并加入ready列表。
+- `GameSvr/Global.cpp` SHA `9243d4080a89eda83695944b173e6a761935ee94`：ready列表类型及玩家数组容量。
+
+本轮为活动/遗留调用路径核验与结论纠偏，不构成新的整文件阅读或大文件专项理解闭环。统计保持常规源码阅读395/395、深入理解392/395；大文件阅读7/7、专项理解闭环4/7。未运行数据库回包/登录队列故障注入，未做Android构建或视觉验收。
