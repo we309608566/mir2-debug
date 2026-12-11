@@ -215,3 +215,14 @@ g_clsock复核：Global.cpp将其初始化为INVALID_SOCKET；GameSvr.cpp当前I
 5. 调度器ProcessUserHuman仅对USERMODE_PLAYGAME会话调用CUserInfo::Operate，后者转调m_pxPlayerObject->Operate；登出切为LOGOFF后，不能仅凭队列残留推断普通/延迟队列仍会被调度消费。
 
 常规审计未新增整文件状态：仍为425/495完整阅读、422/495理解完成。ObjectPlayer.cpp此前已完整阅读，本轮是在其基础上完成消息消费路径局部理解，不改变审计计数。ObjectEngine专项推进为“入队端已读、玩家消费端已定位并理解、非空延迟负载实际来源仍待穷尽”。
+
+
+## 2026-12-11 本轮追加：GameSvr延迟消息生产者穷尽扫描与图形模块边界
+
+固定源码 legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad。按Git tree列出GameSvr目录49个C/C++/头文件（其中48个为实际源代码/头文件，另1个resource.h资源头），分批读取48个代码文件并检索AddDelayProcess调用。
+
+结果：真实业务调用点集中于ObjectEngine.cpp（6处）、ObjectMonster.cpp（3处）、ObjectPlayer.cpp（5处），共14处；所有调用传入的pszData实参均为NULL。ObjectEngine.cpp中另有UpdateDelayProcess对旧消息的移除和重新调用AddDelayProcess的转发语句，以及函数定义/头文件声明，不是额外业务生产者。由此在当前固定版本的GameSvr 48个代码文件范围内，未发现非空延迟字符串负载的实际生产调用。故此前延迟队列消费后不释放pszData的代码缺陷仍存在，但目前已核验调用路径不会触发该字符串泄漏；不能再将其描述为现行调用中的已触发问题。该结论范围仅限GameSvr目录，其他项目目录或动态/外部调用仍不在本轮扫描范围。
+
+WHDXGraphic.cpp边界复核：全文件6295行的关键字扫描未发现RLE/WIL/WIX解码、文件读取或资源包解析入口。文件主要是CWHDXGraphicWindow的DirectDraw/Direct3D设备、显示模式、Surface绘制和文本/像素处理；DrawWithImage等函数接收已经解码好的WORD像素缓冲区并写入BackBuffer。因此WIL/WIX与RLE解析闭环不在此文件，应继续从WindHorn目录树定位资源管理器/图像纹理加载模块，而不能把显示Surface绘制误当资源解码。
+
+常规审计计数维持425/495完整阅读、422/495理解完成；本轮扫描的是已定位目录内代码文件，不能把局部搜索等同于重新审计全部495文件。超大文件专项：ObjectEngine队列调用来源已核验；WHDXGraphic专项新增模块职责边界结论，解码算法仍待定位。
