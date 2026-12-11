@@ -820,3 +820,34 @@ Android端不应照搬裸指针队列：
 - `ObjectEngine.h` SHA `93a6a31cc18694a03dd99c8defea681f3b96d09d`：SysMsg内联实现将消息投递到this自身的AddProcess。
 
 本轮补齐的是ObjectPlayer消息分派与ObjectEngine Ghost分支之间的可达性证据，不代表ObjectPlayer整文件专项理解闭环完成。审计统计不变：常规源码阅读395/395、深入理解392/395；超大文件完整阅读7/7、专项理解闭环4/7。无动态复现，无新的Android构建、截图或移动验收证据。
+
+
+
+## 2026-12-11 18:12:00 UTC ObjectPlayer延迟队列消息载荷释放路径复核
+
+固定源码基线：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。重新逐段读取 `CPlayerObject::Operate()` 延迟队列（ObjectPlayer.cpp约2118-2263行）、普通队列（约2265-3210行），并与 `ObjectEngine.cpp` 中 `AddDelayProcess()` 及其调用点对照。
+
+### 1. 延迟队列消费路径没有释放pszData
+
+- `AddDelayProcess()`允许调用者传入`pszData`，并在非空时分配`new char[nLen]`复制数据。
+- `CPlayerObject::Operate()`处理到期延迟消息后统一`delete lpProcessMsg`，但该段没有像普通消息队列消费路径那样先`delete[] lpProcessMsg->pszData`。
+- 因此若有延迟消息以非空pszData入队，消费后字符串缓冲区会泄漏；若消息因`UpdateDelayProcessCheckParam1()`被替换/删除，该函数会先释放pszData，说明作者原本也预期延迟消息载荷需要单独释放。
+- 逐个核对本轮在`ObjectEngine.cpp`中找到的活动`AddDelayProcess()`调用点，当前看到的调用均传入`NULL`。因此**尚未证明现有活动调用链会以非空pszData触发泄漏**；该问题目前应记为通用接口的条件性所有权缺陷，而不是已确认的当前运行时泄漏。
+- 后续仍需完成整个GameSvr目录调用点检索，确认是否有其他源文件以非空pszData调用。
+
+### 2. 普通消息队列有释放，延迟队列不对称
+
+- 普通队列在消息switch结束后统一检查`lpProcessMsg->pszData`，非空时执行`delete[]`，再delete消息结构。
+- 延迟队列到期消费没有对应的载荷释放。
+- `UpdateProcess()`和`UpdateDelayProcessCheckParam1()`在删除被替换消息时都显式释放pszData；这进一步确认到期消费路径的释放行为不对称。
+- 两条队列仍共享之前记录的GetCount未同步读取问题；PushQ/PopQ自身有锁，不能概括成完全无锁。
+
+### 3. ObjectPlayer完整理解仍未闭环
+
+本轮覆盖了`Operate()`两个队列的主要消息分派和资源释放尾部，并补充了延迟消息载荷所有权差异；但ObjectPlayer文件还包含物品拾取/DB更新、角色属性重算、技能施放、装备穿脱、坐骑与召唤等模块，仍需逐项把调用者、状态变化和消息反馈关联起来。因此不增加整文件专项理解完成标记。
+
+证据：
+- `ObjectPlayer.cpp` SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`：延迟队列消费删除消息结构的路径、普通队列尾部释放pszData的路径。
+- `ObjectEngine.cpp` SHA `528852b610026b1a718c7427f510c9d2015885a8`：AddDelayProcess复制pszData、UpdateDelayProcessCheckParam1删除消息时释放pszData，以及当前已检查的活动调用点均传NULL。
+
+统计不变：常规源码完整阅读395/395、深入理解392/395；超大文件完整阅读7/7、专项理解闭环4/7。审计JSON生成时间仍为2026-12-11 15:51:57 UTC（425项read、422项understood），没有新的审计标记。未做动态测试、Android构建或移动验收。
