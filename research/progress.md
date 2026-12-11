@@ -61,3 +61,16 @@
 5. ObjectPlayer.cpp::LoadPlayer() 两条路径都将玩家对象 m_bEmpty=false，并将 m_pUserInfo 指向会话对象；这与登出清理是否重置反向指针仍需结合 CloseUserHuman() 全文审查。
 
 本轮尝试 GitHub 代码搜索 GetDress/GetUseItem/GetUserHuman 均未返回命中；UserInfo.h 路径请求404，故尚未解决 GetDress/GetUseItem 的定义位置和空链表处理。未新增整文件阅读/理解计数；Android运行验收无新证据。
+
+
+## 2026-12-11 纠正网关循环游标判断并补充源码定位
+
+固定参考提交：legend176/LegendOfMir2_VC 23a64e435468ccbb198eff9c31d6dfcbc0c236ad。
+
+本轮通过 Git Trees API 重新定位真实文件路径，确认此前对 ProcessUserHuman.cpp 中网关循环的“跨链表迭代器错误”判断不成立，必须撤回：虽然循环以 g_xGateList.GetHead() 取节点，却调用 g_xUserInfoList.GetNext(pListNode) 推进，但 Def/List.h 中 CWHList<T>::GetNext 是 inline 的静态节点操作，仅将 PLISTNODE 转为 LPLINKEDLIST 并读取节点 next 字段，不使用 this->m_lpHead/m_lpTail/m_nCount。因此只要两张表使用同一 LINKEDLIST 节点布局，跨实例调用 GetNext 在该处等价于取当前节点 next；不能据此认定遍历错误或崩溃。该点从“缺陷候选”撤回。
+
+新增确认：ProcessUserHuman.cpp::GetUserHuman() 遍历 g_xUserInfoList，角色名匹配后仅判断 !m_fIsDead，没有判断 m_fIsAlive。CloseUserHuman() 在 UserInfo.cpp 将玩家对象 m_fIsAlive 置FALSE，而当前普通登出路径是否仍将该 CUserInfo 节点保留于 g_xUserInfoList，仍需沿 ProcessLogin / 列表移除全路径确认。若节点仍在列表，该查询函数有返回离线角色的静态条件路径；调用方及实际利用仍待核验。
+
+本轮读取 UserInfo.cpp 1150 行、ProcessUserHuman.cpp 123 行、ObjectEngine.h 389 行、Def/List.h 258 行、Def/_OrzEx/list.h 403 行和 GameSvr/GateInfo.cpp 257 行。均为本轮针对性读取，不计为此前未登记的整文件完整阅读；审计累计仍以 2026-12-11T11:48:19.530641Z 快照为准（425/495 read，422 understood）。
+
+GetDress/GetUseItem 的定义尚未定位；Git Trees API 确认 GameSvr 目录中没有 UserInfo.h，说明此前猜测的头文件路径不正确，后续需从实际包含头文件/宏或其他类定义定位。Android无新增运行验收证据。
