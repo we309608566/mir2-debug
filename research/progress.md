@@ -254,3 +254,39 @@ Android方面本轮没有构建、截图或移动测试；常规阅读审计与�
 5. 资源解码器必须做输入边界校验，避免将原版代码中对可信资源的隐式假设原样带入移动端。
 
 本轮只完成源码静态语义核验；未做Windows动态运行、原资源逐像素差分、Android构建或设备截图。因此不更新395/395阅读和392/395理解统计，也不更新Android验收状态。
+
+
+## 2026-12-11 17:15 UTC ObjectEngine.cpp × Handler_Map.cpp：移动/占格/碰撞链深化
+
+本轮固定基线仍为 `legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。重新读取 `GameSvr/ObjectEngine.cpp` 中移动相关函数（WalkNextPos、WalkTo、RunTo、WalkXY、RunXY、GetNextPosition、GetAvailablePosition），并读取 `GameSvr/Handler_Map.cpp` 中地图占格实现（CanMove、CheckDoorEvent、MoveToMovingObject、RemoveObject、AddNewObject）。本轮为已读大文件专项理解深化，不增加常规完整阅读文件数。
+
+### A. 移动请求与坐标推进
+
+- 八方向步行由`WalkNextPos`计算单格目标，`WalkTo`将坐标交给`WalkXY`。
+- `WalkXY`先调用`CheckDoorEvent`；若返回`_DOOR_OPEN`，向引用消息队列添加`RM_DOOROPEN`，随后再检查目标格`CanMove`，成功后调用`MoveToMovingObject`，发布`RM_WALK`，更新服务端坐标/朝向，并扣减`m_dwHealthTick` 20。
+- 跑步`RunTo`按方向逐格推进临时坐标，普通角色检查2格，骑马角色检查3格；每个中间格均调用`CanMove`，任一格不可走即拒绝整次跑步。全部通过后才调用`RunXY`一次性把对象占格移动到终点，发送`RM_RUN`并更新坐标/朝向；另扣减Health/Spell tick并减少每周期恢复计数。
+- 因此服务端的Run不是逐格发多个Walk消息，而是逐格预检、一次终点占格提交。Android客户端摇杆应持续发方向/跑步意图，但服务端最终位置仍应以服务端消息为准，客户端本地平滑应做预测与校正而非自行决定碰撞结果。
+
+### B. 地图可行走与动态占格规则
+
+- `CMirMap::CanMove`先由`GetMapCellInfo`取得格子；只有地图静态标志`m_chFlag & 0x01`成立才可走。
+- 对格子对象列表，若存在`OS_MOVINGOBJECT`，且角色指针有效、未死亡、非监察对象、非隐藏模式，则默认`fFlag=FALSE`时阻止通行；死亡、监察或隐藏角色不会按普通活体占格阻挡。该规则意味着“地图静态可走”与“动态角色占格”是两个判定层。
+- `CheckDoorEvent`通过`m_sLightNEvent`位域识别门事件，提取事件编号；若附带地图切换事件，返回前/后向地图移动标志，否则返回`_DOOR_OPEN`。WalkXY仅在普通开门标志时广播`RM_DOOROPEN`，不能把所有门事件都等同于单纯开门。
+
+### C. 发现的移动提交风险（静态证据）
+
+- `MoveToMovingObject`的活跃实现先从原格`RemoveObject`，再向目标格`AddNewObject`；若目标添加失败，它只返回FALSE，没有把对象恢复到原格。此时调用方只有在返回TRUE时才更新`m_nCurrX/Y`，因此存在“格子对象列表已移除、角色逻辑坐标仍停在原地”的不一致风险。需要内存分配失败或目标格失效等条件才能触发，未动态复现。
+- `CanMove`、`RemoveObject`、`AddNewObject`中对应的临界区保护调用均处于注释状态；`MoveToMovingObject`也没有在一个原子临界区内完成源格移除与目标格插入。多线程同时操作地图格时，预检与提交之间可能发生竞争，甚至两名角色同时通过同一格的预检。线程调度和地图对象更新粒度需结合主循环进一步确认，当前只记录并发风险候选。
+- `MoveToMovingObject`本身不调用`CanMove`；它依赖WalkXY/RunTo上游预检。若其他调用方直接调用，必须自行保证目标合法。
+- `RunTo`逐格预检但未逐格调用`CheckDoorEvent`；当前观察到的普通Walk路径会触发门事件，Run路径没有同样处理。需核对是否有其他跑步门事件处理者/设计意图，暂列行为差异。
+- `GetAvailablePosition`在原坐标不可走时，按`g_SearchTable`附近候选位置查找，搜索候选数为`4*nRange*(nRange+1)`；表容量和nRange边界需从定义/调用方核验，当前不定性为越界。
+
+### D. 对Android复刻的直接启示
+
+1. 客户端运动表现可做连续插值，但权威逻辑应按服务端八方向格坐标推进。
+2. 步行每次占一格；普通跑步两格、骑马跑步三格，跑步需对路径中每格做阻挡预检。
+3. 静态地形阻挡、动态角色占格、死亡/隐身/监察状态对占格的影响应分层实现。
+4. 门事件不是单一阻挡标志，需区分开门广播与地图切换事件。
+5. Android端应为本地资源/地图数据增加明确边界检查；网络多人模式还需对移动提交与占格更新做原子化，避免照搬源码中临界区被注释的非原子实现。
+
+本轮为固定源码静态分析，没有运行Windows服务端、并发故障注入或Android移动测试；常规统计仍为代码类395/395已读、392/395理解完成，三个核心文件专项理解尚未闭环。没有新增APK、截图或实机验收证据。
