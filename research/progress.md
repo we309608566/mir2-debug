@@ -1556,3 +1556,22 @@ Gate断线线程删除在线用户节点后，ProcessUserHuman主循环不再应
 - `GameSvr/GameSvr.h` SHA：`30cc2a95b456c817df0755420814051208446d5c`（字段声明）
 
 本轮是跨文件状态字段静态数据流补充，不修改逐文件阅读/理解标记。未执行断线重连或战斗动态测试。
+
+
+## 2026-12-11 LongHit/WideHit技能指针重建与实际效果边界复核
+
+固定源码基线：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+本轮继续核对上一条LongHit/WideHit标量开关残留是否等价于新角色实际获得技能效果，避免把字段残留直接扩大为战斗缺陷。
+
+- `CPlayerObject::RecalcHitSpeed()`会先将`m_lpTMagicErgumSkill`、`m_lpTMagicBanwolSkill`、`m_lpTMagicFireSwordSkill`等技能快捷指针置NULL，再遍历当前用户的`m_lpTMagicRcd`，按新角色实际技能记录重新绑定对应指针。
+- 活动`LoadPlayer(CReadyUserInfo2*, CUserInfo*)`会为新角色解码并重建`m_lpTMagicRcd`链表，随后调用玩家对象的`Initialize()`；技能快捷指针重建路径位于`RecalcHitSpeed()`。
+- 因此可确认LongHit/WideHit布尔开关没有在槽位复用时清零，但不能仅凭该标量残留断言新角色必然获得旧角色的技能能力。当前已看到技能指针会按新角色技能记录重建；仍需继续确认所有实际攻击消费者是否要求对应技能指针存在，以及开关本身是否单独改变攻击路径。
+- `OpenNewUser()`明确把`m_lpTHorseRcd`设为NULL；`ProcessLogin.cpp`中马匹记录解码代码处于注释块，当前活动LoadPlayer路径未见从登录回包恢复马匹记录。旧马匹对象是否曾分配、是否存在其他分配入口及是否泄漏，尚不能由这几处代码单独定论。
+
+证据：
+- `GameSvr/ObjectPlayer.cpp` SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`，`RecalcHitSpeed()`技能指针清零及按当前技能链表重建。
+- `GameSvr/ProcessLogin.cpp` SHA `48460959b4948773e3a59564ca1fc00519392bcf`，活动角色载入及马匹解码注释块。
+- `GameSvr/GateInfo.cpp` SHA `b03512a96b5e6e0f41c02bb3a561a2993d06689e`，用户槽复用时马匹指针置NULL。
+
+本轮是对上一项状态残留影响范围的收窄与技能指针生命周期补充，不修改整文件阅读/理解标记；未进行战斗动态测试或马匹对象分配入口的全仓库闭环。
