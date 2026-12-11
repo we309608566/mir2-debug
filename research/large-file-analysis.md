@@ -6405,3 +6405,32 @@ Android重写不应照搬该容器的隐式释放方式。建议以强类型消�
 - 消息对象使用RAII管理可选数据缓冲。
 - 队列长度读取与Push/Pop使用同一同步策略，或统一限定为单线程actor模型。
 - 角色销毁时显式停止生产者、排空队列并逐条销毁消息。
+
+## 2026-12-11 续：延迟消息消费线程与队列析构路径继续核验
+
+### 已确认的消费调度链
+
+本轮继续读取 `GameSvr/ProcessUserHuman.cpp`、`GameSvr/UserInfo.cpp` 与 `GameSvr/ObjectEngine.cpp`：
+
+- `ProcessUserHuman` 是一个持续循环的工作线程函数；遍历 `g_xUserInfoList`，对处于 `USERMODE_PLAYGAME` 的用户调用 `CUserInfo::Operate()`，循环末尾调用 `SleepEx(1, TRUE)`。
+- `CUserInfo::Operate()` 最终调用 `m_pxPlayerObject->Operate()`。
+- 因此，玩家角色的 `m_DelayProcessQ` 与 `m_ProcessQ` 的常规消费发生在 `ProcessUserHuman` 工作线程的调用链上；并非在绘制线程或每个角色各自独立的线程中消费。
+- 目前仍不能据此断言所有生产者都运行在同一线程。角色方法会被多处游戏逻辑调用，需继续核对 socket/门线程、怪物处理线程及用户线程间的调用边界，才能判定队列是否真正多生产者。
+
+### 消息清理路径的补充核验
+
+- `UpdateDelayProcessCheckParam1` 出队后，匹配的消息会先 `delete[] pszData`，再 `delete lpProcessMsg`；不匹配的消息重新入队。
+- `UpdateProcess` 对即时消息队列采取相同的“匹配则释放数据缓冲与消息对象，不匹配则重新入队”策略。
+- `AddProcess` 和 `AddDelayProcess` 都通过 `new _TPROCESSMSG` 创建消息，并在传入 `pszData` 时单独分配 `new char[nLen]`。当前代码没有检查第二次分配的结果，也没有检查最终 PushQ 的返回值。
+- `CCharObject::~CCharObject` 函数体只显式清理可见对象列表；队列是在成员析构阶段由 `CWHQueue::~CWHQueue` 隐式清理。
+- `CListNode<BYTE>::Clear(false)` 对队列存储指针执行 `delete m_pData`，而 `m_pData` 的静态类型为 `BYTE*`。真实动态对象是 `_TPROCESSMSG`，并且消息可能拥有单独的 `pszData` 缓冲；因此析构清理不等价于逐条执行正常消息销毁流程。
+
+### 关于线程安全结论的限定
+
+- 已确认常规消费者线程是 `ProcessUserHuman`。
+- `PushQ` / `PopQ` 各自加锁，但 `GetCount` 没有加锁；若生产者与消费者并发，计数访问存在同步不一致。
+- 尚未证明 AddDelayProcess/AddProcess 的所有调用点是否都被限制在该工作线程。故当前结论为“有条件的并发风险”，不能升级为已复现的数据竞争。
+
+### Android实现提示
+
+可将玩家逻辑作为单线程 actor：所有角色状态变更与消息队列读写都投递到同一逻辑线程；若必须多线程生产，则统一通过线程安全消息入口提交不可变消息，并用 RAII 保证消息对象和附属数据的释放。
