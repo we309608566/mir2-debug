@@ -2217,3 +2217,19 @@ Android复刻建议：不要无条件照搬该疑似错误；将MP持续恢复�
 本轮另行追踪恢复调度：`ProcessUserHuman.cpp` 主循环约88-98行对游戏用户调用 `CUserInfo::Operate()`；`UserInfo.cpp` 约893-908行再调用玩家对象的 `Operate()`；`ObjectPlayer.h` 声明了虚函数 `Operate()` 与 `Run()`，但本轮尚未找到玩家对象 `Operate()` 的具体实现/Run调度点。因此目前只能确认用户主循环的入口，不能据此推算 `CPlayerObject::Run()` 的执行频率；该调度链仍列为待查。
 
 证据类型：固定commit静态数据流与调用入口分析；未运行服务端、未动态复现药品效果、未进行Android验证。源码审计阅读/理解计数不变。
+
+
+## 2026-12-11 本轮新增：玩家自然恢复 Run 调度链已闭合
+
+源码基线：`legend176/LegendOfMir2_VC`，`master`，commit `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+证据：
+- `LegendOfMir2_Server/GameSvr/ProcessUserHuman.cpp` SHA `9fc896a8d16b56caf85c913d4971c69667b1e46a`，主循环约第83-100行：遍历 `g_xUserInfoList`，对 `m_btCurrentMode == USERMODE_PLAYGAME` 的用户调用 `pUserInfo->Operate()`；完成用户和Gate处理后调用 `SleepEx(1, TRUE)`。
+- `LegendOfMir2_Server/GameSvr/UserInfo.cpp` SHA `47a1558ae6454acf102d57ade63b22b457fce7d6`，`CUserInfo::Operate()` 约893-908行：更新视野/昼夜信息后调用 `m_pxPlayerObject->Operate()`。
+- `LegendOfMir2_Server/GameSvr/ObjectPlayer.cpp` SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`，`CPlayerObject::Operate()` 约2118-2152行：处理技能超时和地图移动事件后，直接调用 `Run()`。
+- 同文件 `CPlayerObject::Run()` 约1556-1580行：首先调用 `RestoreHealSpell()`，若返回死亡条件则执行 `Die()`；之后清理召唤对象列表，最后调用 `CCharObject::Run()`。
+- `LegendOfMir2_Server/GameSvr/ObjectPlayer.h` SHA `efdb7948191daf0255caf9db3ac3a3730c90b3f6` 声明虚函数 `Operate()` 与 `Run()`，与上述覆盖实现一致。
+
+结论：玩家自然恢复的静态调用链已经闭合为 `ProcessUserHuman线程循环 → CUserInfo::Operate → CPlayerObject::Operate → CPlayerObject::Run → RestoreHealSpell`。玩家对象Run不是只在移动或攻击时调用，而是挂在每轮在线玩家处理路径上。外层循环末尾有 `SleepEx(1, TRUE)`，但每轮还要遍历全部玩家、处理队列和Gate发送，因此不能把它简单等同为每个玩家固定1000Hz；真实频率取决于在线用户数量、各玩家处理耗时、线程调度与其他工作。自然恢复的50单位/秒换算仍只是GetTickCount差值算法的源码注释口径，必须结合实际循环频率/运行时采样才能确定离散恢复表现。
+
+证据类型：固定commit静态调用链已闭合；未运行服务器、未测量线程循环周期或自然恢复实际时间分布。审计阅读/理解计数不变。
