@@ -9093,3 +9093,37 @@ Android 不应照搬 DirectDraw COM 对象，但需保留其生命周期语义�
 ### 统计边界
 
 专项续查不更新常规逐文件审计 JSON 的阅读/理解数字。
+
+
+## 2026-12-11 再核对：PlayerObject 有两条独立分配入口
+
+固定源码基线：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+本轮实际读取/核对：
+- `GameSvr/ProcessLogin.cpp` Blob `48460959b4948773e3a59564ca1fc00519392bcf`，重点行 77-93、168-180、190-203。
+- `GameSvr/UserInfo.cpp` Blob `47a1558ae6454acf102d57ade63b22b457fce7d6`，重点行 910-1024。
+- `GameSvr/SockMsg_GateComm.cpp` Blob `3c46eec7ac51ca2f863e1ecccc36e2fa2b0dfb8b`，重点行 85-115。
+- `GameSvr/GateInfo.cpp` Blob `b03512a96b5e6e0f41c02bb3a561a2993d06689e`，重点行 36-74。
+- 同时检查 `ObjectPlayerAdmin.cpp`、`ObjectPlayerClone.cpp`、`ProcessUserMsg.cpp`、`GameSvr.cpp`、`Global.cpp` 中相关标记命中。
+
+### 新确认：LoadPlayer 有两个分配入口
+
+`ProcessLogin.cpp` 中存在两个不同的 `LoadPlayer` 重载：
+1. `BOOL LoadPlayer(CReadyUserInfo2*, CUserInfo*)`：调用 `g_xPlayerObjectArr.GetFreeKey()`，绑定 UserInfo，设置 PlayerObject `m_bEmpty=false)，后续 `Initialize()` 并置 `m_fIsAlive=TRUE`。
+2. `void LoadPlayer(CUserInfo*)`：同样调用 `GetFreeKey()`，绑定 UserInfo，并设置 `m_bEmpty=false)，随后发起 `LoadHumanFromDB`。
+
+因此 PlayerObject 的分配/占用入口至少有两条，不能只追踪带 ReadyUserInfo 参数的重载。两条分配路径都依赖同一个固定数组的空槽搜索。
+
+### 清理路径细节更正/补充
+
+`CloseUserHuman()` 在保存数据、移除可见对象和地图对象后，会将 PlayerObject 的 `m_fIsAlive=FALSE`，但最后设置的是 UserInfo 自身的 `m_bEmpty=true`；在该函数内仍未看到 PlayerObject 的 `m_bEmpty=true`。这两个字段代表不同对象的生命周期状态，不能混同。
+
+Gate 断线分支直接将 UserInfo `m_bEmpty=true`、从地图移除 PlayerObject 并删除用户列表节点，没有调用 `CloseUserHuman()`；已检查的分支没有显式将 PlayerObject `m_bEmpty` 复位或 `m_fIsAlive` 置 FALSE。
+
+本轮额外检查的 `ObjectPlayerAdmin.cpp`、`ObjectPlayerClone.cpp`、`ProcessUserMsg.cpp`、`GameSvr.cpp` 未发现上述字段/数组的直接赋值命中；这只是有限文件检查，不是完整 49 文件全局证明。GitHub code search 对这些符号仍返回零结果，不能当作扫描证据。
+
+### 当前结论
+
+分配端已定位至少两个入口，均把 PlayerObject 标记为非空；已核验的正常关闭路径和 Gate 断线路径仍没有同步复位 PlayerObject 的空闲标记。槽位泄漏风险进一步具体化，但全 GameSvr 49 个源文件赋值点穷尽、完整调用时序和运行时复现仍未完成。
+
+常规审计数字不变；本专项补读不并入常规逐文件统计。Android 实机验收没有新证据，仍为 0%。
