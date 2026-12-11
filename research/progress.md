@@ -129,3 +129,19 @@ GetDress/GetUseItem 的定义尚未定位；Git Trees API 确认 GameSvr 目录�
 消息队列消费边界补充：ProcessUserHuman线程只对m_btCurrentMode==USERMODE_PLAYGAME的会话调用CUserInfo::Operate()；因此普通登出后即使旧玩家对象仍有消息队列，也不能据此断言队列继续被消费。CPlayerObject::Operate()先处理延迟队列，再处理普通队列；普通队列消息在switch后会释放pszData再delete消息，RM_WHISPER通过普通队列投递，正常消费路径会释放复制字符串。延迟队列分支当前代码在switch后直接delete消息，没有释放pszData；但本文件中已检索到的AddDelayProcess调用均传NULL，暂未形成该分支字符串泄漏的实际调用证据。消息结构pCharObject仍是裸指针，消费分支有直接解引用，需继续核验对象存活时序。
 
 常规阅读与理解审计保持不变：425/495完整阅读，422/495理解完成；未读70项仍全部为非代码辅助文件，代码源文件待读数为0。未新增完整文件阅读或审计状态变更。
+
+
+## 2026-12-11 本轮追加：重复用户列表节点已可由容器实现与调用链闭环
+
+固定源码 legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad。本轮读取 Def/List.h、UserInfo.cpp、GateInfo.cpp、ProcessLogin.cpp、ProcessUserHuman.cpp、SockMsg_GateComm.cpp，并复核 ObjectPlayer.cpp Whisper。
+
+新确认：
+1. Def/List.h::CWHList<T>::AddNewNode()不检查lpData是否已存在，每次都分配并追加一个新LINKEDLIST节点。因此同一CUserInfo*可以合法地被加入同一个g_xUserInfoList多次；RemoveNodeByData虽存在，但当前GameSvr引用搜索未发现对g_xUserInfoList调用它。
+2. 普通GM_CLOSE流程：Gate消息处理将CUserInfo设为USERMODE_LOGOFF、加入g_xLoginOutUserInfo，并向Gate回发CloseOpenedUser()消息（消息标识GM_CLOSE）；ProcessLogin后续调用CloseUserHuman()，末尾仅设置m_bEmpty=true并从g_xLoginOutUserInfo移除。该流程没有从g_xUserInfoList删除节点。
+3. Gate服务器Socket断开（GetQueuedCompletionStatus返回dwBytesTransferred==0）才按m_pGateInfo遍历g_xUserInfoList并RemoveNode；这是Gate服务器连接断开，不等同于单个用户GM_CLOSE。
+4. 新用户OpenNewUser通过GetFreeKey复用m_bEmpty槽位，设置m_pGateInfo为当前Gate、清空用户名/角色名、m_pxPlayerObject=NULL，并将相同CUserInfo*加入g_xLoginOutUserInfo；新角色LoadPlayer成功后又AddNewNode到g_xUserInfoList。旧列表节点若仍存在，便与新节点持有同一CUserInfo*。
+5. 重复节点后果可进一步具体化：CryCry()逐节点遍历g_xUserInfoList，对满足地图/坐标条件的节点逐次AddProcess，因此重复节点可能把同一广播消息投递多次。GetUserHuman()遇到第一个匹配项即return，因此Whisper查找不会因为重复节点而逐个返回多个对象，但列表重复仍会影响其他全量遍历者。该广播重复效果是从确定代码结构推出的条件性后果，尚无动态复现。
+6. Gate断开清理遍历列表并按m_pGateInfo删除匹配节点；若重复节点都指向同一CUserInfo且其m_pGateInfo已更新为新Gate，则理论上同一次断开清理会逐个移除这些节点。
+7. CloseUserHuman末尾设置m_bEmpty=true；它清理物品/魔法记录并关闭账号，但未将m_pxPlayerObject置NULL。OpenNewUser随后会置NULL，故复用时旧玩家对象指针从会话槽消失；旧CPlayerObject自身m_pUserInfo反向指针仍可能指向复用槽。该反向指针风险与旧列表节点重复是两个相关但不同的问题，需继续追查对象生命周期和并发。
+
+本轮无新增完整文件审计；当前审计快照仍425/495已读，422/495理解完成。70项未读均为非代码辅助文件，源代码待读为0。未改变审计JSON。
