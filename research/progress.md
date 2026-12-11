@@ -141,3 +141,17 @@
 6. 本轮确认的是初始化失败控制流和部分启动状态风险；未进行线程创建故障注入或Windows运行时验证。
 
 线程管理相关旁证：`OnCommand(IDM_STARTSERVICE)`启动`InitializingServer`时把线程句柄保存在局部变量后没有关闭或等待；`IDM_STOPSERVICE`设置终止标志后立即调用`UnInitializingServer()`和`UnInitAdminCommandList()`。这继续支持停服与仍在运行的初始化/worker线程之间存在条件性竞态，但尚未动态复现。
+
+
+## 本轮新增：IOCP worker 与 Accept 线程的停服唤醒缺口
+
+依据固定版本的`GameSvr/SockMsg_GateComm.cpp`、`Def/ServerSockHandler.cpp`、`GameSvr/MainWndProc.cpp`：
+
+1. `ServerWorkerThread()`调用`GetQueuedCompletionStatus(..., INFINITE)`。只有该调用返回后才检查`g_fTerminated`。当前核对的停服路径只设置终止标志并调用`UnInitializingServer()`、`UnInitAdminCommandList()`，未见向IOCP投递退出完成包或关闭IOCP以唤醒worker。因此worker在无完成包时可能无限阻塞，无法及时观察终止标志。
+2. `AcceptThread()`阻塞在`WSAAccept(g_ssock,...)`，同样是在accept返回后才检查`g_fTerminated`。当前停服路径没有关闭/清理`g_ssock`，也没有其他已核对的唤醒动作；因此无新连接时Accept线程可能持续阻塞。
+3. `InitThread(AcceptThread)`成功后立即`CloseHandle`，没有保存线程句柄用于停服等待。文件虽声明全局`g_hAcceptThread`，但当前实现实际通过`InitThread`创建线程，未将该句柄保存到该全局变量。
+4. `CreateIOCPWorkerThread()`创建的每个worker句柄也立即关闭，且没有保存线程句柄供停服等待。
+5. 由此，停服时的风险不只是“没有WaitForSingleObject”：当前退出条件可能根本无法及时被阻塞线程观察。由于`UnInitializingServer()`会释放全局数据，若网络worker仍处理完成包，存在并发访问已释放全局数据的条件性风险。
+6. 本轮证据支持“阻塞线程缺少明确唤醒/等待路径”；尚未运行Windows停服动态测试，不能宣称已复现线程永久挂起或UAF。
+
+Android方面本轮没有构建、截图或移动测试；常规阅读审计与三个超大文件专项行数没有变化。
