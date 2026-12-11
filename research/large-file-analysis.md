@@ -8869,3 +8869,35 @@ Android 不应照搬 DirectDraw COM 对象，但需保留其生命周期语义�
 - `SendSocket()` 的网络发送缓冲区和 Overlapped 生命周期属于另一条异步 I/O 所有权问题，不能与本次队列锁问题混为一谈；后续应独立追查。
 
 本次为跨两个大文件的定点专项补读，不将两个文件标记为整文件完全理解，不改变常规审计计数（425/495 阅读、422/495 理解）。
+
+
+## 2026-12-11 专项更正：CWHQueue 实际提供 PushQ/PopQ 内部互斥
+
+对上一节队列并发风险结论进行必要更正。固定源码基线仍为 legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad。
+
+新增核验文件：
+- `LegendOfMir2_Server/Def/Queue.h`，Blob `bfaeba74c3e6903312b8b3730527319302050da3`。
+- `LegendOfMir2_Server/Def/_OrzEx/queue.h`，Blob `9d34c0a7bb518389294f7b7ab9ba77e10318002a`。
+- `LegendOfMir2_Server/Def/_OrzEx/syncobj.h`，Blob `e251277431d16eb46cd2b564358b3f28acaae03a`。
+- `LegendOfMir2_Server/Def/_OrzEx/syncobj.cpp`，Blob `d791a9f56470788003789c3561a78299b091ade2`。
+- `LegendOfMir2_Server/Def/_OrzEx/list.h`，Blob `bb4eafda14cf29f05624fc48be8ce86725e818c4`。
+
+### 已确认的实际同步实现
+
+- `ObjectEngine.h` 将 `m_ProcessQ` 与 `m_DelayProcessQ` 声明为 `CWHQueue`。
+- 服务端 `Def/Queue.h` 的 `CWHQueue` 继承 `CQueue<BYTE>` 与 `CIntLock`。
+- `CWHQueue::PushQ()` 执行 `Lock(); Enqueue(); Unlock();`；`PopQ()` 执行 `Lock(); Dequeue(); Unlock();`。所以此前仅凭调用点外围的 m_cs 临界区代码被注释，就推断队列 PushQ/PopQ 无锁，是错误的。此处已明确撤回。
+- `CIntLock` 是 `CCriticalSection` 的 typedef；其构造/析构分别调用 `InitializeCriticalSection` / `DeleteCriticalSection`，Lock/Unlock 分别调用 `EnterCriticalSection` / `LeaveCriticalSection`。
+- 因此普通 `PushQ/PopQ` 的链表结构修改由队列自身的临界区保护。Windows 临界区为同进程线程间互斥机制；Microsoft 文档说明同一线程可递归进入，需对应次数 Leave。参考 Microsoft Learn: Critical Section Objects。
+
+### 仍然存在的精确审查点
+
+- `CWHQueue` 没有覆写 `GetCount()`；该方法继承自 `CList<T>`，直接返回普通整型成员 `m_nCount`，没有获取 CWHQueue 的锁。
+- `CPlayerObject::Operate()` 在调用 `m_DelayProcessQ.GetCount()` 与 `m_ProcessQ.GetCount()` 时，没有先显式调用 `Lock()`。因此若此时有其他线程执行 PushQ/PopQ 并修改 m_nCount，读取与写入之间没有共同锁保护，存在真实的数据竞争候选；是否在运行时触发仍取决于线程调度与并发调用路径。
+- 即时队列和延迟队列的 PopQ/PushQ 本身均通过 CWHQueue 内部锁保护；应把风险限定为 GetCount 等未加锁的继承读取接口，以及对象销毁/清空时的生命周期同步，而不是泛称整个队列没有锁。
+- `CWHQueue::~CWHQueue()` 在析构体内直接调用继承的 `ClearAll()`，该清空过程本身不取锁。通常对象析构应保证没有并发使用者；仍需核验角色回收与工作线程退出顺序，不能直接认定存在析构竞争。
+- `CWHQueue::PushQ/PopQ` 使用手工 Lock/Unlock 而非 RAII；当前底层 Enqueue/Dequeue 正常路径无显式异常处理。异常安全性需按项目异常模型评估，不把它直接等同于已发生死锁。
+
+### 修正后的结论
+
+原结论“生产端和消费端均没有显式同步，因此队列本身可能被并发破坏”不成立，予以撤回。更准确的结论是：队列入队/出队已有包装锁；Operate 对队列计数的读取没有同一锁保护，可能与并发计数修改构成数据竞争，需追踪真实线程关系与运行时行为。常规审计数字不变。
