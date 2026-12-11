@@ -19,6 +19,14 @@
 - 495 个文件的扩展名统计：.cpp 187、.h 160、.sql 25；其余为工程配置、资源和辅助文件。
 - 旧版 progress.md 中“完整阅读率 0.00%”与审计 JSON 冲突，已更正。自动化清点工作流不代表后台持续阅读或自动理解源码。
 
+## 2026-12-11 本轮补充
+
+- 新增移动 GOOD/FAIL 控制响应链路：OnMessageReceive -> OnSocketMessageRecieve -> OnProcPacketNotEncode；GOOD 清除 motion lock，FAIL 调用 SetOldPosition() 回滚旧格坐标/方向并释放 motion/input lock。
+- 更正 CheckMyPostion/AdjustMyPostion 的含义：它们同步角色与地图视口锚点，不是服务端移动确认或碰撞校验。
+- 新增接收链路分析：FD_READ -> PacketQ -> OnMessageReceive；普通实体消息进入等待队列并分发 Actor mailbox。
+- 大文件专项最新提交：b50391a6eb21d6d0d8a754e61f21dcaff7793cfa；分析文件约 497,934 字符。
+- 常规阅读/理解审计 JSON 未更新，本轮未增加唯一文件阅读或理解计数；当前 425/495 阅读、422/495 理解。
+
 ## 下一批研究重点
 
 1. 追踪客户端 _MSG_GOOD/_MSG_FAIL 的协议解析、确认和拒绝恢复路径。
