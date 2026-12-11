@@ -1111,3 +1111,49 @@ ObjectPlayer整文件专项理解仍未闭环；本轮是调用点覆盖扩展�
 - `ProcessLogin.cpp`：`48460959b4948773e3a59564ca1fc00519392bcf`
 
 本轮是已覆盖文件的属性语义和全目录写入点交叉核验，不修改整文件审计状态。常规源码完整阅读395/395、深入理解392/395；超大文件完整阅读7/7、专项理解4/7。未进行重登动态验证或Android验收。
+
+
+## 2026-12-11 装备耐久耗尽后的槽位、背包对象与登出保存路径闭环
+
+固定源码基线：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。本轮追踪`SetEmptyDress()`、`SetEmptyUseItem()`、`SetEmptyWeapon()`的定义及调用者，并核对`CloseUserHuman()`和`SaveHumanToDB()`。
+
+### 1. SetEmpty系列只清空角色装备索引，不删除物品记录
+
+`GameSvr.h`中`CUserInfo`拥有三类不同数据：
+- `m_THumanRcd.szTakeItem[]`：角色装备槽所保存的MakeIndex；
+- `m_lpTItemRcd`：普通装备/物品记录链表；
+- `m_lpTGenItemRcd`：通用物品链表。
+
+三个内联方法只对`m_THumanRcd.szTakeItem[]`对应槽执行ZeroMemory，并将首字节设为'0'：
+- `SetEmptyWeapon()`清空武器槽；
+- `SetEmptyDress()`清空衣服槽；
+- `SetEmptyUseItem(i)`清空指定装备槽。
+
+它们没有从`m_lpTItemRcd`删除对应节点，也没有delete物品记录，更没有发送数据库删除或UPDATE请求。
+
+`GetItem()`、`GetUseItem()`通过MakeIndex在`m_lpTItemRcd`中查找物品；装备槽只保存索引引用，不拥有/持有独立的装备对象副本。因此装备耐久归零后，物品记录仍留在普通物品链表中，只是失去装备槽引用。背包重量遍历也按整条`m_lpTItemRcd`计算，未排除刚刚损坏并清空装备槽的记录。
+
+### 2. 登出保存会保存空装备槽，但不会保存普通装备最新耐久
+
+`CloseUserHuman()`在清理对象前先调用`SaveHumanToDB()`。后者将整个`m_THumanRcd`编码发送，其中包含已经被SetEmpty系列清空的`szTakeItem[]`；因此正常执行到登出保存时，装备槽空值会进入角色记录保存请求。
+
+但`SaveHumanToDB()`只额外编码技能和通用物品记录，没有遍历/序列化`m_lpTItemRcd`普通装备链表。普通装备由独立物品数据库路径管理。故当前静态路径表现为：
+- 装备耐久耗尽：内存中耐久归零、装备槽索引清空；
+- 登出保存：角色装备槽清空值写入角色记录；
+- 普通装备记录本身没有在这条保存请求中删除或更新；
+- 普通装备数据库记录可能仍保留旧耐久，重登后物品作为未装备物品重新加载，耐久可能恢复旧值。
+
+### 3. 结论边界
+
+- 已由内联方法和调用链直接确认“只清装备槽，不删除普通物品链表记录”。
+- 已确认登出保存包含`m_THumanRcd`，且不包含普通装备链表序列化。
+- “重登后旧耐久恢复”仍是静态数据流推断；尚未执行真实DB扣耐久、登出、重登对照测试。
+- 尚需继续核对DBSvr的`DB_SAVEHUMANRCD`处理是否仅保存角色结构，以及`DB_LOADHUMANRCD2`如何按MakeIndex恢复普通物品与装备槽映射，避免把未核实的DB端行为写成运行事实。
+
+### 证据文件SHA
+
+- `GameSvr.h`：`30cc2a95b456c817df0755420814051208446d5c`
+- `UserInfo.cpp`：`47a1558ae6454acf102d57ade63b22b457fce7d6`
+- `ObjectEngine.cpp`：`528852b610026b1a718c7427f510c9d2015885a8`
+
+本轮为跨文件调用/数据结构生命周期闭环，不新增整文件阅读标记。常规源码完整阅读395/395、深入理解392/395；超大文件完整阅读7/7、专项理解4/7。未进行DB动态重登测试或Android验收。
