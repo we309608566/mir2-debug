@@ -2273,3 +2273,19 @@ Android复刻建议：不要无条件照搬该疑似错误；将MP持续恢复�
 另一个实现边界：亮化函数的`pwSrc`只有裸WORD指针，没有源缓冲区长度参数；逐行读取行长度和run长度时无法在函数内部证明源剩余数据足够。此为潜在越界读取面，需由上游资源解析器保证输入完整，Android实现应使用带长度的安全游标。
 
 证据类型：固定commit静态实现+调用链追踪；无真实资源/运行时截图/Android动态验证。源码审计计数不变；超大文件专项仍为7/7完整阅读、4/7深入理解。
+
+
+## 2026-12-11 本轮新增：WHDX亮化焦点标志的上游来源已追到鼠标命中检测
+
+源码基线：`legend176/LegendOfMir2_VC`，`master`，固定commit `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+证据：
+- `LegendOfMir2_Client/GameProcess/GameProc.cpp` SHA `08160d7c150f58b2a0b597f02b4b21c5fb6c43e7`，约第1518-1541行：绘制主角时，只有鼠标位置命中 `m_xMyHero.m_rcActor` 且当前没有 `m_pxMouseTargetActor` 时才将 `bFocused=TRUE`，并把主角设为鼠标目标；否则为FALSE。
+- 同文件约第1561-1563行：绘制其他角色前，按 `pxActor == m_pxMouseTargetActor` 设置焦点标志；绘制完成后第1624行将 `bFocused` 重置为FALSE。
+- 同文件约第1577、1585、1590行：该焦点标志传给玩家角色、NPC、怪物的 `DrawActor()`。
+- `LegendOfMir2_Client/GameProcess/Actor.cpp` SHA `c48e1469fca7c528b8d6a12bd1f35d32610c01d8`，约第194-225行：`CActor::DrawWithEffected()` 默认状态分支将 `bFocused` 传给 `DrawWithImageForCompClipRgn()` 的 `bLighted` 参数。
+- `LegendOfMir2_Client/WindHorn/WHDXGraphic.h` 声明该接口在 `bLighted=TRUE` 时进入 `DrawWithABlendCompDataWithLightedColor()`。
+
+结论：亮化绘制的焦点参数并非任意标志，而是与鼠标命中/当前鼠标目标角色关联。主角被鼠标命中且没有其他鼠标目标时，或其他角色正是鼠标目标时，绘制链会传入TRUE，从而具备进入亮化函数的真实条件。结合前轮已定位的C1/C2/C3跨裁剪右边界红蓝通道移位不一致，已确认缺陷条件可由鼠标目标焦点状态触发；但仍不能断言每次鼠标悬停都会产生可见色偏，必须同时满足压缩run跨越绘制裁剪右边界等像素条件。
+
+尚未做RGB565最小测试、真实WIL资源回放或运行时截图；仍属静态调用链结论。审计计数不变。
