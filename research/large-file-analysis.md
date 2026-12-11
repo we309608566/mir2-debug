@@ -8612,3 +8612,46 @@ Gate 列表、玩家列表和登出列表都使用同一 `CWHList` 模板，锁�
 ### 5. 本轮范围与待核验
 
 本轮补齐了玩家队列消费和走/跑逻辑之间的调用关系。尚未完整核对网络命令进入 `m_ProcessQ` 的入口、Operate 的实际调度频率、客户端收到 `RM_WALK/RM_RUN` 后如何选动作帧/插值，以及移动确认失败时客户端如何恢复。因此不能据此宣称 Android 移动链路已经完整复刻；这些是下一轮要追踪的接口。
+
+
+---
+
+## 2026-12-11 追加分析：网络命令入队、服务端逻辑调度与客户端动作帧确认
+
+**源码基线：** `legend176/LegendOfMir2_VC`，commit `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。本轮交叉读取 `UserInfo.cpp`、`SockMsg_GateComm.cpp`、`ProcessUserHuman.cpp`、`ObjectEngine.cpp`、`ObjectPlayer.cpp`、`GameProc.cpp`、`Actor.cpp`。这是本轮新完成的调用链分析；没有增加唯一文件覆盖数，也不把局部复读算成新文件阅读。
+
+### 1. 客户端命令如何进入服务端玩家逻辑队列
+
+- Gate IOCP 收到 `OVERLAPPED_RECV` 完成后，`SockMsg_GateComm.cpp` 解析完整 Gate 数据包；`GM_DATA` 且用户处于 `USERMODE_PLAYGAME` 时，验证 socket 后调用 `CUserInfo::ProcessUserMessage()`。
+- `CUserInfo::ProcessUserMessage()` 将 `CM_TURN/CM_WALK/CM_RUN` 等操作统一转换为 `m_pxPlayerObject->AddProcess(...)`。方向放在 `wParam`，输入消息中的目标坐标字段经 LOWORD/HIWORD 拆出作为参数传递；移动处理最终以方向调用 `WalkTo/RunTo`，旧的直接 `WalkXY/RunXY` 调用已注释。
+- `CCharObject::AddProcess()` 分配并填充 `_TPROCESSMSG`，将其压入 `m_ProcessQ`。当前代码中该队列的 Enter/LeaveCriticalSection 调用被注释，因此不能声称其线程安全。
+- `ProcessUserHuman()` 的循环遍历用户列表，对处于游戏状态的玩家调用 `Operate()`；循环末尾 `SleepEx(1, TRUE)`。这表示代码采用一个轮询工作线程驱动玩家逻辑，而不是每名玩家各有独立固定频率 tick。实际每次 Operate 间隔还受遍历耗时、线程调度和 APC 影响，不能把 SleepEx(1) 简化为严格 1ms tick。
+- `CPlayerObject::Operate()` 先运行基础状态处理，再按进入队列时的消息数量快照逐条消费 `m_DelayProcessQ`，随后快照并消费 `m_ProcessQ`。新入队消息通常留待下一轮，不会无限递归地在同一轮全部处理。
+
+### 2. 服务端逻辑确认与周边广播
+
+- `CM_WALK` 在 `Operate()` 中调用 `WalkTo(dir)`；`CM_RUN` 调用 `RunTo(dir)`。角色死亡时返回失败。服务端随后发送 `_MSG_GOOD` / `_MSG_FAIL` 与 tick 字符串作为命令响应。
+- 角色成功移动时，`WalkXY/RunXY` 更新服务端地图对象格位置，并通过 `AddRefMsg(RM_WALK/RM_RUN,...)` 向附近玩家投递动作消息。因此至少存在两种不同语义的数据：发给操作者的成功/失败响应，以及广播给可见玩家的实体动作事件；不能把两者混成同一个“坐标确认包”。
+- `AddRefMsg()` 将事件加入可见范围内其他真人玩家的处理队列；其范围缓存与前文记录的 500ms 缓存策略一致。周边客户端的 Actor 动画来自这些广播事件。
+
+### 3. 客户端为何能做到格坐标移动与像素平滑同时存在
+
+- 网络接收线程将完整协议消息放入 `PacketQ`；游戏主循环每轮取包、解析消息，再运行 `ProcessPacket()` 和 `ProcessDefaultPacket()`。这把 socket 接收与场景/Actor 状态处理分开。
+- `ProcessPacket()` 根据实体 identity 找到或创建 Actor，再把实体动作消息放入对应 Actor 的 `m_xPacketQueue`。Actor 不会在 socket 回调里直接绘制或即时改写全部状态。
+- `CHero::UpdatePacketState()` 只在站立/攻击待机等允许状态时取下一条消息；队列积压达到 3 条会启用 `m_bMsgHurryCheck`，后续动作帧更新会加速。这是原版缓解网络消息积压的机制之一。
+- `OnWalk()` / `OnRun()` 根据方向、骑乘状态选择 `_MT_WALK/_MT_RUN/_MT_HORSEWALK/_MT_HORSERUN` 动作帧并设置速度；这些处理没有直接写入新格坐标（对应坐标更新代码被注释）。
+- `UpdateMove()` 随动画帧推进，在接近动作末尾的 `m_bMoveNextFrmCnt` 阈值处只调用一次 `SetMoved()`；`SetMoved()` 再按八方向和移动速度更新逻辑格坐标 `m_wPosX/m_wPosY`，同时清零像素偏移。与此同时 `SetMoving()` 根据当前帧、方向、帧总数和速度计算 `m_shShiftPixelX/Y`，形成格与格之间的逐帧视觉插值。
+- 因此原版移动不是“持续改变像素坐标”，而是：服务端权威格移动 + 客户端动作消息队列 + 动作帧时间轴 + 到阈值时提交格坐标 + 帧内像素偏移。Android 摇杆应持续采样方向意图，但以逻辑格移动事件驱动动画；不能只在每个触摸 move 事件上直接累加屏幕像素。
+
+### 4. 对 Android 移植的直接实现约束
+
+1. 输入层：摇杆只输出八方向/走跑意图，并带节流和按键状态；不要直接改 Actor 世界坐标。
+2. 命令层：将输入转换成可排队的移动意图，区分本地模拟服务端确认和未来真实网络响应。
+3. 逻辑层：每次移动先按原版地图格、门事件、碰撞和占位规则校验；成功后提交逻辑格。
+4. 动画层：每个移动事件选择对应方向和步行/跑步帧序列；通过动作帧进度计算格间像素偏移。
+5. 同步层：区分本地玩家命令响应与周边 Actor 的 `RM_WALK/RM_RUN` 广播；队列积压时要有明确策略，但不要机械照搬原版的“队列 >= 3 就加速”而忽略设备帧率和网络抖动。
+6. 线程层：Android 应采用单一游戏状态线程/Actor mailbox 或明确锁保护队列；网络线程只投递事件，不直接修改渲染对象。
+
+### 5. 本轮证据边界
+
+本轮已从 Gate 收包、用户消息解析、玩家命令入队、Operate 轮询、Walk/Run 服务端处理、周边广播、客户端 PacketQ、Actor 消息队列、动作帧推进和格坐标提交串起主要链路。仍未完全解释客户端发起本地玩家移动命令的全部入口、`_MSG_GOOD/_MSG_FAIL` 的解析/重试行为，以及完整渲染调用链中的相机滚动与角色偏移合成。因此移动链路的主干已有源码证据，但尚不能声称整个客户端运动系统已完整理解或已在 Android 实现。
