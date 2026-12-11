@@ -5042,3 +5042,12 @@ ObjectPlayer.cpp全文件理解状态仍为部分完成：物品更新/删除的
 - 客户端有效`SM_QUERYCHR`路径将6bit解码负载解析为斜线文本字段；旧的二进制`CHRINFO`解析整段被注释，不会执行。角色选择/开始/AVI切场链路已核对；创建角色按钮核心处理也处于注释代码中，当前UI状态转换不能等同于真实创建请求。
 - 与服务端`DBSvr::QueryCharacter`核对：服务端编码`_TQUERYCHR`数组；`GameGate`对GM_DATA只重编码消息头并原样复制payload，不做角色字段转换。确认当前快照客户端/服务端角色列表协议不兼容。此项已理解闭环，但属于实现缺陷/版本错配，不能当作已修复。
 - 另记录重复角色查询未清`m_CList`、字符串解析缺边界校验、按钮对象释放不完整等风险。
+
+
+## 2026-12-11 01:05 UTC：WHDXGraphic设备生命周期复核
+
+- 固定源SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`，本轮分段核对设备创建、Reset、surface创建/销毁、枚举回调、Present与颜色混合裁剪路径。
+- `CreateDXG`的`FAILED(hr == CreatePrimarySurface())`把HRESULT比较结果BOOL交给FAILED，不能识别CreatePrimarySurface失败；初始化路径另有`hr = SUCCEEDED(CreateDXG())`；`ResetDXG`的`hr = FAILED(CreateDXG())`同样把BOOL写入HRESULT，失败传播逻辑不正确。
+- `DXG3DDeviceEnumCallback`以全局`g_bNumDevices`直接索引固定`_MAX_DEVICES`数组，未见上限检查；`DXGEnumDisplayModeCallback`每次扩容new数组，分配失败未检查。
+- `Present`遇DDERR_SURFACELOST时调用Front/Back Restore，但未检查恢复结果；部分绘制路径不检查Lock HRESULT。`DrawWithABlendCompDataWithLightedColor`右边界裁剪路径的红蓝通道移位与其它裁剪分支不一致。
+- 以上为源码静态证据；实际触发条件/表现仍需在资源样本和运行时验证。WHDX理解状态保持未完成，待建立各绘制重载的RLE命令、裁剪、pitch、颜色格式及缓冲区容量矩阵。
