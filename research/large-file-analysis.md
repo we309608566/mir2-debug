@@ -5209,3 +5209,10 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 3. 正常 `SearchViewRange` 视野退出路径会delete三类包装对象并移除节点。析构路径则不同：`CCharObject::~CCharObject` 只显式释放 `CVisibleObject`；`CWHList::~CWHList -> Clear -> RemoveNode` 只释放节点，不释放 `lpData`。因此在可见物品/事件列表尚有元素时直接销毁角色对象，会遗留 `CVisibleMapItem`/`CVisibleEvent` 包装对象。此项限定为对象提前销毁/异常退出路径，不描述为每次视野更新必然泄漏。
 
 本轮只深化理解，不增加首次阅读文件数或大文件连续行覆盖；该大文件仍保持待理解状态，直到对象生命周期与调用方销毁时序进一步闭环。
+
+
+## 2026-12-11 后续：玩家派生类析构与召唤物裸指针列表
+
+- `ObjectPlayer.cpp`（SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`）全文件核验未发现 `CPlayerObject` 自定义析构函数；两个构造函数均调用 `Constructor()`。玩家对象析构时会走基类 `CCharObject::~CCharObject`，因此基类仅显式delete可见角色包装对象、物品/事件列表只清节点的差异同样适用于玩家对象。
+- `CPlayerObject::Run` 对 `m_xSlaveObjList` 只移除已死亡、Ghost或主人关系不符的节点；召唤时保存 `CCharObject*` 裸指针并设置被召唤对象的 `m_pMasterObject`。该列表当前按非拥有型引用处理；对象最终销毁者尚待追踪，不能仅凭删除列表节点推断对象泄漏。
+- 此次为已阅读文件的跨文件生命周期深化，不增加首次阅读量或大文件行覆盖。
