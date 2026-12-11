@@ -5487,3 +5487,28 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 5. `Present()`在SurfaceLost后调用两次Restore但不检查结果，也不在本次调用内重新Blt；返回的是原始Blt HRESULT，下一帧才可能重试。
 
 本轮新增完整源码文件阅读0；新增首次连续覆盖0（5986–6295此前已有完整覆盖，本轮为复核）。
+
+
+## 2026-12-11：PlayerObject槽位复用与Gate重连边界补充核验
+
+固定参考：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+在上轮核对PlayerObject数组槽位后，本轮继续读取：
+- `GameSvr/GateInfo.cpp` SHA `b03512a96b5e6e0f41c02bb3a561a2993d06689e`；
+- `GameSvr/UserInfo.cpp` SHA `47a1558ae6454acf102d57ade63b22b457fce7d6`；
+- `GameSvr/ProcessLogin.cpp` SHA `48460959b4948773e3a59564ca1fc00519392bcf`；
+- `GameSvr/SockMsg_DBSrv.cpp` SHA `4620b39f686b840d3dc2b2699454b556471de7b6`；
+- 另抽查ObjectPlayerClone、ObjectPlayerAdmin、ObjectPlayerSaid、ProcessUserHuman、ProcessMonster、GameSvr主程序及配置等文件中的相关字段引用。
+
+### 新确认事实
+1. `CGateInfo::OpenNewUser`从`g_xUserInfoArr`取得空UserInfo槽位后，明确将该槽位的`m_pxPlayerObject=NULL`，并将`CUserInfo::m_bEmpty=false`。因此UserInfo槽位可在断线后重用，但这不会自动回收之前关联的PlayerObject槽位。
+2. `CUserInfo::CloseUserHuman`尾部将`CUserInfo::m_bEmpty=true`，但保留`m_pxPlayerObject`指针；下一次OpenNewUser才将UserInfo指针清空。它仍未重置PlayerObject自身的`m_bEmpty`。
+3. 两条`LoadPlayer`路径在取得PlayerObject空槽后都将`CPlayerObject::m_bEmpty=false`并设置`m_pUserInfo=pUserInfo`。本轮抽查的GateInfo、UserInfo、ProcessLogin、SockMsg_DBSrv、玩家管理/聊天/克隆、怪物调度和GameSvr主程序相关文件，没有找到将PlayerObject的`m_bEmpty`恢复为true的赋值；但尚未逐字扫描服务端全部182个C/C++/头文件，因此结论范围仍是已检查调用路径，不声称全仓库穷尽。
+4. Gate异常断开处理把UserInfo标记为空并从在线列表移除，移除玩家地图对象，但未走`CloseUserHuman`保存/清理流程，也未见设置PlayerObject的`m_fIsAlive=false`或空槽标志。随后新连接可复用同一个UserInfo槽并把`m_pxPlayerObject`清空，而旧PlayerObject仍保留指向该UserInfo槽的`m_pUserInfo`裸指针。这意味着UserInfo槽复用后，旧PlayerObject的反向指针可能指向“已被新会话占用的UserInfo对象”。目前尚未沿所有读取`m_pUserInfo`的代码证明可触发跨会话误读/写入，故列为高优先级悬空语义/跨会话引用风险，不能直接定性为已复现UAF（底层UserInfo数组对象本身并未析构）。
+5. `SockMsg_DBSrv.cpp`在数据库加载完成后通过UserInfo的`m_pxPlayerObject`调用`MakeFeature/Initialize`并设`m_fIsAlive=TRUE`，说明登录完成后的玩家激活依赖当前UserInfo持有的PlayerObject指针；需继续追踪Gate重连与旧对象异步消息交错时的状态隔离。
+
+### 更新后的判断
+- PlayerObject数组容量10000，槽位可用性由`CPlayerObject::IsEmpty()`即自身`m_bEmpty`决定；目前已检查的创建路径置false，正常登出和Gate断线路径均未见对应置true。因此槽位持续占用并最终耗尽仍是高置信问题，但“整个服务端无任何复位点”尚未通过全量扫描证明。
+- Gate断线不仅可能遗留PlayerObject槽位，还可能让旧PlayerObject保留指向可复用UserInfo槽位的反向裸指针。需要沿`CCharObject::m_pUserInfo`全部使用点、对象调度及消息队列继续验证。
+
+本轮仍是既有文件的交叉深化：新增完整源码文件阅读0、首次连续行覆盖0，不改变客户端审计计数。
