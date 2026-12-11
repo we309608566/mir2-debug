@@ -699,3 +699,54 @@ Android端不应照搬裸指针队列：
 ### 5. 统计边界
 
 本轮未增加源码完整阅读或大文件专项理解数量。常规源码阅读395/395、深入理解392/395；超大文件完整阅读7/7、专项理解闭环4/7。此前Gate遍历游标误判已纠正；新增Gate列表并发释放风险仍为静态分析，未动态复现。没有新的Android构建、截图或移动验收结果。
+
+
+## 2026-12-11 18:01:00 UTC ObjectPlayer消息队列锁粒度、Ghost分支泄漏与延迟指针风险
+
+固定源码基线：`legend176/LegendOfMir2_VC` / `master`。本轮继续深入此前已完整读取但尚未完成专项理解闭环的`GameSvr/ObjectPlayer.cpp`，并联读`ObjectEngine.cpp/.h`、`Def/Queue.h`及`Def/_OrzEx/list.h`、`syncobj.h/.cpp`、`UserInfo.cpp`。
+
+### 1. 队列入队/出队有锁，但GetCount没有锁
+
+- `Def/Queue.h` SHA `9d34c0a7bb518389294f7b7ab9ba77e10318002a`：`CWHQueue::PushQ()`和`PopQ()`分别在`Lock()/Unlock()`内调用Enqueue/Dequeue。
+- `Def/_OrzEx/syncobj.h` SHA `e251277431d16eb46cd2b564358b3f28acaae03a`：`CIntLock`是`CCriticalSection`别名；`syncobj.cpp` SHA `d791a9f56470788003789c3561a78299b091ade2`确认Lock/Unlock实际调用Windows临界区。
+- 但`CWHQueue`没有重写`GetCount()`，它继承`CList<T>::GetCount()`，直接读取普通整型`m_nCount`，不取得同一把锁。
+- `ObjectPlayer.cpp::Operate()`先读取`m_DelayProcessQ.GetCount()`、`m_ProcessQ.GetCount()`，再按快照次数循环Pop；`ObjectEngine.cpp`中的`UpdateProcess()`和`UpdateDelayProcessCheckParam1()`也采用相同模式。
+- 入队可能来自网络消息、可见对象广播、其他角色技能处理线程等不同调用路径，而队列Pop/Push由角色处理线程执行。因此GetCount与并发Push/Pop可能读写同一m_nCount而无同步，构成数据竞争/未同步快照读取风险。PushQ/PopQ本身仍有锁保护，不能笼统称整个队列完全无锁。
+- 快照计数即使在加锁后读取，也只代表某一时点队列长度；若希望一次Operate只处理当时已有消息，需要在锁内取出一批稳定消息或提供原子批量快照，而不是仅给GetCount外围加锁后仍与Pop之间存在竞态。
+- 静态源码结论，尚未用TSan/并发压力测试动态复现。
+
+### 2. 新发现：Ghost对象的AddProcess分支泄漏消息对象
+
+`ObjectEngine.cpp` SHA `528852b610026b1a718c7427f510c9d2015885a8`：
+- `CCharObject::AddProcess()`在函数开头先执行`new _TPROCESSMSG`。
+- 随后只有在`!m_fIsGhost`时才初始化消息并加入队列。
+- 当`m_fIsGhost == TRUE`时，已分配的`lpProcessMsg`既不入队，也没有delete，直接离开函数，造成每次调用泄漏一个`_TPROCESSMSG`。
+- 此函数被大量角色消息投递路径调用；是否有高频Ghost对象收到这些调用、累计泄漏规模，需要结合Ghost状态切换与调用现场继续评估。
+- 修复候选：先判断`m_fIsGhost`再分配，或在Ghost分支释放新对象；同时为消息体及pszData统一RAII所有权。
+
+### 3. 延迟队列仍携带裸对象指针，退出时没有显式取消队列
+
+- `ObjectEngine.h` SHA `93a6a31cc18694a03dd99c8defea681f3b96d09d`中的`_TPROCESSMSG`包含`CCharObject* pCharObject`和三个DWORD参数；`RM_DELAYMAGIC`把目标`CCharObject*`塞入`lParam3`。
+- `ObjectPlayer.cpp` SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`的`Operate()`在延迟到期后把`lParam3`还原为`CCharObject*`，直接调用`GetMagStruckDamage()`、读取坐标/对象类型，再向目标投递`RM_MAGSTRUCK`。
+- `CUserInfo::CloseUserHuman()` SHA `47a1558ae6454acf102d57ade63b22b457fce7d6`保存玩家状态、清除可见对象并从地图移除角色，但没有显式清空`m_ProcessQ`或`m_DelayProcessQ`；`CPlayerObject::Initialize()`同样没有显式清空这两条队列。
+- 因此，若对象退出后其待处理消息仍存在，并且对象存储被重用或目标对象已销毁，消息中的裸指针可能失效。当前玩家对象池回收标志缺陷恰好使玩家槽位未被正常重用，但这不能作为安全机制；修复槽位回收后，必须同步处理队列清理和代次校验。
+- `CWHQueue`析构时调用`ClearAll()`，而底层`CListNode::Clear()`仅delete消息数据指针；`_TPROCESSMSG::pszData`是裸char*且结构没有自定义析构，队列销毁时若仍有带pszData的消息，字符串缓冲区也不会随消息结构自动释放。这是析构清理路径的条件性泄漏风险。
+- 以上生命周期风险为静态推导，尚未通过断线/角色重登/延迟技能目标销毁测试复现。
+
+### 4. 对Android复刻的直接约束
+
+- 消息队列应采用线程安全队列并把队列长度读取纳入同一同步协议。
+- 消息中的角色引用改为`entityId + generation`或受控强引用，禁止跨延迟队列保存裸对象指针。
+- 角色退出时取消/清理其待处理消息，释放消息载荷；对象池槽位回收必须与队列生命周期作为同一事务处理。
+- Ghost过滤应在分配消息对象之前完成，消息载荷采用明确所有权管理。
+
+### 5. 证据与统计
+
+- `ObjectPlayer.cpp` SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`：延迟消息执行及队列计数/出队处理。
+- `ObjectEngine.cpp` SHA `528852b610026b1a718c7427f510c9d2015885a8`：AddProcess/AddDelayProcess及Ghost分支。
+- `ObjectEngine.h` SHA `93a6a31cc18694a03dd99c8defea681f3b96d09d`：消息结构裸指针字段及两条队列成员。
+- `Def/Queue.h` SHA `9d34c0a7bb518389294f7b7ab9ba77e10318002a`：PushQ/PopQ加锁但GetCount继承基类实现。
+- `Def/_OrzEx/list.h` SHA `bb4eafda14cf29f05624fc48be8ce86725e818c4`：GetCount直接读取m_nCount，ClearAll/节点数据删除语义。
+- `UserInfo.cpp` SHA `47a1558ae6454acf102d57ade63b22b457fce7d6`：CloseUserHuman未清理玩家消息队列。
+
+本轮是ObjectPlayer专项理解的一部分，未完成整文件闭环，故专项理解统计不增加。审计JSON无新标记：常规源码阅读395/395、深入理解392/395；大文件完整阅读7/7、专项理解闭环4/7。未进行动态并发检测、断线压力测试或Android运行验收。
