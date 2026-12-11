@@ -5198,3 +5198,14 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 析构所有权进一步闭环：CWHList::~CWHList调用Clear，但Clear只释放链表节点GlobalAlloc块，不释放lpData。CCharObject::~CCharObject显式遍历并delete m_xVisibleObjectList中的CVisibleObject，却没有释放m_xVisibleItemList的CVisibleMapItem和m_xVisibleEventList的CVisibleEvent；当对象销毁时这些列表仍有条目，包装对象泄漏。正常SearchViewRange离开视野路径会delete对应包装对象，因此限定为销毁时仍留存的条目。m_xCacheObjectList保存的是借用的CCharObject*，只清节点、不delete目标对象则是正确的非拥有语义。
 
 本轮核验行段：ObjectEngine.cpp 1–130、1000–1135、1260–1605；无新增连续行覆盖，仍在深化对象队列/视野/实体生命周期闭环。
+
+
+## 2026-12-11 00:45 UTC：ObjectEngine 可见性列表所有权复核
+
+源文件：`LegendOfMir2_Server/GameSvr/ObjectEngine.cpp`（SHA `528852b610026b1a718c7427f510c9d2015885a8`）；链表模板：`LegendOfMir2_Server/Def/List.h`（SHA `5612e85c2e3af8b58cd9383a1c4271e7337b2f1c`）。
+
+1. `CWHList<T>::AddNewNode` 的 `GlobalAlloc` 结果未经检查，紧接着解引用写入数据，内存耗尽时存在空指针解引用。
+2. `UpdateVisibleObject`、`UpdateVisibleItem`、`UpdateVisibleEvent` 均新建对应包装对象后写入字段，再调用链表AddNewNode；没有检查AddNewNode返回值。普通new的失败语义依赖编译配置，待核验。
+3. 正常 `SearchViewRange` 视野退出路径会delete三类包装对象并移除节点。析构路径则不同：`CCharObject::~CCharObject` 只显式释放 `CVisibleObject`；`CWHList::~CWHList -> Clear -> RemoveNode` 只释放节点，不释放 `lpData`。因此在可见物品/事件列表尚有元素时直接销毁角色对象，会遗留 `CVisibleMapItem`/`CVisibleEvent` 包装对象。此项限定为对象提前销毁/异常退出路径，不描述为每次视野更新必然泄漏。
+
+本轮只深化理解，不增加首次阅读文件数或大文件连续行覆盖；该大文件仍保持待理解状态，直到对象生命周期与调用方销毁时序进一步闭环。
