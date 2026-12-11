@@ -147,3 +147,15 @@
 2. **btValue写入错位在GameSvr与DBSvr两端重复出现**：UpdateItemToDB的THROW/PICKUP/UPDATE活动SQL和DBSvr::MakeNewItem的INSERT都把FLD_VALUE5写成btValue[5]，FLD_VALUE6也写成btValue[5]，遗漏btValue[4]。DB读取端则将FLD_VALUE1..14顺序映射到btValue[0..13]。这能确认第五属性丢失、第六属性重复写入的持久化问题。
 3. **VALUE14加载缺失**：DBSvr::GetHumanItemRcd分配新_TUSERITEMRCD后仅赋值btValue[0..12]，未给btValue[13]赋值，也没有整体清零；只有szPrefixName单独ZeroMemory。该记录后续可能携带未初始化的第14属性，需追踪其完整序列化和使用路径。
 4. 装备槽wWhere越界链、标准物品索引上游校验仍保持上一轮状态。本轮新增文件阅读0、行覆盖0；理解深化有明确的DB发送/接收、SQL写入/读取证据。
+
+
+## 2026-12-11 物品VALUE14缺失的跨进程传输链
+
+进一步核对DBSvr/ProcessDBMsg.cpp的GetHumanItemRcd、GetLoadHumanRcd，GameSvr/SockMsg_DBSrv.cpp解码路径，以及ObjectPlayer.cpp::SendBagItems：
+- 数据库表SQL明确包含FLD_VALUE14，创建/更新路径将其写自btValue[13]。
+- 读取路径GetHumanItemRcd仅读取FLD_VALUE1至FLD_VALUE13，未读取FLD_VALUE14；分配_TUSERITEMRCD后也没有整体清零，btValue[13]保持未初始化。
+- GetLoadHumanRcd对完整sizeof(_TUSERITEMRCD)做6-bit编码；GameSvr接收端按完整结构解码并入列表，故未初始化字节确实跨DBSvr→GameSvr传递。
+- SendBagItems将该记录交给GetUpgradeStdItem构造客户端物品，再序列化_TCLIENTITEMRCD。已确认该未初始化字节到达客户端物品构造逻辑的输入，但尚未定位GetUpgradeStdItem实现，故不宣称客户端必然收到该字节或必然显示错误。
+- 修正此前笔记中“读取VALUE1..14”的说法：实际仅读取VALUE1..13，VALUE14完全漏读；写入侧VALUE5/VALUE6仍存在btValue[5]重复映射。
+
+本轮新增源码文件阅读0、覆盖行0；完成了DB物品记录的DB读取→进程间编码→GameSvr解码→客户端物品构造链核验。
