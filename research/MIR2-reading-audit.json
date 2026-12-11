@@ -1,7 +1,7 @@
 {
   "source_repository": "legend176/LegendOfMir2_VC",
   "source_commit": "23a64e435468ccbb198eff9c31d6dfcbc0c236ad",
-  "generated_at_utc": "2026-12-11T00:45:00Z",
+  "generated_at_utc": "2026-12-11T01:57:17.761551+00:00",
   "file_count": 495,
   "files": [
     {
@@ -1467,9 +1467,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "二进制图标/位图/光标资源，不属于文本源码；需要时按资源验收单独检查，不计入源码阅读行数。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Client/LoginProcess/Change Pwd/ChgPwd.cpp",
@@ -1792,9 +1790,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "二进制图标/位图/光标资源，不属于文本源码；需要时按资源验收单独检查，不计入源码阅读行数。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Client/Mir2Ex.ncb",
@@ -1803,9 +1799,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "IDE缓存、工作区设置、构建日志或资源编译中间文件，不属于可读源码；已从源码阅读覆盖率分母排除，保留清单供追溯。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Client/Mir2Ex.opt",
@@ -1814,9 +1808,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "IDE缓存、工作区设置、构建日志或资源编译中间文件，不属于可读源码；已从源码阅读覆盖率分母排除，保留清单供追溯。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Client/Mir2Ex.plg",
@@ -1825,9 +1817,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "IDE缓存、工作区设置、构建日志或资源编译中间文件，不属于可读源码；已从源码阅读覆盖率分母排除，保留清单供追溯。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Client/Mir2Ex.positions",
@@ -1836,9 +1826,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "IDE缓存、工作区设置、构建日志或资源编译中间文件，不属于可读源码；已从源码阅读覆盖率分母排除，保留清单供追溯。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Client/Mir2Ex.sln",
@@ -1863,9 +1851,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "IDE缓存、工作区设置、构建日志或资源编译中间文件，不属于可读源码；已从源码阅读覆盖率分母排除，保留清单供追溯。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Client/Mir2Ex.vcproj",
@@ -1913,9 +1899,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "IDE缓存、工作区设置、构建日志或资源编译中间文件，不属于可读源码；已从源码阅读覆盖率分母排除，保留清单供追溯。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Client/resource.h",
@@ -2142,9 +2126,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "IDE缓存、工作区设置、构建日志或资源编译中间文件，不属于可读源码；已从源码阅读覆盖率分母排除，保留清单供追溯。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Client/WindHorn/D3DCommon/d3dmath.cpp",
@@ -2309,9 +2291,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "IDE缓存、工作区设置、构建日志或资源编译中间文件，不属于可读源码；已从源码阅读覆盖率分母排除，保留清单供追溯。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Client/WindHorn/StdAfx.cpp",
@@ -2626,9 +2606,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "IDE缓存、工作区设置、构建日志或资源编译中间文件，不属于可读源码；已从源码阅读覆盖率分母排除，保留清单供追溯。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Client/WindHorn/WindHorn.opt",
@@ -2637,9 +2615,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "IDE缓存、工作区设置、构建日志或资源编译中间文件，不属于可读源码；已从源码阅读覆盖率分母排除，保留清单供追溯。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Client/WindHorn/WindHorn.plg",
@@ -2648,9 +2624,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "IDE缓存、工作区设置、构建日志或资源编译中间文件，不属于可读源码；已从源码阅读覆盖率分母排除，保留清单供追溯。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Client/WindHorn/WindHorn.positions",
@@ -2659,9 +2633,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "IDE缓存、工作区设置、构建日志或资源编译中间文件，不属于可读源码；已从源码阅读覆盖率分母排除，保留清单供追溯。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Client/WindHorn/WindHorn.vcproj",
@@ -2684,9 +2656,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "IDE缓存、工作区设置、构建日志或资源编译中间文件，不属于可读源码；已从源码阅读覆盖率分母排除，保留清单供追溯。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Server/AdminCmd/AdminCmd.cpp",
@@ -2725,9 +2695,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "IDE缓存、工作区设置、构建日志或资源编译中间文件，不属于可读源码；已从源码阅读覆盖率分母排除，保留清单供追溯。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Server/AdminCmd/AdminCmd.rc",
@@ -2820,9 +2788,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "IDE缓存、工作区设置、构建日志或资源编译中间文件，不属于可读源码；已从源码阅读覆盖率分母排除，保留清单供追溯。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Server/DBSvr/DBSvr.cpp",
@@ -2887,9 +2853,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "IDE缓存、工作区设置、构建日志或资源编译中间文件，不属于可读源码；已从源码阅读覆盖率分母排除，保留清单供追溯。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Server/DBSvr/DBSvr.opt",
@@ -2898,9 +2862,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "IDE缓存、工作区设置、构建日志或资源编译中间文件，不属于可读源码；已从源码阅读覆盖率分母排除，保留清单供追溯。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Server/DBSvr/DBSvr.plg",
@@ -2909,9 +2871,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "IDE缓存、工作区设置、构建日志或资源编译中间文件，不属于可读源码；已从源码阅读覆盖率分母排除，保留清单供追溯。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Server/DBSvr/DBSvr.rc",
@@ -3104,9 +3064,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "二进制图标/位图/光标资源，不属于文本源码；需要时按资源验收单独检查，不计入源码阅读行数。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Server/DBSvr/Res/TOOLBAR.BMP",
@@ -3115,9 +3073,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "二进制图标/位图/光标资源，不属于文本源码；需要时按资源验收单独检查，不计入源码阅读行数。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Server/DBSvr/resource.h",
@@ -3830,9 +3786,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "IDE缓存、工作区设置、构建日志或资源编译中间文件，不属于可读源码；已从源码阅读覆盖率分母排除，保留清单供追溯。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Server/GameGate/GameGate.cpp",
@@ -3897,9 +3851,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "IDE缓存、工作区设置、构建日志或资源编译中间文件，不属于可读源码；已从源码阅读覆盖率分母排除，保留清单供追溯。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Server/GameGate/GameGate.opt",
@@ -3908,9 +3860,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "IDE缓存、工作区设置、构建日志或资源编译中间文件，不属于可读源码；已从源码阅读覆盖率分母排除，保留清单供追溯。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Server/GameGate/GameGate.plg",
@@ -3919,9 +3869,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "IDE缓存、工作区设置、构建日志或资源编译中间文件，不属于可读源码；已从源码阅读覆盖率分母排除，保留清单供追溯。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Server/GameGate/GameGate.rc",
@@ -3972,9 +3920,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "二进制图标/位图/光标资源，不属于文本源码；需要时按资源验收单独检查，不计入源码阅读行数。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Server/GameGate/RES/TOOLBAR.BMP",
@@ -3983,9 +3929,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "二进制图标/位图/光标资源，不属于文本源码；需要时按资源验收单独检查，不计入源码阅读行数。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Server/GameGate/RESOURCE.H",
@@ -4134,9 +4078,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "IDE缓存、工作区设置、构建日志或资源编译中间文件，不属于可读源码；已从源码阅读覆盖率分母排除，保留清单供追溯。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/GameSvr.cpp",
@@ -4201,9 +4143,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "IDE缓存、工作区设置、构建日志或资源编译中间文件，不属于可读源码；已从源码阅读覆盖率分母排除，保留清单供追溯。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/GameSvr.positions",
@@ -4212,9 +4152,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "IDE缓存、工作区设置、构建日志或资源编译中间文件，不属于可读源码；已从源码阅读覆盖率分母排除，保留清单供追溯。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/GameSvr.rc",
@@ -4753,9 +4691,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "二进制图标/位图/光标资源，不属于文本源码；需要时按资源验收单独检查，不计入源码阅读行数。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/Res/toolbar.bmp",
@@ -4764,9 +4700,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "二进制图标/位图/光标资源，不属于文本源码；需要时按资源验收单独检查，不计入源码阅读行数。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/resource.h",
@@ -4915,9 +4849,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "IDE缓存、工作区设置、构建日志或资源编译中间文件，不属于可读源码；已从源码阅读覆盖率分母排除，保留清单供追溯。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Server/LegendOfMir2_Server.opt",
@@ -4926,9 +4858,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "IDE缓存、工作区设置、构建日志或资源编译中间文件，不属于可读源码；已从源码阅读覆盖率分母排除，保留清单供追溯。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Server/LegendOfMir2_Server.positions",
@@ -4937,9 +4867,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "IDE缓存、工作区设置、构建日志或资源编译中间文件，不属于可读源码；已从源码阅读覆盖率分母排除，保留清单供追溯。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Server/LoginGate/ClientSockMsg.cpp",
@@ -5004,9 +4932,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "IDE缓存、工作区设置、构建日志或资源编译中间文件，不属于可读源码；已从源码阅读覆盖率分母排除，保留清单供追溯。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Server/LoginGate/LoginGate.cpp",
@@ -5071,9 +4997,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "IDE缓存、工作区设置、构建日志或资源编译中间文件，不属于可读源码；已从源码阅读覆盖率分母排除，保留清单供追溯。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Server/LoginGate/LoginGate.opt",
@@ -5082,9 +5006,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "IDE缓存、工作区设置、构建日志或资源编译中间文件，不属于可读源码；已从源码阅读覆盖率分母排除，保留清单供追溯。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Server/LoginGate/LoginGate.plg",
@@ -5093,9 +5015,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "IDE缓存、工作区设置、构建日志或资源编译中间文件，不属于可读源码；已从源码阅读覆盖率分母排除，保留清单供追溯。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Server/LoginGate/LoginGate.rc",
@@ -5146,9 +5066,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "二进制图标/位图/光标资源，不属于文本源码；需要时按资源验收单独检查，不计入源码阅读行数。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Server/LoginGate/Res/ICON1.ICO",
@@ -5157,9 +5075,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "二进制图标/位图/光标资源，不属于文本源码；需要时按资源验收单独检查，不计入源码阅读行数。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Server/LoginGate/Res/MIR2.ICO",
@@ -5168,9 +5084,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "二进制图标/位图/光标资源，不属于文本源码；需要时按资源验收单独检查，不计入源码阅读行数。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Server/LoginGate/Res/TOOLBAR.BMP",
@@ -5179,9 +5093,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "二进制图标/位图/光标资源，不属于文本源码；需要时按资源验收单独检查，不计入源码阅读行数。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Server/LoginGate/RESOURCE.H",
@@ -5330,9 +5242,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "IDE缓存、工作区设置、构建日志或资源编译中间文件，不属于可读源码；已从源码阅读覆盖率分母排除，保留清单供追溯。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Server/LoginSvr/LoginSvr.cpp",
@@ -5397,9 +5307,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "IDE缓存、工作区设置、构建日志或资源编译中间文件，不属于可读源码；已从源码阅读覆盖率分母排除，保留清单供追溯。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Server/LoginSvr/LoginSvr.opt",
@@ -5408,9 +5316,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "IDE缓存、工作区设置、构建日志或资源编译中间文件，不属于可读源码；已从源码阅读覆盖率分母排除，保留清单供追溯。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Server/LoginSvr/LoginSvr.plg",
@@ -5419,9 +5325,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "IDE缓存、工作区设置、构建日志或资源编译中间文件，不属于可读源码；已从源码阅读覆盖率分母排除，保留清单供追溯。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Server/LoginSvr/LoginSvr.rc",
@@ -5472,9 +5376,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "二进制图标/位图/光标资源，不属于文本源码；需要时按资源验收单独检查，不计入源码阅读行数。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Server/LoginSvr/Res/toolbar.bmp",
@@ -5483,9 +5385,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "二进制图标/位图/光标资源，不属于文本源码；需要时按资源验收单独检查，不计入源码阅读行数。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Server/LoginSvr/resource.h",
@@ -5592,9 +5492,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "IDE缓存、工作区设置、构建日志或资源编译中间文件，不属于可读源码；已从源码阅读覆盖率分母排除，保留清单供追溯。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Server/ManConsole/ManConsole.clw",
@@ -5673,9 +5571,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "IDE缓存、工作区设置、构建日志或资源编译中间文件，不属于可读源码；已从源码阅读覆盖率分母排除，保留清单供追溯。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Server/ManConsole/ManConsole.opt",
@@ -5684,9 +5580,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "IDE缓存、工作区设置、构建日志或资源编译中间文件，不属于可读源码；已从源码阅读覆盖率分母排除，保留清单供追溯。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Server/ManConsole/ManConsole.plg",
@@ -5695,9 +5589,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "IDE缓存、工作区设置、构建日志或资源编译中间文件，不属于可读源码；已从源码阅读覆盖率分母排除，保留清单供追溯。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Server/ManConsole/ManConsole.rc",
@@ -5762,9 +5654,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "二进制图标/位图/光标资源，不属于文本源码；需要时按资源验收单独检查，不计入源码阅读行数。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Server/ManConsole/res/ManConsole.rc2",
@@ -5927,9 +5817,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "二进制图标/位图/光标资源，不属于文本源码；需要时按资源验收单独检查，不计入源码阅读行数。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Server/SelGate/Res/TOOLBAR.BMP",
@@ -5938,9 +5826,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "二进制图标/位图/光标资源，不属于文本源码；需要时按资源验收单独检查，不计入源码阅读行数。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Server/SelGate/RESOURCE.H",
@@ -5963,9 +5849,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "IDE缓存、工作区设置、构建日志或资源编译中间文件，不属于可读源码；已从源码阅读覆盖率分母排除，保留清单供追溯。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Server/SelGate/SelGate.cpp",
@@ -6030,9 +5914,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "IDE缓存、工作区设置、构建日志或资源编译中间文件，不属于可读源码；已从源码阅读覆盖率分母排除，保留清单供追溯。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Server/SelGate/SelGate.opt",
@@ -6041,9 +5923,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "IDE缓存、工作区设置、构建日志或资源编译中间文件，不属于可读源码；已从源码阅读覆盖率分母排除，保留清单供追溯。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Server/SelGate/SelGate.plg",
@@ -6052,9 +5932,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "IDE缓存、工作区设置、构建日志或资源编译中间文件，不属于可读源码；已从源码阅读覆盖率分母排除，保留清单供追溯。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Server/SelGate/SelGate.rc",
@@ -6511,9 +6389,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "可执行文件/目标文件等编译产物，不是可读源代码；不计入源码阅读行数。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Server/Tools/encodesize.obj",
@@ -6522,9 +6398,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "可执行文件/目标文件等编译产物，不是可读源代码；不计入源码阅读行数。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Server/Tools/test_encode.cpp",
@@ -6547,9 +6421,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "可执行文件/目标文件等编译产物，不是可读源代码；不计入源码阅读行数。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Server/Tools/test_encode.obj",
@@ -6558,9 +6430,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "可执行文件/目标文件等编译产物，不是可读源代码；不计入源码阅读行数。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Server/VirtualClient/DlgFunc.cpp",
@@ -6667,9 +6537,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "IDE缓存、工作区设置、构建日志或资源编译中间文件，不属于可读源码；已从源码阅读覆盖率分母排除，保留清单供追溯。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Server/VirtualClient/VirtualClient.cpp",
@@ -6720,9 +6588,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "IDE缓存、工作区设置、构建日志或资源编译中间文件，不属于可读源码；已从源码阅读覆盖率分母排除，保留清单供追溯。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Server/VirtualClient/VirtualClient.opt",
@@ -6731,9 +6597,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "IDE缓存、工作区设置、构建日志或资源编译中间文件，不属于可读源码；已从源码阅读覆盖率分母排除，保留清单供追溯。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Server/VirtualClient/VirtualClient.plg",
@@ -6742,9 +6606,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "IDE缓存、工作区设置、构建日志或资源编译中间文件，不属于可读源码；已从源码阅读覆盖率分母排除，保留清单供追溯。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Server/VirtualClient/VirtualClient.positions",
@@ -6753,9 +6615,7 @@
       "status": "pending",
       "read_ranges": [],
       "understood": false,
-      "notes": "",
-      "scope": "excluded_non_source",
-      "exclusion_reason": "IDE缓存、工作区设置、构建日志或资源编译中间文件，不属于可读源码；已从源码阅读覆盖率分母排除，保留清单供追溯。"
+      "notes": ""
     },
     {
       "path": "LegendOfMir2_Server/VirtualClient/VirtualClient.rc",
@@ -6785,24 +6645,5 @@
       "understood": true,
       "notes": "完整阅读。仓库说明称其为传奇2客户端与服务器源码，并称封包解析部分曾做过验证；属于仓库作者说明，不作为协议正确性的独立证据。"
     }
-  ],
-  "research_roadmap": {
-    "server_full_source_study": {
-      "status": "planned_after_client_completion",
-      "prerequisite": "Complete and verify reading and understanding of all readable client source files.",
-      "separate_metrics": true,
-      "requirements": [
-        "Inventory all server source files and record repository, branch/commit, path, file hash, file type, and line count.",
-        "Read every readable server source file; record exact line coverage for large files.",
-        "Track reading and understanding independently; do not equate reading with understanding.",
-        "Analyze class responsibilities, call graphs, data structures, state transitions, ownership, concurrency, and business workflows.",
-        "Deep-read oversized files in independently tracked segments without counting repeated ranges as new coverage.",
-        "Trace login, character creation/save, maps, movement, combat, magic, items, monsters, NPCs, database persistence, networking, concurrency, and lifecycle.",
-        "Cross-check client/server message IDs, structures, serialization, encoding, field semantics, request/response behavior, and error handling.",
-        "Maintain separate server metrics for total readable files, fully read, understood, read-pending-understanding, unread, and large-file line coverage.",
-        "Record evidence, unresolved questions, and verified defects; never infer completion from builds or file extraction counts."
-      ],
-      "scope_boundary": "Read-only reference server repository; all research records and any implementation changes remain in mir2-debug."
-    }
-  }
+  ]
 }
