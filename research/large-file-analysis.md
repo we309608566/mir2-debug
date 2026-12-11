@@ -6931,3 +6931,76 @@ Android 协议/UI 层还需要处理装备耐久、负重、金币、经验、�
 - `GetCount()` 与 Pop/Push 并发期间的队列一致性风险仍需回到队列实现核对，不能仅由本函数单线程消费代码下结论。
 
 本轮新增实际读取区间为 2051–2650 行。常规审计 JSON 未更新，常规阅读/理解率保持不变；专项文档仅追加本轮证据，不将其与先前覆盖行数简单相加。
+
+
+## 2026-12-11 续：ObjectPlayer 普通队列广播、场景事件与状态初始化（源码行 2651–3240）
+
+固定源码版本：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`；文件 `LegendOfMir2_Server/GameSvr/ObjectPlayer.cpp`，blob SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`。本轮回读 2651–3240 行，补齐普通消息队列的主要广播与末尾清理路径。
+
+### 1. 移动、攻击与技能表现消息
+
+- `RM_RUN` 转为 `SM_RUN`，消息带发送对象标识、坐标、方向/亮度，并编码角色特征和状态；玩家对象还追加扩展外观。
+- `RM_HIT/RM_LONGHIT/RM_WIDEHIT/RM_FIREHIT/RM_POWERHIT` 分别转为对应客户端攻击消息。
+- `RM_SPELL/RM_SPELL2` 转为 `SM_SPELL/SM_SPELL2`，附带坐标、效果参数和编码技能 ID。
+- `RM_MAGICFIRE` 转为 `SM_MAGICFIRE`，消息体编码一个 DWORD 参数。
+- `RM_STRUCK/RM_STRUCK_MAG` 在伤害值大于0且来源对象有效时，发送目标当前 HP/MaxHP、外观和状态等数据。
+- `RM_RUSH/RM_PUSH` 映射到冲锋/后退步消息；当前代码把原本的“非自身对象”条件注释掉，实际发送路径不再受该条件保护，需核对客户端对自身对象消息的处理。
+- `RM_DISAPPEAR`、`RM_CLEAROBJECTS` 分别发送实体消失和清场消息。
+
+### 2. 地图切换、门与环境
+
+- `RM_CHANGEMAP` 发送当前地图坐标、昼夜亮度、地图系列，再调用 `SendMapName()`。
+- `RM_DOOROPEN` 转为 `SM_DOOROPEN`，将门索引放入消息参数。
+- `RM_DAYCHANGING` 转为 `SM_DAYCHANGING`，同时发送内部亮度和客户端亮度档位。
+- `RM_SPACEMOVE_SHOW` 在当前消费分支中为空操作；需要查明是否由其他消息/客户端逻辑完成空间移动表现。
+
+### 3. 入图后角色状态初始化
+
+普通队列中还负责：
+- `RM_ABILITY` → `SM_ABILITY`，发送金币、职业和完整工作能力结构；
+- `RM_SUBABILITY` → `SM_SUBABILITY`，发送抗魔、命中、速度、抗毒、恢复等子属性；
+- `RM_SENDUSEITEMS` → `SM_SENDUSEITEMS`，发送穿戴槽记录；
+- `RM_SENDMYMAGIC` → `SendMyMagics()`，发送技能列表；
+- `RM_DAYCHANGING` → 环境亮度同步；
+- `RM_LEVELUP` 会连续发送等级经验、完整能力和子能力；
+- `RM_HEALTHSPELLCHANGED` 同步 HP/MP/最大 HP；
+- `RM_FEATURECHANGED` 同步角色外观变化；
+- `RM_OPENHEALTH/RM_CLOSEHEALTH` 控制血条显示；
+- `RM_CHARSTATUSCHANGED/RM_CHANGELIGHT` 同步角色状态和光照。
+  
+这与前面 `Initialize()` 排入初始化消息的记录相互印证：客户端应将能力、子能力、穿戴槽、技能列表和昼夜状态视为登录入图状态的一部分，而不是等用户打开面板才临时加载。
+
+### 4. 地面物品、事件和外观更新
+
+- `RM_ITEMSHOW/RM_ITEMHIDE/RM_ITEMUPDATE` 分别处理地面物品显示、隐藏和更新。
+- `RM_DURACHANGE/RM_WEIGHTCHANGED/RM_GOLDCHANGED/RM_WINEXP` 更新耐久、负重、金币和经验。
+- `RM_SHOWEVENT/RM_HIDEEVENT` 同步地图场景事件显示/隐藏。
+- `RM_CHANGENAMECOLOR` 更新角色名字颜色。
+- `RM_FLYAXE/RM_LIGHTING` 读取参数中的目标对象坐标/附加数据，构造飞斧和雷电表现消息。
+- `RM_USERNAME`、`RM_CHANGEFACE` 更新名字和外观。
+
+### 5. 消息释放路径的进一步确认
+
+- 普通队列在 switch 处理后统一检查 `pszData`；非空时使用 `delete[]` 释放并置空，然后 `delete lpProcessMsg`。
+- 因此普通队列正常消费路径有明确的字符串与消息体释放。
+- 延迟队列前段可见消费结束时只 `delete lpProcessMsg`，未见同样的 `pszData` 释放逻辑。是否构成资源泄漏取决于延迟消息生产端是否可能携带 `pszData`；需检查 `AddDelayProcess()` 的调用参数与分配实现后再定论。
+- 普通队列中 `RM_ITEMSHOW/RM_ITEMUPDATE/RM_USERNAME` 等分支会读取 `pszData`；统一清理保证了这些正常消费路径的释放，但仍需确认编码函数返回长度是否始终小于缓冲区容量，避免越界写入终止符。
+
+### 6. Android 复刻启示
+
+1. 角色移动广播应带实体 ID、坐标、方向、光照、动作类别和外观/状态数据；客户端应按消息更新实体状态机，而非仅播放固定动画。
+2. 地图切换后需同步地图系列、昼夜档位、门状态和场景事件。
+3. 登录入图应消费能力、子能力、穿戴槽、技能列表和环境状态消息，形成可用角色快照。
+4. 地面物品与场景事件应作为独立世界对象处理，有显示、隐藏、更新生命周期。
+5. 服务端的消息种类可以直接转化为 Android 客户端的事件分类清单，但每种消息的字段解释仍需与协议结构、客户端处理端交叉核对。
+
+### 尚待核验
+
+- `AddDelayProcess()` 是否接受非空 `pszData`；如果接受，延迟队列释放路径是否存在字符串泄漏。
+- `RM_RUSH/RM_PUSH` 自身对象广播条件被注释的历史原因及客户端处理兼容性。
+- `RM_FLYAXE/RM_LIGHTING` 将对象指针拆成低/高字并同时解引用取坐标，需核查指针宽度假设、目标生命周期和协议字段兼容性。
+- `RM_ITEMSHOW/RM_ITEMUPDATE/RM_USERNAME` 的编码长度、缓冲区边界及字符串终止保证。
+- 普通队列在计数快照与并发入队/出队下的行为，需结合队列锁实现检查。
+- 本轮仅完成 `ObjectPlayer.cpp` 消息消费端分析；客户端协议接收、对象动画状态机、地图事件绘制仍需跨文件验证。
+
+本轮新增实际读取范围 2651–3240 行；常规审计 JSON 未更新，常规阅读率和理解率不变。专项行区间只作本轮实际读取记录，不与历史覆盖值机械累加。
