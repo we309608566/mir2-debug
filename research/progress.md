@@ -206,3 +206,51 @@ Android方面本轮没有构建、截图或移动测试；常规阅读审计与�
 7. AVI错误路径仍有待核验点：Create对格式尺寸/帧率/读取结果的校验不足；多处失败直接返回但对象已部分初始化；析构函数本身不调用ReleaseAvi，依赖外层显式释放；临界区初始化与销毁依赖调用时序。均为静态路径观察，未做运行时复现。
 
 本轮没有Android APK构建、模拟器截图、石门十帧动画验证或摇杆移动测试。Android验收状态不变。
+
+
+## 2026-12-11 17:12 UTC WHDXGraphic.cpp 专项复核：压缩像素绘制与表面呈现
+
+本轮重新读取固定源码快照 `legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad` 中 `LegendOfMir2_Client/WindHorn/WHDXGraphic.cpp`，文件SHA为`4e5c144e0f6e4723ff04b7af0a52777b4799f38e`，共6295行。此次是对已全文阅读的大文件做专项语义深化，不增加常规阅读文件数。
+
+### A. 绘制数据格式（已由多个绘制入口交叉确认）
+
+- 压缩图像数据按行组织：每行先读取一个WORD行数据长度，随后遍历该行命令流；行结束后跳过行分隔/长度字并定位下一行。
+- `0xC0`：透明跳过段，后接WORD像素数；只推进当前行横向游标，不写目标像素。
+- `0xC1`：普通像素段，后接WORD像素数，再跟随该数量的原始像素WORD。
+- `0xC2` / `0xC3`：两类选色/染色像素段，后接WORD像素数和源像素WORD；按调用参数的两种目标颜色与像素通道比例进行着色。
+- 同一命令语义在`DrawWithImageForComp`、`DrawWithImageForCompMemToMem`、`DrawWithABlendCompDataWithBackBuffer`、`DrawWithABlendCompDataWithLightedColor`及阴影绘制路径中反复出现。由此可以把它作为Android端压缩帧解码器的核心兼容格式，而不是把资源先转成普通透明PNG再丢失染色语义。
+
+### B. 裁剪与内存布局
+
+- 目标Surface通过`Lock`取得`lpSurface`，目标行步长使用`lPitch >> 1`个WORD，而不是简单假设pitch等于画面宽度。
+- 内存目标缓冲区路径使用调用方给定的`nDstXSize`作为行跨度；这与DirectDraw Surface路径必须区分。
+- 图像源游标按每行长度跳过被顶部裁掉的压缩行，再解析可见行；水平裁剪时仍需解析run长度并跳过不可见像素，不能直接按矩形裁剪源字节块。
+- `DrawWithImage`的普通非压缩路径把WORD值0当透明；压缩路径则通过C0透明run表达透明区域。Android实现需要区分这两种输入布局。
+
+### C. 绘制效果语义
+
+- C2/C3并非普通透明色键，而是两个独立可配置的颜色映射/染色run。
+- `DrawWithABlendCompDataWithBackBuffer`在解码run时同时读取背景像素并按`bOpa`做通道插值；公式等价于源颜色与背景颜色的百分比混合。调用时的参数含义必须保留，不能把bOpa简单当成“源alpha”而不确认约定。
+- `DrawWithShadowABlend`复用压缩run语义，但按阴影类型49/50改变目标投影位置/行采样；类型48直接不绘制。阴影不是单独的普通精灵贴图。
+
+### D. DirectDraw生命周期与呈现
+
+- 窗口模式建立Primary FrontBuffer + Offscreen BackBuffer；全屏分支创建带一个BackBuffer的Flip Complex Surface，但`Present()`当前实际代码统一使用FrontBuffer.Blt(BackBuffer)，Flip分支已注释。
+- `Present()`遇到`DDERR_SURFACELOST`只调用Front/Back Surface的`Restore()`，随后循环重试；单独的`RestoreSurfaces()`调用`RestoreAllSurfaces()`。纹理资源恢复还依赖其他纹理管理代码，不能认为恢复BackBuffer就自动恢复全部纹理。
+- `ResetDXG()`先销毁旧图形对象再重建，Alt+Enter路径另外执行纹理Invalidate/Destroy/Restore；Android不应照搬DirectDraw对象模型，但必须复刻“设备丢失后重建目标Surface并重新上传纹理”的生命周期思想。
+
+### E. 待核验缺陷候选（暂不升级为已复现缺陷）
+
+- 多个绘制入口忽略`Lock()`的HRESULT，只检查`lpSurface`；错误路径的锁定状态和资源恢复行为需要结合DirectDraw实现验证。
+- `DrawWithABlendForIntersectCompData()`分别按源/目标交集尺寸分配两个暂存数组，但后续双重循环的边界主要采用源交集尺寸，同时以目标交集宽度计算目标索引；如果调用方允许源/目标裁剪交集尺寸不同，可能出现目标暂存数组越界或错位。需要核对所有调用点是否严格保证两侧交集同尺寸，再定性。
+- 压缩run解析普遍信任资源内的行长度、run长度及源缓冲区大小，没有在这些热路径中看到显式的剩余字数/行宽上限检查。正常客户端资源或许保证格式正确，但Android读取用户本地资源时应在解码器边界增加长度、run累计宽度和缓冲区剩余量校验，防止损坏资源导致越界读取/写入。
+
+### F. Android复刻的直接落地顺序
+
+1. 先实现纯CPU的逐行RLE解码器，输出带透明信息和C2/C3染色标记的中间像素/命令表示。
+2. 以原版规则实现裁剪、颜色映射、混合和阴影投影，并用固定小样本做逐像素对照。
+3. 将目标缓冲区抽象为显式stride的RGBA8888或RGB565 surface；禁止假设stride等于width。
+4. 再接入地图、角色动作帧和UI精灵；最后做GPU纹理缓存与设备重建。
+5. 资源解码器必须做输入边界校验，避免将原版代码中对可信资源的隐式假设原样带入移动端。
+
+本轮只完成源码静态语义核验；未做Windows动态运行、原资源逐像素差分、Android构建或设备截图。因此不更新395/395阅读和392/395理解统计，也不更新Android验收状态。
