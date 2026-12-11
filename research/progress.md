@@ -353,3 +353,12 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 另一个需单独保留的问题：Gate断线路径没有走完整CloseUserHuman清理流程，除槽位不释放外，还留下玩家对象活性标志/持久化清理差异；其后果需继续沿Gate重连、UserInfo重建和对象消息队列追踪，不与槽位耗尽混成同一个结论。
 
 本轮新增完整源码文件阅读0、首次连续行覆盖0；属于既有服务端大文件的跨文件生命周期深化。常规客户端审计基线仍为495条记录、425 read、422 understood、3项已读待理解、70项pending；C++/头文件347/347已读、344/347理解。服务端全量逐文件研究尚未启动，不能把这次服务端专项交叉核验计入服务端全量阅读进度。
+
+
+## 2026-12-11 本轮续查：PlayerObject与UserInfo槽位复用
+
+- 重新读取研究记录后确认客户端审计基线未变：495项、425项完整阅读、422项理解完成、3项已读待理解、70项pending；C++/头文件347项全部已读、344项理解完成。70项pending路径逐项显示主要为IDE元数据、图标/资源和构建产物，不是待阅读的C++源码；但总记录仍按原始审计JSON统计，不从总数中擅自删除。
+- 本轮补读GateInfo.cpp、UserInfo.cpp、ProcessLogin.cpp、SockMsg_DBSrv.cpp及若干玩家/怪物/主程序文件，确认OpenNewUser可重用UserInfo槽并把m_pxPlayerObject设NULL；PlayerObject在LoadPlayer中被置为非空并记录m_pUserInfo；CloseUserHuman只重置UserInfo的m_bEmpty，不重置PlayerObject的m_bEmpty。
+- Gate异常断线分支只将UserInfo置空、从地图移除玩家并摘除在线列表；未见完整CloseUserHuman清理，也未见PlayerObject的m_fIsAlive或m_bEmpty复位。旧PlayerObject的m_pUserInfo可能继续指向随后被新连接复用的UserInfo数组槽。由于UserInfo是静态数组对象而非立即释放内存，当前将其标记为跨会话陈旧反向引用风险，不直接称为UAF；还需追踪所有m_pUserInfo读取点确认可触发影响。
+- 本轮抽查了若干服务端相关文件，未发现PlayerObject m_bEmpty置true路径，但没有扫描全部182个服务端C/C++/头文件，故槽位耗尽结论保持“已检查生命周期路径中无复位点”的高置信结论，不宣称全仓库穷尽。
+- 本轮新增完整源码文件阅读0、首次连续行覆盖0；属于已读文件的生命周期交叉核验。服务端全量逐文件研究尚未启动。
