@@ -58,3 +58,16 @@
 4. `InitializingServer()`加载地图后调用`ConnectToServer()`。停服命令则直接设置`g_fTerminated=TRUE`并释放多个全局数据数组；初始化线程句柄没有被保存或等待。若用户在初始化线程尚未完成时停止服务，初始化线程仍可能继续加载数据并发起连接，形成另一条待验证的启动/停止竞态。
 5. `Global.h`确认`g_pMonGenInfo`和`g_nNumOfMonGenInfo`为全局指针/计数；但本轮GitHub搜索未定位`InitMonsterGenInfo()`定义及分配语句，因此`ProcessMonster`循环上界`< g_nNumOfMonGenInfo + 1`是否匹配实际分配长度仍未定论。
 6. 本轮未执行Android构建或动态测试；常规审计数维持424/495完整阅读、422/495理解完成；三份超大文件完整阅读行数维持6295、3344、3211，深入理解未完成。
+
+
+## 本轮新增：怪物生成数组边界疑点已闭环
+
+在固定源码提交的 `LegendOfMir2_Server/GameSvr/Handler_CommonDB.cpp` 找到此前缺失的 `InitMonsterGenInfo()` 定义（约175-225行）：
+
+1. 先从数据库执行`SELECT COUNT(*) AS FLD_COUNT FROM TBL_MONGEN`，将记录数写入`g_nNumOfMonGenInfo`。
+2. 分配语句是`new CMonsterGenInfo[g_nNumOfMonGenInfo + 1]`。
+3. 数据填充循环只初始化索引`0 .. g_nNumOfMonGenInfo-1`。
+4. `ProcessMonster()`的有效AI循环是`i < g_nNumOfMonGenInfo + 1`，访问索引`0 .. g_nNumOfMonGenInfo`。
+5. 因此，就数组容量与循环上界而言，额外的第`g_nNumOfMonGenInfo`项有明确分配空间，之前提出的`+1`越界疑点可解除；但额外项是否依赖`CMonsterGenInfo`默认构造/哨兵语义，需要继续核对该类型构造函数及其列表成员初始化。此结论仅解决容量边界，不代表怪物生成逻辑正确。
+6. 若数据库COUNT查询失败，计数保持初始值0，仍会分配1项；之后AI循环仍会访问第0项。该项是否安全同样取决于类型构造初始化，列为待查。
+7. 本轮整文件阅读统计不变；没有Android构建或实机验收。
