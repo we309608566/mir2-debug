@@ -373,3 +373,13 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 - 风险定性更新为：高严重度、触发条件待验证的跨会话状态混淆/错误会话投递风险。若旧PlayerObject在UserInfo槽被新会话占用后仍有Operate、战斗、延迟消息或发送路径执行，可能访问新会话UserInfo或经新会话Gate/socket发包。尚未证明断线后旧PlayerObject仍被调度，因此不声称已复现。
 - 下一步重点：追查CPlayerObject::Operate调度入口、Gate断线后的消息队列是否清空/冻结、旧PlayerObject的m_fIsAlive和m_pMap状态转换，以及所有PlayerObject槽位复位点。
 - 本轮新增完整源码文件阅读0、首次连续行覆盖0；常规审计与理解计数不变。服务端全量逐文件研究尚未启动。
+
+
+## 2026-12-11 本轮续查：玩家对象调度入口与Gate断线并发竞态
+
+- 新读ProcessUserHuman.cpp、GateInfo.cpp及UserInfo.cpp相关区间，并复核SockMsg_GateComm.cpp、MainWndProc.cpp、Global.cpp。
+- 已闭合常规调度链：ProcessUserHuman遍历在线g_xUserInfoList，模式为PLAYGAME时调用CUserInfo::Operate；后者最终调用m_pxPlayerObject->Operate。Gate异常断线会将UserInfo标空并从在线链表摘除，所以摘除完成后旧对象不会再由这个常规循环持续调度。上一轮若被理解为“断线后旧对象持续常态运行”，现予以收窄修正。
+- 新发现的核心边界是并发窗口：ProcessUserHuman的列表遍历/模式检查/Operate没有UserInfo操作期锁；CUserInfo::Operate也不检查m_bEmpty。Gate IOCP线程只在设置m_bEmpty=true时短暂Lock/Unlock，随后移除地图对象和在线节点。OpenNewUser可在槽位被标空后复用同一静态UserInfo对象，短暂加锁重写m_pxPlayerObject、Gate/socket和模式字段，但没有等待旧Operate调用栈退出的可见协议。
+- 因此若断线线程与玩家处理线程交错，旧Operate调用栈可能在UserInfo槽重用后继续读取新会话字段；这是高优先级并发竞态假设，不是UAF，也未动态复现。潜在表现包括空指针访问、对新玩家对象执行旧周期调度或错误会话网络发送。
+- 正常CloseUserHuman路径与Gate异常断线路径不同：前者在清理末尾将m_fIsAlive=false并将UserInfo标空；后者没有调用CloseUserHuman，也未见将PlayerObject m_fIsAlive置false。PlayerObject自身m_bEmpty仍未在已检查路径中复位。
+- 本轮新增完整源码文件阅读0、首次连续行覆盖0；审计统计不变。下一步检查ProcessUserHuman线程的创建数量/启动关闭顺序、CStaticArray::GetFreeKey的同步保障，以及所有Operate调用入口。
