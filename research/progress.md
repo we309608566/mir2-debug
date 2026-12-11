@@ -114,3 +114,16 @@
 5. 已读`FD_CLOSE`分支依旧只关闭Socket、置无效、记日志；没有安排timer。初次连接失败（有FD_CONNECT错误通知）与连接函数同步失败（无通知）是两条不同路径，不应混为一谈。
 
 本轮仍未完成新的整文件阅读；未执行Windows服务端动态网络故障测试，也没有Android构建或实机验收。
+
+
+## 本轮新增：游戏服务监听Socket初始化失败未被检查
+
+在固定源码版本中对照 `Def/ServerSockHandler.cpp::InitServerSocket()` 与 `GameSvr/SockMsg_DBSrv.cpp::FD_CONNECT` 成功分支：
+
+1. DB连接成功后，GameSvr调用`InitServerSocket(g_ssock,...)`，但没有检查BOOL返回值。
+2. 紧接着无条件记录`IDS_STARTSERVICE`并将状态栏显示为`Ready`。因此监听Socket即使初始化失败，界面仍可能报告Ready。
+3. `InitServerSocket()`在`bind()`、`listen()`、`WSAAsyncSelect()`失败时直接返回FALSE；这些失败分支没有统一关闭刚创建的Socket，也没有把引用参数`s`恢复为`INVALID_SOCKET`。这会留下失败的Socket句柄状态；若再次调用，函数因`s != INVALID_SOCKET`而直接返回FALSE，形成无法通过该函数自行重试的状态。
+4. 当前配置分支下还会调用`CreateIOCPWorkerThread(1)`，但其返回值未检查；之后`InitThread(AcceptThread)`结果有检查。该IOCP worker初始化失败的影响还需追踪实现及调用者。
+5. 这与前轮发现的DB客户端连接重连问题不同：本项是游戏服务器对外监听Socket的初始化失败被忽略，以及Ready状态可能误报。尚未动态注入bind/listen失败验证。
+
+本轮再次核对线程退出循环：`ProcessUserHuman`、`ProcessNPC`、`ProcessMonster`均有终止标志检查（具体检查粒度与每轮内部操作仍需分析）；本轮未完成线程等待/句柄管理修复，也未做Android构建或实机验收。
