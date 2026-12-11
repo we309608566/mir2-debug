@@ -6287,3 +6287,42 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 - 独立复刻时应使用显式迭代推进，并确保每次循环都推进节点或退出。
 - 角色、地面物品等不同类型对象可能共存在同一格对象链表中，因此不能假定链表头一定是移动对象。
 - 该问题应加入地图对象遍历的单元测试：首节点为物品、首节点为空对象、首节点为移动对象、后续节点才是移动对象。
+
+
+## 2026-12-11：WHDXGraphic 图形设备创建链深读（阶段性）
+
+固定源码：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+### 本轮实际读取范围
+
+- `LegendOfMir2_Client/WindHorn/WHDXGraphic.h`：完整读取类声明，确认 `CWHDXGraphicWindow` 统一持有 DirectDraw7、Direct3D7、前/后缓冲表面、ZBuffer、Clipper、窗口状态及渲染辅助方法。
+- `LegendOfMir2_Client/WindHorn/WHDXGraphic.cpp`：本轮重点复核构造/析构、Create、CreateDXG、CreatePrimarySurface、DestroyDXGObjects、ResetDXG、Present、RestoreSurfaces及设备枚举回调；对设备创建链做了跨函数核对。此为专项深读阶段，不代表6295行整体已理解完成。
+
+### 已确认的渲染窗口职责结构
+
+1. `CWHDXGraphicWindow` 是渲染设备与窗口生命周期的集中管理者，不只是一个绘图函数集合：它负责设备枚举、DirectDraw/Direct3D对象创建、窗口/全屏显示模式、前后缓冲、Clipper、ZBuffer、设备重置、纹理失效/恢复以及窗口消息转发。
+2. 窗口模式下，`CreatePrimarySurface` 创建Primary Surface作为前缓冲，并另建固定尺寸的Offscreen Plain Surface作为后缓冲；`Present`通过Blt把后缓冲复制到前缓冲的窗口区域。全屏模式则创建带Flip与Complex标志的Primary Surface并取得附属BackBuffer，但当前Present实现中的Flip路径被注释，实际仍走Blt。
+3. Alt+Enter路径先将窗口标记为未就绪，通知纹理系统Invalidate/Destroy，再调用ResetDXG切换窗口/全屏模式，最后恢复纹理并重新标记就绪。这表明设备重置必须与WIL纹理缓存生命周期协同，Android不能只替换底层Surface而忽略上层资源重建。
+4. 窗口消息通过MainWndProc分流；若存在m_pxDefProcess则交给DefMainWndProc，否则走MainWndProcDXG。图形窗口与默认Process之间存在明确的消息处理委托关系。
+
+### 新发现：CreateDXG的Primary Surface失败检查表达式错误
+
+- `CreateDXG`中写成：`if ( FAILED(hr == CreatePrimarySurface()) )`。
+- `CreatePrimarySurface()`返回HRESULT；但先执行了与hr的相等比较，比较结果被转换为BOOL的0或1，再传给FAILED宏。
+- Windows的FAILED宏只判断HRESULT是否为负数，因此对0或1恒为FALSE。该if分支实际上无法捕获CreatePrimarySurface失败。
+- 失败时函数仍可能继续执行UpdateBoundsWnd、QueryInterface、CreateDevice等步骤，并使用未成功创建的前/后缓冲表面；后续可能表现为设备初始化失败、空指针使用或错误状态，而不是按预期在Primary Surface创建处返回。
+- 这是直接由表达式语义确定的静态代码缺陷；本轮未在Windows环境动态复现。
+
+### 其他待验证边界
+
+- `DestroyDXGObjects`在全屏标志下先调用`m_pDD->RestoreDisplayMode()`，之后才检查m_pDD是否为空；需要结合所有失败初始化与析构路径，判断空指针路径是否可达。
+- `FindDriverAndDevice`在没有枚举到设备时仍返回默认索引0，而`CreateDXG`随后直接访问设备数组该索引；需继续追踪枚举失败、设备数为0以及全局枚举状态重置行为。
+- `DXGEnumDisplayModeCallback`和`DXG3DDeviceEnumCallback`动态分配模式数组/设备槽位，分配失败与`_MAX_DEVICES`边界仍需核对。
+- `Present`对`DDERR_SURFACELOST`调用前后缓冲各自Restore后继续循环；与AVI绘制中的表面丢失处理不同，不能把两处行为混为一谈。还需检查Restore失败后的退出条件。
+
+### Android复刻意义
+
+- 将设备管理抽象为RenderDevice/Surface生命周期状态机：创建、就绪、失效、重建、资源恢复、销毁；窗口消息或Activity生命周期不应绕过状态机。
+- 前后缓冲职责需与原版绘制顺序保持一致，但Android可使用单一GPU渲染窗口；关键是保留“资源失效通知—设备/Surface重建—纹理重载—恢复绘制”的语义。
+- 对初始化步骤逐个检查返回值，不能复刻原版错误的HRESULT比较表达式。
+
