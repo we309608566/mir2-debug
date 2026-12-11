@@ -6512,3 +6512,21 @@ Android重写不应照搬该容器的隐式释放方式。建议以强类型消�
 1. 全仓库搜索 CPlayerObject::m_bEmpty 的所有写入点，确认槽位释放是否遗漏。
 2. 核对 CStaticArray::GetFreeKey() 是否在其他类型上复用；该模板算法的游标越界问题不局限于玩家数组。
 3. Android复刻不照搬此对象池实现；若采用对象池，应使用有界循环扫描/位图空闲索引，并让槽位分配与回收在同一同步策略下完成。
+
+## 2026-12-11 续：离线玩家仍可能被怪物视为有效目标
+
+本轮继续核对 ObjectMonster.cpp 的 IsProperTarget、Run、AttackTarget 与 CDualAxeObject::FlyAxeAttack，并对照 UserInfo.cpp 的 CloseUserHuman：
+
+- CMonsterObject::IsProperTarget() 对人类目标执行 dynamic_cast<CPlayerObject*>，并调用 IsEmpty()；若为空槽才拒绝该目标。
+- CPlayerObject::IsEmpty() 返回 m_bEmpty。登录时该字段被置为 false；已检查的 CloseUserHuman() 退出路径只把 CUserInfo 自己的 m_bEmpty 置为 true，没有把玩家对象的 m_bEmpty 复位。
+- CUserInfo::CloseUserHuman() 会将玩家对象 m_fIsAlive 设为 FALSE，并从地图移除，但这不是 IsEmpty() 所检查的字段。
+- CMonsterObject::Run() 对现有 m_pTargetObject 的清理条件检查目标锁定超时、m_fIsDead、m_fIsGhost 和距离；在本次读取的条件中没有检查玩家对象的 m_fIsAlive。
+- CDualAxeObject::FlyAxeAttack() 直接读取目标坐标，造成伤害，并调用目标 AddDelayProcess(RM_STRUCK...)。这条路径没有在函数内部再次检查玩家是否仍在线。
+
+由此可提出一个比“悬空指针”更准确的风险：如果怪物在玩家退出前已持有该玩家对象的 m_pTargetObject，退出后玩家对象仍是静态数组中的有效内存，且 m_bEmpty 仍为 false，那么怪物目标有效性检查可能继续接受该对象；玩家对象 m_fIsAlive=false 并未在已检查的怪物目标过滤逻辑中得到使用。可能出现对离线玩家对象继续读写状态或投递延迟消息的情况。该风险依赖具体线程时序，尚未动态复现；不能称为 UAF。
+
+另一个生命周期问题是 CUserInfo 会在 CloseUserHuman() 末尾将自身 m_bEmpty 置 true，未来可能被新的会话重用；若旧 CPlayerObject 的 m_pUserInfo 仍指向同一个 CUserInfo 槽位，则旧玩家对象可能观察到新会话状态。当前仅证实 CloseUserHuman() 未在该路径清空旧玩家对象的 m_pUserInfo，尚未证实会话槽位复用后的具体错误行为。
+
+### 复刻启示
+
+Android/服务端对象生命周期应区分“对象内存仍存在”“角色已离线”“对象池槽位可复用”三个状态。目标引用宜携带会话代次/稳定句柄；离线时先撤销目标引用并停止向该角色投递，再回收槽位。单一 alive/empty 布尔值不应同时承担内存占用、在线状态和对象复用语义。
