@@ -67,3 +67,12 @@
 - 核实默认消息结构体字段顺序与`fnMakeDefMessage`：客户端`SendTakeOnOffItem`把槽位放在`wParam`；服务端消息分派将其放入AddProcess的`lParam2`，ObjectPlayer再将其转为`WORD wWhere`。修正此前把`nRecog`误写成槽位来源的描述。
 - 当前穿脱函数链未见`wWhere < 10`校验；静态确认`wWhere >= 10`会越界。客户端正常API的槽位参数为BYTE，但服务端协议字段是WORD，仍需服务端验证。未进行动态攻击报文验证。
 - 本轮新增完整文件阅读0；理解完成统计不变；Android复刻可执行度仍无新验收证据。
+
+
+## 2026-12-11 装备槽位处理分支与重量计算进一步核验
+
+- 继续追踪`ObjectPlayer.cpp`：普通装备穿戴调用`CheckTakeOnItem`；通用物品穿戴直接调用`ServerGetTakeOnGenItem`，跳过普通装备资格/负重检查函数。两条路径都直接以`wWhere`索引`szTakeItem[10][12]`，未见局部`wWhere < 10`校验；卸下路径也在比较前直接索引。
+- 新发现`CalcWearWeightEx`仅遍历0..7，而`U_RINGR`为8；右戒指槽重量不参与此负重计算。`RecalcAbilitys`则遍历0..8，循环边界不一致。
+- 数组第9下标虽在物理范围内，但不在命名槽位常量0..8内，也未被装备属性重算循环覆盖；用途仍待确认。
+- Gate `ProcMakeSocketStr`将消息头重新编码并原样追加payload，本函数未发现装备槽位范围检查；仍需核对完整接收入口是否另有校验。
+- 本轮新增完整文件阅读0；新增函数/跨文件调用链核验；阅读与理解计数不变；Android验收无新增证据。
