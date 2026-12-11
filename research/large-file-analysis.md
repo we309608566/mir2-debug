@@ -9515,3 +9515,24 @@ WHDXGraphic.cpp全文件6295行关键字扫描和局部源码回读显示，该�
 资源链：ImageHandler::LoadAllImage加载一组预定义WIL文件并调用CWHWilImageData::NewLoad；NewLoad读取同名WIX头及偏移表，再打开/映射WIL；NewSetIndex按索引偏移定位NEWWILIMAGEINFO和帧数据；Actor绘制代码把m_pbCurrImage送入WHDXGraphic的压缩绘制函数。纹理路径另由AddTextr→D3DWILTextr_CreateEmptyTexture→RestoreEx→CopyDataToSurface处理，后者也实现C0跳过、C1拷贝。
 
 已确认新格式头字段包括尺寸、绘制偏移、阴影标志/阴影偏移、数据长度；WIX包含图像计数与偏移数组。待进一步核验文件读取长度、句柄检查/释放、索引边界检查、压缩数据长度和输出尺寸边界，以及C2/C3在不同函数族中的一致语义。上述静态风险尚未动态复现。
+
+
+
+## 2026-12-11 本轮补充：WIL/WIX索引边界、资源释放与压缩绘制函数族对照
+
+固定源码：`legend176/LegendOfMir2_VC`，commit `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。本轮通过仓库递归Tree确认文件路径，再按固定commit读取 `WHDXGraphic.cpp`、`WHWilTexture.cpp`、`WHWilImage.cpp/.h`、`WHEngine.h`。
+
+### 新增源码证据
+
+1. `WHDXGraphic.cpp` 中确认多个压缩绘制函数族都解析同一类行长度表与C0-C3流：`DrawWithImageForCompMemToMem`（约1724行）、`DrawWithImageForComp`两种重载（约1985、2257行）、`DrawWithImageForCompClipRgnBase`（约2528行）、ClipRgnColor/Gray变体（约3999、4326、4704行）、`DrawWithImageForCompColorToMem`（约5126行）、`DrawWithImageForCompToMem`（约5430行）。C0推进透明/空白跨度；C1携带原始WORD像素段；C2/C3携带像素段并分别选择两种调色颜色。裁剪函数仍需逐个完成左右边界、行跨度、目标pitch和颜色处理对照。
+2. 对照 `WHWilTexture.cpp` 的 `CopyDataToSurface` 与 `CopyDataToSurfaceToSurface`：两处循环只识别C0和C1，没有C2/C3分支；而WHDX直接绘制函数存在C2/C3处理。这说明纹理复制路径与直接绘制路径不是功能完全等价的通用解码器。是否因纹理输入只会出现C0/C1、或纹理路径遗漏调色像素，必须继续追踪调用方与样本数据，当前不下结论。
+3. `WHEngine.h` 定义的 `SAFE_DELETE(p)` 实际使用标量 `delete (p)`，不是 `delete[]`。因此 `WHWilImage.cpp::NewLoad` 非内存映射分支以 `new BYTE[dwFileSize]` 分配，而 `Destroy()` 使用 `SAFE_DELETE(m_pbStartData)`，形成确定的分配/释放形式不匹配（应进一步核验项目编译器/运行时行为，但源码语义上应改为数组释放）。
+4. `NewLoad()` 成功打开WIX后读取头和偏移数组，成功路径只见 `CloseHandle(hWilFile)`，没有关闭 `hWixFile`；失败分支及MapView失败分支则有关闭WIX。与旧 `Load()` 的成功路径不同，NewLoad成功路径存在WIX句柄未关闭的静态资源泄漏候选。
+5. `NewLoad()` 和旧 `Load()` 均用 `if (hWixFile)` 判断CreateFile返回句柄；Win32失败值为 `INVALID_HANDLE_VALUE`，不是NULL。NewLoad随后没有校验WIX头读取字节数、索引数组读取字节数；非映射分支也没有校验WIL读取字节数。以上是静态错误检查缺失，不代表已观察到文件损坏或运行时崩溃。
+6. `NewSetIndex()` 的条件表达式先读取 `pnPosition[dwIndex]`，之后才检查 `dwIndex < nIndexCount`；无符号DWORD的 `dwIndex >= 0` 条件恒真。越界索引可能在检查前访问数组外部，需修正检查顺序并验证索引数量/偏移有效性。
+7. `NewLoad()` 调用 `NewSetIndex(0)` 时忽略其BOOL结果，之后无论首帧索引是否有效都返回TRUE；调用者可能拿到成功状态但当前帧指针未建立。还需检查ImageHandler上层是否校验图像记录指针。
+8. `NEWWILIMAGEINFO`字段包括width/height/pivot、shadow标志及shadow pivot、dwImageLength；`NEWWIXIMAGEINFO`包括标题、索引数量与偏移数组。当前仅确认结构定义，尚未从完整格式写入端核对版本、偏移单位、打包对齐和dwImageLength实际约束。
+
+### 统计口径
+
+本轮是针对性分段读取与跨文件核验，没有新增任何文件从第1行到末行的完整阅读审计，因此常规统计保持425/495完整阅读、422/495理解完成；三个超大文件专项仍是“完整阅读、深入理解未完成”。Android设备/模拟器无新截图或连续移动验收证据，独立复刻可执行度仍为0%。
