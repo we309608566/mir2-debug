@@ -102,3 +102,19 @@ GetDress/GetUseItem 的定义尚未定位；Git Trees API 确认 GameSvr 目录�
 5. GameSvr.h 定义 CUserInfo::GetUseItem(int nPosition) 为 inline：直接调用 GetItem(m_THumanRcd.szTakeItem[nPosition])；GetDress() 调用 GetUseItem(U_DRESS)。UserInfo.cpp 的 GetItem() 遍历 m_lpTItemRcd，以 _MAKEITEMINDEX 比较装备索引；列表为空或找不到匹配记录时返回 NULL。因此装备查找的空链表/缺失项语义已确认是返回 NULL，不应解引用为有效物品。GetUseItem 的 nPosition 本身没有边界检查，调用者位置参数合法性仍需按调用点核查。
 6. 本轮未完成任何新的整文件审计；审计快照仍为 2026-12-11T11:48:19.530641+00:00，完整阅读 425/495，理解 422/495。
 7. Android 真机截图与连续移动测试本轮无新增证据。
+
+
+## 2026-12-11 本轮：GM_CLOSE 后列表残留与会话槽复用链
+
+固定源码 legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad。本轮核对 SockMsg_GateComm.cpp、ProcessLogin.cpp、ProcessUserHuman.cpp、UserInfo.cpp、GameSvr.h、Def/StaticArray.h、ObjectPlayer.cpp。
+
+新增静态证据链：
+1. SockMsg_GateComm.cpp 的 GM_CLOSE 分支将对应 CUserInfo::m_btCurrentMode 设为 USERMODE_LOGOFF，并加入 g_xLoginOutUserInfo；之后只发送 CloseOpenedUser 响应，没有在该分支从 g_xUserInfoList 删除节点。
+2. ProcessLogin.cpp 的 USERMODE_LOGOFF 分支调用 CloseUserHuman()，再从 g_xLoginOutUserInfo 移除节点；CloseUserHuman() 最后把 CUserInfo::m_bEmpty 设 true，但没有清空 m_pxPlayerObject，也没有从 g_xUserInfoList 删除。
+3. CUserInfo::IsEmpty() 直接返回 m_bEmpty；CStaticArray::GetFreeKey() 用 IsEmpty() 选择可复用会话槽。因此登出后的 CUserInfo 槽会重新成为可分配槽。
+4. 新连接的 CGateInfo::OpenNewUser() 通过 GetFreeKey() 复用该槽，并把 m_pxPlayerObject 设为 NULL；新角色 LoadPlayer() 又会将同一个 CUserInfo* 加入 g_xUserInfoList。旧列表节点是否会在槽复用前被其他清理路径移除，当前普通 GM_CLOSE/USERMODE_LOGOFF 路径中未见处理。
+5. GetUserHuman() 遍历 g_xUserInfoList，只检查 m_pxPlayerObject 非空和 !m_fIsDead，不检查 CUserInfo::m_bEmpty、m_fIsAlive 或 m_btCurrentMode。由此形成“普通GM_CLOSE登出后旧列表节点保留；会话槽标空并可能复用；同一CUserInfo地址被再次加入列表”的高置信静态生命周期缺陷候选。是否产生重复节点、错误查找或具体用户可见后果仍取决于运行时线程交错和后续清理，尚未动态复现。
+6. Gate socket真正断开（ServerWorkerThread收到dwBytesTransferred==0）时会按m_pGateInfo从g_xUserInfoList移除匹配会话；这是独立清理路径。普通GM_CLOSE只调用CloseOpenedUser，并未在同一分支关闭Gate socket，因此不能假定它必然紧接触发该断开清理。
+7. Whisper() 将消息加入 GetUserHuman() 返回对象的队列；ProcessUserHuman只对列表中USERMODE_PLAYGAME会话调用Operate()。离线消息消费、旧对象队列处理仍未证明。
+
+常规审计快照未改动：2026-12-11T11:48:19.530641+00:00。未读70项全部为非源码/辅助文件（扩展名统计见审计清单），待处理C/C++/Pascal等代码文件为0；因此源码文件阅读覆盖已完成，剩余工作重点转向辅助工件分类、理解深化和缺陷链验证。理解完成422/495；未新增完整文件阅读或理解标记。
