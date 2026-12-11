@@ -2255,3 +2255,21 @@ Android复刻建议：不要无条件照搬该疑似错误；将MP持续恢复�
 结论仍为静态代码证据支持的高度疑似变量写错：分段分支应进一步核验是否本意为`nMP += m_btPerSpell`。本轮只是复核数据流，没有动态运行或历史版本对照，不能宣称已复现。源码阅读/理解统计不变。
 
 证据类型：固定commit源码片段复核与审计路径扩展名分类；无服务器动态测试、无Android验证。
+
+
+## 2026-12-11 本轮新增：WHDXGraphic亮化路径已追到Actor焦点绘制调用
+
+源码基线：`legend176/LegendOfMir2_VC`，`master`，固定commit `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+### 调用链证据
+- `LegendOfMir2_Client/WindHorn/WHDXGraphic.h` SHA `58a7a82d7c7a2ef74091d5e8018f3bba55f95f6a`，约160-168行：`DrawWithImageForCompClipRgn(..., BOOL bLighted=FALSE)`在bLighted为TRUE时转调`DrawWithABlendCompDataWithLightedColor()`，否则走普通压缩裁剪绘制。
+- `LegendOfMir2_Client/GameProcess/Actor.cpp` SHA `c48e1469fca7c528b8d6a12bd1f35d32610c01d8`，约194-225行：`CActor::DrawWithEffected(..., BOOL bFocused,...)`在`_STATE_NOTUSED`默认分支调用`DrawWithImageForCompClipRgn(..., bFocused)`，即将焦点标志直接作为bLighted传入。
+- 同文件约2069行、2402行以及4003、4013、4026、4033、4042行可见主体、马匹、武器和头发绘制调用`DrawWithEffected`并传递bFocused；因此亮化函数不是只有声明或孤立实现，而是接入角色绘制路径的条件分支。约2017行阴影绘制也将bFocused传给`DrawWithImageForCompClipRgn`。
+- `WHDXGraphic.cpp` SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`，`DrawWithABlendCompDataWithLightedColor()`约3600-4000行：C1普通像素run和C2/C3染色run在run跨越裁剪右边界的分支中，打包目标WORD时把蓝通道移位用成RShift、红通道移位用成BShift；左边界裁剪分支和run完整落入裁剪区分支则使用各自正确的BShift/RShift。RGB565等红蓝移位不同的格式下，右边界相交像素存在红蓝通道互换风险。
+
+### 结论与限制
+此前“是否存在真实调用者传入TRUE”这一点已进一步收窄：Actor默认状态绘制明确把bFocused传入bLighted，且主体/马匹/武器/头发均经过该绘制入口；当该焦点参数为TRUE时会走亮化路径。当前片段证明参数传递链，但本轮尚未定位所有bFocused赋值来源，也未证明具体运行场景必然触发右边界交叉。该缺陷仍需用RGB565 surface构造C1、C2/C3右边界最小测试验证视觉结果。
+
+另一个实现边界：亮化函数的`pwSrc`只有裸WORD指针，没有源缓冲区长度参数；逐行读取行长度和run长度时无法在函数内部证明源剩余数据足够。此为潜在越界读取面，需由上游资源解析器保证输入完整，Android实现应使用带长度的安全游标。
+
+证据类型：固定commit静态实现+调用链追踪；无真实资源/运行时截图/Android动态验证。源码审计计数不变；超大文件专项仍为7/7完整阅读、4/7深入理解。
