@@ -158,3 +158,16 @@ GetDress/GetUseItem 的定义尚未定位；Git Trees API 确认 GameSvr 目录�
 4. 对 CryCry 的仓库搜索结果为空，不能据此证明全仓调用只有一个；直接源码核对 ObjectEngine.cpp 可见一处实际调用，后续仍需检查其它目录和语言文件。
 
 常规审计未变：425/495完整阅读、422/495理解完成；三个超大文件仍为完整阅读、深入理解未完成。未新增完整文件审计标记。
+
+
+## 2026-12-11 本轮追加：重复 CloseUserHuman 的数据库/账号/地图副作用边界
+
+固定源码 legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad。本轮读取 UserInfo.cpp::CloseUserHuman/SaveHumanToDB/CloseAccount、GameSvr.h 声明、Handler_Map.cpp::CMirMap::RemoveObject/AddNewObject，并复核 ProcessUserHuman.cpp 的终止清理循环。
+
+新确认：
+1. CloseUserHuman()保存角色时调用 SaveHumanToDB()；该函数每次都会构造 DB_SAVEHUMANRCD 消息并调用 SendRDBSocket()。若因重复列表节点导致同一 CUserInfo* 在终止清理中重复调用 CloseUserHuman，代码层面会重复发送保存请求。DB服务端是否幂等、重复保存是否覆盖或产生其他副作用尚未核验。
+2. CloseAccount()构造账号关闭协议并直接 send(g_clsock,...); 函数内部没有已关闭标记或去重。重复调用会重复发送账号关闭协议。认证服务端如何处理重复关闭尚未核验，不能断言会造成账号错误。
+3. CMirMap::RemoveObject()遍历指定地图格对象链表，找到第一个 pObject 与 btType 同时匹配的节点后立即移除并返回TRUE；找不到返回FALSE。CloseUserHuman()忽略该返回值。若同一玩家对象重复CloseUserHuman，第一次通常移除地图格节点，第二次若没有其它代码重新加入，则返回FALSE；这本身不证明地图损坏。
+4. CloseUserHuman()第一次执行后仍不清空 m_pxPlayerObject，也不把玩家对象 m_pMap 清空；所以第二次调用仍会再次进入玩家保存/移除/CloseAccount分支。物品和魔法链表已在第一次清空，第二次相应清理循环则为空。
+
+风险分级：重复列表节点可导致终止清理对同一会话指针重复执行CloseUserHuman，是代码结构直接支持的条件路径；重复数据库保存与账号关闭消息是已确认的直接调用后果；数据库/认证服务端的最终影响仍未知；地图RemoveObject重复调用的第二次失败是可预期结果，尚无证据证明造成破坏。常规审计仍为425/495完整阅读、422/495理解完成；未新增完整文件审计标记。三个超大文件专项状态未变，本轮工作集中在会话清理闭环。
