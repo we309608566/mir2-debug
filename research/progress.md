@@ -48,3 +48,11 @@
 - 剩余待理解：LegendOfMir2_Client/WindHorn/WHDXGraphic.cpp、LegendOfMir2_Server/GameSvr/ObjectEngine.cpp、LegendOfMir2_Server/GameSvr/ObjectPlayer.cpp。
 - 大文件专项：本轮重读ObjectEngine.cpp（3344行）、ObjectPlayer.cpp（3211行）、WHDXGraphic.cpp（6295行）分段内容并核对SHA；既有完整覆盖不变，本轮新增行覆盖0。继续逐功能组闭环，不因重读提高覆盖率。
 - Android复刻可执行度维持0%，没有新APK或截图/移动验收证据。
+
+
+## 2026-12-11 01:05 UTC 本轮研究
+
+- 常规统计：495条文件记录；完整阅读425；理解完成422；已读待理解3；未完整阅读70。本轮没有将WHDXGraphic.cpp提前标为理解完成，常规统计不变。
+- WHDXGraphic.cpp再次核对设备创建/重置、DirectDraw surface生命周期、3D设备枚举回调和颜色混合裁剪分支。确认CreateDXG/ResetDXG多处把HRESULT与BOOL混用，主surface创建失败和设备重建失败的判断逻辑无效；设备枚举回调对固定10项数组缺容量保护；模式枚举扩容分配未检查；Present遇SurfaceLost后Restore结果未检查；部分颜色混合函数右边界裁剪路径通道移位与其他分支不一致。
+- 大文件新增行覆盖仍为0：文件早已全量覆盖1–6295，本轮属于定向复核和理解深化，不重复计数。
+- Android复刻可执行度仍为0%，无新APK/截图/移动测试证据。
