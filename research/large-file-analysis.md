@@ -6326,3 +6326,42 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 - 前后缓冲职责需与原版绘制顺序保持一致，但Android可使用单一GPU渲染窗口；关键是保留“资源失效通知—设备/Surface重建—纹理重载—恢复绘制”的语义。
 - 对初始化步骤逐个检查返回值，不能复刻原版错误的HRESULT比较表达式。
 
+## 2026-12-11：压缩图像绘制尾段与玩家消息队列所有权核验
+
+固定源码：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+### 本轮实际读取证据
+
+- 客户端 `LegendOfMir2_Client/WindHorn/WHDXGraphic.cpp`：连续读取 `DrawWithImageForCompMemToMem`（约1724–1960行），包含裁剪、逐行游标推进、C0/C1/C2/C3处理和Unlock/返回路径。
+- 服务端 `LegendOfMir2_Server/Def/Queue.h`、`Def/_OrzEx/queue.h`、`Def/_OrzEx/list.h`：读取CWHQueue包装层及其底层CQueue/CList实现。
+- 服务端 `LegendOfMir2_Server/GameSvr/ObjectPlayer.cpp`：读取 `CPlayerObject::Operate` 的延迟队列完整处理段（约2118–2265行）。
+- 服务端 `LegendOfMir2_Server/GameSvr/Handler_Map.cpp`：重新核对 `IsValidObject`、`MoveToMovingObject`、`RemoveObject`、`AddNewObject` 的完整相关片段。
+
+### 新增理解
+
+1. `DrawWithImageForCompMemToMem` 的压缩图不是普通逐像素数组。每行先读取一个WORD行数据长度，之后遍历该行的命令流；`0xC0`读取一个长度并只推进目标横向游标（透明跳过），`0xC1`读取长度并复制随后对应数量的源WORD像素，`0xC2`和`0xC3`分别选取两种替换颜色，对后续源像素逐通道取样并乘以目标颜色通道比例后写入目标缓冲。
+2. 每行结束时游标跳过行边界WORD，重置横向累计宽度，再进入下一行；函数最终Unlock BackBuffer并返回。Android资源解码/渲染不能把这些控制字当作普通颜色值，也不能只实现透明色过滤。
+3. 此函数在裁剪时同时维护源游标和目标坐标，左边界、右边界、顶边界和底边界分别走不同路径。代码使用了左右边界的混合比较和长度计算；尚未通过样本图像或单元测试确认边界像素是否存在off-by-one，需专门制作完全不裁剪、左裁剪、右裁剪、双侧裁剪及单像素交界样本。
+4. `CWHQueue`继承 `CQueue<BYTE>` 和 `CIntLock`；PushQ/PopQ分别在Enqueue/Dequeue外围加锁。底层 `CQueue::Dequeue` 通过 `CList::RemoveNode` 摘除节点并返回节点数据指针，不会释放消息对象本身；因此Operate处理到期消息后显式delete消息对象是所有权闭环的一部分。
+5. `CWHQueue`析构调用 `ClearAll()`，而 `CList::ClearAll`默认 `bClearData=true`，会通过 `CListNode::Clear(false)` 对仍留在队列里的数据执行delete[]以外的普通delete。也就是说，队列销毁时会尝试释放尚未出队的消息对象；已出队并由Operate处理的消息则由Operate释放。
+6. 延迟消息未到期时，Operate把刚出队的消息指针重新PushQ；当前调用没有检查PushQ返回值。底层Insert在节点分配失败时可返回false，因此在该失败路径上，消息指针可能已不在队列中且未被释放。是否可达以及内存压力下的实际表现仍需动态验证。
+7. CWHQueue对PushQ/PopQ加锁，但GetCount来自基类CList，未经过CWHQueue的Lock包装。若GetCount与其他线程的Push/Pop并发执行，则计数读取是否存在竞态需要结合Operate调用线程和所有队列生产者继续核验，不能仅凭当前片段断言实际发生数据竞争。
+
+### 对既有结论的纠正与限定
+
+- 重新核对 `CMirMap::IsValidObject` 后，循环体对 `pOSObject`直接访问 `pOSObject->btType`，没有空指针保护；`GetNext(pListNode)`位于while循环体之外。因此首节点为非移动对象时会重复检查首节点；若首节点数据指针为空，则还存在直接空指针解引用路径。此前把空对象描述为“不会返回但继续循环”不准确，应修正为未保护的解引用风险。
+- `CWHList<_LPTOSOBJECT>`和 `CList<T>`是两套不同容器。地图格使用前者；玩家消息队列使用后者封装的CQueue。地图对象记录泄漏结论不能直接套用到玩家消息队列。
+- 本轮未找到 `MoveToMovingObject` 的其他定义版本；已在 `Handler_Map.cpp` 中核实其实现为先RemoveObject、后AddNewObject，目标插入失败时只返回FALSE，没有恢复源格对象记录的代码。
+
+### Android复刻意义
+
+- 建立统一的压缩帧解码器：按行长度限制读取范围，校验每个控制字和run长度，支持透明跳过、原色拷贝、两类颜色调制；解码后再交给GPU纹理/批次渲染。
+- 用自动化像素对照测试覆盖四边裁剪、透明段、原色段、两种染色段和混合段；对损坏数据必须安全失败，不可越界读取或写入。
+- 延迟消息队列应明确“队列持有消息对象”的所有权规则；入队失败必须由调用者处理释放或回滚，计数读取与队列操作应使用一致的同步策略。
+- 地图移动应在源格移除与目标格插入之间具备事务性：目标插入失败时恢复源格状态，且对象记录与链表节点分别有明确所有者。
+
+### 后续核验
+
+- 从真实WIL/WIX素材提取包含C0/C1/C2/C3的压缩帧，建立与原版输出一致的逐像素测试样本。
+- 查明 `CPlayerObject::Operate` 的线程归属、`m_DelayProcessQ`所有生产者以及PushQ失败处理。
+- 继续核对地图对象列表的析构、清空和所有权转移路径，并将IsValidObject的空指针风险加入测试清单。
