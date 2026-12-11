@@ -5060,3 +5060,11 @@ ObjectPlayer.cpp全文件理解状态仍为部分完成：物品更新/删除的
 - `CloseUserHuman`保存阶段检查`m_pMap`，但实际`RemoveObject`调用未判空，形成空地图指针崩溃候选。
 - `ObjectEngine.h`包含`../def/_orzex/queue.h`，本轮未成功获取该头文件；因此没有对队列成员析构清理语义作结论。对象缓存裸指针的500ms复用风险也仍需结合线程调度核验。
 - 本轮不增加大文件行覆盖，理解状态继续保持未完成。
+
+
+## 2026-12-11 02:05 UTC：ToMem解码与PlayerObject回收路径
+
+- WHDXGraphic.cpp固定SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`。`DrawWithImageForCompColorToMem`与`DrawWithImageForCompToMem`将裁剪结果输出为紧密排列WORD阵列，索引以`(row*width + rowCursor)`计算，不接受stride/容量参数；调用方须提供至少width*height WORD。源指针、RLE控制字/行头边界未校验，零宽高矩形也通过基础尺寸检查。`DrawWithABlendForIntersectCompData`按交叠面积分配两个临时数组，ToMem函数返回值忽略；new失败、BackBuffer Lock HRESULT和Unlock结果均未检查。最终surface回写使用`ddsd.lPitch >> 1`，这部分正确保留surface行距。
+- ObjectPlayer：HAM_GROUP/HAM_GUILD/HAM_PKATTACK目标规则被注释，IsProperTarget默认FALSE；`_SKILL_KILLUNDEAD`依赖它，三种模式下目标判断必失败。
+- 玩家对象槽：正常CloseUserHuman与Gate异常断线两条已核验路径都没有恢复PlayerObject.m_bEmpty或释放对象。异常断线只把UserInfo标空、移除地图对象并摘在线列表，不走CloseUserHuman，未清PlayerObject存活状态或UserInfo中的对象指针。GameSvr目录内已扫描文件未发现释放点；仍需核验目录外全局引用后最终定论。
+- 本轮新增行覆盖0；理解状态维持未完成。
