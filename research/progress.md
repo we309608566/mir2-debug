@@ -393,3 +393,13 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 - MainWndProc的Start Service仅创建InitializingServer初始化线程；该线程加载地图、初始化命令并连接DB，不是ProcessUserHuman的可见启动点。Stop Service只设置g_fTerminated并调用清理函数，没有等待该初始化线程退出的显式同步。ProcessUserHuman真实启动位置和IOCP worker数量仍待从Server/IOCP其它目录查找。
 - 风险定性：链表无锁是源码直接证据；遍历节点释放竞态和UserInfo槽复用是高优先级风险推断，尚无动态复现。Gate迭代器错误为静态缺陷，待运行验证。
 - 本轮审计JSON未更新，统计继续保持425 read、422 understood、3 read-not-understood、70 pending；完整文件阅读计数不因本轮重读/深读自动增加。服务端全量逐文件任务仍未启动。
+
+
+## 2026-12-11 本轮续查：IOCP worker与静态槽分配器风险
+
+- 读取StaticArray.h、ServerSockHandler.cpp、SockMsg_GateComm.cpp、GateInfo.cpp、Global.h，进一步闭合Gate断线和新连接并发上下文。
+- IOCP worker由CreateIOCPWorkerThread按系统处理器数乘nThread创建；InitServerSocket传入nThread=1时为每个逻辑处理器一个worker。AcceptThread单独创建并将Gate socket关联到IOCP。ServerWorkerThread定义在SockMsg_GateComm.cpp，多worker会并发处理Gate事件。ProcessUserHuman启动点仍未定位。
+- CStaticArray::GetFreeKey没有同步保护；OpenNewUser先调用GetFreeKey，之后才Lock选中UserInfo。因此元素锁没有保护查找与占槽的原子事务，多个worker可能同时选中同一空槽。此为高优先级并发竞态假设。
+- GetFreeKey成功时仅m_nCursor++，第二轮循环上界使用m_nCursor而不是m_nSize。游标经过反复复用可能超过数组长度；若之后数组满载，扫描可越过合法数组边界，构成条件性越界读风险，尚未动态复现。
+- ServerWorkerThread处理GM_DATA时IsEmpty、模式、socket和消息处理不是一个完整锁保护区；GM_CLOSE直接写模式并添加退出链表，也需要后续同步契约核验。
+- 本轮没有更新审计JSON，完整阅读/理解统计保持425/422；新增的是旧文件的线程模型深化，不计为新增审计文件。客户端审计与WHDX专项仍继续；服务端全量逐文件研究尚未启动。
