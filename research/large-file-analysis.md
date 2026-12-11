@@ -6482,3 +6482,33 @@ Android重写不应照搬该容器的隐式释放方式。建议以强类型消�
 - 因此，关闭期间的并发状态访问、目标失效后的行为，以及静态数组槽位重新分配时旧怪物目标指针是否会指向新会话，仍是需要继续核验的生命周期问题。当前证据不足以断言已经发生 use-after-free；更准确的风险描述是“跨线程裸指针引用与玩家会话关闭/槽位复用之间缺少已证实的统一屏障”。
 
 后续需追踪 `CStaticArray::GetFreeKey` 的空闲标记规则、关闭后 `m_bEmpty` 的置位位置，以及怪物目标失效清理是否覆盖玩家离线和槽位复用场景。
+
+## 2026-12-11 续：静态玩家对象池的游标越界与回收条件
+
+### CStaticArray::GetFreeKey 的实际算法
+
+本轮读取 Def/StaticArray.h、GameSvr/ObjectPlayer.h/.cpp、ProcessLogin.cpp：
+
+- g_xPlayerObjectArr 是 CStaticArray<CPlayerObject>(10000)，底层通过 new T[nSize] 一次性创建对象数组。
+- GetFreeKey() 从 m_nCursor 向数组尾部扫描 IsEmpty()；没找到时，再从0扫描到 m_nCursor。
+- 每找到一个空槽，只执行 m_nCursor++，没有取模、没有限制到 m_nSize，也没有在游标到达数组末尾时重置为0。
+
+### 可由代码直接推导的越界场景
+
+当游标已经等于数组容量（10000）时，第二轮扫描范围为 [0, 10000)，索引合法。如果此时在较低索引（例如3）找到一个空槽，函数仍执行 m_nCursor++，游标变为10001。下一次调用中，第一轮扫描因起点大于容量而跳过；第二轮循环条件为 nFind < m_nCursor，会访问索引0至10000，其中10000已经越过数组最后一个合法索引9999。
+
+因此，在“游标到达容量后又找到一个已释放的低位空槽”的条件下，下一次 GetFreeKey() 存在确定的数组越界读取风险。此处是静态代码推导，尚未动态运行复现。
+
+### 玩家槽位是否真的会释放：证据边界
+
+- CPlayerObject::Constructor() 将对象自己的 m_bEmpty 初始化为 true；CPlayerObject::IsEmpty() 直接返回该字段。
+- 登录分配槽位后，ProcessLogin.cpp 将该玩家对象的 m_bEmpty=false。
+- CUserInfo::CloseUserHuman() 末尾设置的是 CUserInfo::m_bEmpty=true，这是用户会话对象自己的字段，不是 CPlayerObject::m_bEmpty。
+- 在已检查的 ObjectPlayer.cpp、ProcessLogin.cpp 与 UserInfo.cpp 生命周期路径中，没有看到玩家对象的 m_bEmpty 在退出时被重新置为 true。因此，不能把用户会话标记为空误当成玩家对象槽位已经归还。
+- 尚需全仓库确认是否有其他清理路径会把 CPlayerObject::m_bEmpty 置回 true；在完成全局引用核查前，不把“玩家槽位必然可复用”作为事实。
+
+### 对象池研究的后续问题
+
+1. 全仓库搜索 CPlayerObject::m_bEmpty 的所有写入点，确认槽位释放是否遗漏。
+2. 核对 CStaticArray::GetFreeKey() 是否在其他类型上复用；该模板算法的游标越界问题不局限于玩家数组。
+3. Android复刻不照搬此对象池实现；若采用对象池，应使用有界循环扫描/位图空闲索引，并让槽位分配与回收在同一同步策略下完成。
