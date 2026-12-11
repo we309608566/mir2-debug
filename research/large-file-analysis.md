@@ -5051,3 +5051,12 @@ ObjectPlayer.cpp全文件理解状态仍为部分完成：物品更新/删除的
 - `DXG3DDeviceEnumCallback`以全局`g_bNumDevices`直接索引固定`_MAX_DEVICES`数组，未见上限检查；`DXGEnumDisplayModeCallback`每次扩容new数组，分配失败未检查。
 - `Present`遇DDERR_SURFACELOST时调用Front/Back Restore，但未检查恢复结果；部分绘制路径不检查Lock HRESULT。`DrawWithABlendCompDataWithLightedColor`右边界裁剪路径的红蓝通道移位与其它裁剪分支不一致。
 - 以上为源码静态证据；实际触发条件/表现仍需在资源样本和运行时验证。WHDX理解状态保持未完成，待建立各绘制重载的RLE命令、裁剪、pitch、颜色格式及缓冲区容量矩阵。
+
+
+## 2026-12-11 01:35 UTC：消息队列与玩家对象池生命周期交叉核验
+
+- 源码固定commit `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。`ObjectEngine.h`定义`_TPROCESSMSG`含`pCharObject`裸指针、`pszData`堆字符串；`CCharObject::AddProcess`先new消息再判断Ghost，Ghost时既不PushQ也不delete，形成确定的泄漏分支。`AddDelayProcess`不检查Ghost。玩家Operate消费延迟/普通队列：普通消息统一释放字符串和结构；延迟消息只释放结构。当前已见AddDelayProcess生产点的pszData均为NULL，因此不认定已有延迟字符串泄漏。
+- `CPlayerObject::Constructor`初始化`m_bEmpty=true`；ProcessLogin两条LoadPlayer路径均将槽设为false；正常`CUserInfo::CloseUserHuman`仅将UserInfo的`m_bEmpty=true`，没有恢复PlayerObject槽位。若不存在其他回收点，玩家对象池会随登出逐步耗尽。尚需全仓核验其它回收点后才能将“槽位永久占用”定为最终结论。
+- `CloseUserHuman`保存阶段检查`m_pMap`，但实际`RemoveObject`调用未判空，形成空地图指针崩溃候选。
+- `ObjectEngine.h`包含`../def/_orzex/queue.h`，本轮未成功获取该头文件；因此没有对队列成员析构清理语义作结论。对象缓存裸指针的500ms复用风险也仍需结合线程调度核验。
+- 本轮不增加大文件行覆盖，理解状态继续保持未完成。
