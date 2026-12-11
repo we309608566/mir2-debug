@@ -1300,3 +1300,44 @@ ObjectPlayer整文件专项理解仍未闭环；本轮是调用点覆盖扩展�
 - `Def/StaticArray.h`：`0f6a9f65aae58a7ba95e9c9edeee1a268e72cfd4`
 
 本轮为跨文件会话生命周期和异步回包路径深入复核，不修改整文件阅读/理解标记。常规源码完整阅读395/395、深入理解392/395；超大文件完整阅读7/7、专项理解4/7。无动态并发测试、DB延迟注入或Android验收。
+
+
+## 2026-12-11 DB回包线程归属与CUserInfo锁保护复核
+
+固定源码基线：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。本轮继续验证上一轮旧DB回包串会话路径是否存在同步保护，以及数据库回包实际在哪个线程处理。
+
+### 1. DB回包处理运行在GameSvr窗口消息线程
+
+- `MainWndProc.cpp`将DB socket注册为`WSAAsyncSelect`消息通知，窗口消息分发中对`_IDM_SERVERSOCK_MSG`调用`OnClientSockMsg()`。
+- `OnClientSockMsg()`收到`FD_READ`后同步调用`recv()`，随后直接调用`ProcReceiveBuffer()`。
+- `ProcReceiveBuffer()`在当前调用栈中解析`DBR_MAKEITEMRCD2`并执行物品链表插入及客户端发送，没有把该分支投递到玩家对象队列，也没有切换到ProcessUserHuman线程。
+- 因此DBR_MAKEITEMRCD2回包处理发生在GameSvr窗口消息线程；它与独立的ProcessUserHuman线程、Gate IOCP worker线程并行运行。
+
+### 2. 登出清理有锁，但异步回包分支没有使用同一把锁
+
+- `CUserInfo`继承`CIntLock`。
+- `CUserInfo::CloseUserHuman()`在函数入口Lock，执行角色保存、普通物品链表释放、置`m_bEmpty=true`后Unlock。
+- `GateInfo.cpp::OpenNewUser()`分配并初始化用户槽位时也调用该用户对象的Lock/Unlock。
+- `ProcessLogin.cpp`在部分玩家对象/用户指针绑定操作中显式调用Lock/Unlock。
+- 但`SockMsg_DBSrv.cpp::DBR_MAKEITEMRCD2`分支没有调用`pUserInfo->Lock()`，直接读取`m_pUserInfo`、追加`m_lpTItemRcd`节点、读取当前`m_pxPlayerObject`并发送消息。
+- `ProcessUserHuman.cpp`调用`pUserInfo->Operate()`前也没有围绕整个Operate取得CUserInfo锁；该线程会访问玩家对象、装备与用户物品列表。
+- 因而CloseUserHuman内部锁不能保护无锁的回包分支，也不能单凭“CloseUserHuman持锁”就排除物品链表释放与旧回包插入之间的数据竞争。
+
+### 3. 并发结论进一步收窄
+
+现在有两个彼此独立的风险：
+1. **会话代次缺失导致的逻辑串会话**：旧玩家对象仍指向可复用的CUserInfo槽位，迟到回包可把旧物品追加到新会话并经新玩家对象发送。上一轮已完成静态时序闭环。
+2. **物品链表并发读写/释放**：CloseUserHuman持锁清理物品链表，但DBR_MAKEITEMRCD2不取同一把锁；窗口消息线程回包可能与ProcessUserHuman线程Operate及登出清理并行，存在链表并发访问风险。需要核对Operate各读写路径及Gate登出队列的具体交错条件，当前不宣称已动态复现。
+
+### 4. 证据文件SHA
+
+- `GameSvr/MainWndProc.cpp`：本轮读取源码，需以固定基线仓库内容为准。
+- `GameSvr/SockMsg_DBSrv.cpp`：`4620b39f686b840d3dc2b2699454b556471de7b6`
+- `GameSvr/SockMsg_GateComm.cpp`：`3c46eec7ac51ca2f863e1ecccc36e2fa2b0dfb8b`
+- `GameSvr/ProcessUserHuman.cpp`：本轮读取源码，需以固定基线仓库内容为准。
+- `GameSvr/UserInfo.cpp`：`47a1558ae6454acf102d57ade63b22b457fce7d6`
+- `GameSvr/GameSvr.h`：`30cc2a95b456c817df0755420814051208446d5c`
+- `GameSvr/GateInfo.cpp`：`b03512a96b5e6e0f41c02bb3a561a2993d06689e`
+- `GameSvr/ProcessLogin.cpp`：`48460959b4948773e3a59564ca1fc00519392bcf`
+
+本轮为线程归属与锁保护交叉核验，不修改整文件阅读/理解标记。常规源码完整阅读395/395、深入理解392/395；超大文件完整阅读7/7、专项理解4/7。未执行并发压力测试、锁竞争检测或DB延迟注入。
