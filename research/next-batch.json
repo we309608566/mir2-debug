@@ -1,16 +1,16 @@
 {
-  "generated_at_utc": "2026-12-11",
+  "generated_at_utc": "2026-12-11T03:56:35.749083+00:00",
   "batch_size": 10,
   "paths": [
-    "LegendOfMir2_Client/harrow.cur",
-    "LegendOfMir2_Client/Mir2Ex.ICO",
-    "LegendOfMir2_Client/Mir2Ex.ncb",
-    "LegendOfMir2_Client/Mir2Ex.opt",
-    "LegendOfMir2_Client/Mir2Ex.plg",
-    "LegendOfMir2_Client/Mir2Ex.positions",
-    "LegendOfMir2_Client/Mir2Ex.suo",
-    "LegendOfMir2_Client/Resource.aps",
-    "LegendOfMir2_Client/vssver.scc",
-    "LegendOfMir2_Client/WindHorn/Resource.aps"
+    ".gitignore",
+    "LegendOfMir2_Client/AVI/Avi.cpp",
+    "LegendOfMir2_Client/AVI/Avi.h",
+    "LegendOfMir2_Client/CharSelectProcess/BackGround/BackGround.cpp",
+    "LegendOfMir2_Client/CharSelectProcess/BackGround/BackGround.h",
+    "LegendOfMir2_Client/CharSelectProcess/CharacterProcess.cpp",
+    "LegendOfMir2_Client/CharSelectProcess/CharacterProcess.h",
+    "LegendOfMir2_Client/CharSelectProcess/Common/define.h",
+    "LegendOfMir2_Client/CharSelectProcess/CreateChr/CreateChr.cpp",
+    "LegendOfMir2_Client/CharSelectProcess/CreateChr/CreateChr.h"
   ]
 }
