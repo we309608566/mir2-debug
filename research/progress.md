@@ -1449,3 +1449,48 @@ ObjectPlayer整文件专项理解仍未闭环；本轮是调用点覆盖扩展�
 - `GameSvr/UserInfo.cpp`：`47a1558ae6454acf102d57ade63b22b457fce7d6`
 
 本轮为断线清理与槽位复用静态闭环，不修改整文件阅读/理解标记。常规源码完整阅读395/395、深入理解392/395；超大文件完整阅读7/7、专项理解4/7。未执行断线重连、DB延迟注入或真实数据库动态测试。
+
+
+## 2026-12-11 Gate断线与ProcessUserHuman并发修改在线用户链表
+
+固定源码基线：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。本轮继续核对Gate IOCP断线线程与ProcessUserHuman主循环对`g_xUserInfoList`的并发访问。
+
+### 1. 在线用户链表没有内部同步
+
+活动`Def/List.h`中的`CWHList<T>`将`CRITICAL_SECTION m_cs`成员注释；构造/析构中的Initialize/DeleteCriticalSection也注释；`AddNewNode`、`RemoveNode`、`RemoveNodeByData`以及遍历辅助函数中的Enter/LeaveCriticalSection全部注释。
+`RemoveNode()`会直接修改前后节点指针、head/tail、计数，并对链表节点执行`GlobalFree(lpList)`。调用者若仍持有被删除节点指针，该指针立即失效。
+
+### 2. 两个独立线程并发遍历/删除同一链表
+
+- `ProcessUserHuman.cpp::ProcessUserHuman()`循环读取`g_xUserInfoList.GetCount()/GetHead()/GetData()/GetNext()`，随后对用户调用`Operate()`。
+- `SockMsg_GateComm.cpp::ServerWorkerThread()`在Gate断线分支也遍历同一个`g_xUserInfoList`；找到该Gate的用户后，调用`g_xUserInfoList.RemoveNode(pListNode)`删除节点。
+- 两条路径没有围绕整个遍历或节点生命周期取得同一把锁；CWHList本身也没有有效内部锁。
+
+### 3. 静态可达的节点UAF/链表结构竞态
+
+一种可达交错：
+1. ProcessUserHuman取到节点N并从GetData取得CUserInfo*，尚未调用GetNext；
+2. Gate IOCP worker遍历到同一节点，执行RemoveNode(N)，GlobalFree(N)并重连前后指针；
+3. ProcessUserHuman继续对已释放节点N调用GetNext(N)，读取已释放内存中的next字段；也可能因前后节点链接已变化而跳过/重复处理节点。
+另一种交错是两个线程同时读取或修改head/tail/prev/next/count，导致链表结构和遍历结果不一致。
+这比单纯用户对象字段竞争更具体：链表节点在RemoveNode时确实被立即释放。当前是静态并发可达性分析，未通过压力测试、PageHeap或ASan动态复现。
+
+### 4. 与断线清理问题的关系
+
+Gate断线线程删除在线用户节点后，ProcessUserHuman主循环不再应继续处理该用户；但如果主循环已经取得节点/用户指针，缺少引用计数、统一锁或线程间移除协议，删除节点和玩家Operate仍可能交错。Gate断线分支还会在未等待Operate退出的情况下直接调用地图RemoveObject，并将用户槽标空，进一步放大玩家对象状态与地图占格状态的并发风险。
+
+### 5. 修复方向
+
+- 对`g_xUserInfoList`建立统一同步协议：遍历期间保证节点生命周期，删除方不能在其他线程仍持有节点指针时释放节点。
+- 更稳妥方案是Gate线程只投递断线事件，由ProcessUserHuman所属线程在其线程上下文完成玩家下线、链表移除和资源清理；或采用锁保护的引用计数/延迟回收。
+- 不能只在RemoveNode内部短暂加锁，因为调用者从GetHead到GetNext之间仍需要稳定节点；锁的范围必须覆盖遍历/使用周期，或使用安全迭代器/快照。
+- Gate断线应与正常CloseUserHuman统一状态机，等待玩家Operate退出后再解绑地图、清理资源、释放用户槽。
+
+### 6. 证据文件SHA
+
+- `Def/List.h`：`5612e85c2e3af8b58cd9383a1c4271e7337b2f1c`
+- `GameSvr/ProcessUserHuman.cpp`：`9fc896a8d16b56caf85c913d4971c69667b1e46a`
+- `GameSvr/SockMsg_GateComm.cpp`：`3c46eec7ac51ca2f863e1ecccc36e2fa2b0dfb8b`
+- `GameSvr/UserInfo.cpp`：`47a1558ae6454acf102d57ade63b22b457fce7d6`
+
+本轮新增的是在线用户链表跨线程删除与遍历的静态UAF风险闭环，不修改整文件阅读/理解标记。常规源码完整阅读395/395、深入理解392/395；超大文件完整阅读7/7、专项理解4/7。未执行并发压力测试、PageHeap或ASan动态验证。
