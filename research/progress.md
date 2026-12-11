@@ -183,3 +183,26 @@ Android方面本轮没有构建、截图或移动测试；常规阅读审计与�
 6. `ServerWorkerThread()`的发送完成分支中，重置`m_fDoSending=FALSE`及继续发送队列的代码处于注释块内；但是否影响实际发送流程，仍需先确认当前活跃发送入口，不能仅凭此断言队列永久堵塞。
 
 本轮没有完成整文件阅读；常规阅读与三个超大文件专项统计不变。没有Windows网络故障注入、Android APK构建或实机验收。
+
+
+## 2026-12-11 17:10 UTC 审计队列纠偏与角色选择/AVI链复核
+
+本轮重新按审计JSON的真实状态逐项核对，而不是照搬旧的next-batch列表：
+
+- 固定源码基线仍为 `legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+- 审计总条目495；状态read为425，understood=true为422。
+- 按源码/代码类扩展名（CPP、H、RC、SQL等）筛选，共395项；395项均为read，其中392项understood=true。
+- 3项已全文阅读但尚未完成深入理解：`WHDXGraphic.cpp`、`ObjectEngine.cpp`、`ObjectPlayer.cpp`。
+- 剩余70项pending全部是非源码/构建或资源类文件（ICO/BMP/CUR、APS、NCB/OPT/PLG/SUO、positions、SCC、EXE/OBJ等）。因此旧的`next-batch.json`把已读的角色选择文件重新列为待读，是过期队列，不应再据此重复计数。
+
+本轮重新读取并核对AVI与角色选择目录的文件内容和SHA。没有新增常规完整阅读数量；以下是新增的语义核验结论：
+
+1. `CBackGround::Render/SetRenderState`构成独立的背景状态机：角色选择静态背景、创建角色AVI进入、创建角色静态背景、AVI退出、开始游戏AVI；创建角色使用`CreateChr.avi`，进入游戏使用`StartGame.avi`。这些是背景转场动画，不应误认为十帧石门资源。
+2. `CCharacterProcess::RenderScene`把角色选择控件状态11/12分别映射到创建角色/开始游戏转场；背景AVI结束后才切换流程，开始游戏转场完成后调用`SetNextProc`加载`GameProc`。
+3. 当前有效创建角色鼠标抬起路径存在功能断裂：原先按职业按钮、读取角色名、发送创建角色请求的代码被整段注释；活动分支不论点击位置都将流程设为`PRG_CREA_TO_SEL`并播放退出动画。故这份固定源码快照中的创建角色交互不能视为可用实现。
+4. `CCreateChr`的按钮抬起/鼠标移动处理目前是空实现或注释旧逻辑；Render只按当前职业/性别索引绘制预览角色。
+5. 角色列表消息链仍有此前已记录的协议不匹配：客户端活动解析路径按斜线文本解析角色字段，服务端DBSvr返回固定结构数组；GameGate只转发payload，没有看到格式转换。此问题不因本轮复读而改变状态。
+6. AVI播放核心由Video-for-Windows解码器、DirectDraw系统内存Surface和可选DirectSound缓冲组成；ReadDatas按帧率推进，ReadFrame解码帧，DrawBuffer处理倒序扫描行复制，Draw/DrawFast将Surface贴到BackBuffer。反向播放初始索引设置为`m_nFrames`，而ReadFrame只在`Frame < m_nFrames`时解码，初始首帧请求会被跳过，需在真实AVI播放/调用点验证可见影响。
+7. AVI错误路径仍有待核验点：Create对格式尺寸/帧率/读取结果的校验不足；多处失败直接返回但对象已部分初始化；析构函数本身不调用ReleaseAvi，依赖外层显式释放；临界区初始化与销毁依赖调用时序。均为静态路径观察，未做运行时复现。
+
+本轮没有Android APK构建、模拟器截图、石门十帧动画验证或摇杆移动测试。Android验收状态不变。
