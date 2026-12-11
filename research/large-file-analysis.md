@@ -8988,3 +8988,40 @@ Android 不应照搬 DirectDraw COM 对象，但需保留其生命周期语义�
 - CWHList 实际编译/实例化实现路径，以及用户列表迭代和删除之间的同步协议。
 - 用户下线后 CloseUserHuman、PlayerObject 槽位回收与可能正在执行的 Operate 之间的生命周期保护。
 - 本轮没有完整阅读审计文件，不增加常规阅读/理解统计。
+
+
+## 2026-12-11 专项续查：用户槽位分配与角色循环列表迭代
+
+固定源码基线：legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad。
+
+新增核验文件及 Blob：
+- `LegendOfMir2_Server/Def/StaticArray.h`：`0f6a9f65aae58a7ba95e9c9edeee1a268e72cfd4`。
+- `LegendOfMir2_Server/GameSvr/Global.cpp`：`9243d4080a89eda83695944b173e6a761935ee94`。
+- `LegendOfMir2_Server/GameSvr/ProcessUserHuman.cpp`：`9fc896a8d16b56caf85c913d4971c69667b1e46a`。
+- `LegendOfMir2_Server/GameSvr/UserInfo.cpp`：`47a1558ae6454acf102d57ade63b22b457fce7d6`。
+
+### 新发现一：CStaticArray::GetFreeKey 的游标越界风险
+
+- `Global.cpp` 定义 `g_xUserInfoArr(10000)` 与 `g_xPlayerObjectArr(10000)`。
+- `StaticArray.h` 的 `GetFreeKey()` 在找到空槽后仅执行 `m_nCursor++`，没有对数组容量取模或限制游标上界。
+- 当游标已超过数组长度、数组之后又处于全满状态时，第二轮循环条件为 `nFind < m_nCursor`，可能访问 `m_pElements[m_nSize]`，构成越界读取候选。
+- 可达示例：游标先达到容量；列表满时一次扫描返回 -1；随后某个较低下标槽位释放并再次成功分配，游标递增到容量+1；若数组再次全满，下一次扫描会访问下标等于容量的位置。
+- 这是静态控制流证明的边界缺陷候选；尚未进行服务端运行时复现。需检查调用方是否可能在容量耗尽/槽位反复释放重用时触发，以及是否存在其他构建版本修正。
+
+### 新发现二：ProcessUserHuman 的 Gate 列表迭代器来源错误
+
+- `ProcessUserHuman.cpp` 的 Gate 列表循环以 `g_xGateList.GetHead()` 开始，并以 `g_xGateList.GetData(pListNode)` 取 Gate 数据。
+- 但循环推进语句使用 `g_xUserInfoList.GetNext(pListNode)`，而不是 `g_xGateList.GetNext(pListNode)`。
+- 两个列表的节点由各自链表分配，不能把一个列表的节点安全地交给另一个列表的迭代器语义。该代码可能造成 Gate 遍历错误或跨链表节点访问。
+- 这是明确的对象来源不一致；具体运行后果取决于两个链表节点布局/生命周期，尚未动态复现。
+
+### 新核验：CloseUserHuman 与槽位生命周期
+
+- `ProcessUserHuman` 在停服分支中对列表用户调用 `CloseUserHuman()`，随后移除用户列表节点。
+- `CloseUserHuman()` 保存角色数据、清理可见对象和物品/魔法记录、从地图移除玩家、关闭账号，并最终将 `m_bEmpty=true`。
+- `CStaticArray` 是固定数组，`GetFreeKey()` 通过 `IsEmpty()` 寻找可复用槽位；未见每次下线后释放 CUserInfo/CPlayerObject 对象内存的逻辑，槽位复用由空标记控制。
+- 仍需核实 PlayerObject 槽位何处被标记为空、CloseUserHuman 与网络断线删除/Operate 是否有互斥保护，以及普通断线是否走同一清理路径。
+
+### 统计边界
+
+以上属于大文件/生命周期专项补读，不更新 `MIR2-reading-audit.json` 的常规逐文件阅读和理解数字。
