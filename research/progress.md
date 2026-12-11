@@ -2340,3 +2340,21 @@ Android建议：解析器对未知控制字必须立即返回格式错误，禁�
 Android/服务端重构建议：把跨图迁移改成有结果的事务式操作；迁移前验证目标地图边界、目标格标志与占用策略，成功插入后再提交对象地图指针/坐标并清理旧状态；失败时恢复旧地图占位与可见对象状态，或保留事件并明确失败原因。需注意现有`MoveToMovingObject()`也呈现先Remove再Add且无回滚的同类非原子结构，迁移问题并非SpaceMove独有。
 
 限制：静态源码分析，未运行服务器、未注入目标格不可放置/内存分配失败，也未验证实际地图事件配置是否存在此类目标坐标。审计计数不变；超大文件专项仍7/7完整阅读、4/7深入理解。
+
+
+## 2026-12-11 本轮新增：SpaceMove与普通移动共享“先移除后插入”非原子路径；常规文件识别一项IDE元数据
+
+源码基线：`legend176/LegendOfMir2_VC`，固定commit `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+### 服务端移动路径补充
+- `LegendOfMir2_Server/GameSvr/ObjectEngine.cpp` SHA `528852b610026b1a718c7427f510c9d2015885a8`，`CCharObject::WalkXY()`约1712-1740行：先检查门事件与`CanMove`，再调用`MoveToMovingObject(old,new,this)`；只有返回TRUE才更新角色坐标/方向并扣除步行恢复计时。
+- 同文件`RunXY()`约1742-1770行：调用同一个`MoveToMovingObject`，成功后才更新角色坐标/方向和跑步资源计时。故底层地图对象表移动失败时，WalkXY/RunXY不会提交角色坐标，但地图对象表可能已经被底层函数部分修改。
+- `LegendOfMir2_Server/GameSvr/Handler_Map.cpp` SHA `a9db48abfd692d0e5fcae6cc77a6920c0c309a96`，`CMirMap::MoveToMovingObject()`约313-343行：先`RemoveObject(old)`，再`AddNewObject(target)`；若目标插入失败，仅返回FALSE，没有把对象重新插回旧格。它与SpaceMove的跨地图迁移具有相同的“先删旧记录、后加新记录、失败不回滚”结构。
+- 同文件`AddNewObject()`约393-424行：目标格需存在且`m_chFlag & 0x01`，之后分配并追加对象记录；未检查目标格是否已有其他移动对象。该函数之前的目标格对象列表非空检查代码已被注释（MoveToMovingObject约322-331行）。因此不能把它当作完整的占格互斥检查；实际是否允许叠格还需结合CanMove、上层碰撞查询和运行时对象列表验证。
+
+结论：普通Walk/Run和SpaceMove均有对象表更新非原子风险。普通移动失败时，角色坐标保持旧值，但旧格记录可能已删除；SpaceMove失败时还可能同时留下新地图指针/坐标与缺失对象记录。Android单机/局域网服务端若重写，应采用先验证目标格、保证目标插入成功后再提交角色状态的事务式移动，并对失败回滚旧对象记录。此为静态分析，未运行服务端或注入分配失败。
+
+### 常规逐文件阅读新增
+- `LegendOfMir2_Client/Mir2Ex.positions` SHA `a3788ededdacd34b479b6d5b57fa79f483baa00f`，完整读取532字节。内容为Visual Studio WndTabs的Tab Positions工作区状态，记录IDE打开文档/窗格标签位置及本机路径片段，不是游戏运行资源或逻辑代码；已在审计表标记为read/understood。
+
+本轮新增常规审计完成1项；C/C++文件统计不变。未进行APK构建、模拟器截图或真机移动验收。
