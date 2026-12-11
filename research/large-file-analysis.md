@@ -9497,3 +9497,12 @@ CUserInfo复用时OpenNewUser会将m_pxPlayerObject置NULL，但旧CPlayerObject
 - 该结论仅适用于当前读取到的玩家/怪物Operate实现；不能把所有CCharObject子类统一概括为同一种队列释放策略。
 
 理解边界：已定位玩家队列消费端，但尚未穷尽所有AddDelayProcess调用点，也未检查全部怪物普通队列生产者；故专项理解仍未完成。
+
+
+## 2026-12-11 本轮追加：延迟队列负载调用来源穷尽核验；WHDXGraphic职责边界
+
+固定源码 legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad。
+
+GameSvr目录共49个条目，其中48个C/C++源文件及头文件分批读取并检索AddDelayProcess。业务调用点共14处：ObjectEngine.cpp 6处、ObjectMonster.cpp 3处、ObjectPlayer.cpp 5处；逐处参数均传NULL作为pszData。其余匹配为函数定义、声明，以及UpdateDelayProcess将原pszData转交给AddDelayProcess的转发，不是新的独立业务调用点。结论：延迟队列消费端确实缺少对非空pszData的delete[]，但在本次穷尽的GameSvr调用点中未找到非空负载，因此现有业务路径未证明触发该泄漏。
+
+WHDXGraphic.cpp全文件6295行关键字扫描和局部源码回读显示，该文件职责是CWHDXGraphicWindow显示设备与Surface绘制：例如DrawWithImage接收WORD* pwSrc像素缓冲区，锁定BackBuffer后逐像素拷贝（0值作为透明像素），最后Unlock。文件内未发现RLE/WIL/WIX解析、资源文件读取入口。故此文件是渲染输出层，不是Mir资源包解码器；资源解码研究应转向WindHorn目录内资源管理/纹理加载文件，并追踪pwSrc上游来源。
