@@ -8534,3 +8534,38 @@ Gate 列表、玩家列表和登出列表都使用同一 `CWHList` 模板，锁�
 - 停服必须先停止新事件，再排空或取消在途事件，等待线程退出后统一清理玩家和列表。
 
 本节为固定源码版本静态审计；未进行 Windows 运行时并发压力测试、PageHeap 或 Application Verifier 验证。
+
+
+---
+
+## 2026-12-11 继续分析记录：图形后端、角色坐标与可见性广播（固定源码版本）
+
+**源码基线：** `legend176/LegendOfMir2_VC`，commit `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。本轮按指定行区间重新读取，不把这些重复读取计作新的唯一文件覆盖；本节记录的是新增交叉分析。
+
+### 1. `LegendOfMir2_Client/WindHorn/WHDXGraphic.cpp`
+
+- `CreateDXG()`（约 540–615 行）：先枚举/选择设备，再创建 DirectDraw7；窗口模式设置 `DDSCL_NORMAL`，全屏模式设置独占全屏并调用 `SetDisplayMode`；随后创建主/后台表面、可选 D3D7 device、viewport 和 Z-buffer，最后初始化设备状态。
+- **确认一个高风险条件判断错误**：主表面创建处写成 `FAILED(hr == CreatePrimarySurface())`，而不是 `FAILED(hr = CreatePrimarySurface())`。比较表达式只会产生 0 或 1，`FAILED` 检查 HRESULT 是否小于 0，因此该失败分支实际上无法捕获 `CreatePrimarySurface()` 的失败。后续仍可能继续使用未成功创建的表面。这是源码静态结论，尚未做运行时复现。
+- `CreatePrimarySurface()`（约 680–785 行）：窗口模式创建 primary front surface + 指定宽高的 offscreen back surface；全屏模式创建带一个 backbuffer 的 flip/complex primary surface，并取得 attached backbuffer。两种模式最后都创建 clipper 并绑定窗口。
+- `Init3DDeviceObjects()`（约 890–920 行）：设置世界/视图/投影矩阵；关闭 Z-buffer，关闭背面剔除，使用 solid fill；纹理颜色采用 texture 与 diffuse 调制，min/mag filter 为 point，mipmap filter 关闭。对 Android 复刻而言，这支持“保留像素画最近邻采样、明确控制深度/绘制顺序”的判断；不能直接套用平滑双线性缩放。
+- Android 架构含义：把旧 DirectDraw/D3D7 的设备创建与资源生命周期抽象为 Renderer/Surface backend；但保留逻辑 backbuffer、窗口/全屏目标尺寸、clip/viewport、设备丢失后的资源重建语义。不能只把每个素材直接画到屏幕而丢失原有帧缓冲与呈现边界。
+
+### 2. `LegendOfMir2_Server/GameSvr/ObjectEngine.cpp`
+
+- `CCharObject::Run()`（约 668–725 行）：本段处理状态持续时间递减、状态结束后的状态广播，以及必要时玩家能力重算；它不是完整的角色移动主循环，不能把它误当作移动实现。
+- `GetAvailablePosition()`（约 840–873 行）：先用 `CMirMap::CanMove(x,y)` 检查目标格；若不可走，则围绕目标坐标按 `g_SearchTable` 搜索候选格，搜索失败会恢复原坐标并返回 false。
+- `GetNextPosition()`（约 875–940 行）：根据八方向枚举和步长计算目标格，同时受地图宽高边界限制；若结果仍等于当前坐标则失败。方向是离散的八向格移动，不是连续像素坐标运动。
+- `GetNextDirection()`（约 943–978 行）：通过起点与目标点的 X/Y 相对关系映射到八方向；这是方向选择，不等于寻路算法，也不保证找到可通行路径。
+- `AddRefMsg()`（约 1138–1215 行）：以角色当前位置为中心构建约 12 格范围的对象缓存；缓存过期阈值为 `_CACHE_TICK=500ms`，向附近真人角色投递消息。缓存复用时再次检查同地图以及 X/Y 距离不超过 11 格。它是区域事件广播/可见对象同步机制，不是简单的全服广播。
+- `SpaceMove()`（约 1220–1255 行）：从旧地图格移除对象，清空当前可见对象列表，更新地图指针和格坐标，再插入新格；成功后给自身排入清理对象、地图切换消息，并向周边广播 `RM_SPACEMOVE_SHOW`。因此跨地图/瞬移不是只改坐标，还必须同步对象注册与客户端场景状态。
+- Android 复刻含义：移动逻辑至少要拆成输入方向、离散目标格、地图可行走校验、角色方向/动作状态、格坐标提交、可见范围增删与场景消息几个阶段。摇杆可以提供连续输入，但落地仍需遵循原版八方向和地图碰撞语义；插值动画只负责视觉过渡，不能替代格逻辑。
+
+### 3. `LegendOfMir2_Server/GameSvr/ObjectPlayer.cpp`
+
+- `CPlayerObject::Initialize()`（约 1145–1190 行）：从用户角色记录恢复地图名、X/Y 坐标和方向；复制角色名；将玩家注册到地图的 moving-object 集合；排入登录、转向、能力、子能力、昼夜、已装备物品和魔法列表等初始化消息。由此确认登录进入地图是“恢复持久化位置 + 地图注册 + 初始化消息序列”，而不是客户端单方面显示一张地图。
+- 本轮同时看到紧邻初始化代码后的一段旧 `SendSocket()` 实现处于注释块内。**不能把注释代码中的共享 OVERLAPPED 缓冲区写入当作当前活动发送路径证据**；活动发送实现必须继续沿调用点和当前网络发送队列追踪。
+- Android 复刻含义：本地 Mock 登录也应走与服务端一致的角色初始化状态序列：地图/坐标/方向、实体注册、初始角色属性、装备和魔法数据，再进入可交互场景。否则容易出现地图先显示、人物状态随后补齐造成的闪烁或状态不一致。
+
+### 4. 本轮范围与未完成项
+
+本轮实际复核了上述文件的局部区间，形成了图形表面生命周期、八向格移动、区域广播和玩家入图初始化的交叉理解，并发现一个 DirectDraw 初始化条件判断问题。三个文件仍未达到完整理解标准；本记录不修改逐文件审计 JSON 中的 `understood` 标记，也不提升常规阅读/理解百分比。仍需继续检查完整函数调用链、后续移动/攻击处理和资源恢复/呈现代码，并对静态风险做适当验证。
