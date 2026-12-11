@@ -1855,3 +1855,26 @@ Android/服务端复刻建议：
 - create_tbl_movemapevnt.sql SHA f95f4c34e45bc9177a00151d02c1af379d4b6ecc：地图移动事件配置表结构。
 
 本轮仍是源码与DDL静态分析，不改变整文件阅读/理解审计计数。未读取到实际数据库配置数据，不能断言现网事件坐标存在错误；未动态验证内存分配失败、地图加载失败或移动失败路径。未构建 APK、未进行模拟器或真机验收。
+
+
+## 2026-12-11 本轮新增：地图移动事件数据库装载与索引约束
+
+固定源码基线：legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad。
+
+本轮继续追踪 TBL_MOVEMAPEVENT 从数据库进入运行时的完整初始化顺序：
+
+1. Handler_CommonDB.cpp:456-499 的 InitMoveMapEventInfo() 先执行 COUNT(*)，按行数分配 CMoveMapEventInfo 数组，再执行 SELECT * ... ORDER BY FLD_INDEX；循环变量 i 直接作为数组下标，逐行写入源/目标地图名、坐标和 fIsOpen。结构体 CMoveMapEventInfo 没有保存 FLD_INDEX 字段，装载时也没有读取 FLD_INDEX 值。
+2. Handler_Map.cpp:279-301 的 CheckDoorEvent() 从地图格 m_sLightNEvent 中解出事件编号 nEvent；ObjectPlayer.cpp:2137-2151 随后直接以 g_pMoveMapEventInfo[m_nEvent] 访问数组。因此运行时事件编号实际上被当作数组下标，而不是通过 FLD_INDEX 查找。
+3. 由此得到一个明确的配置数据隐含约束：TBL_MOVEMAPEVENT 的 FLD_INDEX 必须恰好是从 0 开始、连续无缺口的整数序列，并且地图格编码的事件编号必须与该数组顺序一致。DDL 仅将 FLD_INDEX 声明为主键，并不保证从0开始或连续；如果数据从1开始或存在缺号，排序后的数组下标与地图格事件编号就会错配，甚至可能访问越界。未获得真实数据库数据，因此这是配置条件风险，不代表现有数据库已经违反约束。
+4. 初始化顺序也已确认：MainWndProc.cpp:53-64 的 InitDataInDatabase() 先调用 InitMoveMapEventInfo()，然后读取当前 ServerNumber 并取得该服务器的地图清单；MainWndProc.cpp:74-95 的 InitializingServer() 再按该地图清单逐个调用 LoadMap()。所以移动事件配置表是全局读取的，而地图集合按 ServerNumber 过滤；事件若指向当前服务器地图清单之外的目标地图，后续 GetMap() 不会自动补载该地图。
+5. Handler_CommonDB.cpp:471-499 还存在错误处理薄弱点：仅在计数小于0时返回（零条记录仍分配零长度数组）；第二次 SELECT 执行失败时不重置已分配数组/计数，也没有显式报告装载失败。记录集每次 Fetch 失败时循环继续但该数组元素没有被填充；后续事件编号访问缺少每项有效性标记。具体影响取决于数据库驱动及调用时机，需进一步运行验证。
+6. 复刻建议：不要把数据库主键直接隐式映射为数组下标；建立 FLD_INDEX 到事件对象的显式映射，或启动时强制校验索引严格连续且与地图资源编码一致。并在地图加载完成后校验每条事件的目标地图和目标坐标，输出无法解析的事件清单。
+
+证据：
+- Handler_CommonDB.cpp SHA 579daf57c2173dc5c084684c9f8fe77fd88cfbe3：InitMoveMapEventInfo。
+- MainWndProc.cpp SHA 15b96bfb9f8f5eee6b8a8e7a8677d44304b43042：InitDataInDatabase、InitializingServer。
+- Tables.h SHA 395e09acd3c3ace2ccb34079da95d6ac68fc4d67：CMoveMapEventInfo 结构体无 FLD_INDEX 成员。
+- Handler_Map.cpp SHA a9db48abfd692d0e5fcae6cc77a6920c0c309a96：CheckDoorEvent。
+- ObjectPlayer.cpp SHA b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162：按事件编号直接访问数组。
+
+本轮为跨文件静态数据流分析，不改变整文件阅读/理解审计计数。未读取实际数据库行、未检查具体地图格事件编号分布，也未动态测试索引错配、越界访问或服务器初始化失败路径。未构建 APK、未进行模拟器或真机验收。
