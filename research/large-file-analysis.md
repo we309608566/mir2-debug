@@ -5306,3 +5306,22 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 5. `CWHList::AddNewNode`对GlobalAlloc结果无NULL检查的结论由原始List.h 1–90行再次确认；链表Clear/RemoveNode只释放节点，不释放lpData，仍属非拥有型容器。
 
 本轮新增首次阅读文件0、此前文件补充阅读区间ObjectPlayer.cpp 1–510（与既有覆盖可能重叠，暂不计入新增完整覆盖）；新增理解：拾取路径在排队RM_ITEMHIDE后立即释放地图物品实体。此为明确的生命周期顺序问题，但在找到RM_ITEMHIDE消费代码前，不将其标记为已证实UAF。C++专项总数保持历史口径347/347阅读、344/347理解。
+
+
+## 2026-12-11 复核修正：RM_ITEMHIDE载荷并非已证实UAF
+
+固定参考：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。本轮交叉读取：
+- `GameSvr/ObjectEngine.h` SHA `93a6a31cc18694a03dd99c8defea681f3b96d09d`：`_TPROCESSMSG`将lParam1..3作为DWORD数值保存，pCharObject才是独立对象指针。
+- `GameSvr/ProcessMonster.cpp` SHA `e2e77e5e43c071bff4c65f2e05b91d63836fff37`：Ghost怪物超过3分钟后由AI线程delete并从刷新列表移除。
+- `GameSvr/ProcessEvents.cpp` SHA `b93f190dab2ad7f4d05df2d3b02f8024a9ddd744`：关闭事件延迟5分钟后delete；HolySeize列表只保存怪物引用。
+- `Def/Queue.h` SHA `bfaeba74c3e6903312b8b3730527319302050da3`：PushQ/PopQ加锁，队列保存BYTE*。
+- `GameSvr/ObjectEngine.cpp` SHA `528852b610026b1a718c7427f510c9d2015885a8`：AddRefMsg向附近玩家队列投递；SearchViewRange在可见物品消失时将旧CMapItem地址作为RM_ITEMHIDE的lParam1。
+- `GameSvr/ObjectPlayer.cpp` SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`：RM_ITEMHIDE消费者只把lParam1作为SM_ITEMHIDE封包数值字段发送，不解引用为CMapItem。因此PickUp先排队再delete pMapItem，单就此消费路径不是已证实UAF；撤回上一条中对该路径的UAF候选暗示。该地址更像网络对象标识，仍需核验客户端解释。
+
+新风险线索：
+1. SearchViewRange物品超时分支delete `_TOSOBJECT`包装节点并移除节点，但未显式delete底层CMapItem；疑似实体泄漏，需确认所有权。
+2. AddRefMsg缓存附近玩家裸指针500ms，复用时只检查Ghost、地图和坐标；需追踪玩家退出/析构是否清空其他对象缓存。
+3. ProcessMonster删除Ghost怪物时，需确认地图、玩家召唤物列表、目标/攻击者指针及可见性列表是否已解绑。
+4. ProcessEvents延迟删除事件时，需核验角色可见事件包装列表是否先行清除。
+
+本轮首次阅读文件0，新增完整行覆盖0；新增的是消息消费者与实体生命周期的跨文件闭环。风险定性以本次修正为准。
