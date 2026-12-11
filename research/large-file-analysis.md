@@ -9056,3 +9056,40 @@ Android 不应照搬 DirectDraw COM 对象，但需保留其生命周期语义�
 ### 统计边界
 
 本项为专项生命周期研究，不修改常规审计 JSON 的逐文件阅读/理解统计。
+
+
+## 2026-12-11 专项续查：Gate 断线路径与 PlayerObject 生命周期
+
+固定源码基线：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+新增核验文件：
+- `LegendOfMir2_Server/GameSvr/SockMsg_GateComm.cpp`：Blob `3c46eec7ac51ca2f863e1ecccc36e2fa2b0dfb8b`。
+- `LegendOfMir2_Server/GameSvr/UserInfo.cpp`：Blob `47a1558ae6454acf102d57ade63b22b457fce7d6`。
+- `LegendOfMir2_Server/GameSvr/ObjectPlayer.cpp`：Blob `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`。
+- `LegendOfMir2_Server/GameSvr/ObjectPlayer.h`：Blob `efdb7948191daf0255caf9db3ac3a3730c90b3f6`。
+- `LegendOfMir2_Server/GameSvr/GateInfo.cpp`：Blob `b03512a96b5e6e0f41c02bb3a561a2993d06689e`。
+
+### 新确认：Gate socket 断线清理不等于 CloseUserHuman
+
+`ServerWorkerThread` 的 `dwBytesTransferred == 0` 分支遍历 `g_xUserInfoList`，对属于断开 Gate 的用户执行：
+- 锁定 CUserInfo 并将其 `m_bEmpty=true`；
+- 若 `m_pxPlayerObject` 非空，直接从地图移除对应移动对象；
+- 从 `g_xUserInfoList` 删除用户节点；
+- 关闭 Gate socket 并移除/删除 Gate 对象。
+
+该分支已核验代码没有调用 `CUserInfo::CloseUserHuman()`，也没有显式将 PlayerObject 的 `m_bEmpty=true` 或 `m_fIsAlive=FALSE`。因此断线分支与停服/显式角色清理的生命周期处理不完整一致。它至少证明 UserInfo 空闲标记释放与 PlayerObject 空闲标记释放不能混为一谈；可能遗留 PlayerObject 的占用标记和其他角色状态。地图对象移除已发生，但是否还存在其他异步清理路径需继续核对。
+
+### 与正常清理路径对照
+
+- `CUserInfo::CloseUserHuman()` 会保存角色数据、清理可见对象及物品/魔法列表、从地图移除角色、设置 `m_fIsAlive=FALSE`，最终释放 UserInfo 的 `m_bEmpty`。
+- 该函数已核验范围内仍未看到 `m_pxPlayerObject->m_bEmpty=true`。
+- `CPlayerObject::Constructor()` 设置 `m_bEmpty=true`；`LoadPlayer()` 设置 `m_bEmpty=false`；`CPlayerObject::IsEmpty()` 直接返回该字段。
+- 本轮核验 `ObjectPlayer.cpp` 全文件的 `m_bEmpty=` 命中，只有构造时赋 true。跨整个 GameSvr 编译单元的全局赋值点扫描仍未完成，GitHub 代码搜索本轮没有返回结果。
+
+### 当前结论等级
+
+有两条已核验的清理路径（CloseUserHuman 与 Gate socket 断线）都没有在所检查代码中同步复位 PlayerObject 的空闲标记；Gate 断线分支还没有执行 CloseUserHuman 的完整角色清理。PlayerObject 固定数组容量为10000，若无其他复位/重建机制，存在槽位耗尽风险。仍属静态路径分析，尚未动态复现，也未排除其他编译单元的复位入口。
+
+### 统计边界
+
+专项续查不更新常规逐文件审计 JSON 的阅读/理解数字。
