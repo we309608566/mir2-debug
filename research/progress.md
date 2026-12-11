@@ -346,3 +346,44 @@ Android方面本轮没有构建、截图或移动测试；常规阅读审计与�
 ### 统计口径
 
 本轮是`ObjectPlayer.cpp`的第二轮专项分析，新增多个函数和跨函数调用链的源码证据；但审计JSON尚未更新，本记录不擅自把常规理解计数从392/395上调，也不把大文件专项完成数从4/7上调。源码基线仍为代码类395/395已读。无运行复现、APK、截图或Android实机验收证据。
+
+
+## 2026-12-11 17:34:13.282 UTC ObjectPlayer 异步拾取入包跨服务追踪与持久化字段核验
+
+固定源码基线：`legend176/LegendOfMir2_VC` / `master`。本轮跨文件核验了：
+- `GameSvr/ObjectPlayer.cpp` blob `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`
+- `GameSvr/SockMsg_DBSrv.cpp` blob `4620b39f686b840d3dc2b2699454b556471de7b6`
+- `DBSvr/ServerCommSockMsg.cpp` blob `54c831e23ddd369d663fbedc228f0bc5119a2875`
+- `DBSvr/ProcessDBMsg.cpp` blob `7a866757276d25428950114be6df3db989ea7ba3`
+- `DBSvr/ProcessDBMsg.cpp`中`MakeNewItem/ProcessDBMsg`路径、`GameSvr/UserInfo.cpp`物品链表及`Def/Protocol.h`结构定义。
+
+### 1. DB_MAKEITEMRCD2 异步流程已追到回包
+
+- `ObjectPlayer::UpdateItemToDB()`对MakeIndex日期和序号均为0的临时物品，发出`DB_MAKEITEMRCD2`，随后立即返回1。
+- DBSvr的`ServerCommSockMsg.cpp`接收该消息后，解码为`_TMAKEITEMRCD`并入DB消息队列。
+- `ProcessDBMsg()`把请求转换成`_TMAKEITEMRCD`后调用`MakeNewItem()`，在数据库INSERT成功时生成正式MakeIndex，并回发`DBR_MAKEITEMRCD2`。
+- GameSvr的`SockMsg_DBSrv.cpp`收到回包后，解码为`_TUSERITEMRCD`，追加到`m_lpTItemRcd`，再发送`SM_ADDITEM`给客户端。由此确认临时物品不是在`UpdateItemToDB()`调用点立即进入背包，而是由DB成功回包后才正式加入服务器物品链表并通知客户端。
+- `MakeNewItem()`数据库INSERT失败时直接返回FALSE；`ProcessDBMsg()`没有检查该返回值并发送失败回包。因此DB_MAKEITEMRCD2失败时GameSvr没有对应失败通知/补偿消息。结合`PickUp()`对返回1的处理：它会隐藏并删除地图物品容器，但不会立即加入背包链表；如果DB插入失败，可能出现地图物品已移除、背包未入包的丢失窗口。该结论为静态控制流分析，尚无故障注入复现。
+- 回包分支把`DefMsg.nRecog`当作`CPlayerObject*`，再通过`pPlayerObject->m_pUserInfo`取得用户信息；异步请求依赖玩家对象在DB往返期间仍然有效。需要进一步追踪断线/角色销毁时的生命周期保护，目前未看到本路径携带独立会话ID或取消令牌。
+
+### 2. 新发现：临时物品请求编码长度与接收长度不一致
+
+- 发送端`ObjectPlayer.cpp::UpdateItemToDB()`调用`fnEncode6BitBufA(..., sizeof(_LPTMAKEITEMRCD), ...)`。协议头`Protocol.h`明确声明`_TMAKEITEMRCD, *_LPTMAKEITEMRCD`，因此`_LPTMAKEITEMRCD`是指针类型；该旧版Win32项目中`sizeof(pointer)`为4，而不是结构体字节数。
+- 接收端`DBSvr/ServerCommSockMsg.cpp`对同一消息使用`sizeof(_TMAKEITEMRCD)`解码完整结构，然后DB worker也按`_TMAKEITEMRCD`解释。
+- 因此发送端仅编码指针宽度的4字节，接收端却按完整`_TMAKEITEMRCD`读取；后续附加的用户ID/角色名会进入结构体剩余字段。按静态源码，这是明确的长度契约不一致，极可能破坏`nStdIndex/nDura/nDuraMax/btValue`等字段，导致临时物品创建错误。修复候选是发送端按`sizeof(_TMAKEITEMRCD)`编码真正的`tMakeItemRcd`，但还需核对接收消息边界、编码函数语义并通过DB集成测试后才能合并。
+- 该处还存在发送端先构造`tMakeItemRcd`，实际编码参数却仍是原始`lpMakeItemRcd`的情况；应一起修正为编码`&tMakeItemRcd`，避免把`_TUSERITEMRCD`布局误当成`_TMAKEITEMRCD`布局。
+
+### 3. 新发现：物品属性数组持久化存在稳定错位证据
+
+- `ProcessDBMsg.cpp::GetHumanItemRcd()`按`FLD_VALUE1..13`依次恢复到`btValue[0..12]`，即字段序号与数组下标相差1。
+- 但`MakeNewItem()`的INSERT，以及`ObjectPlayer.cpp::UpdateItemToDB()`的THROW/PICKUP/UPDATE SQL，都把`btValue[5]`同时写入`FLD_VALUE5`和`FLD_VALUE6`，跳过`btValue[4]`；其他后续值也因此整体错位一格。
+- 这不只是一个可疑重复参数：读取端顺序映射已核实，写入端重复值也已核实，形成写入/读取不对称。新建或更新物品的`btValue[4]`可能丢失，`btValue[5]`被复制到两个数据库字段，重新登录后属性会变化。仍需结合物品类型定义判断哪些装备属性槽会受影响；不应把所有物品都宣称一定有玩家可见影响。
+- 修复候选应统一按`btValue[i] -> FLD_VALUE(i+1)`映射，检查所有INSERT/UPDATE/THROW/PICKUP语句与DB schema；同时准备旧数据迁移/兼容策略，不能只改一条SQL。
+
+### 4. ObjectPlayer 专项闭环状态
+
+本轮已补齐`DB_MAKEITEMRCD2`从GameSvr发起、DBSvr插入、正式索引生成、GameSvr回包入链表、客户端`SM_ADDITEM`通知的关键链路，并发现两项高优先级协议/数据持久化风险。仍待完成：断线时异步回包对象生命周期、所有装备/耐久保存入口、物品字段schema及不同物品类型的btValue槽位定义、ObjectPlayer剩余技能和消息队列函数闭环。因此`ObjectPlayer.cpp`仍不标记整文件深入理解完成。
+
+### 5. 统计与验收口径
+
+本轮是新增跨文件源码证据，不改审计JSON计数：常规代码类完整阅读仍`395/395`、深入理解仍`392/395`；超大文件完整阅读`7/7`、深入理解闭环`4/7`。未做数据库故障注入、网络动态回放或Android运行测试；无APK/截图/摇杆验收证据。
