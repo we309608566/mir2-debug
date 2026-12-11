@@ -1919,3 +1919,21 @@ Android/服务端复刻建议：
 - Handler_Map.cpp SHA `a9db48abfd692d0e5fcae6cc77a6920c0c309a96`：服务端CheckDoorEvent第279-301行。
 
 本轮为静态类型与调用路径核查，不改变整文件阅读/理解审计计数。未检出完整本地仓库、未确认GetEventNum所有调用点，未运行单元测试或客户端。未构建APK、未进行模拟器或真机验收。
+
+
+## 2026-12-11 本轮补充：地图格WORD字段的事件/光照复用及客户端旧代码边界
+
+继续对照客户端 `MapHandler.cpp` 的相邻函数，补充上一轮位掩码结论：
+
+1. 活跃的 `GetTileLightInfo()`（MapHandler.cpp:838-845）在字段非零或低3位类型标志满足条件时，将 `wLigntNEvent & 0x3FF0` 右移4位作为 `cLightColorType`，即bit4–13在光照格语境下确实承载10位光照类型值；bit15–14另作为光照尺寸类型。
+2. 服务端 `CheckDoorEvent()` 只有在bit1（0x02）置位时才把bit4–13解释为移动/门事件编号。因此同一WORD的bit4–13属于按低位类型标志区分的复用字段：光照格路径与门/地图事件路径不能脱离bit0–2的类型语境直接比较。上一节“高位可能是其他元数据”的表述应更精确为：客户端光照函数明确将bit4–13解释为光照类型；门事件分支则将相同位段解释为事件编号。真实地图格是否会同时设置冲突类型位，仍需样本验证。
+3. 客户端 `GetEventNum()` 仍然只提取bit4–7，但本轮仓库代码搜索没有找到其调用点；搜索结果为空不能证明绝对未使用，需本地完整检索调用者。服务端的10位编号提取与客户端4位提取可能对应不同历史用途/协议分支，目前不能据此认定运行时必然不兼容。
+4. 客户端 `GetDoorState()` 与 `SetDoorState()` 所在代码段以块注释结束（MapHandler.cpp约520-570行）；这段旧门状态逻辑不是当前编译执行路径，不能用其中的 `== 65535` 判断替活跃 `GetEventNum()` 的 `== -1` 作辩护。
+5. 因此当前可确定的代码事实是：活跃 `GetEventNum()` 的WORD与-1比较恒假；但它的业务影响尚未闭合。另一个可确定事实是：活跃光照函数使用bit4–13作为光照类型，服务端门事件函数使用bit4–13作为事件索引，需结合低位类型标志和真实地图样本解释。
+
+证据：
+- MapHandler.cpp SHA `8f8f7ca6f7e1f15251139ba480eb82f882bc6838`：GetTileLightInfo第838-845行、GetEventNum第850-860行；GetDoorState/SetDoorState位于块注释代码段。
+- MapHandler.h SHA `def62b22cc33f092a03b9e2e9be2d1be6469a902`：CELLINFO.wLigntNEvent为WORD。
+- Handler_Map.cpp SHA `a9db48abfd692d0e5fcae6cc77a6920c0c309a96`：CheckDoorEvent第279-301行。
+
+本轮仍为静态源码对照，不改变整文件阅读/理解审计计数。未取得真实地图样本、未完成GetEventNum调用点检索、未进行地图字段分布统计或运行时测试。未构建APK、未进行模拟器或真机验收。
