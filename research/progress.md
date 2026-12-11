@@ -2151,3 +2151,26 @@ Android复刻意义：
 - 这些字段的完整语义（tick单位、计数器消费点及最终对HP/MP恢复的影响）仍需继续追踪调用方，不能仅凭减法语句推断实际恢复量或时间比例。
 
 证据类型：固定commit静态源码对照；未做服务器运行时计时测量或Android动态验证。审计文件阅读/理解计数不变。
+
+
+## 2026-12-11 本轮新增：移动/攻击对自然恢复计时与药效分段计数的影响
+
+源码基线：`legend176/LegendOfMir2_VC`，`master`，commit `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+证据文件：
+- `LegendOfMir2_Server/GameSvr/ObjectEngine.cpp`，SHA `528852b610026b1a718c7427f510c9d2015885a8`：`RestoreHealSpell()`约378-543行；`WalkXY()/RunXY()`约1720-1765行；`HitXY()`约2165-2210行。
+- `LegendOfMir2_Server/GameSvr/ObjectEngine.h`，SHA `93a6a31cc18694a03dd99c8defea681f3b96d09d`：恢复计时与分段计数字段约247-260行。
+- `LegendOfMir2_Server/GameSvr/ObjectPlayer.cpp`，SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`：受击消息处理约2785-2810行。
+
+追踪结果：
+1. `RestoreHealSpell()`以 `(GetTickCount()-m_dwTickSec)/20` 计算经过的计时单位，并累加到 `m_dwHealthTick`、`m_dwSpellTick`；源码注释标注每秒50个单位。
+2. 当HP低于上限且 `m_dwHealthTick >= HEALTHFILLTICK` 时，单次自然恢复量为 `MaxHP/15+1`；MP低于上限且 `m_dwSpellTick >= SPELLFILLTICK` 时，单次自然恢复量为 `MaxMP/18+1`。达到阈值后对应tick归零。具体阈值宏数值尚未在本轮追到，故不换算成秒数。
+3. `RunXY()`成功移动后减少HealthTick 150、SpellTick 10，并减少PerHealth/PerSpell各1；`WalkXY()`成功移动后只减少HealthTick 20。故移动会改变自然HP/MP恢复进度，其中跑步对HP计时的回退远大于步行，且跑步额外回退MP计时。
+4. `HitXY()`成功攻击后又减少HealthTick/SpellTick各100，PerHealth/PerSpell各2；服务端受击消息处理在自身角色受到伤害时将两个自然恢复tick清零，并递减PerHealth/PerSpell各1。因此攻击和受击也会影响这些恢复进度/分段参数，不能把移动扣减视为唯一来源。
+5. `RestoreHealSpell()`在处理 `m_IncHealth/m_IncSpell/m_IncHealing` 这些待恢复量时，会按 `m_btPerHealth/m_btPerSpell/m_btPerHealing` 分批消耗，并在每次处理后按角色等级重设PerHealth/PerSpell（`5 + Level/10`）及PerHealing（5）。当分段计数小于等于0时先钳制为1，避免分批量为0或负数。
+6. 这些 Per* 字段主要影响待恢复量的分批消耗；自然HP/MP tick阈值恢复使用独立的HealthTick/SpellTick。Android若只实现“跑步扣HP/MP恢复条”而不实现这些分段参数，会遗漏药效/持续恢复类行为。
+
+边界与待核验：
+- 本轮没有取得 `HEALTHFILLTICK`、`SPELLFILLTICK` 的宏定义数值，也没有测量 `RestoreHealSpell()` 实际调度频率，因此不宣称自然恢复的精确秒数。
+- 静态读取发现 `RestoreHealSpell()` 中 `m_IncSpell` 的分支在某条路径将分段量加到 `nHP`，而不是 `nMP`；这是值得单独核验的疑似实现错误，本章节不将其定性为已动态复现缺陷。
+- 以上均为固定commit静态调用/字段分析；未运行服务器或进行Android动态验证。审计阅读/理解计数不变。
