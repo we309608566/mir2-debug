@@ -226,3 +226,21 @@ g_clsock复核：Global.cpp将其初始化为INVALID_SOCKET；GameSvr.cpp当前I
 WHDXGraphic.cpp边界复核：全文件6295行的关键字扫描未发现RLE/WIL/WIX解码、文件读取或资源包解析入口。文件主要是CWHDXGraphicWindow的DirectDraw/Direct3D设备、显示模式、Surface绘制和文本/像素处理；DrawWithImage等函数接收已经解码好的WORD像素缓冲区并写入BackBuffer。因此WIL/WIX与RLE解析闭环不在此文件，应继续从WindHorn目录树定位资源管理器/图像纹理加载模块，而不能把显示Surface绘制误当资源解码。
 
 常规审计计数维持425/495完整阅读、422/495理解完成；本轮扫描的是已定位目录内代码文件，不能把局部搜索等同于重新审计全部495文件。超大文件专项：ObjectEngine队列调用来源已核验；WHDXGraphic专项新增模块职责边界结论，解码算法仍待定位。
+
+
+## 2026-12-11 后续追加：纠正WHDXGraphic职责判断，确认其中包含RLE绘制解码
+
+固定源码 legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad。本轮读取WindHorn的WHWilImage.cpp/.h、WHWilTexture.cpp/.h、WHImage.cpp/.h、WHSurface.cpp/.h、WHEngine.h，并读取Common/ImageHandler.cpp/.h、GameProcess/Actor.cpp相关片段及WHDXGraphic.cpp多个解码区间。
+
+重要纠正：上一条记录称WHDXGraphic.cpp未发现RLE解码，这是不完整的关键字检索造成的错误。该文件未出现RLE字样，但存在大量以0xC0/0xC1/0xC2/0xC3控制码驱动的压缩像素流解析循环。例：DrawWithImageForCompMemToMem从行长度表推进每行，0xC0分支读取跳过长度并增加当前行宽；0xC1分支读取像素数量并复制后续WORD像素；0xC2/0xC3分支读取像素段并按两个选择色之一执行颜色调制。多个绘制函数存在相似的解码/裁剪逻辑。此前“WHDXGraphic纯显示输出层、不是解码器”的结论作废。
+
+资源加载链新证据：
+1. CImageHandler::LoadAllImage在Common/ImageHandler.cpp逐个NewLoad预定义WIL列表（tiles、houses、dungeons、M-Hum、WM-Hum、武器、Magic、Mon-1..12、NPC等），默认bIsMemMapped=TRUE、bComp=TRUE；GameProc.cpp初始化流程调用m_xImage.LoadAllImage()，没有检查各文件NewLoad返回值。
+2. CWHWilImageData::NewLoad在WHWilImage.cpp把.WIL路径后缀改为.WIX，读取NEWWIXIMAGEINFO固定头和INT偏移数组；随后打开WIL并选择内存映射或整文件读入，NewSetIndex(0)建立第一帧记录指针。NewSetIndex按WIX偏移定位NEWWILIMAGEINFO，图像数据指针为记录头之后（压缩模式）或头部减去DWORD（非压缩模式）。
+3. 新格式记录头NEWWILIMAGEINFO字段含width/height、pivot、shadow标志/偏移和dwImageLength；NEWWIXIMAGEINFO含标题、图像数量和偏移数组。
+4. CImageHandler::AddTextr调用NewSetIndex，再将m_pbCurrImage指针与记录宽高交给D3DWILTextr_CreateEmptyTexture，随后RestoreEx创建DirectDraw纹理；WHWilTexture.cpp中的CopyDataToSurface/CopyDataToSurfaceToSurface也包含0xC0跳过、0xC1像素拷贝的压缩流遍历。
+5. Actor.cpp的绘制路径直接传递m_pbCurrImage到WHDXGraphic.cpp中多个ForComp类函数；其中DrawWithImageForCompMemToMem明确包含C0/C1/C2/C3分支。故WIL/WIX索引读取、帧记录定位、压缩像素流解码和最终绘制构成已部分闭环。
+
+待核验的代码风险点（目前仅静态代码疑点，不宣称已复现）：NewLoad/Load读取头和索引数组时未检查ReadFile返回长度；以if(hWixFile)而非INVALID_HANDLE_VALUE判断WIX句柄；NewSetIndex在边界检查前先访问pnPosition[dwIndex]；LoadAllImage忽略NewLoad返回值；NewLoad成功路径关闭WIL句柄但可见代码未关闭WIX句柄；Destroy的非内存映射分支SAFE_DELETE(m_pbStartData)需确认SAFE_DELETE宏是否使用delete[]；压缩解码循环尚未对输入流长度和输出宽高做统一边界验证。本轮未检查所有调用端及实际资源文件，因此风险需进一步验证。
+
+常规审计仍维持425/495完整阅读、422/495理解完成；大文件专项：WHDXGraphic专项现在确认其核心像素压缩绘制逻辑，但仍需按函数族分段梳理C0-C3语义、裁剪、shadow/color变体和输入边界；WHWilImage与ImageHandler属于常规代码文件，本轮只是局部读取，不能计为整文件完整阅读。
