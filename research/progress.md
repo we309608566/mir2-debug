@@ -543,3 +543,14 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 - `MainWndProc.cpp` Stop路径设置终止标志后继续执行`UnInitializingServer`和`UnInitAdminCommandList`；目前可见调用链没有等待上述线程退出的WaitForSingleObject/MultipleObjects。结合线程句柄未保留，当前代码没有可见的确定性join路径。此为高置信度的停服同步缺口；实际破坏取决于线程退出延迟及清理对象与工作线程访问的重叠，尚未动态复现。
 - ProcessNPC在线程循环中调用ProcessMerchants、ProcessEvents并遍历多个全局对象列表；ProcessMonster/ProcessUserHuman也持续遍历全局对象/用户状态。因此停服清理与工作线程并行的风险具有明确共享数据触点，而非仅抽象猜测。
 - 正式审计统计未变：495总项、425 read、422 understood、3 read-not-understood、70 pending；本轮只深化既读文件，不更新完整阅读状态。
+
+
+## 2026-12-11 本轮续查：IOCP与Accept线程也采用脱离式启动
+
+- 固定源码版本：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。进一步核对`Def/ServerSockHandler.cpp`。
+- `InitThread`通过`_beginthreadex`启动线程，成功后立即`CloseHandle(hThreadForMsg)`并返回TRUE；这只关闭调用方句柄，不会等待线程退出，也不会终止线程。因此AcceptThread路径同样没有保留可等待句柄。
+- `InitServerSocket`在IOCP模式下调用`CreateIOCPWorkerThread(1)`，然后调用`InitThread(AcceptThread)`。CreateIOCPWorkerThread按逻辑处理器数量创建ServerWorkerThread，并在每次创建后立即CloseHandle(ThreadHandle)。工作线程仍会运行，但主线程丢失了可直接Wait的句柄。
+- 文件声明了`g_hAcceptThread`，但本次检索的ServerSockHandler.cpp中没有将其赋值；InitThread也使用局部句柄并立即关闭。
+- 这使得“服务端网络层工作线程没有可见的统一停止/等待句柄管理”从GameSvr四个逻辑线程扩展到IOCP worker与Accept线程。当前仍未找到Stop路径对IOCP投递退出包、关闭完成端口并等待worker结束的配套流程；需继续检查完整worker实现/其他子系统是否有共享定义，不能仅因句柄关闭就断言线程终止。
+- 更精确地说：关闭线程句柄本身是合法的脱离式线程管理，不等于线程泄漏；真正问题是后续缺乏可观察的完成等待与有序关闭证据，而服务停止会清理共享数据。
+- 本轮再次读取审计JSON：495总项、425 read、422 understood、3 read-not-understood、70 pending；无新完整阅读文件，计数不变。
