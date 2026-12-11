@@ -8755,3 +8755,8 @@ Gate 列表、玩家列表和登出列表都使用同一 `CWHList` 模板，锁�
 - 为 RUN/HORSERUN 地图缓存平移加入八方向、普通跑步/骑马跑步的差分测试，特别检查纵向偏移参数。
 
 本补充是已完整阅读并标记理解的 `Actor.cpp` 的专项二次核验，不增加常规唯一文件阅读数或理解数；常规审计计数保持不变。
+
+
+### RUN/HORSERUN 缓冲偏移疑点的签名核验
+
+继续读取同一源码基线下的 `MapHandler.h`（blob `def62b22cc33f092a03b9e2e9be2d1be6469a902`）和 `MapHandler.cpp`（blob `8f8f7ca6f7e1f15251139ba480eb82f882bc6838`）：函数签名明确为 `SetMovedTileBuffer(SHORT shMovedTileX, SHORT shMovedTileY)`，实现分别执行 `m_shStartViewTileX += shMovedTileX` 与 `m_shStartViewTileY += shMovedTileY`。因此 Actor.cpp 的 RUN/HORSERUN 第二实参重复传 X 已不只是命名猜测，而是与被调函数的 Y 参数及其实际更新字段直接冲突。仍需通过八方向跑步验证其画面/缓存影响，故结论是**已确认参数传递错误，运行时影响待实测**。
