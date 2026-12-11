@@ -1575,3 +1575,23 @@ Gate断线线程删除在线用户节点后，ProcessUserHuman主循环不再应
 - `GameSvr/GateInfo.cpp` SHA `b03512a96b5e6e0f41c02bb3a561a2993d06689e`，用户槽复用时马匹指针置NULL。
 
 本轮是对上一项状态残留影响范围的收窄与技能指针生命周期补充，不修改整文件阅读/理解标记；未进行战斗动态测试或马匹对象分配入口的全仓库闭环。
+
+
+## 2026-12-11 LongHit/WideHit攻击消费者与技能开关影响边界
+
+固定源码基线：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+本轮直接检查`ObjectEngine.cpp`中`CCharObject::_Attack()`及`HitXY()`，补全上一轮技能指针/布尔开关的实际消费者判断。
+
+- `_Attack(CM_LONGHIT)`按`m_lpTMagicErgumSkill`是否存在选择伤害系数：存在时按技能等级计算，缺失时直接使用基础攻击力；随后调用`SwordLongAttack(nSecPwr)`。此分支没有检查`m_fLongHitSkill`。
+- `_Attack(CM_WIDEHIT)`同样按`m_lpTMagicBanwolSkill`是否存在选择伤害系数；缺失时使用基础攻击力，随后调用`SwordWideAttack(nSecPwr)`。此处也没有检查`m_fWideHitSkill`。
+- `HitXY()`对CM_WIDEHIT检查Banwol技能指针；若存在且MP足够则扣除技能消耗，否则把攻击模式降为普通CM_HIT。LongHit没有在此处做对应技能指针门禁。
+- 因此此前“LongHit/WideHit布尔开关残留”不能直接推导为旧技能能力继承：当前找到的主要攻击消费者由攻击模式和技能记录指针决定，而不是这两个布尔开关。新角色的技能指针按新技能链表重建，显著收窄了该残留的战斗影响判断。
+- 仍存在需要独立核验的问题：客户端/协议如何选择并发送CM_LONGHIT/CM_WIDEHIT，服务端是否在所有入口正确约束攻击模式；尤其LongHit在HitXY中未见技能指针门禁，需追踪消息入口和调用者后才能判断是否构成可利用或可触发行为。
+
+证据：
+- `GameSvr/ObjectEngine.cpp` SHA `528852b610026b1a718c7427f510c9d2015885a8`，`_Attack()`及`HitXY()`。
+- `GameSvr/ObjectPlayer.cpp` SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`，技能指针重建及LongHit/WideHit开关切换。
+- `GameSvr/UserInfo.cpp` SHA `47a1558ae6454acf102d57ade63b22b457fce7d6`，布尔开关初始化和修改函数。
+
+本轮是攻击调用链跨文件分析，不修改整文件阅读/理解标记。没有客户端协议动态抓包或服务端攻击模式注入测试。
