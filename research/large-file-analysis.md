@@ -5566,3 +5566,29 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 - 待追：`InitializingServer`启动的ProcessUserHuman线程数量/退出顺序；UserInfo数组GetFreeKey实现的线程安全性；所有调用Operate的入口；Gate重连及多worker并发对列表的保护；PlayerObject m_fIsAlive在各断线/登出路径的状态差异。
 
 本轮新增完整源码文件阅读0、首次连续行覆盖0；属于既有服务端文件的调度链和并发时序深化。
+
+
+## 2026-12-11：UserInfo调度并发的容器级证据与Gate遍历错误
+
+固定参考源码：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+新增核验文件：
+- `GameSvr/ProcessUserHuman.cpp` SHA `9fc896a8d16b56caf85c913d4971c69667b1e46a`（完整123行）；
+- `GameSvr/GameSvr.cpp` SHA `ae2e86f52de8aef3b8f902a70bbb868106c86234`（完整293行）；
+- `GameSvr/MainWndProc.cpp` SHA `15b96bfb9f8f5eee6b8a8e7a8677d44304b43042`（完整相关启动/停止路径）；
+- `GameSvr/ThreadFuncForComm.cpp` SHA `667520ee9586d177922d42f536e508470a7b7da8`（完整30行）；
+- `Def/List.h` SHA `5612e85c2e3af8b58cd9383a1c4271e7337b2f1c`（完整258行）。
+
+### 进一步确认
+1. `CWHList<T>`的链表结构没有启用线程同步：类中`CRITICAL_SECTION m_cs`被注释；构造/析构中的初始化和销毁被注释；`AddNewNode`、`RemoveNode`、`Clear`、`FindData`等方法的Enter/LeaveCriticalSection也均被注释。因此`g_xUserInfoList`在玩家处理线程遍历、Gate IOCP线程摘除/插入时没有容器级互斥保护。此证据使先前的“并发窗口”从仅基于调用点未加锁，提升为**链表本身明确无锁**。
+2. `ProcessUserHuman`对`g_xUserInfoList`执行GetHead/GetData/Operate/GetNext；Gate worker对同一链表RemoveNode；新登录流程可能AddNewNode。无锁并发下，不仅存在UserInfo字段复用竞态，还存在链表节点释放后遍历线程继续访问节点、前后指针读写竞争的结构性风险。是否具体触发取决于线程交错，但容器实现没有提供保护。
+3. `ProcessUserHuman`中遍历`g_xGateList`的循环有一个明确迭代器错误：取得`pListNode = g_xGateList.GetHead()`后，循环末尾却执行`pListNode = g_xUserInfoList.GetNext(pListNode)`，而不是`g_xGateList.GetNext(pListNode)`。当两个链表节点布局/生命周期不一致时，会从错误链表读取next，可能导致Gate遍历遗漏、越界访问已释放节点或循环异常。这是静态代码缺陷；尚未运行复现。该问题与UserInfo槽复用竞态分开登记。
+4. `MainWndProc.cpp`显示Start Service只创建`InitializingServer`初始化线程；它加载地图、命令并连接DB，不是`ProcessUserHuman`启动点。Stop Service仅设置`g_fTerminated=TRUE`，立即调用`UnInitializingServer`和`UnInitAdminCommandList`，没有等待初始化线程退出的显式同步。本轮尚未找到ProcessUserHuman的创建点，说明需要继续检查Server/IOCP其它目录，而不是推测线程数量。
+5. `ProcessUserHuman`本身在`g_fTerminated`时调用在线用户CloseUserHuman并摘除节点后退出；但该线程何时启动、是否与IOCP worker并发、退出前是否join，尚未从当前已读文件确认。
+
+### 风险分层
+- **确认的实现事实**：CWHList关键临界区代码全部注释；ProcessUserHuman和Gate断线代码并发读写同一在线列表；Gate列表循环错误地用UserInfo列表取Next。
+- **高优先级风险推断**：在线列表遍历期间节点被其他线程释放，可能导致无效节点访问；UserInfo槽在旧Operate退出前被复用，可能造成跨会话字段混用。需要动态测试/完整线程启动链进一步确认。
+- **待验证**：ProcessUserHuman线程的启动位置、worker线程数量、退出等待；Gate list具体维护路径；上述错误循环的实际运行影响。
+
+本轮对`ProcessUserHuman.cpp`、`GameSvr.cpp`、`MainWndProc.cpp`、`ThreadFuncForComm.cpp`、`List.h`完成完整文件读取，但这些文件此前是否已在审计JSON中计为read需以JSON为准，本轮不擅自增加审计计数。首次连续行覆盖仅对原本未覆盖区间计数，未对审计记录重算，因此总新增完整阅读数不在此处宣称。服务端全量逐文件研究尚未启动。
