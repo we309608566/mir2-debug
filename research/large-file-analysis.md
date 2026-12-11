@@ -9216,3 +9216,12 @@ Gate 断线分支直接将 UserInfo `m_bEmpty=true`、从地图移除 PlayerObje
 - 因此空/非法编码负载时，回包会将未初始化栈缓冲区的剩余字节送入6-bit编码，构成条件性栈数据泄漏风险。仍需在模拟器/服务端构造空与非法CM_DROPITEM报文做运行时确认，不把静态路径描述成已完成动态利用验证。
 - 装备槽位参数路径已从UserInfo消息分派追到Operate及三个穿脱函数：报文nRecog作为wWhere，函数直接访问szTakeItem[wWhere]；所查路径没有显式范围检查。尚未找到szTakeItem数组容量定义，暂不宣称精确越界范围。
 
+
+
+## 2026-12-11 装备槽位边界：结构体容量与协议字段映射（修正）
+
+- `Def/Protocol.h`中`_THUMANRCD.szTakeItem`明确为`char[10][12]`，数组物理下标范围0..9；装备槽位常量仅定义0..8，9未见命名常量。
+- 客户端/服务端`EnDecode.h`均定义默认消息字段顺序：`nRecog, wIdent, wParam, wTag, wSeries`；`fnMakeDefMessage`按同样顺序赋值。
+- 客户端`SendTakeOnOffItem`把`bEquipNum`写入报文`wParam`；服务端`UserInfo::ProcessUserMessage`将`lpDefMsg->wParam`映射为`AddProcess`的`lParam2`，`ObjectPlayer::Operate`再将`lParam2`转为`WORD wWhere`传入穿脱函数。
+- **更正此前字段归因**：槽位参数不是`nRecog`，而是消息`wParam`。服务端当前穿脱处理链未见`wWhere < 10`的显式校验；`wWhere >= 10`存在数组越界路径。客户端正常函数的参数类型为BYTE，但协议字段为WORD，不能代替服务端校验。`wWhere=9`虽在数组物理范围内，却未见对应命名槽位常量。
+- 风险目前是静态边界确认，尚未进行动态报文测试；应继续核对Gate消息解析和上游长度/身份验证，但这些机制不等价于装备槽位范围检查。
