@@ -95,3 +95,14 @@
 - CWHQueue 锁住 PushQ/PopQ，但析构 ClearAll 未加锁；对象析构期间是否仍有并发生产者/消费者，需结合玩家对象销毁线程和调度停止顺序核验。
 - _TPROCESSMSG::pCharObject 是裸指针，队列本身未提供引用计数；延迟事件在目标对象销毁后是否可能解引用，仍需核对实体移除/销毁路径。
 - 本轮仅新增函数/跨文件理解核验；不增加常规完整文件阅读计数。三个大型文件仍保持 read=true、understood=false。
+
+
+## 2026-12-11 玩家对象池、登出回收与队列生命周期核验
+
+- 沿 `Global.cpp` 确认 `g_xPlayerObjectArr` 是容量 10,000 的全局 `CStaticArray<CPlayerObject>`；`CStaticArray::GetFreeKey()` 只通过元素 `IsEmpty()` 寻找空位；`CPlayerObject::IsEmpty()` 返回 `m_bEmpty`。
+- `CPlayerObject::Constructor()` 初始化 `m_bEmpty=true`，两条 `LoadPlayer` 路径在占用对象槽时设为 false。当前核验的 `CUserInfo::CloseUserHuman()` 只保存角色、清理可见对象、从地图移除并设置 `m_fIsAlive=false`，没有把对应 `CPlayerObject::m_bEmpty` 复位；Gate断开路径设置的是 `CUserInfo::m_bEmpty=true`，不是玩家对象的空闲标记。
+- 因此在已检查的登录/登出/断线路径中，玩家对象池槽位没有看到回收动作；若没有其他未发现的复位路径，长期运行会逐渐耗尽10,000个玩家对象槽位。该结论已由静态数组分配、GetFreeKey判定、占用赋值和登出路径交叉支持；继续全仓库搜索所有 `m_bEmpty` 写点，确认不存在别处复位后再升级为完全确认。
+- `ProcessUserHuman` 线程遍历 `g_xUserInfoList` 并调用 `CUserInfo::Operate()`；Gate的 `ServerWorkerThread` 在断线时会设置用户槽为空、从地图移除玩家并从活动用户链表摘除。该处理与玩家队列消费/登出保存涉及不同线程；当前看到的 `ProcessUserHuman` 调用路径没有围绕 `Operate()` 持有同一用户锁，需进一步核验断线/登出与消息消费之间的竞态。
+- 玩家对象采用10,000项静态数组，不会在普通登出时析构；因此此前队列析构时 `pszData` 嵌套负载泄漏的风险，不能描述为每次玩家登出都会触发。它仍适用于对象池元素最终析构或其他真实销毁路径；普通登出后的队列残留与对象复用问题需另行追踪。
+- `_TPROCESSMSG::pCharObject` 仍为裸指针；玩家对象池静态存活降低了玩家指针立即悬空的概率，但怪物对象存在 `ProcessMonster` 在Ghost超时后直接 `delete pMonsterObject` 的真实路径。其他角色队列中的延迟消息是否可能仍引用该怪物，尚未闭环，继续核验怪物死亡/ghost切换与延迟消息投递时序。
+- 本轮新增函数级/跨文件生命周期核验；没有完成新的常规逐文件审计项，也不改变425/495阅读、422/495理解统计。Android实机验收没有新证据。
