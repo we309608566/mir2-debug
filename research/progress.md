@@ -76,3 +76,11 @@
 - 数组第9下标虽在物理范围内，但不在命名槽位常量0..8内，也未被装备属性重算循环覆盖；用途仍待确认。
 - Gate `ProcMakeSocketStr`将消息头重新编码并原样追加payload，本函数未发现装备槽位范围检查；仍需核对完整接收入口是否另有校验。
 - 本轮新增完整文件阅读0；新增函数/跨文件调用链核验；阅读与理解计数不变；Android验收无新增证据。
+
+
+## 2026-12-11 CM_DROPITEM入口与缓冲区边界复核
+
+- 客户端SendPacket对非空payload按strlen编码，空指针只发送默认消息头；在本轮检查的InventoryWnd调用点中未发现CM_DROPITEM正常发包，正常触发来源待进一步定位。
+- GameSvr GM_DATA分支完成会话/socket检查后直接进入ProcessUserMessage；CM_DROPITEM把消息体尾后地址传给AddProcess。AddProcess对非NULL数据用memlen扫描并复制，空消息体时尾后指针仍非NULL，需继续查接收缓冲区NUL终止/容量规则，暂不判定为已证实越界读取。
+- Operate的CM_DROPITEM分支在无数据或解码失败时仍会编码固定12字节局部缓冲区；未初始化栈数据回传静态路径成立，但报文可达性及动态泄漏未验证。
+- 本轮新增完整文件阅读0；只增加函数级与跨模块入口核验，阅读/理解统计不变；Android验收无新证据。
