@@ -9411,3 +9411,14 @@ CloseUserHuman() 未将 CUserInfo::m_pxPlayerObject 置NULL，也未将旧 CPlay
 - 风险仍是静态条件路径，不代表已运行时复现。
 - 本轮未新增完整文件阅读；审计仍以 `MIR2-reading-audit.json` 的 `2026-12-11T11:48:19.530641Z` 快照为准：425/495完整阅读（85.86%），422/495理解完成（85.25%），3项已读未理解，70项未读。大型文件专项理解状态不变。
 - Android实机验收没有新证据；独立复刻可执行度仍为0%。
+
+
+## 2026-12-11 本轮补充：用户循环与网关循环的源码核验
+
+固定源码提交：23a64e435468ccbb198eff9c31d6dfcbc0c236ad。
+
+本轮重新读取 ProcessUserHuman.cpp、ProcessLogin.cpp、ObjectPlayer.cpp 的相关正文。ProcessUserHuman 主循环仅调度 USERMODE_PLAYGAME 的 CUserInfo::Operate()；因此旧玩家对象消息队列登出后持续消费仍未证实。GetUserHuman() 按名字搜索 g_xUserInfoList，仅判断 !m_fIsDead，没有检查 m_fIsAlive；普通登出后对象若仍在列表中，可能被返回为离线角色，调用方路径待核验。
+
+另发现 ProcessUserHuman() 中网关发送循环以 g_xGateList.GetHead() 取得节点，却使用 g_xUserInfoList.GetNext(pListNode) 推进。该代码存在明显跨链表迭代器使用错误候选。由于尚未读取两种列表的底层实现并做动态复现，目前只能记录为高优先级静态缺陷候选，不能宣称已确认崩溃或漏发结果。
+
+ObjectPlayer.cpp 两条 LoadPlayer() 路径均把玩家对象槽标记为非空并赋予 m_pUserInfo；本轮仅读取相关片段，不新增完整文件阅读。GetDress/GetUseItem 的定义尚未定位，空链表安全性未结论。
