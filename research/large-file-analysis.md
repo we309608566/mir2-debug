@@ -7728,3 +7728,24 @@ Android 协议/UI 层还需要处理装备耐久、负重、金币、经验、�
 - 仍需核验其他源文件中的继承方法调用、`UpdateDelayProcessCheckParam1()`调用者，以及队列Push失败后的消息/载荷回收。
 
 本轮为ObjectEngine既有专项分析的调用点核验，不增加常规逐文件阅读统计，也不把重复分段读取计作新增文件。
+
+
+## 2026-12-11 续：延迟消息生产者跨文件抽查（GameSvr核心文件）
+
+源码基准仍为 `legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。本轮通过仓库递归Git tree确认GameSvr目录包含49个C/C++头源文件，并从中读取/检索了核心业务源文件的调用点；本轮实际抽查的文件包括ObjectPlayer、ObjectEngine（此前已读）、ObjectMonster、ObjectPlayerAdmin、ObjectPlayerAdminSaid、ObjectPlayerClone、ObjectPlayerSaid、ObjectEvent、ProcessEvents、ProcessLogin、ProcessMerchants、ProcessMonster、ProcessNPC、ProcessUserHuman、ProcessUserMsg、UserInfo、Handler_CommonDB、Handler_Item、Handler_Magic、Handler_Map、Global、GameSvr等。代码搜索接口对符号查询没有返回命中，因此本轮改为逐文件读取文本检索，不能把未检索的整个仓库说成已完成全量调用点审计。
+
+### 新增跨文件命中
+
+- `ObjectMonster.cpp:1674`：`RM_ZEN_BEE` 延迟500ms，载荷参数为 `NULL`。
+- `ObjectMonster.cpp:1792`：`RM_STRUCK` 延迟时间按攻击者与目标坐标差计算（表达式为600加距离相关项），载荷参数为 `NULL`。该调用位于双斧对象攻击目标的伤害路径。
+- `ObjectMonster.cpp:2434`：`RM_STRUCK` 延迟300ms，载荷参数为 `NULL`，位于怪物/角色攻击伤害路径。
+- `Handler_Magic.cpp:34`：`UpdateDelayProcessCheckParam1(... RM_MAGIC_LVEXP ..., NULL, 800)`，用于延迟技能经验消息，载荷参数为 `NULL`。这确认该封装路径的一个真实调用点也没有传入字符串。
+
+### 当前收敛结论
+
+- 本轮新读取的ObjectMonster三处AddDelayProcess调用均传入NULL；Handler_Magic的一处UpdateDelayProcessCheckParam1调用同样传入NULL。
+- 与前轮ObjectEngine.cpp的六处业务调用合并，已核对的代表性调用点均未发现非空字符串参数。
+- 消费端对非空`pszData`缺少统一释放仍是所有权不对称；但目前没有证据证明已核对的这些业务调用能触发字符串泄漏。
+- 本轮只抽查了GameSvr核心文件集合，不代表49个文件全部完成调用点检索，也不代表整个仓库调用点审计完毕。仍需继续检查剩余GameSvr文件、其他服务端目录及宏/包装调用路径。
+
+本轮新增的是跨文件调用点证据，不改变常规审计JSON文件阅读/理解计数；ObjectMonster.cpp和Handler_Magic.cpp的局部读取不等于对这两个文件完成常规逐文件理解审计。
