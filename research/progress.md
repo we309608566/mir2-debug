@@ -443,3 +443,14 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 - `CWHQueue::PushQ/PopQ`使用`CIntLock`保护单次队列操作；析构中的`ClearAll`没有取得该锁。因此对象销毁必须保证生产者/消费者已停止，否则析构清理与并发队列操作之间存在竞态。当前未证明对象销毁时是否已有全局停机屏障。
 - 已知`UpdateProcess`和`UpdateDelayProcessCheckParam1`匹配删除消息时会先释放`pszData`再删除结构体；这不覆盖队列残留消息的析构清理路径。
 - 本轮新增的是已读大文件的跨文件深入理解，不增加常规审计JSON的完整文件阅读数或首次行覆盖；审计统计仍以JSON为准。后续需追踪队列消费入口、对象销毁时序及服务停机同步协议。
+
+
+## 2026-12-11 本轮续查：普通/延迟消息队列消费端差异
+
+- 固定源码版本：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+- 读取 `GameSvr/ObjectMonster.cpp`（SHA `a4ad2a88c8ecfd65dce09d5bcb0e3a7cf785f874`）及 `GameSvr/ObjectPlayer.cpp`（SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`），定位两个类的队列消费实现。
+- `CMonsterObject::Operate`先消费延迟队列，再消费普通队列；两类消息处理完均直接`delete lpProcessMsg`，未释放`pszData`。但本轮逐项检查的ObjectMonster.cpp内AddProcess/AddDelayProcess调用均传入NULL载荷，故尚不能据此断言当前怪物路径必然泄漏；需继续核验跨文件是否存在向怪物对象投递带载荷消息。
+- `CPlayerObject::Operate`延迟队列消费同样直接删除消息结构体而未释放`pszData`；当前已检查的延迟消息调用均传NULL。普通队列消费则在统一尾部先`delete[] pszData`再删除消息结构体，具备载荷清理。
+- 两类Operate对未到期延迟消息采用PopQ后重新PushQ，处理当前快照数量；到期消息进入switch后删除。普通队列按快照数量消费。此为当前实现的调度顺序证据。
+- 因此需修正此前泛化表述：队列析构和延迟消费都存在“不释放pszData”的代码路径，但只有确认对应消息实际携带非NULL pszData时才构成可触发泄漏；普通玩家消息消费路径已经有显式释放。
+- 本轮新增的是ObjectEngine既读文件的跨文件深入分析，不增加完整文件阅读数；审计JSON统计保持425 read、422 understood、3 read-not-understood、70 pending。服务端全量逐文件任务仍未启动。
