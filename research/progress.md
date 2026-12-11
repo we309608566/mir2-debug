@@ -2580,3 +2580,36 @@ Android建议：延迟与普通消息统一使用RAII消息对象，载荷作为
 Android/Kotlin复刻不应照搬“裸指针消息+隐式队列所有权”。建议消息对象由队列明确拥有，消息载荷使用不可变值或受控缓冲区；Ghost状态下拒绝入队时不得先分配，或必须在拒绝分支立即释放。对象销毁前应明确Drain两条队列并释放载荷。对象引用宜改用稳定ID/代际句柄，避免延迟消息保存可失效的裸地址。
 
 本轮只增加了既有大文件的控制流理解，没有新增源码文件的首次阅读计数。审计计数维持：426/495阅读、423/495理解；C/C++ 347/347阅读、344/347理解；超大文件7/7完整阅读、4/7深入理解。结论为静态分析，未运行服务器、ASan或泄漏检测器。
+
+
+
+## 2026-12-11 本轮续查：消息队列析构释放节点，但不递归释放裸载荷；入队失败返回值未处理
+
+源码基线仍为 `legend176/LegendOfMir2_VC` commit `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+新增核对文件：
+- `LegendOfMir2_Server/Def/Queue.h` SHA `bfaeba74c3e6903312b8b3730527319302050da3`：`CWHQueue::~CWHQueue()`调用`ClearAll()`；PushQ返回bool。
+- `LegendOfMir2_Server/Def/_OrzEx/queue.h` SHA `9d34c0a7bb518389294f7b7ab9ba77e10318002a`：`CQueue::Enqueue()`将指针交给`CList::Insert()`；Dequeue通过RemoveNode取回数据。
+- `LegendOfMir2_Server/Def/_OrzEx/list.h` SHA `bb4eafda14cf29f05624fc48be8ce86725e818c4`：`CList::ClearAll(bClearData=true)`对每个节点调用`m_pHead->Clear(false)`，最终`delete m_pData`；`CListNode::Clear(false)`只delete单个T对象。普通`CList`析构函数本身为空，但`CWHQueue`析构显式调用ClearAll。
+- `LegendOfMir2_Server/GameSvr/ObjectEngine.h` SHA `93a6a31cc18694a03dd99c8defea681f3b96d09d`：第54-67行定义`_TPROCESSMSG`，其中`pszData`是裸`char*`，结构没有自定义析构函数。
+- `ObjectEngine.cpp` SHA `528852b610026b1a718c7427f510c9d2015885a8`：第1067-1138行分配消息并调用PushQ，但没有检查PushQ返回值。
+
+### A. 对上一轮“队列析构边界”的修正
+
+现在可以确认：`CWHQueue`析构会调用`ClearAll()`，因此仍留在队列中的`_TPROCESSMSG`结构体本身会被delete；不能再说队列节点/消息结构体在析构时无人释放。
+
+但`_TPROCESSMSG::pszData`是独立`new char[]`分配的裸指针，`delete _TPROCESSMSG`不会自动执行`delete[] pszData`。若队列析构时仍有带非空`pszData`的消息，消息结构体会释放而载荷缓冲区不会由默认析构释放。这是条件性载荷泄漏；当前扫描到的活跃AddDelayProcess调用均传NULL，普通AddProcess仍需继续核查实际非空载荷调用与退出时队列状态。
+
+### B. 入队失败路径是更直接的所有权缺口
+
+`CWHQueue::PushQ()`将`CQueue::Enqueue()`的bool结果返回给调用者；`CQueue::Enqueue()`又将结果传自`CList::Insert()`。Insert在新节点分配失败时返回false。与此同时，`AddProcess()`和`AddDelayProcess()`都在创建消息、可选复制`pszData`后调用`m_ProcessQ.PushQ()`或`m_DelayProcessQ.PushQ()`，但没有检查返回值，也没有失败回收分支。
+
+因此当队列节点分配失败、PushQ返回false时，刚创建的消息对象及其非空`pszData`载荷都失去所有权并泄漏。这是由返回值链和调用点控制流可直接证明的条件性泄漏。由于底层使用`new`并在失败时检查NULL，这还涉及该项目编译配置/异常策略；是否能在目标运行环境中以普通返回false表现，需结合编译器设置或故障注入验证。
+
+### C. 对象生命周期结论
+
+`CCharObject`析构时，两个`CWHQueue`成员的析构会清除仍排队的消息结构体；但载荷裸指针不被结构体析构自动释放。已出队消息的载荷释放仍需检查每个消费分支。Ghost对象上`AddProcess`先分配再拒绝入队的泄漏结论不变。
+
+Android实现应把消息和载荷封装为一个明确拥有资源的消息对象；队列Push失败必须回收消息；队列清空和消费均应走同一释放逻辑。避免手工裸指针和跨线程不明确所有权。
+
+本轮仅对既有文件增加理解，不增加首次阅读文件数量。审计计数仍为426/495阅读、423/495理解；C/C++ 347/347阅读、344/347理解；超大文件7/7阅读、4/7深入理解。以上均为静态分析，未运行分配失败注入、ASan或服务器压力测试。
