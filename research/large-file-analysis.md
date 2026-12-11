@@ -6125,3 +6125,55 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 服务端`WalkXY -> CheckDoorEvent -> RM_DOOROPEN -> AddRefMsg/AddProcess`；
 客户端收到`SM_OPENDOOR_OK/SM_OPENDOOR_LOCK/SM_CLOSEDOOR`后更新本地门状态。
 但仍未找到并证明CM_OPENDOOR在服务端的接收分派，以及RM_DOOROPEN如何编码为SM_OPENDOOR_OK或其他回包。因此不能把上述三段拼成已证实的完整请求—响应协议。
+
+
+## 2026-12-11：门事件消息编号别名与请求分派核验（修正协议闭环判断）
+
+固定源码：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+### 新增文件指纹与范围
+
+- 服务端 `GameSvr/UserInfo.cpp` SHA `47a1558ae6454acf102d57ade63b22b457fce7d6`，1150行；读取`CUserInfo::ProcessUserMessage`约689–755行。
+- 服务端 `GameSvr/ObjectPlayer.cpp` SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`，3211行；读取玩家队列处理约2277–2345、广播编码约2845–2875及消息释放约3198–3204行。
+- 服务端 `Def/Protocol.h` SHA `7a7c2ac9222fa0b7fc3ef99548c2e877cc78d968`，493行；读取RM_DOOROPEN定义约195–220行。
+- 客户端 `Define.h` SHA `a8a7def820c178b098689dc4d71782d735de4c80`，读取CM_OPENDOOR约775–795、SM消息定义约875–930行。
+- 客户端 `GameProcess/GameProc.cpp` SHA `08160d7c150f58b2a0b597f02b4b21c5fb6c43e7`，读取约3500–3575行。
+- 客户端 `Common/ClientSocket.cpp` SHA `cef64015f3f15c76f1b54c187dd000cdffea0148`，读取约465–495行。
+
+### 关键修正：SM_DOOROPEN与SM_OPENDOOR_OK是同一数值
+
+客户端Define.h同时定义：
+- `SM_DOOROPEN = 612`
+- `SM_OPENDOOR_OK = 612`
+- `SM_OPENDOOR_LOCK = 613`
+- `SM_CLOSEDOOR = 614`
+
+服务端Def/Protocol.h定义`RM_DOOROPEN = 10112`。服务端`CPlayerObject::Operate`的广播队列处理在`case RM_DOOROPEN`中调用：
+`fnMakeDefMessage(&DefMsg, SM_DOOROPEN, 1, (unsigned short)lpProcessMsg->lParam1, 0, 0)`并发送Socket。
+
+客户端GameProc.cpp以`case SM_OPENDOOR_OK`处理数值612，按wParam/wTag取得门索引并调用OpenDoor。由于两个宏数值完全相同，服务端发出的SM_DOOROPEN正好命中客户端SM_OPENDOOR_OK分支。故服务端自动门事件广播到客户端门状态更新这段链路已闭合；此前“回包编码未找到”的判断应修正。SM_OPENDOOR_LOCK与SM_CLOSEDOOR在客户端有独立分支，但本轮尚未追到服务端对应发送路径。
+
+### CM_OPENDOOR请求接收端的特殊情况
+
+客户端`CClientSocket::SendOpenDoor`发送`CM_OPENDOOR=1002`。
+服务端`CUserInfo::ProcessUserMessage`的switch对已知命令分别转换字段并AddProcess；未列出CM_OPENDOOR，因此该命令走default分支，以通用字段布局进入玩家消息队列。
+服务端`CPlayerObject::Operate`处理玩家消息队列的switch包含CM_TURN、CM_WALK、CM_RUN、战斗、物品等命令，但没有CM_OPENDOOR分支。队列消息随后进入统一释放路径；没有发现该命令在此处执行开门动作。
+因此静态证据显示：当前这条CM_OPENDOOR客户端请求在服务端通用投递后没有专门处理分支。不能把它描述为已实现的服务端开门请求处理器。
+
+### 实际自动开门链路（已闭合）
+
+1. 客户端移动逻辑检测到路径格关闭门，发送CM_OPENDOOR（此请求目前未发现服务端专门处理分支），并继续发送CM_WALK/CM_RUN。
+2. 服务端CM_WALK被转换为玩家队列命令；执行WalkTo后进入WalkXY。
+3. 服务端WalkXY调用CheckDoorEvent；符合普通开门条件时AddRefMsg(RM_DOOROPEN, 1, m_nEvent, 0, 0, NULL)。
+4. 附近玩家收到RM_DOOROPEN内部消息。
+5. 服务端玩家队列编码为SM_DOOROPEN（612）发送客户端。
+6. 客户端因SM_DOOROPEN与SM_OPENDOOR_OK数值同为612，进入成功开门处理分支，GetDoor后调用OpenDoor。
+
+限制：RunXY本身没有发现CheckDoorEvent；不能把WalkXY已确认的自动开门逻辑直接外推到跑步。客户端跑步分支会发送CM_OPENDOOR，但服务端专门处理仍未发现；需要进一步检查跑步跨门的行为是否由其他逻辑覆盖或属于原版缺陷。
+
+### Android复刻意义
+
+- 客户端开门成功状态应按消息数值612兼容，不能只按宏名称判断。
+- 服务端自动开门广播和客户端开门状态更新有完整证据，可用于复刻门事件状态机。
+- CM_OPENDOOR当前在服务端缺少专门处理分支；Android若实现本地Mock或服务端兼容层，应明确区分“客户端发出的请求”与“服务端实际执行的自动门事件”，不能凭发送函数存在就假设服务端会响应。
+- 仍需追查SM_OPENDOOR_LOCK/SM_CLOSEDOOR的服务端投递路径，以及跑步跨门是否有独立处理。
