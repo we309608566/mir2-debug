@@ -5447,3 +5447,30 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 
 ### 后续闭环
 继续读取`DrawWithABlendForIntersectCompData`及后续交叠混合函数（从5769行起），并追踪上述两个ToMem函数的调用者，核实目标缓冲分配尺寸和源压缩流长度由谁保证；随后回查显示尺寸设置，确认800×500灰度后处理矩形是否为硬编码假设。
+
+
+## 2026-12-11 本轮研究：WHDX交叠混合与Direct3D设备枚举生命周期
+
+固定参考：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+本轮实际重新读取：
+- `LegendOfMir2_Client/WindHorn/WHDXGraphic.cpp` 5769–6295行及1–100行；SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`，文件6295行。
+- `LegendOfMir2_Client/WindHorn/WHDXGraphic.h`，SHA `58a7a82d7c7a2ef74091d5e8018f3bba55f95f6a`，核对设备信息结构及窗口成员。
+
+### 新增分析结论
+1. `DXG3DDeviceEnumCallback`先以全局计数器`g_bNumDevices`索引固定数组`g_stDXGEnumDeviceInfo[_MAX_DEVICES]`，再清零并写入设备信息；在该索引操作前没有看到`g_bNumDevices < _MAX_DEVICES`检查。若枚举回调次数超过容量，存在数组越界写风险。是否可达取决于驱动/设备枚举结果及宏容量，尚无运行时复现。
+2. 同一回调在判断`dwNumModes==0`之前就为`pDeviceInfo->pddsdModes`分配数组；零模式分支直接返回且不释放该数组，也不增加设备计数。若随后另一个回调复用同一槽位，旧指针会被覆盖；若枚举结束，该槽位也不进入按有效设备计数的后续处理。确认存在零模式设备路径时的分配泄漏候选。
+3. `DXGEnumDisplayModeCallback`每收到一种显示模式，就分配更大的数组、复制旧内容、释放旧数组，再写入新模式；没有检查`new[]`结果。分配失败时随后`memcpy`会使用空指针。该路径同时具有逐次扩容导致累计复制量约为O(n²)的性能特征，模式数量通常有限，主要记录为失败路径健壮性问题。
+4. `DrawWithABlendForIntersectCompData`把源/目标矩形分别裁剪后求交，按交集面积分配两个临时WORD缓冲，再将压缩图像展开、逐像素混合并回写BackBuffer。代码未检查两次`new[]`结果，也忽略BackBuffer Lock的HRESULT；若`lpSurface`为空则直接返回而未走统一Unlock。源/目标交集在坐标变换正确时应具有相同宽高，循环用源交集尺寸索引目标临时缓冲，隐含依赖这一几何不变量；仍需用边界用例验证负坐标、部分裁剪及交叠矩形。
+5. Present遇到`DDERR_SURFACELOST`时分别调用前后缓冲`Restore()`，但不检查恢复结果，随后仍以原始Blt的`hr`作为返回值；恢复失败不会被直接反馈给调用方。Android对应实现应将Surface/纹理失效视为资源生命周期事件，恢复失败时触发重建或明确错误状态。
+
+### 本轮统计边界
+- 新增完整源码文件阅读：0。
+- 新增首次连续行覆盖：0；上述行段属于此前已完整覆盖的WHDXGraphic.cpp复核。
+- 常规理解统计不增加；WHDXGraphic.cpp仍未标记理解完成。
+- Android独立复刻可执行度仍为0%，本轮没有APK、模拟器、截图或移动验收。
+
+### 后续
+- 追查设备枚举调用方如何清理`g_stDXGEnumDeviceInfo`中的模式数组，核实零模式分支泄漏是否被外层清理覆盖。
+- 用几何边界样例验证`DrawWithABlendForIntersectCompData`的源/目标交集尺寸不变量及回写坐标。
+- 回查WHDX头文件及调用者，补齐ToMem目标缓冲分配容量与资源帧长度的契约。
