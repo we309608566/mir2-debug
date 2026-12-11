@@ -9254,3 +9254,19 @@ Gate 断线分支直接将 UserInfo `m_bEmpty=true`、从地图移除 PlayerObje
 - CWHQueue 锁住 PushQ/PopQ，但析构 ClearAll 未加锁；对象析构期间是否仍有并发生产者/消费者，需结合玩家对象销毁线程和调度停止顺序核验。
 - _TPROCESSMSG::pCharObject 是裸指针，队列本身未提供引用计数；延迟事件在目标对象销毁后是否可能解引用，仍需核对实体移除/销毁路径。
 - 本轮仅新增函数/跨文件理解核验；不增加常规完整文件阅读计数。三个大型文件仍保持 read=true、understood=false。
+
+
+## 2026-12-11 玩家对象池与队列生命周期专项
+
+### 玩家对象池回收
+- `Global.cpp` 定义容量10,000的 `g_xPlayerObjectArr`；`Def/StaticArray.h` 的 `GetFreeKey()` 仅通过元素 `IsEmpty()` 判断空闲。
+- `CPlayerObject::Constructor()` 将 `m_bEmpty` 置true；`ProcessLogin.cpp::LoadPlayer` 在两条加载路径中占用槽位并置false。
+- `CUserInfo::CloseUserHuman()` 保存角色数据、清理可见对象、从地图移除并将 `m_fIsAlive` 置false；它没有复位玩家对象的 `m_bEmpty`。Gate断线的 `ServerWorkerThread` 置true的是 `CUserInfo::m_bEmpty`，并从 `g_xUserInfoList` 摘除用户，不是 `CPlayerObject` 的池槽标志。
+- 静态证据指向玩家对象池槽位在正常登出/断线流程中未回收；若全仓库不存在其他写回true的路径，长期运行会耗尽10,000个玩家对象槽位。需要继续全仓库枚举 `m_bEmpty` 写点以排除遗漏。
+
+### 消息队列和对象生命周期
+- `ProcessUserHuman` 工作线程遍历活动用户并调用 `CUserInfo::Operate()`；Gate完成端口线程处理断线时会并行设置用户空闲标记、从地图移除对象并摘除活动用户节点。已查看的调用路径未显示 `Operate()` 与断线清理使用同一把锁，竞态仍待动态/全调用点核验。
+- 玩家对象来自静态数组，普通登出不析构玩家对象；因此队列析构的嵌套 `pszData` 泄漏不应归因于每次登出。对象池元素最终析构时仍需审查残留消息的内部负载释放。
+- 怪物对象在 `ProcessMonster` 的Ghost超时路径存在直接 `delete pMonsterObject`；`_TPROCESSMSG::pCharObject` 是裸指针，其他对象的延迟队列若保留指向该怪物的消息，存在悬空引用风险候选。尚未证明删除时刻确有未消费引用，需继续追踪怪物Ghost状态转换、队列快照消费与所有 AddDelayProcess 目标来源。
+
+本专题只增加了对象池/生命周期语义证据；不增加常规完整文件阅读数，也不提前将 ObjectEngine.cpp 或 ObjectPlayer.cpp 标记为 fully understood。
