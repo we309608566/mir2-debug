@@ -205,3 +205,12 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 风险修正：GameSvr::ProcessUserMessage短包缺少长度参数这一接口缺陷仍存在，但GameGate/ClientSockMsg.cpp::ProcMakeSocketStr只会转发nLength>=sizeof(_TDEFAULTMESSAGE)的正数负载，短正数包在标准客户端入口不会进入GameSvr；故不报告为已证实外部可达漏洞。
 
 源码证据SHA：ClientSockMsg.cpp 909963c13bf33fe41c1b3ef7dc8c04fe29f825d2；GameSvr/SockMsg_GateComm.cpp 3c46eec7ac51ca2f863e1ecccc36e2fa2b0dfb8b；GameSvr/GateInfo.cpp b03512a96b5e6e0f41c02bb3a561a2993d06689e；Def/ServerSockHandler.h 859ef3f2702f1ac83ffa283b46fa368f0057d529。
+
+
+## 2026-12-11 对象可见性列表析构与节点分配失败核验
+
+新增交叉核验ObjectEngine.cpp 1–130、1000–1135、1260–1605，以及Def/List.h、Def/_OrzEx/list.h：UpdateVisibleObject/Item/Event各自new包装对象后调用CWHList::AddNewNode；三个new结果未检查，AddNewNode返回值也未检查。CWHList::AddNewNode用GlobalAlloc分配节点后未检查NULL即解引用，分配失败可直接空指针访问；若节点插入失败，调用方也没有释放刚创建的包装对象。
+
+析构所有权进一步闭环：CWHList::~CWHList调用Clear，但Clear只释放链表节点GlobalAlloc块，不释放lpData。CCharObject::~CCharObject显式遍历并delete m_xVisibleObjectList中的CVisibleObject，却没有释放m_xVisibleItemList的CVisibleMapItem和m_xVisibleEventList的CVisibleEvent；当对象销毁时这些列表仍有条目，包装对象泄漏。正常SearchViewRange离开视野路径会delete对应包装对象，因此限定为销毁时仍留存的条目。m_xCacheObjectList保存的是借用的CCharObject*，只清节点、不delete目标对象则是正确的非拥有语义。
+
+本轮核验行段：ObjectEngine.cpp 1–130、1000–1135、1260–1605；无新增连续行覆盖，仍在深化对象队列/视野/实体生命周期闭环。
