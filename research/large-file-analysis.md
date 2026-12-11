@@ -5828,3 +5828,12 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 - 关闭线程句柄不会终止线程，故不能把此行为描述为线程立即停止或线程句柄泄漏；但它意味着此处没有保留Wait句柄。需继续确认IOCP完成端口关闭、退出包投递、socket关闭及worker退出的完整协议。
 - 结合GameSvr逻辑线程句柄被覆盖、Stop路径未见等待，当前更强的综合判断是：多个服务线程采用脱离式句柄管理，服务关闭缺乏可见的统一join/退出屏障。具体竞态后果仍需动态复现。
 - 正式审计计数不变。
+
+
+## 2026-12-11：IOCP阻塞唤醒与Accept线程停服链闭环
+
+- `GameSvr/SockMsg_GateComm.cpp`中`ServerWorkerThread`调用`GetQueuedCompletionStatus`时超时参数为`INFINITE`，之后才检查`g_fTerminated`。仅置位标志不能唤醒已阻塞的IOCP worker。本次核对的Stop路径未见`PostQueuedCompletionStatus`退出包，也未见关闭完成端口句柄的动作。
+- `AcceptThread`先阻塞调用`WSAAccept(g_ssock,...)`，返回后才检查终止标志。菜单Stop路径不关闭监听socket；只有窗口WM_CLOSE在Stop调用之后才执行`ClearSocket(g_ssock)`。因此Stop操作本身不能保证阻塞中的Accept线程及时退出。
+- WM_CLOSE虽关闭监听socket，但仍未等待AcceptThread或IOCP worker结束；关闭监听socket也不能替代向完成端口阻塞worker发送退出通知。
+- 当前静态证据支持“服务Stop缺少网络线程唤醒/等待闭环”，比单纯句柄未保存更具体。不能仅据静态代码断言每次退出都挂死；仍需运行时确认OS对关闭监听socket的具体唤醒表现，以及是否存在其他未发现的完成包来源。
+- 本轮没有新增完整阅读文件，审计计数不变。
