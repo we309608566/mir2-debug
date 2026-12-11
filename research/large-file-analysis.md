@@ -5156,3 +5156,14 @@ ObjectPlayer.cpp全文件理解状态仍为部分完成：物品更新/删除的
 装备槽消息链精确为：客户端_TDEFAULTMESSAGE.wParam → CUserInfo::ProcessUserMessage的AddProcess lParam2 → CPlayerObject::Operate转WORD → ServerGetTakeOn/OffItem的wWhere。Protocol.h有效常量0..8，数组szTakeItem[10][12]，但入口到写数组均未见范围检查；wParam>=10可触发越界访问。标准物品nStdIndex风险仍属于上游数据完整性候选，尚未证明客户端可控。
 
 本轮新增普通源码文件阅读0，行覆盖0；深化既有物品数据库与装备消息路径理解。ObjectPlayer.cpp继续保持understood=false。
+
+
+## 2026-12-11 Gate→GameSvr网络包边界核验
+
+新增跨文件核验ThreadFuncForComm.cpp、GateInfo.cpp、UserInfo.cpp与Protocol.h：GateInfo::HasCompletionPacket只检查已缓存字节数是否达到header+nLength，不校验GM_DATA的最小业务负载长度；ServerWorkerThread将GM_DATA包体直接传给CUserInfo::ProcessUserMessage，而ProcessUserMessage无长度参数，入口立即按_TDEFAULTMESSAGE读取多个字段。故短于_TDEFAULTMESSAGE的GM_DATA包会令处理逻辑读取协议有效负载之外的数据。是否可由客户端端到端触发仍取决于Gate前置服务器是否有严格校验，本轮尚未核验，不能直接定性远程漏洞。
+
+另发现ExtractPacket把完整包复制到completionPacket[DATA_BUFSIZE]，调用方无条件在返回的packet末尾写NUL；当包长度恰为DATA_BUFSIZE时，NUL写到数组下标DATA_BUFSIZE，越界1字节。HasCompletionPacket只按bufLen与nLength判断，当前未见更小的包长上限；需继续核实DATA_BUFSIZE定义及Gate上游限制，暂记边界候选。
+
+ProcessUserMessage对物品/聊天等命令将_TDEFAULTMESSAGE之后的地址作为字符串负载传给AddProcess，未传实际长度，依赖ExtractPacket在完整包末尾追加NUL；因此短包与缺失默认消息头的情况尤其需要在Gate入口统一拒绝。
+
+本轮未新增文件完整阅读或连续行覆盖；完成网络包接收、协议头长度和业务消息解析之间的跨文件调用链核验。
