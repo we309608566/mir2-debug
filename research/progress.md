@@ -224,3 +224,12 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 - `CCharObject::UpdateVisibleObject/Item/Event` 分别创建包装对象、填字段并调用 `AddNewNode`，没有检查节点插入结果。此处还需结合编译器异常设置确认普通 `new` 失败行为；不将其与GlobalAlloc的确定性空指针问题混为一谈。
 - 所有权核验修正：`SearchViewRange` 在正常视野退出路径会释放三类包装对象；但 `CCharObject::~CCharObject` 仅显式delete可见角色包装对象。物品/事件列表成员析构最终调用 `CWHList::Clear`，而Clear/RemoveNode只释放链表节点，不释放节点数据。因此实体在这两类列表仍有元素时直接销毁，存在包装对象泄漏路径；不代表正常每次视野刷新都会泄漏。
 - 本轮没有新增首次完整阅读或大文件连续行覆盖；属于固定版本源码交叉核验和理解深化。客户端C++统计仍为347/347阅读、344/347理解，待理解3个文件。服务端全量逐文件研究仍未启动。
+
+
+## 2026-12-11 后续核验：CPlayerObject继承析构与召唤物列表引用语义
+
+- 固定源码版本：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+- `ObjectPlayer.cpp` SHA：`b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`；`ObjectEngine.cpp` SHA：`528852b610026b1a718c7427f510c9d2015885a8`；`Def/List.h` SHA：`5612e85c2e3af8b58cd9383a1c4271e7337b2f1c`。
+- 交叉检查 `ObjectPlayer.cpp` 全文件：存在两个 `CPlayerObject` 构造函数，均调用 `Constructor()`；未定义 `CPlayerObject::~CPlayerObject`，因此玩家对象最终使用继承的 `CCharObject::~CCharObject` 清理路径。此项进一步确认上条关于基类可见性列表析构行为适用于玩家对象。
+- `CPlayerObject::Run` 对 `m_xSlaveObjList` 遍历时，仅在召唤对象死亡、Ghost或主人指针不再指向当前玩家时移除列表节点；没有delete被引用的对象。召唤创建路径设置 `pMonsterObject->m_pMasterObject=this` 并把裸指针加入列表。现阶段将其解释为非拥有型跟踪列表较合理，但召唤怪物的真正销毁责任仍需追到怪物/地图生命周期，不能仅凭此处断言泄漏或悬空引用。
+- 因此本轮深化了对象生命周期边界，但没有新增长文件首次阅读或连续行覆盖。统计保持347/347阅读、344/347理解；ObjectEngine、ObjectPlayer、WHDXGraphic仍为三个待理解项。
