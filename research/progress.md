@@ -2462,3 +2462,34 @@ Android建议：延迟与普通消息统一使用RAII消息对象，载荷作为
 - 玩家CloseUserHuman仅确认地图移除和Alive标志变更；玩家对象生命周期仍待查。
 
 限制：本轮为静态源码阅读与控制流分析；未运行服务端、未做ASan/堆检测或延迟队列时序复现。审计阅读/理解统计不变；超大文件仍7/7完整阅读、4/7深入理解。
+
+
+## 2026-12-11 本轮新增：玩家对象采用静态槽位而非逐次new/delete；发现槽位回收标志疑似未复位
+
+源码基线：`legend176/LegendOfMir2_VC`，commit `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+新增读取：
+- `LegendOfMir2_Server/Def/StaticArray.h`：`CStaticArray<T>`模板完整读取。
+- `LegendOfMir2_Server/GameSvr/Global.cpp` SHA `9243d4080a89eda83695944b173e6a761935ee94`，145行。
+- `LegendOfMir2_Server/GameSvr/Global.h` SHA `30cc2a95b456c817df0755420814051208446d5c`，205行。
+- `LegendOfMir2_Server/GameSvr/GameSvr.h` SHA `30cc2a95b456c817df0755420814051208446d5c`（声明CUserInfo静态数组）。
+- `LegendOfMir2_Server/GameSvr/ProcessLogin.cpp` SHA `48460959b4948773e3a59564ca1fc00519392bcf`，298行。
+- `LegendOfMir2_Server/GameSvr/ObjectPlayer.cpp` SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`，3211行。
+- `LegendOfMir2_Server/GameSvr/ObjectPlayer.h` SHA `efdb7948191daf0255caf9db3ac3a3730c90b3f6`。
+- `LegendOfMir2_Server/GameSvr/UserInfo.cpp` SHA `47a1558ae6454acf102d57ade63b22b457fce7d6`，1150行。
+
+证据链：
+1. `Global.cpp`约47-48行：全局定义`CStaticArray<CUserInfo> g_xUserInfoArr(10000)`和`CStaticArray<CPlayerObject> g_xPlayerObjectArr(10000)`。玩家对象不是每次登录`new`、下线`delete`，而是预先分配的固定数组槽位。
+2. `StaticArray.h`：构造函数一次性`new T[nSize]`；析构时`delete[]`；`GetFreeKey()`只通过每个元素的`IsEmpty()`判断槽位是否可用，并循环扫描数组。它不会检查`m_fIsAlive`。
+3. `ObjectPlayer.cpp`约14-18行：`CPlayerObject::Constructor()`把`m_bEmpty=true`。同文件全量扫描中，`m_bEmpty`赋值只出现这处true。
+4. `ProcessLogin.cpp`两条LoadPlayer路径（约85行和199行附近）取得`g_xPlayerObjectArr.GetFreeKey()`后，都把`m_bEmpty=false`，并绑定`m_pUserInfo`。
+5. `UserInfo.cpp`的`CloseUserHuman()`约958行只把`m_fIsAlive=FALSE`；函数结束约1023行把`CUserInfo::m_bEmpty=true`。它没有把对应`CPlayerObject::m_bEmpty`重新置TRUE。
+6. `CPlayerObject::IsEmpty()`（ObjectPlayer.cpp约32-35行）只返回`m_bEmpty`。因此按当前已扫描的所有赋值点，玩家槽位登录后变为false，下线后仍保持false，`GetFreeKey()`不会把该槽位重新分配。没有发现其它文件写入该成员；本轮也扫描了ObjectPlayer.cpp完整文本确认其内部无复位写点。
+
+阶段性结论：
+- 已纠正此前对玩家对象“下线后可能delete”的猜测：玩家对象位于全局固定数组中，正常登录/下线流程并非对象释放，而是槽位复用机制。
+- 静态证据强烈表明玩家槽位回收标志缺少复位：每个曾成功加载的玩家对象槽位可能永久占用；达到数组容量后，`GetFreeKey()`可能返回-1，后续玩家无法分配对象槽位。数组容量为10000。此结论仍需检查所有仓库源文件中是否存在间接复位或其他对象重置路径，并做反复登录/下线压力测试。
+- 对延迟裸指针UAF问题，固定数组使玩家对象地址在进程生命周期内稳定存在；下线只改变Alive标志并清理地图可见状态，不会立刻释放该对象内存。因此玩家对象指针不应简单按下线视为悬空，但槽位重用若未来发生，旧延迟消息可能面临“地址复用指向新角色”的ABA/错投风险，需要再追踪队列是否清空和对象初始化是否清队列。
+- 怪物仍是独立动态对象，Ghost超时delete路径仍是当前裸指针生命周期审计重点。
+
+静态分析限制：未运行服务端、未做10000次登录/下线压力测试，也未检查外部注入代码或未纳入该仓库的二进制行为。阅读审计计数不变；超大文件仍7/7完整阅读、4/7深入理解。
