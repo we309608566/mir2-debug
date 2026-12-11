@@ -101,3 +101,16 @@
 7. 初始化线程句柄仅存于局部变量，函数返回前没有等待；停止服务立即释放全局数据，没有等待初始化线程或四个处理线程退出。此为代码可见的生命周期缺口，竞态尚未动态复现。
 
 本轮没有新增整文件完整阅读；没有Android构建、模拟器截图或实机移动测试。
+
+
+## 本轮新增：连接函数自身的失败返回值未被调用方处理
+
+继续检查 `LegendOfMir2_Server/Def/ServerSockHandler.cpp` 的 `ConnectToServer()`，并对照两处调用方（`MainWndProc.cpp::InitializingServer()`、`ThreadFuncForComm.cpp::OnTimerProc()`）：
+
+1. `ConnectToServer()`在创建Socket、注册`WSAAsyncSelect`失败，或`connect()`遇到非`WSAEWOULDBLOCK`错误时，会返回FALSE。
+2. 初次连接和10秒重试定时器中的调用均没有检查这个BOOL返回值。
+3. 因此，若连接函数在本地立即失败、没有产生后续`FD_CONNECT`通知，调用方不会据返回值安排下一次重试；而重试定时器触发后也不会自动续设下一轮timer。此为代码路径可见的额外重试缺口。实际是否触发取决于具体socket/网络错误，尚未动态复现。
+4. `ConnectToServer()`若`WSAAsyncSelect`失败，会直接返回FALSE，但当前函数没有在该分支关闭刚创建的Socket并复位为`INVALID_SOCKET`；这会留下一个已创建但未成功注册事件的Socket句柄状态。由于调用方忽略返回值，后续timer检查`g_csock == INVALID_SOCKET`时也不会尝试重连。该句柄状态风险已由函数控制流确认，未动态复现。
+5. 已读`FD_CLOSE`分支依旧只关闭Socket、置无效、记日志；没有安排timer。初次连接失败（有FD_CONNECT错误通知）与连接函数同步失败（无通知）是两条不同路径，不应混为一谈。
+
+本轮仍未完成新的整文件阅读；未执行Windows服务端动态网络故障测试，也没有Android构建或实机验收。
