@@ -3807,7 +3807,7 @@
         }
       ],
       "understood": true,
-      "notes": "GameGate客户端消息入口、内部包编解码及客户端异步接收线程。ProcMakeSocketStr将GM_DATA封装为#...!协议并追加会话发送缓存；ProcReceiveBuffer在全局残包缓存中寻找0xAA55AA55消息头，处理心跳、用户索引、确认和数据消息；FD_CONNECT成功后启动消息线程与WSA事件接收线程。风险：全局残包缓存对所有连接共享；残包长度与szBuff容量无校验，nRecv+1复制可能越界；头部nLength为负值时完整包判断和abs长度使用不一致，INT_MIN取abs溢出；坏包逐字节扫描可能长期消耗CPU；ProcMakeSocketStr对负长度使用abs且未先核验会话发送缓存剩余空间，nPos可能越界；编码函数返回值未校验；WSA事件创建/线程启动失败和断线清理不完整；ClientWorkerThread未检查WSAWaitForMultipleEvents/WSAGetOverlappedResult结果，缓冲区末尾写NUL需确保接收字节数小于DATA_BUFSIZE。Android应采用连接级FrameDecoder与有界缓存，先校验长度/类型，再解码。 源SHA 909963c13bf33fe41c1b3ef7dc8c04fe29f825d2。 本轮专门核验SM_QUERYCHR路径：ProcMakeSocketStr在GM_DATA正长度分支编码_TDEFAULTMESSAGE后，直接memmove内部消息体剩余字节到客户端发送缓冲，不解析/转换_TQUERYCHR负载。"
+      "notes": "GameGate客户端消息入口、内部包编解码及客户端异步接收线程。ProcMakeSocketStr将GM_DATA封装为#...!协议并追加会话发送缓存；ProcReceiveBuffer在全局残包缓存中寻找0xAA55AA55消息头，处理心跳、用户索引、确认和数据消息；FD_CONNECT成功后启动消息线程与WSA事件接收线程。风险：全局残包缓存对所有连接共享；残包长度与szBuff容量无校验，nRecv+1复制可能越界；头部nLength为负值时完整包判断和abs长度使用不一致，INT_MIN取abs溢出；坏包逐字节扫描可能长期消耗CPU；ProcMakeSocketStr对负长度使用abs且未先核验会话发送缓存剩余空间，nPos可能越界；编码函数返回值未校验；WSA事件创建/线程启动失败和断线清理不完整；ClientWorkerThread未检查WSAWaitForMultipleEvents/WSAGetOverlappedResult结果，缓冲区末尾写NUL需确保接收字节数小于DATA_BUFSIZE。Android应采用连接级FrameDecoder与有界缓存，先校验长度/类型，再解码。 源SHA 909963c13bf33fe41c1b3ef7dc8c04fe29f825d2。 本轮专门核验SM_QUERYCHR路径：ProcMakeSocketStr在GM_DATA正长度分支编码_TDEFAULTMESSAGE后，直接memmove内部消息体剩余字节到客户端发送缓冲，不解析/转换_TQUERYCHR负载。\n\n2026-12-11 网络链核验补充：ProcReceiveBuffer拆分Gate客户端数据包后调用ProcMakeSocketStr；ProcMakeSocketStr仅在正数nLength>=sizeof(_TDEFAULTMESSAGE)时构造并排队转发消息，短于默认结构的正数负载不会进入发往GameSvr的转发缓冲区。此证据修正GameSvr::ProcessUserMessage短包风险：在标准GameGate客户端入口路径上未证实外部可达。固定源码commit 23a64e435468ccbb198eff9c31d6dfcbc0c236ad，文件SHA 909963c13bf33fe41c1b3ef7dc8c04fe29f825d2。"
     },
     {
       "path": "LegendOfMir2_Server/GameGate/ConfigDlgFunc.cpp",
@@ -4069,7 +4069,7 @@
         }
       ],
       "understood": true,
-      "notes": "GameGate消息工作线程：轮询上游发送队列，将客户端包组装为GM_DATA；首包添加默认消息头，普通#...!包解码默认消息，CM_SAY内容经6-bit解码、敏感词替换再编码；随后遍历会话发送缓存并WSASend给客户端。风险：忙轮询SleepEx(1)造成无效CPU占用；队列锁持有期间执行编码和网络发送，阻塞生产者；固定256字节说话缓冲未充分核验解码返回长度；nPos可能越界写NUL；编码长度与nBodyLen未同步更新，过滤后包体长度可能错误；WSASend部分发送/错误被忽略却清空发送缓存；发送长度通过memlen而不是明确缓存长度推导；全局敏感词对象未加载（LoadAbusiveList调用被注释）；线程退出与资源清理缺失。 源SHA d1a9f938b60ae08ebdf50be18f3880791058605b。"
+      "notes": "GameGate消息工作线程：轮询上游发送队列，将客户端包组装为GM_DATA；首包添加默认消息头，普通#...!包解码默认消息，CM_SAY内容经6-bit解码、敏感词替换再编码；随后遍历会话发送缓存并WSASend给客户端。风险：忙轮询SleepEx(1)造成无效CPU占用；队列锁持有期间执行编码和网络发送，阻塞生产者；固定256字节说话缓冲未充分核验解码返回长度；nPos可能越界写NUL；编码长度与nBodyLen未同步更新，过滤后包体长度可能错误；WSASend部分发送/错误被忽略却清空发送缓存；发送长度通过memlen而不是明确缓存长度推导；全局敏感词对象未加载（LoadAbusiveList调用被注释）；线程退出与资源清理缺失。 源SHA d1a9f938b60ae08ebdf50be18f3880791058605b。\n\n2026-12-11 网络链补充：ThreadFuncForMsg仅从ProcMakeSocketStr生成的会话发送缓冲区取数据，并重新构造GM_DATA发送到GameSvr；前置ClientSockMsg对正数负载长度不足_TDEFAULTMESSAGE的消息不会构造转发内容。故不能把GameSvr ProcessUserMessage无长度参数的短包读取直接报告为外部客户端可达问题。固定源码commit 23a64e435468ccbb198eff9c31d6dfcbc0c236ad，文件SHA d1a9f938b60ae08ebdf50be18f3880791058605b。"
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/capture.txt",
@@ -4242,7 +4242,7 @@
         }
       ],
       "understood": true,
-      "notes": "完整阅读。理解Gate会话用户分配/关闭、消息发送队列聚合与WSASend、Recv与IOCP重叠收包、HasCompletionPacket按消息头长度判断完整包、ExtractPacket切出单包并压缩接收缓冲。"
+      "notes": "完整阅读。理解Gate会话用户分配/关闭、消息发送队列聚合与WSASend、Recv与IOCP重叠收包、HasCompletionPacket按消息头长度判断完整包、ExtractPacket切出单包并压缩接收缓冲。\n\n2026-12-11 后续核验：GameGate客户端入口校验修正（固定源码commit 23a64e435468ccbb198eff9c31d6dfcbc0c236ad）：\n此前发现GameSvr::ServerWorkerThread对GM_DATA调用ProcessUserMessage前未检查nLength>=sizeof(_TDEFAULTMESSAGE)，因此提出短包读取风险；本轮沿真实网络链继续核验GameGate/ClientSockMsg.cpp::ProcReceiveBuffer→ProcMakeSocketStr。正数nLength只有在nLength>=sizeof(_TDEFAULTMESSAGE)时才会构造并转发到GameSvr；若正数nLength更短，ProcMakeSocketStr不会写入会话发送缓冲区，数据不会进入ThreadFuncForMsg的SendSocketMsgS转发链。故在标准GameGate客户端入口路径上，外部客户端不能仅凭短GM_DATA包触发此前所述GameSvr固定结构读取路径。撤销“可从标准客户端入口到达”的暗示；保留GameSvr内部接口缺少自描述长度参数这一防御性缺陷，外部可达性未证实。\n\nGameGate::ProcReceiveBuffer还存在独立包解析边界待查：其nLen初始为接收字节数并与g_nRemainBuffLen累加，拷贝到固定szBuff[DATA_BUFSIZE]；随后memmove(szBuff+g_nRemainBuffLen, pszPacket, nLen+1)，并且接收线程在缓冲区末尾写NUL。需要进一步核对累计长度上界与残包容量管理，暂不作漏洞结论。\n\nGameSvr侧ExtractPacket确实按header.nLength复制packetLen，并在ServerWorkerThread中无条件写packet末尾NUL；HasCompletionPacket只判断bufLen>=sizeof(header)+nLength，Recv将剩余缓冲区全部容量用于接收，未见协议级最大长度校验。DATA_BUFSIZE=8192；若nLength使packetLen恰为8192，则NUL写在completionPacket[8192]之外。该精确边界候选仍需结合_TMSGHEADER字段宽度、nLength符号与可控Gate对端验证。\n\n本轮新增文件完整阅读0、行覆盖0；新增网络链可达性核验并修正上一轮风险表述。\n"
     },
     {
       "path": "LegendOfMir2_Server/GameSvr/Global.cpp",
