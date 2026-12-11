@@ -8838,3 +8838,34 @@ Gate 列表、玩家列表和登出列表都使用同一 `CWHList` 模板，锁�
 Android 不应照搬 DirectDraw COM 对象，但需保留其生命周期语义：窗口/Surface 尺寸变化或前后台切换时暂停提交帧、使 GPU 纹理/缓冲资源失效、重建渲染目标和纹理缓存、恢复 ready 状态；任何重建中途失败都必须可回滚或进入明确错误状态，不能继续使用半初始化资源。帧提交失败应区分 surface/context lost 与普通绘制失败，并由上层安排重建后重绘。
 
 本轮属于 WHDXGraphic.cpp 的分段专项深入，不将该文件标记为整文件完全理解；常规审计仍 347/347 源码已读、344/347 源码已理解。
+
+
+## 2026-12-11 继续专项：角色消息队列生产端与消费端锁保护核验
+
+固定源码基线：legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad。
+
+核验文件及 Blob：
+- `LegendOfMir2_Server/GameSvr/ObjectEngine.cpp`，Blob `528852b610026b1a718c7427f510c9d2015885a8`。
+- `LegendOfMir2_Server/GameSvr/ObjectPlayer.cpp`，Blob `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`。
+
+### 生产端
+
+- `CCharObject::AddProcess()`（ObjectEngine.cpp 约1067行）分配并填充 `_TPROCESSMSG`，设置 `dwDeliveryTime=0`，最终调用 `m_ProcessQ.PushQ()`。
+- `CCharObject::AddDelayProcess()`（约1104行）同样构造消息，设置 `dwDeliveryTime=GetTickCount()+nDelay`，最终调用 `m_DelayProcessQ.PushQ()`。
+- 两个函数入口和出口处的 `EnterCriticalSection(&m_cs)` / `LeaveCriticalSection(&m_cs)` 均为注释代码。即这两个生产路径没有通过该对象临界区显式保护队列 PushQ。
+- `AddRefMsg()` 会遍历可见对象并调用目标角色的 `AddProcess()`，因此消息生产者不局限于目标角色自身的 Operate 调用栈；具体由哪些线程触发，仍需继续追调用者和调度循环。
+
+### 消费端
+
+- `CPlayerObject::Operate()`（ObjectPlayer.cpp 约2118行）先读取延迟队列数量并 PopQ；未到投递时间的消息会重新 PushQ，已到期消息则分派处理并 delete。
+- 随后读取即时队列数量，并循环 PopQ 分派消息；该 PopQ 周围的 `EnterCriticalSection(&m_cs)` / `LeaveCriticalSection(&m_cs)` 也为注释代码。
+- 走/跑请求在即时队列分派分支处理：调用 `WalkTo/RunTo`，按结果准备 `+GOOD/` 或 `+FAIL/`，然后通过发送路径返回客户端。
+
+### 当前可以下的结论与边界
+
+- 已有源码证据证明：队列 PushQ 生产路径与 PopQ 消费路径周围原本预留的同一对象临界区调用均被注释。不能再只描述为消费端缺少锁。
+- 这构成明确的并发审查风险，但**尚不能直接断言已发生数据竞争或队列损坏**：还需要检查 `PushQ/PopQ/GetCount` 的队列实现是否自带同步、Operate 的执行线程、AddProcess/AddDelayProcess 的全部调用线程及对象销毁时序。
+- 延迟队列在 Operate 中存在 Pop 后按时间条件重新 Push 的行为；若队列非线程安全且生产者并发写入，风险不只涉及即时移动消息，也可能影响延迟消息的重排。
+- `SendSocket()` 的网络发送缓冲区和 Overlapped 生命周期属于另一条异步 I/O 所有权问题，不能与本次队列锁问题混为一谈；后续应独立追查。
+
+本次为跨两个大文件的定点专项补读，不将两个文件标记为整文件完全理解，不改变常规审计计数（425/495 阅读、422/495 理解）。
