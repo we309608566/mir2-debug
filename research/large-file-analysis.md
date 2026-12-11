@@ -7538,3 +7538,54 @@ Android 协议/UI 层还需要处理装备耐久、负重、金币、经验、�
 - 多目标范围技能中对象列表节点移除和对象本体所有权的边界。
 
 本轮实际读取 `ObjectEngine.cpp` 第1801–3000行。常规审计 JSON 未更新，因此常规阅读率/理解率不变；专项进展仅登记实际分析区间。
+
+
+## 2026-12-11 续：WIL/WIX 索引装载与纹理上传边界复核
+
+固定源码版本：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。本轮实际重新读取并交叉核对：
+- `LegendOfMir2_Client/WindHorn/WHWilImage.cpp`，源 blob SHA `3046ecefd9a88bfe16c1d796d71161838e0e82b8`，251行；
+- `WHWilImage.h`，源 blob SHA `21f7adcf30a1df09478dd7896f3fb0b50e74bd4a`，119行；
+- `WHWilTexture.cpp`，源 blob SHA `5f09fc611de63fe70805662e5449fcc02be6c196`，695行。
+
+### 1. WIL/WIX索引装载的可确认问题
+
+- `Load()`与`NewLoad()`均用`if (hWixFile)`判断`CreateFile`结果；Win32失败值是`INVALID_HANDLE_VALUE`，不是NULL。失败句柄因此可能被当作有效句柄继续执行`ReadFile`。
+- 两个装载函数均未校验WIX头部和索引表`ReadFile`实际读取字节数；按头部的`nIndexCount`直接分配`new INT[nIndexCount]`，没有对负数、异常大计数或文件剩余长度作边界校验。
+- `SetIndex(INT)`先把当前索引设为传入值，再直接访问`pnPosition[nIndex]`，没有索引范围、偏移范围或WIL文件长度检查。
+- `NewSetIndex(DWORD)`的if条件先访问`pnPosition[dwIndex]`，后判断`dwIndex < nIndexCount`；检查顺序导致越界索引仍会先发生越界读取。由于参数是DWORD，`dwIndex >= 0`恒为真，不能提供有效保护。
+- `NewSetIndex()`在验证前就更新`m_nCurrImageIdx`；失败时返回FALSE，但没有清除旧的`m_lpstNewCurrWilImageInfo`与`m_pbCurrImage`，调用者若忽略返回值可能继续使用旧帧指针并误以为索引已切换。
+- `NewLoad()`成功路径关闭了WIL句柄，但未关闭此前打开的WIX句柄；与旧版`Load()`成功路径对照，后者关闭两个句柄。故NewLoad成功加载一次会遗留WIX文件句柄。
+- `NewLoad()`调用`NewSetIndex(0)`后不检查返回值，仍直接返回TRUE；空索引表或第0项偏移无效时，装载函数可能报告成功但当前图像索引未有效建立。
+- 两种装载函数都没有验证WIL文件的实际读取长度；内存映射路径没有把映射文件长度保存为后续索引校验边界。
+
+### 2. 文件头和元数据结构对资源解析的约束
+
+- 头文件使用`#pragma pack(1)`定义旧版WIL帧头`WILIMAGEINFO`：宽、高、锚点PX/PY和`dwImageLength`；新版`NEWWILIMAGEINFO`额外包含阴影标记与阴影偏移，再含`dwImageLength`。
+- WIX索引表只保存帧数据偏移；帧宽高、锚点和帧长度在WIL帧元数据中。索引有效性至少需要同时验证索引表条目、WIL偏移、对应元数据头长度以及`dwImageLength`是否落在文件剩余区间内。
+- 当前`CWHWilImageData`接口把当前图像数据暴露为裸指针，未把帧长度作为受约束视图传递给后续RLE解码器。因此上游读取到的`dwImageLength`并未自然形成下游解码边界；仍需沿调用链确认是否有其他层保存并使用该长度。
+
+### 3. 纹理上传路径的额外风险
+
+- `WILTextureContainer::Restore()`创建纹理Surface后调用`CopyDataToSurface()`或`CopyDataToSurfaceToSurface()`，但忽略这两个函数的HRESULT，之后仍设置颜色键并返回`S_OK`。数据解码/上传失败可能被包装成恢复成功。
+- `CopyDataToSurface()`调用`Lock()`后只检查`ddsd.lpSurface`，没有检查Lock的HRESULT；若surface为空直接返回，未见对应Unlock。
+- `CopyDataToSurfaceToSurface()`对临时Surface的Lock只循环等待`DDERR_WASSTILLDRAWING`，没有对其他失败码作显式处理，也未检查最终`lpSurface`是否有效；之后直接解析RLE并写入。
+- 纹理上传的RLE扫描依赖每行长度和`0xC0/0xC1`控制段，循环读取`m_pwData`，但该函数接口没有源缓冲区容量参数，也没有在每次控制字/像素run读取前验证剩余长度。
+- `CopyDataToSurfaceToSurface()`按目标Surface的`lPitch >> 1`计算行跨度，这是必要的pitch处理；临时缓冲按Surface描述的行距写入，而不能简单假设Surface每行紧密排列。
+
+### 4. Android资源加载器的直接设计要求
+
+1. 解析WIX时先校验文件头、索引数量和索引表字节数，再允许索引访问；任何索引访问都必须先验证`0 <= index < count`。
+2. 每个帧视图应同时携带数据起始位置和`dwImageLength`，RLE解码器只能在该长度范围内读取；行头、控制字和run像素数均需做剩余长度检查。
+3. 索引切换应采用先验证、后提交：成功时原子替换当前帧视图，失败时清空或保留旧视图但明确返回状态，不能先改索引再留下旧指针。
+4. 文件句柄、映射视图、索引数组应有单一明确的所有权与失败回滚路径；NewLoad成功路径必须关闭WIX句柄。
+5. 纹理/Surface上传失败必须向上返回，不能在数据复制失败后仍报告资源恢复成功；Android侧应把资源解析错误与GPU上传错误分层报告。
+
+### 尚待核验
+
+- `SAFE_DELETE`宏对`new[]`索引数组是否使用`delete[]`；需查宏定义后才能判断数组释放是否存在分配/释放形式不匹配。
+- 所有`SetIndex/NewSetIndex`调用方是否先检查索引范围，是否会在失败后继续访问当前帧指针。
+- `dwImageLength`是否被其他包装层读取并传递给WHDX解码器；目前确认的是本类接口未提供长度约束，不能据此断言所有上层调用都完全没有长度信息。
+- `WILTextureContainer::Restore()`的调用方是否会检查其返回值，以及忽略CopyData HRESULT是否已在其他层补偿。
+- RLE解码器在每个控制段的源指针推进量、行宽累计量与帧长度之间的完整不变量。
+
+本轮为跨文件边界核验，不改变常规审计JSON中的已读/已理解计数；也不把此前WHDXGraphic全文件覆盖重复计为新阅读文件。
