@@ -1341,3 +1341,49 @@ ObjectPlayer整文件专项理解仍未闭环；本轮是调用点覆盖扩展�
 - `GameSvr/ProcessLogin.cpp`：`48460959b4948773e3a59564ca1fc00519392bcf`
 
 本轮为线程归属与锁保护交叉核验，不修改整文件阅读/理解标记。常规源码完整阅读395/395、深入理解392/395；超大文件完整阅读7/7、专项理解4/7。未执行并发压力测试、锁竞争检测或DB延迟注入。
+
+
+## 2026-12-11 普通物品链表并发访问路径再核验：Operate无锁调用与登出释放交错
+
+固定源码基线：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。本轮继续检查前述DB回包与CloseUserHuman是否共享锁，并核对游戏主循环是否会在用户锁外访问同一普通物品链表。
+
+### 1. CUserInfo::Operate并未取得CUserInfo锁
+
+`ProcessUserHuman.cpp`活动循环对在线用户调用`pUserInfo->Operate()`，调用前没有Lock/Unlock。
+`UserInfo.cpp::CUserInfo::Operate()`直接执行可视范围刷新、时间状态更新，再调用`m_pxPlayerObject->Operate()`；整个函数没有获取`CUserInfo::Lock()`。
+`ObjectPlayer.cpp::CPlayerObject::Operate()`进一步运行角色状态与延迟消息处理，且角色操作中会访问`m_pUserInfo`指向的用户数据。
+
+### 2. 同一普通物品链表存在无锁访问者
+
+- `UserInfo.cpp::GetItem()`遍历`m_lpTItemRcd`，没有在函数内部加锁。
+- `ObjectPlayer.cpp::SendBagItems()`直接读取链表数量、获取头节点、逐节点读取`_TUSERITEMRCD`并编码发送，函数内部没有Lock/Unlock。
+- `SockMsg_DBSrv.cpp::DBR_MAKEITEMRCD2`直接向`m_lpTItemRcd`追加节点，未取得用户锁。
+- `CloseUserHuman()`持有用户锁，逐节点delete物品对象并从链表移除。
+- `CUserInfo::Operate()`调用栈没有统一持有用户锁，因而该锁并不能自动保护Operate路径中的物品读取。
+
+### 3. 并发风险边界
+
+已由源码确认：
+- DB回包处理运行在窗口消息线程；
+- 玩家主循环运行在独立ProcessUserHuman线程；
+- 登出清理在持有CUserInfo锁时释放普通物品链表；
+- DB回包分支没有获取同一把锁；
+- 普通物品链表的若干读取函数也没有内部加锁。
+
+因此，旧DB回包追加节点、玩家操作读取链表、登出清理释放节点之间没有一致的同步协议。存在链表结构竞争、对象释放后继续读取等并发风险。当前是静态线程/锁路径结论，尚未动态证明某个具体指令级交错必然触发崩溃；也没有证据证明所有这些函数在每次执行时一定并发，故不把风险表述为已复现崩溃。
+
+### 4. 建议修复
+
+- 统一规定普通装备链表的所有权与同步策略；不要只给DB回包分支临时加锁，却让Operate和其他读写者继续无锁。
+- 可选择将所有物品链表操作封装为线程安全方法，或把DB回包转换成投递到玩家所属线程的消息，让玩家线程串行修改链表。
+- 登出时先使会话进入关闭状态、阻止新回包入队，再等待玩家线程退出/排空相关操作，最后释放链表。
+- 配合会话代次/request ID验证，拒绝旧会话回包。
+
+### 证据文件SHA
+
+- `GameSvr/ProcessUserHuman.cpp`：`9fc896a8d16b56caf85c913d4971c69667b1e46a`
+- `GameSvr/UserInfo.cpp`：`47a1558ae6454acf102d57ade63b22b457fce7d6`
+- `GameSvr/ObjectPlayer.cpp`：`b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`
+- `GameSvr/SockMsg_DBSrv.cpp`：`4620b39f686b840d3dc2b2699454b556471de7b6`
+
+本轮为链表读写与线程调用路径复核，不修改整文件阅读/理解标记。常规源码完整阅读395/395、深入理解392/395；超大文件完整阅读7/7、专项理解4/7。未执行并发压力测试、ASan或PageHeap验证。
