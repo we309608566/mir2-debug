@@ -454,3 +454,13 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 - 两类Operate对未到期延迟消息采用PopQ后重新PushQ，处理当前快照数量；到期消息进入switch后删除。普通队列按快照数量消费。此为当前实现的调度顺序证据。
 - 因此需修正此前泛化表述：队列析构和延迟消费都存在“不释放pszData”的代码路径，但只有确认对应消息实际携带非NULL pszData时才构成可触发泄漏；普通玩家消息消费路径已经有显式释放。
 - 本轮新增的是ObjectEngine既读文件的跨文件深入分析，不增加完整文件阅读数；审计JSON统计保持425 read、422 understood、3 read-not-understood、70 pending。服务端全量逐文件任务仍未启动。
+
+
+## 2026-12-11 本轮续查：队列入队失败的所有权边界
+
+- 固定源码版本仍为 `legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+- 复核 `LegendOfMir2_Server/Def/_OrzEx/queue.h`（SHA `9d34c0a7bb518389294f7b7ab9ba77e10318002a`）：`CQueue<T>::Enqueue`只是返回`CList<T>::Insert(pData)`的结果。
+- 复核 `LegendOfMir2_Server/Def/_OrzEx/list.h`（SHA `bb4eafda14cf29f05624fc48be8ce86725e818c4`）：`CList::Insert`在创建链表节点失败时返回false，尚未把pData交给链表；成功时才将pData保存到节点并返回true。
+- 与`ObjectEngine.cpp`的`AddProcess/AddDelayProcess`结合：调用`m_ProcessQ.PushQ((BYTE*)lpProcessMsg)`或延迟队列PushQ后没有检查返回值，也没有失败回滚。若链表节点分配失败，消息结构体及其可能拥有的pszData都留在调用方之外、队列之外，构成明确的条件性泄漏路径（触发前提是节点分配失败）。
+- 该结论比“队列插入失败未处理”的初步判断更具体：失败点是链表节点分配；失败时队列并未取得消息指针所有权。仍需注意旧版编译环境对new失败行为的配置，当前仅按源码中的NULL检查路径记录。
+- 本轮仍是已读容器源码与ObjectEngine的跨文件理解，不增加常规审计文件数。服务端全量逐文件阅读尚未启动。
