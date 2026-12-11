@@ -9287,3 +9287,10 @@ Gate 断线分支直接将 UserInfo `m_bEmpty=true`、从地图移除 PlayerObje
 - `CMonsterObject::Operate()` 的延迟 `RM_STRUCK` 分支也直接读取发送者的 `m_wObjectType`；魔法伤害路径继续把发送者指针传入攻击者/仇恨逻辑。
 - 结合Ghost怪物3分钟后delete的确定路径，如果玩家队列在删除后仍保存早先入队的怪物发送者指针，则消费时会发生悬空指针解引用。代码没有显示全局队列清理/指针存活校验；实际触发仍取决于3分钟后残留消息或并发时序，不能宣称必现。
 - 这将风险从“消息结构保存裸指针”推进到“存在明确的消费者解引用点”。后续应列出各类会把怪物作为发送者的消息及其最长可能滞留时间，并核验线程停顿、队列饥饿与Ghost删除之间的同步。
+
+
+## 2026-12-11 AddProcess Ghost 分支分配泄漏
+
+- `CCharObject::AddProcess()` 在检查接收对象 `this->m_fIsGhost` 之前先分配 `_TPROCESSMSG`。若接收对象是Ghost，初始化和入队代码完全跳过，函数退出前没有delete该消息块。
+- 因此对Ghost接收者调用AddProcess时，只要new成功就会泄漏一个消息结构体。AddRefMsg枚举接收者时会过滤Ghost对象，所以不能据此说常规视野广播必然触发；其他调用点是否能把Ghost作为接收者仍待穷尽核验。
+- AddDelayProcess没有相同Ghost过滤，成功分配后会正常入队；Ghost对象停止Operate后其延迟队列与最终析构的关系仍需核验。
