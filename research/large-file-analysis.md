@@ -8760,3 +8760,42 @@ Gate 列表、玩家列表和登出列表都使用同一 `CWHList` 模板，锁�
 ### RUN/HORSERUN 缓冲偏移疑点的签名核验
 
 继续读取同一源码基线下的 `MapHandler.h`（blob `def62b22cc33f092a03b9e2e9be2d1be6469a902`）和 `MapHandler.cpp`（blob `8f8f7ca6f7e1f15251139ba480eb82f882bc6838`）：函数签名明确为 `SetMovedTileBuffer(SHORT shMovedTileX, SHORT shMovedTileY)`，实现分别执行 `m_shStartViewTileX += shMovedTileX` 与 `m_shStartViewTileY += shMovedTileY`。因此 Actor.cpp 的 RUN/HORSERUN 第二实参重复传 X 已不只是命名猜测，而是与被调函数的 Y 参数及其实际更新字段直接冲突。仍需通过八方向跑步验证其画面/缓存影响，故结论是**已确认参数传递错误，运行时影响待实测**。
+
+
+## 2026-12-11 继续核验：图形初始化、服务端方向移动与玩家命令队列
+
+本轮按固定源码基线 `legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`，重新读取三个待深化文件中的关键函数。以下是定点函数核验，不代表已完成三个超大文件的全部理解；常规审计理解数仍保持 344/347。
+
+### 1. WHDXGraphic.cpp：DirectDraw / Direct3D 初始化链
+
+- `CWHDXGraphicWindow::Create()`：先创建 Win32 窗口、设置窗口模式，再调用 `DirectDrawEnumerateEx` 枚举设备，随后调用 `CreateDXG()`；成功后设置 `m_bIsWindowReady` 并创建默认字体。
+- `CreateDXG()`：按选定设备调用 `DirectDrawCreateEx(IID_IDirectDraw7)`；窗口模式设 `DDSCL_NORMAL`，全屏模式设独占/全屏协作级别并设置显示模式；创建主/后备表面；可选查询 Direct3D7、创建 D3D 设备、设置 viewport 和创建 Z-buffer；最后初始化位掩码信息与 3D 设备对象。
+- `CreatePrimarySurface()`：窗口模式分别创建 primary front surface 与指定宽高的 offscreen back surface；全屏模式创建带 flip/complex 标志的 primary surface，再取得 attached backbuffer。此处明确了客户端传统 2D/3D 绘制的表面依赖。
+- **确认的初始化错误**：`CreateDXG()` 使用 `if ( FAILED(hr == CreatePrimarySurface()) )`。比较运算先把 HRESULT 比较成 bool，传给 `FAILED` 后不再检查真正的 HRESULT；0/1 都不是失败 HRESULT，因此 primary surface 创建失败可能被错误地当作成功继续执行。应检查 `FAILED(hr = CreatePrimarySurface())`。
+- `Create()` 中把 `SUCCEEDED(DirectDrawEnumerateEx(...))` 和 `SUCCEEDED(CreateDXG())` 的布尔结果赋给 HRESULT 变量；`ResetDXG()` 也把 `FAILED(CreateDXG())` 的布尔结果赋给 HRESULT。当前条件分支仍按 0/1 工作，但丢失了原始 HRESULT，诊断信息不足。与上一个主表面检查错误区分：这些属于错误码保留/可诊断性问题，不宜描述成同等严重的逻辑失效。
+- 本轮只核验初始化与表面建立链；设备丢失恢复、present/blit、lock/unlock 和资源释放的全路径仍待补读。
+
+### 2. ObjectEngine.cpp：方向坐标、走跑校验与可见广播
+
+- `GetNextPosition()`：按八方向与距离计算目标格，并在最终位置未变化时返回 FALSE。核对八方向分支发现 **DR_UPRIGHT 与 DR_DOWNLEFT 的边界条件和坐标增量方向相反**：
+  - DR_UPRIGHT 实际执行 `x += distance; y -= distance`，但检查的是 `x > distance-1` 与 `y < height-distance`；按坐标边界语义，前者应检查右边界、后者应检查上边界。
+  - DR_DOWNLEFT 实际执行 `x -= distance; y += distance`，但检查的是 `x < width-distance` 与 `y > distance-1`；按坐标边界语义，前者应检查左边界、后者应检查下边界。
+  - 这是函数内部条件/增量不一致的静态缺陷候选。尚未证明该 helper 在实际业务路径中的调用频率，也未做边界地图运行测试；不能声称已复现越界或移动失败。
+- `WalkTo()` 先由 `WalkNextPos()` 求相邻格，再进入 `WalkXY()`。后者先检查门事件并在需要时发 `RM_DOOROPEN`，再检查 `CanMove` 与 `MoveToMovingObject`；成功时广播 `RM_WALK`，随后更新逻辑坐标/方向。
+- `RunTo()` 普通角色逐格检查 2 格，骑马角色检查 3 格；任一中间格 `CanMove` 失败即拒绝整次跑步，全部通过后调用 `RunXY()`。与走路不同，`RunXY()` 通过 `MoveToMovingObject` 检查最终移动，再广播 `RM_RUN` 并更新坐标/方向；此路径没有 WalkXY 中的门事件处理。
+- `AddRefMsg()` 以角色当前格为中心扫描 X/Y 各 12 格范围，缓存附近移动对象；缓存有效期由 `_CACHE_TICK=500ms` 控制，复用缓存时再以 X/Y 各不超过 11 格筛选，并向可见的人类对象加入处理消息。
+- `SpaceMove()` 成功移除旧地图对象后，清空旧可见对象列表，替换地图和坐标，重新加入对象；成功后向自身队列加入清理对象/切换地图消息，并广播 `RM_SPACEMOVE_SHOW`。
+
+### 3. ObjectPlayer.cpp：命令队列与 GOOD/FAIL 响应
+
+- `CPlayerObject::Operate()` 先处理事件传送与基础 `Run()`，再处理延迟队列 `m_DelayProcessQ`，最后处理即时队列 `m_ProcessQ`。
+- 即时队列中 `CM_WALK` 调 `WalkTo(dir)`，`CM_RUN` 调 `RunTo(dir)`；角色存活且移动函数成功则准备 `+GOOD/`，否则准备 `+FAIL/`，随后附加 `GetTickCount()` 并调用 `SendSocket`。
+- 这确认了服务端移动确认是在对应移动处理之后发出；死亡角色的走/跑请求直接走 FAIL 分支。
+- 队列 Pop 周围的 `EnterCriticalSection/LeaveCriticalSection` 仍为注释状态；是否构成实际并发风险需结合生产者线程、队列实现和调度路径继续核验，不能仅凭本函数断言必然发生数据竞争。
+
+### 本轮未完成项
+
+- 尚未完成 WHDXGraphic.cpp 的设备丢失恢复、Present/Blt、Lock/Unlock 与释放路径。
+- 尚未追完 GetNextPosition 的所有调用点，也未做八方向边界运行测试。
+- 尚未把 ObjectPlayer 的消息生产线程、队列实现、GameSvr 主循环与发送队列消费端完整闭环。
+- 本轮为三个已标记待理解文件的定点深入阅读；不更新常规审计理解标记，不把定点片段冒充整文件完全理解。
