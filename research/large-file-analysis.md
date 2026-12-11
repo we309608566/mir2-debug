@@ -7635,3 +7635,63 @@ Android 协议/UI 层还需要处理装备耐久、负重、金币、经验、�
 - 验证裁剪函数在零长度run、恰好边界、异常run长度和宽高不匹配时的行为。
 
 本轮属于WHDXGraphic已有文件的专项深入分析，不改变常规逐文件审计计数；也不把本次重复读取全文件计作新阅读文件。
+
+
+## ObjectPlayer.cpp 专项补读：851–1250行（2026-12-11）
+
+源码基准：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`，文件 `LegendOfMir2_Server/GameSvr/ObjectPlayer.cpp`，本次补读范围851–1250。该范围此前未列入已完成的专项分段；本次只记录实际返回并检查的代码，不改变常规逐文件审计计数。
+
+### 1. 装备属性重算与角色工作属性
+
+- 重算开始时清零 `m_AddAbility`，将基础 `m_Ability` 复制到 `m_WAbility`，并将工作属性中的背包重量、手持重量、穿戴重量清零。
+- 遍历装备槽 `U_DRESS` 至 `U_RINGR`；每件装备通过 `g_pStdItemSpecial[nStdIndex].ApplyItemParameters(&m_AddAbility)` 累加附加能力。
+- 右手与武器槽重量计入 `HandWeight`，其他装备计入 `WearWeight`；武器槽另外从标准物品的 `dwRSource` 读取 `WeaponStrong`。
+- 背包重量由 `m_pUserInfo->CalcBagWeight()` 单独计算。
+- 隐身状态重算会比较旧/新 `m_fHumHideMode`；状态切换时更新 `m_nCharStatus` 并广播 `RM_CHARSTATUSCHANGED`。固定隐身模式与透明状态计数共同影响隐身标记。
+- 右手物品耐久大于0时将光照设为8，否则（无右手物品或耐久耗尽）设为2；光照变化时广播 `RM_CHANGELIGHT`。
+- 装备附加属性合并到工作属性：HP/MP上限、AC/MAC/DC/MC/SC的低高字节分别相加；防御提升和魔法防御提升状态再叠加等级相关的高字节加成。
+- 最后通过 `UpdateProcess(..., RM_CHARSTATUSCHANGED, ...)` 合并/更新角色状态消息。
+- Android复刻应保留“职业基础属性 → 装备附加属性 → 临时状态修正 → 工作属性”的计算顺序，并分别维护手持重量、穿戴重量和背包重量。
+
+### 2. 技能快捷键与技能列表编码
+
+- `ServerGetMagicKeyChange()`遍历玩家技能记录，按技能ID匹配后只更新对应记录的 `btUseKey`，未发现该函数在此处直接发送更新消息。
+- `SendMyMagics()`使用4096字节缓冲区，调用 `EncodeMyMagic(buffer, sizeof(buffer), nPos)`，在 `nPos` 处写NUL，再发送 `SM_SENDMYMAGIC`；消息参数包含编码返回的 `nCnt`。
+- 编码函数实现未在本次源码范围内，因此尚不能确认其对容量不足、返回长度与 `nPos` 的契约。
+
+### 3. 背包序列化
+
+- `SendBagItems()`分别遍历普通物品列表 `m_lpTItemRcd` 和生成物品列表 `m_lpTGenItemRcd`。
+- 普通物品从 `g_pStdItemSpecial` 读取标准属性与升级属性，再复制制造索引、当前/最大耐久，并按前缀名是否为空决定复制或清空标准物品名前缀。
+- 生成物品从 `g_pStdItemEtc` 读取标准属性，复制制造索引和耐久；两类物品都使用 `fnEncode6BitBufA` 编码为6-bit文本，并在每条记录后追加斜杠分隔符。
+- 最终发送 `SM_BAGITEMS`，数量参数为普通物品数与生成物品数之和。
+- 编码调用传入剩余缓冲区容量 `sizeof(szEncodeMsg)-nPos`，这是容量保护的一个正面迹象；但调用方未检查编码返回值是否表示失败/截断，也未在追加斜杠和末尾NUL前显式检查剩余容量。由于编码函数实现尚未取得，当前只能列为待核验的边界风险，不能断言已发生溢出。
+- Android实现应保持普通物品与生成物品来源表的区别，并为每条记录和最终分隔符/NUL（若采用文本协议）统一做容量或动态缓冲区管理。
+
+### 4. 职业等级基础属性公式
+
+- `RecalcLevelAbilitys()`按 `m_THumanRcd.btJob` 分职业计算基础HP/MP、负重上限和攻击/防御属性；代码分支为道士(job 2)、法师(job 1)、战士(job 0)。
+- 道士：HP约按 `14 + ROUND((Level/6 + 2.5)*Level)`，MP按 `13 + ROUND((Level/8)*2.2*Level)`；DC/SC随等级每7级增长，MAC随每6级增长。
+- 法师：HP按 `14 + ROUND((Level/15 + 1.8)*Level)`，MP按 `13 + ROUND((Level/5 + 2)*2.2*Level)`；DC/MC按每7级增长。
+- 战士：HP按 `14 + ROUND((Level/4 + 4)*Level)`，MP按 `11 + int(Level*2)`；DC和AC按等级分段计算。
+- 三个职业分别计算最大背包、穿戴和手持重量；函数末尾只把当前HP/MP的上限裁到MaxHP/MaxMP，没有在本函数内把负值归零。
+- 这些公式属于当前C++实现证据；是否与目标十周年客户端/Delphi版本完全一致仍需对照，不能把职业名称的翻译差异当作规则差异。
+
+### 5. 玩家初始化顺序
+
+- `Initialize()`先检查 `m_pUserInfo`，恢复攻击计时、坐标、方向、地图指针和角色名。
+- 找到地图后，先排入 `RM_LOGON`，再调用地图 `AddNewObject(..., OS_MOVINGOBJECT, this)`，之后排入 `RM_TURN`。
+- 随后读取等级和经验、计算MaxExp，依次执行职业基础属性重算和装备属性重算。
+- 再设置昼夜亮度，并排入 `RM_ABILITY`、`RM_SUBABILITY`、`RM_DAYCHANGING`、`RM_SENDUSEITEMS`、`RM_SENDMYMAGIC`等初始化消息，最后发送攻击模式提示文本。
+- 需要注意：本段可见代码没有检查 `AddNewObject()` 的返回值；地图加入失败后的恢复/回滚需查该函数契约和调用路径。消息队列的排入顺序也不等于客户端最终收包/处理顺序，仍需检查队列消费与网络发送层。
+
+### 6. Android复刻启示与待核验
+
+1. 角色属性模型至少区分职业基础值、装备附加值、状态修正值和最终工作值；装备变化应触发统一重算。
+2. 背包物品需保留普通物品与生成物品两种数据源、制造索引、耐久、升级属性和前缀名。
+3. 入图初始化需要按地图/角色/属性/装备/技能等阶段组织事件，避免仅靠单个“进入游戏”回调一次性拼接状态。
+4. 继续取得 `EncodeMyMagic`、`fnEncode6BitBufA` 的实现，确认长度返回值、截断策略、NUL与斜杠分隔符容量要求。
+5. 核验 `AddNewObject` 失败语义，以及 `RM_LOGON` 在玩家已加入地图前排队是否有依赖假设。
+6. 对照Delphi原版与十周年资源客户端核验三职业成长公式、属性字节高低位含义和等级边界。
+
+本次属于ObjectPlayer.cpp大文件专项补读；不改变495项常规审计文件统计，也不将本次补读误计为新增常规阅读文件。
