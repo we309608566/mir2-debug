@@ -8008,3 +8008,50 @@ Android 协议/UI 层还需要处理装备耐久、负重、金币、经验、�
 2. 每个工作任务启动失败必须回滚已经启动的任务，不能只检查第一个线程。
 3. Stop先切换STOPPING并阻止新连接/新消息，再停止IOCP/网络生产者和逻辑消费者，等待所有线程Join，最后销毁玩家、怪物、地图、队列与全局数据。
 4. 玩家逻辑队列建议Actor化：由玩家所属单一执行器消费，其他线程只向安全邮箱投递；计数与批量Drain必须受一致同步协议保护。
+
+## 2026-12-11 续：网关 Accept / IOCP 工作循环的退出阻塞点
+
+源码固定版本：legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad。
+
+本轮复核：
+- LegendOfMir2_Server/GameSvr/SockMsg_GateComm.cpp，SHA 3c46eec7ac51ca2f863e1ecccc36e2fa2b0dfb8b，完整246行，重点1–110、100–246。
+- LegendOfMir2_Server/GameSvr/MainWndProc.cpp，SHA 15b96bfb9f8f5eee6b8a8e7a8677d44304b43042，重点115–205。
+- LegendOfMir2_Server/GameSvr/SockMsg_DBSrv.cpp，SHA 4620b39f686b840d3dc2b2699454b556471de7b6，重点276–325。
+- LegendOfMir2_Server/GameSvr/Global.cpp，SHA ae2e86f52de8aef3b8f902a70bbb868106c86234，重点全局变量定义区。
+
+### 1. 两个网络工作循环的退出条件
+
+- AcceptThread()在while(TRUE)中先调用WSAAccept(g_ssock,...)；只有WSAAccept返回后才检查g_fTerminated。
+- 若服务停止时没有新连接、监听socket也没有被关闭或以其他方式解除阻塞，AcceptThread可能停留在阻塞式WSAAccept内，无法及时观察停止标志。
+- ServerWorkerThread()在while(TRUE)中调用GetQueuedCompletionStatus(..., INFINITE)，只有该函数返回后才检查g_fTerminated。
+- 若IOCP没有新的完成包或退出包，工作线程可能持续阻塞，无法仅靠设置g_fTerminated唤醒。
+- 本轮所读代码没有看到AcceptThread和ServerWorkerThread内部在退出时自行关闭监听socket、投递IOCP退出包或进行线程Join的逻辑。
+
+### 2. IOCP初始化/启动位置仍待闭环
+
+- SockMsg_GateComm.cpp定义了AcceptThread与ServerWorkerThread，并在接受网关连接时将socket关联到g_hIOCP。
+- Global.cpp定义了g_hThreadForComm与g_hSvrMsgEvnt全局句柄。
+- 但本轮没有找到创建IOCP、启动AcceptThread/ServerWorkerThread、设置g_hThreadForComm或关闭IOCP的完整调用点。
+- 因此不能据此声称AcceptThread和ServerWorkerThread在当前服务启动流程中已实际启动；目前只确认其入口实现和阻塞式等待语义。
+- GitHub代码搜索对这些符号未返回结果；需要继续从其他目录、工程文件、消息初始化函数及相关通信源文件中定位调用者。
+
+### 3. 与此前工作线程停止问题的关系
+
+- 已确认四个逻辑线程ProcessLogin、ProcessUserHuman、ProcessMonster、ProcessNPC由SockMsg_DBSrv.cpp的FD_CONNECT成功分支创建。
+- 这四个句柄被同一局部变量覆盖，未保存到服务级句柄集合。
+- MainWndProc.cpp停止流程设置g_fTerminated后立即UnInitializingServer()释放共享全局数组，没有等待逻辑线程退出。
+- 网络循环若确实启动，还存在WSAAccept/GetQueuedCompletionStatus阻塞点；仅设置停止标志不足以保证它们及时退出。
+- 当前仍未形成完整的网络线程创建、停止唤醒、Join、socket/IOCP关闭和对象释放顺序证据图。
+
+### 4. 静态风险与未证实事项
+
+已确认的静态事实：两个循环分别可能阻塞于WSAAccept与无限等待的GetQueuedCompletionStatus；停止标志检查位于阻塞调用之后。
+风险推断：若停止流程不关闭监听socket、不投递IOCP退出完成包且不等待线程，则网络线程可能在停止请求后继续阻塞，导致资源释放与线程生命周期脱节。
+尚未确认：这些循环是否实际启动、具体线程句柄由谁持有、外部是否有关闭socket/投递退出包/Join操作、运行时是否能稳定复现挂起。
+
+### 5. Android复刻启示
+
+1. 网络Accept与IOCP/事件循环必须具有显式取消或唤醒机制。
+2. Stop时先关闭接入、拒绝新会话，再向所有阻塞工作循环发送退出信号。
+3. 等待网络线程和逻辑线程全部结束后，才能释放连接对象、玩家对象、地图与消息队列。
+4. 服务状态机要确保STOPPING阶段不会并发销毁仍被工作线程引用的资源。
