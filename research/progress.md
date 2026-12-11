@@ -2838,3 +2838,31 @@ Windows `GetTickCount()`是32位毫秒计数，会周期回绕。当前这种绝
 ### D. 统计与验证边界
 
 本轮继续对已完整阅读的超大文件做深入调用链分析，不增加首次阅读计数。审计495项阅读426、理解423；C/C++ 347/347阅读、344/347理解；超大文件7/7完整阅读、4/7深入理解。无客户端运行、无RGB565动态测试、无图像对照截图。
+
+
+## 2026-12-11 本轮继续：第二个颜色选择重载发现 C1 越界循环与 C2/C3 陈旧变量
+
+源码基线：`legend176/LegendOfMir2_VC` commit `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+### A. 第二个重载的 C1 右边界循环次数异常
+
+读取 `LegendOfMir2_Client/WindHorn/WHDXGraphic.cpp` 第4326-4511行：
+- 第二个 `DrawWithImageForCompClipRgnColor(..., WORD wColor, WORD wChooseColor1, WORD wChooseColor2)` 重载的 C1 右边界相交分支位于约4464-4487行。
+- 循环条件为 `i < sizeof(WORD) * (rc.right - nLastWidth)`，但每轮只读取一个 `pwSrc[x+i]`、写入一个目标WORD，i每轮加1。
+- 在常见 `sizeof(WORD)==2` 的平台上，循环次数是裁剪交集像素数的两倍，可能越过当前C1 run并额外写入目标缓冲区。该分支后续却只按 `x += nCntCopyWord` 推进压缩源游标。
+- 对照左边界分支约4440行，其循环上限显式除以2；完整run分支约4491行则直接按 `nCntCopyWord` 循环。该不一致构成强静态缺陷线索。
+- 尚未构造最小压缩流进行动态复现，也未确定越界写在具体表面布局下的可见影响。
+
+### B. C2/C3染色分支亮度计算读取错误变量
+
+- C2/C3分支约4517行起计算 `bRedSrc`、`bGreenSrc`、`bBlueSrc`，并据此计算 `bRedWantedColor` 等目标通道。
+- 但约4574行亮度表达式使用 `bsRedColor`：`temp = (bsRedColor + (bGreenWantedColor>>1) + bBlueWantedColor)/3`。
+- `bsRedColor` 是函数级局部变量；C2/C3分支此前没有为它赋值。它可能残留自此前C1像素，也可能在首次进入C2/C3时尚未初始化。因此亮度结果可能不确定或依赖前序run。
+- 这是变量定义与控制流可直接支持的静态问题；正确替代变量需要结合算法意图进一步核验，暂不臆测修复方案。
+
+### C. 重载边界与调用点限制
+
+- 第二个重载的C1右边界RGB写回顺序为B/G/R对应shift，与其左边界及完整run写回顺序一致；不支持把第一个BOOL重载的红蓝通道错位结论套到此处。
+- 已确认 `Actor.cpp` 的 `CActor::DrawWithEffected()` 状态色路径调用的是第一个BOOL重载；该调用证据不能证明第二个颜色选择重载的实际调用点。
+- 本轮GitHub代码搜索未返回该函数的全仓调用结果，因此第二个重载的真实调用者仍待通过完整调用点扫描确认。
+- 本轮仅增加已读超大文件的深入分析，不增加首次阅读计数；无动态图像、越界检测或运行时验证。
