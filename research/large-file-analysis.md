@@ -5810,3 +5810,12 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 - ClearAll本身不经CWHQueue::Lock封装；析构前若还有线程并发PushQ/PopQ，会与链表清理并发。尚需通过所有对象销毁路径证明线程退出屏障。
 - GameSvr Stop命令置g_fTerminated后立即做数据/命令清理；ProcessUserHuman线程在自己下一次检查到标志后才CloseUserHuman并退出。MainWndProc这条可见路径未见等待该线程退出。该证据提示停服时序缺少显式join/wait，但还需完整线程句柄/其他工作线程调用链确认具体对象生命周期风险。
 - 正式全量审计统计不变；本轮只深化已读文件，不标记新文件完整阅读。
+
+
+## 2026-12-11：工作线程创建句柄保存与停服等待闭环
+
+- `SockMsg_DBSrv.cpp:291-299`在DB连接成功回调中依次创建ProcessLogin、ProcessUserHuman、ProcessMonster、ProcessNPC四个工作线程。句柄变量`hThreadForMsg`是局部变量，并在每次创建后覆盖；未见将各线程句柄保存到可供Stop路径使用的数组/全局变量。
+- 四个工作线程都通过检查`g_fTerminated`协作退出，但Stop路径设置标志后立即调用数据清理函数；当前可见源码没有等待线程退出的WaitForSingleObject/WaitForMultipleObjects。
+- 全局`g_hThreadForComm`虽然存在，但不是上述四个线程的句柄存储目标。
+- 由于ProcessNPC、ProcessMonster、ProcessUserHuman循环会访问全局列表/对象，Stop路径同步释放/清理共享状态时存在明确的并发访问窗口。结论定为“缺少可见的确定性停服等待机制，高置信度同步缺口”；不能据此直接断言必然UAF或稳定复现，仍需动态时序验证及Socket/IOCP线程退出链完整核验。
+- 常规审计计数不增加。
