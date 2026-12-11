@@ -5167,3 +5167,14 @@ ObjectPlayer.cpp全文件理解状态仍为部分完成：物品更新/删除的
 ProcessUserMessage对物品/聊天等命令将_TDEFAULTMESSAGE之后的地址作为字符串负载传给AddProcess，未传实际长度，依赖ExtractPacket在完整包末尾追加NUL；因此短包与缺失默认消息头的情况尤其需要在Gate入口统一拒绝。
 
 本轮未新增文件完整阅读或连续行覆盖；完成网络包接收、协议头长度和业务消息解析之间的跨文件调用链核验。
+
+
+## 2026-12-11 GameGate→GameSvr端到端包长链复核（风险修正）
+
+继续读取并串联GameGate/ClientSockMsg.cpp、ThreadFuncForMsg.cpp与GameSvr/SockMsg_GateComm.cpp、GateInfo.cpp。关键修正：GameSvr的GM_DATA入口确实未检查nLength>=sizeof(_TDEFAULTMESSAGE)，ProcessUserMessage也没有长度参数；但标准客户端入口GameGate::ProcMakeSocketStr只在正数nLength>=sizeof(_TDEFAULTMESSAGE)时才构造转发消息。短于默认结构的正数负载不会进入会话发送缓冲区，ThreadFuncForMsg也就不会把它转发给GameSvr。因此此前短GM_DATA读取风险在标准客户端→GameGate→GameSvr链路上未证实外部可达，不能作为远程漏洞报告。保留ProcessUserMessage接口缺少长度契约这一内部防御性缺陷。
+
+独立边界候选：GameSvr::GateInfo::ExtractPacket按header.nLength复制包体，ServerWorkerThread随后无条件在packet末尾写NUL；DATA_BUFSIZE=8192，接收缓冲区允许占满8192字节，HasCompletionPacket只按header+nLength判断。若packetLen恰为8192，NUL写入completionPacket[8192]之外，越界1字节。还需核对header长度字段类型/符号、对端包长控制及Gate对端可信边界，暂记高精度边界候选，不宣称已实测触发。
+
+同时发现GameGate::ProcReceiveBuffer把残留字节和新接收数据合并到固定szBuff[DATA_BUFSIZE]，其复制操作包含nLen+1字节，累计长度/残包边界值得单独检查；本轮尚未完成证明，保持待核验。
+
+本轮新增源码文件完整阅读0，连续行覆盖0；完成端到端调用链核验和上一轮短包可达性结论修正。
