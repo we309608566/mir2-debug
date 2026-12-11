@@ -532,3 +532,14 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 - GameSvr停止服务路径：MainWndProc.cpp的Stop命令设置`g_fTerminated=TRUE`，随即调用UnInitializingServer和UnInitAdminCommandList；ProcessUserHuman线程在观察到终止标志后才遍历在线用户、CloseUserHuman并移除列表节点，然后退出。当前可见Stop命令没有等待该线程退出的join/wait操作；还需追查线程创建句柄保存、其他工作线程停止协议及对象队列析构发生时机，才能确认具体竞态/释放次序。
 - ProcessUserHuman线程正常循环会遍历用户列表并调用Operate；终止分支CloseUserHuman后移除用户节点。该循环与Gate/登录工作线程对列表的并发修改同步仍是另一条独立风险线。
 - 本轮修正先前对旧Queue.cpp环形队列实现的误套用，改以实际编译的模板队列为准。仅推进既读源码理解，不增加审计JSON完整阅读数。正式统计仍为425 read、422 understood、3 read-not-understood、70 pending。
+
+
+## 2026-12-11 本轮续查：GameSvr工作线程句柄丢失与停服等待
+
+- 固定源码版本：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。在`SockMsg_DBSrv.cpp:276-307`确认DB连接成功后启动线程：先`_beginthreadex(ProcessLogin)`，若成功再依次启动`ProcessUserHuman`、`ProcessMonster`、`ProcessNPC`。
+- 线程句柄变量`hThreadForMsg`是该回调内的局部变量，每次创建后被下一次创建覆盖；线程ID也复用同一个局部输出变量。未见这些线程句柄保存到全局集合或关闭/等待。
+- `Global.cpp/Global.h`虽声明全局`g_hThreadForComm`，但本轮检索的GameSvr线程创建位置并未把上述四个工作线程句柄赋给它。
+- `ProcessLogin`、`ProcessUserHuman`、`ProcessMonster`、`ProcessNPC`均以轮询`g_fTerminated`作为退出条件；这只是协作式退出，不等于主线程已经等待它们完成。
+- `MainWndProc.cpp` Stop路径设置终止标志后继续执行`UnInitializingServer`和`UnInitAdminCommandList`；目前可见调用链没有等待上述线程退出的WaitForSingleObject/MultipleObjects。结合线程句柄未保留，当前代码没有可见的确定性join路径。此为高置信度的停服同步缺口；实际破坏取决于线程退出延迟及清理对象与工作线程访问的重叠，尚未动态复现。
+- ProcessNPC在线程循环中调用ProcessMerchants、ProcessEvents并遍历多个全局对象列表；ProcessMonster/ProcessUserHuman也持续遍历全局对象/用户状态。因此停服清理与工作线程并行的风险具有明确共享数据触点，而非仅抽象猜测。
+- 正式审计统计未变：495总项、425 read、422 understood、3 read-not-understood、70 pending；本轮只深化既读文件，不更新完整阅读状态。
