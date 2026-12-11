@@ -26,3 +26,11 @@
 - 70个未完成审计项主要是非源码/工程辅助二进制文件，仍保留在495总清单内，不从总数中静默剔除。
 - 大文件专项与常规逐文件审计独立统计，不互相替代。
 - 自动清点/哈希校验不代表后台自动阅读或AI理解。
+
+
+## 追加研究增量（2026-12-11 后续核验）
+
+- ObjectPlayer.cpp：完成CPlayerObject::Operate命令分发后半段复核；确认移动/攻击/魔法命令由服务端权威执行并返回GOOD/FAIL及服务器tick，Walk/Run客户端坐标路径已注释，服务端按当前方向重算目标格。该结论直接约束Android摇杆适配方式。
+- 检查ObjectEngine.cpp与ObjectPlayer.cpp全部可见AddDelayProcess调用点，均传NULL pszData，暂未发现延迟消息字符串负载泄漏的实际调用实例。
+- 新增CM_DROPITEM缺陷候选：pszData为空时仍编码未初始化的szDecodeData栈缓冲区前12字节；待确认消息入口可达性。
+- 本轮完整文件阅读增量仍为0；理解证据增加，但understood仍维持344/347。
