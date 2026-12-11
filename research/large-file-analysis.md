@@ -6263,3 +6263,27 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 - 查清地图对象记录`_TOSOBJECT`的其他释放点，确认是否有外围补偿释放；目前RemoveObject和CWHList析构均未释放该数据。
 - 追踪`CMapCellInfo::m_xpObjectList`本身何时delete，以及FreeMapData清理顺序。
 - 检查所有AddNewObject调用者及地图对象列表并发访问，判断节点操作的线程安全边界。
+
+
+## 2026-12-11：IsValidObject 链表遍历推进缺失
+
+固定源码：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+### 读取证据
+
+- `LegendOfMir2_Server/GameSvr/Handler_Map.cpp` SHA `a9db48abfd692d0e5fcae6cc77a6920c0c309a96`，读取 `CMirMap::IsValidObject` 完整函数（约90–130行）。
+
+### 新增结论
+
+- `IsValidObject` 在取得链表头后进入 `while (pListNode)`。
+- 循环体读取当前节点的数据并判断 `OS_MOVINGOBJECT`；如果对象类型不是移动对象，或对象指针为空，当前循环体不会返回。
+- `pListNode = GetNext(pListNode)` 实际位于 while 循环体外部，因此不会在循环迭代中执行。
+- 结果是：当链表头节点不满足“移动对象且对象指针非空”时，函数会反复检查同一个节点，形成无限循环；后续节点永远无法遍历到，外层地图格扫描也无法继续。
+- 若链表为空则不会进入该循环；若首节点就是有效移动对象则立即返回TRUE。因此这是与链表首节点类型/指针状态相关的条件性卡死路径，不是所有调用都会触发。
+- 当前尚未找到该函数的全部调用点及其触发频率，需继续全仓追踪。静态代码证据明确，尚未动态复现。
+
+### Android复刻意义
+
+- 独立复刻时应使用显式迭代推进，并确保每次循环都推进节点或退出。
+- 角色、地面物品等不同类型对象可能共存在同一格对象链表中，因此不能假定链表头一定是移动对象。
+- 该问题应加入地图对象遍历的单元测试：首节点为物品、首节点为空对象、首节点为移动对象、后续节点才是移动对象。
