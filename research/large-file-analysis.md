@@ -9225,3 +9225,13 @@ Gate 断线分支直接将 UserInfo `m_bEmpty=true`、从地图移除 PlayerObje
 - 客户端`SendTakeOnOffItem`把`bEquipNum`写入报文`wParam`；服务端`UserInfo::ProcessUserMessage`将`lpDefMsg->wParam`映射为`AddProcess`的`lParam2`，`ObjectPlayer::Operate`再将`lParam2`转为`WORD wWhere`传入穿脱函数。
 - **更正此前字段归因**：槽位参数不是`nRecog`，而是消息`wParam`。服务端当前穿脱处理链未见`wWhere < 10`的显式校验；`wWhere >= 10`存在数组越界路径。客户端正常函数的参数类型为BYTE，但协议字段为WORD，不能代替服务端校验。`wWhere=9`虽在数组物理范围内，却未见对应命名槽位常量。
 - 风险目前是静态边界确认，尚未进行动态报文测试；应继续核对Gate消息解析和上游长度/身份验证，但这些机制不等价于装备槽位范围检查。
+
+
+## 2026-12-11 装备槽位后续调用链核验
+
+- `CM_TAKEONITEM`按解码物品索引首字符分流：`G`通用物品进入`ServerGetTakeOnGenItem`，其他进入`ServerGetTakeOnItem`。
+- 普通装备路径调用`CheckTakeOnItem`，通用物品路径不调用该检查函数；通用物品路径直接写入`szTakeItem[wWhere]`。
+- `ServerGetTakeOffItem`在比较物品索引前直接访问`szTakeItem[wWhere]`。三个路径均未见本地`wWhere < 10`检查。
+- `CalcWearWeightEx`只循环`i=0..7`，但`U_RINGR=8`；右戒指槽现有物品重量不会计入该函数的负重计算。`RecalcAbilitys`则遍历0..8，说明两处槽位循环边界不一致。
+- 数组第9下标在物理上合法，但不属于已定义槽位常量0..8，也未被`RecalcAbilitys`循环处理。其用途未明，不做设计意图推断。
+- Gate的`ProcMakeSocketStr`重编码默认消息头并原样附加后续负载；该函数中未见`wParam`槽位范围检查。完整网络入口审计尚未完成。
