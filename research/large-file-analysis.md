@@ -5757,3 +5757,13 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 - `Def/_OrzEx/list.h` SHA `bb4eafda14cf29f05624fc48be8ce86725e818c4`：`CList::Insert`创建头/尾节点失败时返回false；只有节点创建成功才保存pData并返回true。
 - `ObjectEngine.cpp`的普通与延迟消息入队调用未检查PushQ返回值，也未在失败时delete消息结构体或释放pszData。因此链表节点分配失败时，消息及载荷可能失去所有者并泄漏。这是由源码控制流支持的条件性路径，触发前提为节点分配失败；不声称已动态复现。
 - 后续仍需确认CWHQueue::PushQ对Enqueue返回值的原样传递、目标编译器new失败行为，以及所有调用点是否有外围补偿（目前AddProcess/AddDelayProcess本身没有）。
+
+
+## 2026-12-11：聊天消息载荷调用点与消费释放核验
+
+- 核验 `ObjectPlayer.cpp` 的 Whisper：`szChatMsg`作为非NULL pszData传入目标玩家普通队列；该队列消费端有delete[]释放，因此正常消费闭环成立。
+- 核验 `ProcessUserHuman.cpp` 的地图范围系统消息：`pszSaying`作为非NULL pszData传入玩家普通队列；玩家普通队列消费端同样有载荷释放。
+- 重新明确队列所有权边界：普通玩家消息的非NULL载荷正常消费有释放；玩家延迟队列/怪物队列消费端没有释放代码，但需先证明存在非NULL载荷投递；队列析构ClearAll也不释放消息结构体内部pszData。
+- AddProcess在Ghost状态分支先分配消息对象，再跳过消息字段初始化及入队，且没有delete，形成Ghost为真时的消息结构体泄漏路径。是否存在调用时Ghost状态为真的可达场景仍待验证。
+- 玩家、怪物延迟队列Pop后重新Push时均未检查PushQ结果；失败可能使消息指针失去队列所有权。需进一步确认失败分支调用方无补偿及分配失败语义。
+- 本轮没有首次覆盖新文件行段，常规审计JSON统计不变。
