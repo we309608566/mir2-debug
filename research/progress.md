@@ -521,3 +521,14 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 - 上述本轮抽查的GameSvr之外文件中未发现`AddProcess`或`AddDelayProcess`调用。由此当前已定位的对象消息队列投递入口仍集中在GameSvr对象逻辑；但这不是对182项所有文件逐项源码阅读，不能宣称整个服务端已完成调用点穷尽。
 - 结合上一轮GameSvr目录盘点，当前已识别的非空载荷投递点集中于玩家普通队列，正常消费路径会释放载荷；延迟队列调用点已检索者均传NULL。仍需审查宏/函数指针/别名包装等非字面调用形式，并确认对象销毁时残留队列消息及线程停机同步。
 - 本轮只做服务端已读文件的定向全文检索与调用图深化，不更新常规审计JSON，不增加完整阅读文件数。正式统计保持425 read、422 understood、3 read-not-understood、70 pending；服务端全量逐文件任务仍未启动。
+
+
+## 2026-12-11 本轮续查：队列实际实现与服务停止路径校正
+
+- 固定源码版本：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。重新对照`Def/Queue.h`、`Def/_OrzEx/queue.h`、`list.h`、`syncobj.h`及`GameSvr/MainWndProc.cpp`、`ProcessUserHuman.cpp`。
+- 重要校正：当前编译实际使用的`CWHQueue`定义在Queue.h中，继承模板`CQueue<BYTE>`和`CIntLock`；PushQ/PopQ分别Lock/Unlock。Queue.cpp中的环形队列实现属于Queue.h后部注释掉的旧实现，不应将其无锁特征套用到当前实际队列。
+- 当前实际队列析构函数调用`ClearAll()`；CList::ClearAll默认`bClearData=true,bDeleteArray=false`，通过CListNode::Clear执行`delete m_pData`，再删除链表节点。因此它会删除队列中残留的消息结构体指针，但不会释放结构体内单独new[]分配的`pszData`。若含非空载荷的消息在队列清空前未被消费/显式取消，载荷泄漏路径成立。
+- 当前CWHQueue的PushQ/PopQ有锁，但析构中的ClearAll没有取得同一把锁。对象销毁前必须确保没有并发PushQ/PopQ；源码目前尚未证明所有对象销毁点均等待相关工作线程退出。
+- GameSvr停止服务路径：MainWndProc.cpp的Stop命令设置`g_fTerminated=TRUE`，随即调用UnInitializingServer和UnInitAdminCommandList；ProcessUserHuman线程在观察到终止标志后才遍历在线用户、CloseUserHuman并移除列表节点，然后退出。当前可见Stop命令没有等待该线程退出的join/wait操作；还需追查线程创建句柄保存、其他工作线程停止协议及对象队列析构发生时机，才能确认具体竞态/释放次序。
+- ProcessUserHuman线程正常循环会遍历用户列表并调用Operate；终止分支CloseUserHuman后移除用户节点。该循环与Gate/登录工作线程对列表的并发修改同步仍是另一条独立风险线。
+- 本轮修正先前对旧Queue.cpp环形队列实现的误套用，改以实际编译的模板队列为准。仅推进既读源码理解，不增加审计JSON完整阅读数。正式统计仍为425 read、422 understood、3 read-not-understood、70 pending。
