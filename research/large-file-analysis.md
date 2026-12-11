@@ -5011,3 +5011,14 @@ ObjectPlayer.cpp固定SHA b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162，本轮复�
 - 多个6bit编码调用仍将返回长度直接用作NUL终止下标；容量不足/失败的返回约定仍待核对。
 
 ObjectPlayer.cpp全文件理解状态仍为部分完成：物品更新/删除的完整生产链、客户端字段消费、索引合法性及编码失败边界尚未全部闭环。
+
+
+## 2026-12-11 00:13 UTC：ObjectEngine.cpp 后段深化
+
+- 源文件：`LegendOfMir2_Server/GameSvr/ObjectEngine.cpp`，SHA `528852b610026b1a718c7427f510c9d2015885a8`；本轮复核2801–3344行，文件此前已完整覆盖1–3344，本轮新增行覆盖0。
+- 范围技能：`MagElecBlizzard`在半径2对象集合内按动物/生命属性施加不同强度的RM_MAGSTRUCK；`MagBigExplosion`按目标合法性选目标并排队受击；`MagBigHealing`只对友方且未满HP者排入800ms延迟治疗；`MagMakeDefenceArea`逐格遍历对象列表，排除Ghost后对友方施加防御状态；群体隐身也以友方、未隐身为条件排入延迟状态。
+- 状态更新：`MagDefenceUp`按剩余时长决定是否延长状态，更新状态tick；玩家对象重算能力，随后排入RM_ABILITY。但函数结尾固定`return FALSE`，与其已执行的状态修改不一致，调用方若依赖返回值可能误判。
+- 隐身：`MagMakePrivateTransparent`清理附近怪物对施法者的目标引用，设置透明时长、角色状态和隐藏标志；`MagMakeGroupTransparent`对友方排入延迟透明消息。
+- 亡灵技能：`MagTurnUndead`直接将目标转为CMonsterObject后读取生命属性，依赖调用方保证目标非空且类型正确；成功概率由等级差、技能等级和随机数决定。
+- 发送封包：`SendSocket`构造Gate消息头并复制默认消息/负载；负载长度达到8096时记录后直接return，但此前已`new _TSENDBUFF`且未释放；发送队列`PushQ`返回值未检查，入队失败时缓冲区所有权/释放路径待核验。该处是静态可见的泄漏候选，是否触发取决于超长包或队列满/失败。
+- 仍需核验：`_TSENDBUFF`实际容量与`nLen`边界、PushQ失败语义、Gate消费后释放所有权、魔法函数调用方对返回值的解释。
