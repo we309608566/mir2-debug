@@ -9025,3 +9025,34 @@ Android 不应照搬 DirectDraw COM 对象，但需保留其生命周期语义�
 ### 统计边界
 
 以上属于大文件/生命周期专项补读，不更新 `MIR2-reading-audit.json` 的常规逐文件阅读和理解数字。
+
+
+## 2026-12-11 专项续查：PlayerObject 槽位空闲标记未见回收
+
+固定源码基线：legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad。
+
+新增核验文件及 Blob：
+- `LegendOfMir2_Server/GameSvr/ObjectPlayer.cpp`：`b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`。
+- `LegendOfMir2_Server/GameSvr/ProcessLogin.cpp`：`48460959b4948773e3a59564ca1fc00519392bcf`。
+- `LegendOfMir2_Server/GameSvr/UserInfo.cpp`：`47a1558ae6454acf102d57ade63b22b457fce7d6`。
+- `LegendOfMir2_Server/GameSvr/GateInfo.cpp`：`b03512a96b5e6e0f41c02bb3a561a2993d06689e`。
+- `LegendOfMir2_Server/GameSvr/Global.cpp`：`9243d4080a89eda83695944b173e6a761935ee94`。
+
+### 已确认的分配与释放字段关系
+
+- `Global.cpp` 创建固定数组 `g_xPlayerObjectArr(10000)`。
+- `CPlayerObject::Constructor()` 将 `m_bEmpty=true`；`CPlayerObject::IsEmpty()` 直接返回该字段。
+- `LoadPlayer()` 调用 `g_xPlayerObjectArr.GetFreeKey()` 分配槽位，随后将目标对象的 `m_bEmpty=false`，设置 `m_nArrIndex` 和 `m_pUserInfo`。
+- `CPlayerObject::Initialize()` 不重置 `m_bEmpty`。
+- `CUserInfo::CloseUserHuman()` 将角色从地图移除并置 `m_fIsAlive=FALSE`，最终将 UserInfo 自身的 `m_bEmpty=true`；在该函数所核验的完整代码范围内，没有将 `m_pxPlayerObject->m_bEmpty` 重新置为 true。
+- 因此，已核验的角色下线清理路径释放了 UserInfo 槽位标记，但没有看到对应 PlayerObject 槽位的空闲标记复位。若不存在其他未检索到的复位路径，PlayerObject 槽位将不能被 `GetFreeKey()` 再次分配，最终可能耗尽 10000 个槽位。这是比“对象是否 delete”更具体的资源生命周期问题。
+- 目前已检查 ObjectPlayer.cpp 的全部 `m_bEmpty=` 赋值点，只有构造时 true；已检查的 ProcessLogin.cpp 负责置 false。尚未完成 GameSvr 全部编译单元的全局赋值点扫描，也未运行验证，故结论限定为“已核验路径未见复位，疑似槽位泄漏”，不能宣称全仓库绝无其他复位。
+
+### UserInfo 与 PlayerObject 标记必须区分
+
+- `SockMsg_GateComm.cpp` 断连路径中出现的 `pUserInfo->m_bEmpty=true` 是 CUserInfo 空闲标记，不是 PlayerObject 的 `m_bEmpty`。
+- 不应把 UserInfo 槽位释放误当成 PlayerObject 槽位也已释放。
+
+### 统计边界
+
+本项为专项生命周期研究，不修改常规审计 JSON 的逐文件阅读/理解统计。
