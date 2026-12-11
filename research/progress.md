@@ -46,3 +46,15 @@
 4. 当前有效怪物AI循环按`for (int i = 0; i < g_nNumOfMonGenInfo + 1; i++)`访问`g_pMonGenInfo[i]`。是否存在越界取决于`g_nNumOfMonGenInfo`的计数语义和数组分配长度；本轮GitHub代码搜索没有返回定义/分配命中，故暂记为待核验边界疑点，不定性为越界缺陷。
 5. `FD_CLOSE`分支仅关闭数据库Socket、置为INVALID_SOCKET并记录断开日志；该分支本身不设置重连定时器，也不重启处理线程。失败的`FD_CONNECT`分支才设置10秒重连定时器。完整重连状态机仍需追踪`OnTimerProc`及连接初始化路径。
 6. 本轮没有执行构建或动态测试；常规整文件审计计数保持424/495完整阅读、422/495理解完成，三个超大文件专项进度不变。
+
+
+## 本轮新增：数据库重连入口与初始化时序
+
+固定源码版本核对 `ThreadFuncForComm.cpp`、`MainWndProc.cpp`、`Global.h`：
+
+1. `OnTimerProc()`只处理`_ID_TIMER_CONNECTSERVER`。定时器触发且`g_csock == INVALID_SOCKET`时，重新读取DB服务器IP/端口并调用`ConnectToServer()`。
+2. `FD_CONNECT`成功后会`KillTimer(..._ID_TIMER_CONNECTSERVER)`，再尝试启动处理线程；`FD_CONNECT`失败则关闭socket、置为`INVALID_SOCKET`并设置10秒重连定时器。
+3. `FD_CLOSE`分支只关闭socket、置无效并写日志，没有在该分支直接设置重连定时器。因此“连接失败重试”路径存在，“已建立连接后断开自动重连”在当前分支未见直接安排；仍需确认其他事件/窗口流程是否补上。
+4. `InitializingServer()`加载地图后调用`ConnectToServer()`。停服命令则直接设置`g_fTerminated=TRUE`并释放多个全局数据数组；初始化线程句柄没有被保存或等待。若用户在初始化线程尚未完成时停止服务，初始化线程仍可能继续加载数据并发起连接，形成另一条待验证的启动/停止竞态。
+5. `Global.h`确认`g_pMonGenInfo`和`g_nNumOfMonGenInfo`为全局指针/计数；但本轮GitHub搜索未定位`InitMonsterGenInfo()`定义及分配语句，因此`ProcessMonster`循环上界`< g_nNumOfMonGenInfo + 1`是否匹配实际分配长度仍未定论。
+6. 本轮未执行Android构建或动态测试；常规审计数维持424/495完整阅读、422/495理解完成；三份超大文件完整阅读行数维持6295、3344、3211，深入理解未完成。
