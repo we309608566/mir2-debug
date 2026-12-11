@@ -39,3 +39,12 @@
 - 仍待理解：CharacterProcess.cpp、WHDXGraphic.cpp、ObjectEngine.cpp、ObjectPlayer.cpp。服务端两份超大文件仍属于已读待理解，继续作为常规线和大文件专项的共同研究对象，但两条统计不合并。
 - 大文件专项：本轮重新读取并核对ObjectEngine.cpp（3344行）与ObjectPlayer.cpp（3211行）整文件SHA及内容；既有行覆盖范围不变，本轮新增行覆盖0。下一轮继续优先闭环这两份服务端大文件的待理解事项，再推进客户端剩余两项。
 - Android复刻可执行度维持0%，本轮没有APK、模拟器截图或连续移动验收证据。
+
+
+## 2026-12-11 00:40 UTC 本轮进度
+
+- 常规线：重新读取`CharacterProcess.cpp`完整886行，确认有效代码、注释旧实现、角色列表文本解析、创建/删除/选角状态机，并与DBSvr角色查询和GameGate转发路径对照。已将其理解闭环：客户端期望斜线文本角色列表，服务端发送`_TQUERYCHR`二进制结构数组，GameGate不转换负载，确认固定源码快照存在协议不兼容。理解完成数增加1。
+- 最新统计：总记录495；完整阅读425；理解完成422；已读待理解3；未完整阅读70。理解率85.25%。
+- 剩余待理解：LegendOfMir2_Client/WindHorn/WHDXGraphic.cpp、LegendOfMir2_Server/GameSvr/ObjectEngine.cpp、LegendOfMir2_Server/GameSvr/ObjectPlayer.cpp。
+- 大文件专项：本轮重读ObjectEngine.cpp（3344行）、ObjectPlayer.cpp（3211行）、WHDXGraphic.cpp（6295行）分段内容并核对SHA；既有完整覆盖不变，本轮新增行覆盖0。继续逐功能组闭环，不因重读提高覆盖率。
+- Android复刻可执行度维持0%，没有新APK或截图/移动验收证据。
