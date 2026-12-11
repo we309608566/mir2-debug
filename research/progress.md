@@ -118,3 +118,12 @@
 - **新增待核验风险**：GM_DATA分支调用ProcessUserMessage前未在该处检查外层nLength是否至少覆盖完整`_TDEFAULTMESSAGE`；ProcessUserMessage直接读取wIdent/nRecog等字段。需继续查找长度下限是否由其他协议层强制，并检查短包时completionPacket固定结构访问边界。当前只记录为风险候选，不定性为已证实漏洞。
 - 本轮新增文件阅读0、行覆盖0；属于跨文件网络入口和负载所有权核验。常规源码完整阅读347/347，理解完成344/347，待理解3项不变。大文件覆盖不变：WHDXGraphic 6295/6295、ObjectEngine 3344/3344、ObjectPlayer 3211/3211。
 - Android独立复刻可执行度仍为0%，无APK、模拟器截图或移动验收证据。
+
+
+## 2026-12-11 本轮研究：GM_DATA短包边界继续核验
+
+- 固定参考源码仍为`legend176/LegendOfMir2_VC` commit `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+- 继续读取`Def/ServerSockHandler.h`（SHA `859ef3f2702f1ac83ffa283b46fa368f0057d529`），确认Gate接收缓存`DATA_BUFSIZE=8192`；读取`Def/Protocol.h`（SHA `7a7c2ac9222fa0b7fc3ef99548c2e877cc78d968`）核对协议命令定义。
+- 重新逐段核对`GateInfo::HasCompletionPacket/ExtractPacket`与`ServerWorkerThread`：HasCompletionPacket只判断缓存字节数是否达到`sizeof(_TMSGHEADER)+nLength`；ExtractPacket据nLength复制完整外层包；GM_DATA随后直接传`completionPacket+sizeof(_TMSGHEADER)`给ProcessUserMessage。当前可见Gate链未发现对`nLength >= sizeof(_TDEFAULTMESSAGE)`的下限检查。
+- `CUserInfo::ProcessUserMessage`入口不接收实际长度参数，直接把指针转为`_LPTDEFAULTMESSAGE`并读取固定字段。因此若外层nLength可小于默认消息结构长度，存在短包固定结构读取越界候选。但消息结构声明尚未定位，且仍需检查Gate上游是否已限制长度；当前不将其标记为已证实漏洞。
+- 本轮新增源码文件阅读0（均已在审计清单中）；新增覆盖行0（此前已有完整文件覆盖），属于跨文件边界复核。常规C++阅读347/347、理解344/347、待理解3；大文件行覆盖不变。Android复刻可执行度仍0%，无APK/模拟器截图/连续移动验收证据。
