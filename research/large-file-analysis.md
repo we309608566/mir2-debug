@@ -5672,3 +5672,29 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 - 未完成：DrawWithABlendForIntersectCompData的负坐标/部分裁剪几何推演；ToMem调用方容量契约追踪。
 
 本轮是对已完整阅读的WHDXGraphic.cpp的专项深入，不增加完整文件阅读数或首次覆盖行数，不调整理解统计。WHDX仍为3个read-not-understood之一。
+
+
+## 2026-12-11：WHDX设备枚举容量与离屏混合路径复核
+
+固定客户端参考：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+本轮读取/核验：
+- `WindHorn/WHDXGraphic.cpp` SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`，重点复核1724–1900、4900–5065、5060–5200、5760–5990、5986–6295；
+- `WindHorn/WHDXGraphic.h` SHA `58a7a82d7c7a2ef74091d5e8018f3bba55f95f6a`（246行）；
+- `WindHorn/WHEngine.h` SHA `c7caa5f9bad12f3e09fec8a6918f034d54ea3401`（70行）；
+- `WindHorn/WHWindow.cpp` SHA `a63279ee7e91559f58147035224beca0f1aa6705`（292行）。
+
+### 新增确定证据
+1. `WHEngine.h`定义`_MAX_DEVICES=10`；`WHDXGraphic.cpp`全局设备表为`g_stDXGEnumDeviceInfo[_MAX_DEVICES]`，计数为BYTE型`g_bNumDevices`。但`DXG3DDeviceEnumCallback`直接取`&g_stDXGEnumDeviceInfo[g_bNumDevices]`并ZeroMemory，没有在索引前检查`g_bNumDevices < _MAX_DEVICES`。如果枚举回调产生第11个有效设备，写入将越界。是否能在目标硬件驱动组合下枚举出超过10项尚未实测；这是有明确容量边界的条件性越界写风险。
+2. 同一回调先给当前全局槽分配`new DDSURFACEDESC2[pDriverInfo->dwNumModes]`，再筛选该设备支持的显示模式；若筛选后`dwNumModes==0`，函数提前返回且不增加`g_bNumDevices`。下一个回调仍会复用同一索引并先`ZeroMemory`，覆盖上次分配的`pddsdModes`指针。由于`FreeDXGEnumModeResources`只按`bCnt < g_bNumDevices`清理已计数槽，这个未计数槽的数组可能丢失引用而泄漏。触发前提是某个设备有枚举到的driver mode、但过滤后没有兼容render depth，且后续仍有设备回调。
+3. `DrawWithGrayBackBuffer`固定处理矩形`{0,0,800,500}`，而引擎默认屏幕尺寸在`WHEngine.h`为800×600。按默认配置它只灰化前500行，后100行不处理；若ResetDXG配置更小表面，固定范围还可能越界。当前未找到调用方和尺寸变化约束，故后者为条件性风险，前者是函数行为直接可见的尺寸不一致。
+4. `DrawWithABlendForIntersectCompData`对源/目标矩形分别裁剪后，再分别转换到对方坐标系求交；两个交集均为同一屏幕交叠区在不同局部坐标系下的表示，故面积/宽高理论上应相同（仅平移差异）。但实现未检查`IntersectRect`返回值、未检查两次`new[]`分配结果，也忽略BackBuffer Lock HRESULT；若Lock后lpSurface为空直接return，未Unlock。仍需用负坐标、边缘相切、部分裁剪用例验证地址计算与解码长度契约。
+5. `Present`遇到`DDERR_SURFACELOST`只调用两个Surface的Restore，然后下一轮并未重新执行Blt；循环条件只对`DDERR_WASSTILLDRAWING`重试，因此恢复后本次Present直接返回此前的SURFACELOST错误。恢复调用结果也未检查。此前“Restore后不重试Blt”的判断得到函数尾部确认。
+
+### Android复刻启示
+- 设备枚举数组应使用明确容量检查或动态容器，过滤失败路径必须释放临时mode数组；
+- 灰度处理应从目标surface描述读取实际宽高与pitch，不能硬编码800×500；
+- 混合离屏缓冲必须以交集实际宽高和源帧压缩流长度共同校验；
+- Surface丢失恢复应在恢复成功后重新提交当前帧，锁定/解锁应由统一作用域管理。
+
+本轮是WHDX已读大文件专项深化；首次覆盖行数为0，常规审计JSON未更新。客户端尚有3个已读待理解重点文件；服务端全量逐文件任务仍未启动。
