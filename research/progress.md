@@ -137,3 +137,13 @@
 - UpdateItemToDB的THROW/PICKUP/UPDATE SQL格式参数映射均跳过`btValue[4]`并重复传入`btValue[5]`，导致物品属性列映射异常候选；仍需DB列与读取路径交叉验证。
 - 新物品DB分支构造并填充`_TMAKEITEMRCD tMakeItemRcd`，但编码时传入的是`lpMakeItemRcd`，长度参数却为`sizeof(_LPTMAKEITEMRCD)`（指针typedef大小，而非结构体大小）；局部tMakeItemRcd未被编码。需继续核验DB接收端DB_MAKEITEMRCD2。
 - 本轮新增文件阅读0、行覆盖0；属于ObjectPlayer既有完整覆盖文件的理解深化。常规C++统计仍347/347阅读、344/347理解、3待理解。大文件覆盖仍为WHDXGraphic 6295/6295、ObjectEngine 3344/3344、ObjectPlayer 3211/3211。
+
+
+## 2026-12-11 本轮深化：物品DB协议两端核验
+
+本轮继续沿固定快照读取并核对 GameSvr/ObjectPlayer.cpp、DBSvr/ServerCommSockMsg.cpp、DBSvr/ProcessDBMsg.cpp、GameSvr/UserInfo.cpp 和 Def/Protocol.h。没有新增源码文件阅读，新增理解证据来自跨服务进程协议和数据库读写链。
+
+1. **DB_MAKEITEMRCD2长度不一致已闭环**：GameSvr新物品分支构造完整`_TMAKEITEMRCD tMakeItemRcd`，但编码调用传入`lpMakeItemRcd`，长度却是`sizeof(_LPTMAKEITEMRCD)`（指针大小）。Protocol.h在pack(1)下的_TMAKEITEMRCD为23字节。DBSvr/ServerCommSockMsg.cpp收到DB_MAKEITEMRCD2时分配23字节并解码完整结构；ProcessDBMsg.cpp随后将缓冲区解释成_TUSERITEMRCD再重组_TMAKEITEMRCD。因此发送端只编码指针大小、接收端按完整结构解码，且刚构造的tMakeItemRcd没有被编码。已升级为高置信协议序列化缺陷；运行时具体字段破坏程度尚未验证。
+2. **btValue写入错位在GameSvr与DBSvr两端重复出现**：UpdateItemToDB的THROW/PICKUP/UPDATE活动SQL和DBSvr::MakeNewItem的INSERT都把FLD_VALUE5写成btValue[5]，FLD_VALUE6也写成btValue[5]，遗漏btValue[4]。DB读取端则将FLD_VALUE1..14顺序映射到btValue[0..13]。这能确认第五属性丢失、第六属性重复写入的持久化问题。
+3. **VALUE14加载缺失**：DBSvr::GetHumanItemRcd分配新_TUSERITEMRCD后仅赋值btValue[0..12]，未给btValue[13]赋值，也没有整体清零；只有szPrefixName单独ZeroMemory。该记录后续可能携带未初始化的第14属性，需追踪其完整序列化和使用路径。
+4. 装备槽wWhere越界链、标准物品索引上游校验仍保持上一轮状态。本轮新增文件阅读0、行覆盖0；理解深化有明确的DB发送/接收、SQL写入/读取证据。
