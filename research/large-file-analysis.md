@@ -8449,3 +8449,47 @@ Android 协议/UI 层还需要处理装备耐久、负重、金币、经验、�
 - 对列表节点和 Gate 对象采用不同生命周期：节点移除与对象销毁不能隐式绑定成不安全的裸指针流程。
 
 本节为固定源码版本静态审计，没有 Windows 多线程压力测试、PageHeap/Application Verifier 或 AddressSanitizer 实测。
+
+
+## 2026-12-11 追加：GateInfo 发送完成、错误返回与部分发送处理
+
+固定源码基准仍为 `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。本轮重新逐段读取 `GameSvr/GateInfo.cpp`（257行）与 `GameSvr/SockMsg_GateComm.cpp`（IOCP worker 完成处理）。
+
+### 1. 当前实际使用的 xSend 忽略 WSASend 返回值
+
+- `CGateInfo::xSend()` 从 `m_xSendBuffQ` PopQ 一批消息，复制进 `OverlappedEx[1].Buffer`，随后立即 delete 每个 `_TSENDBUFF`。
+- 拼接完成后清零同一个 `OVERLAPPED`，设置 `OVERLAPPED_SEND` 和 `WSABUF`，调用 `WSASend()`。
+- 调用返回值没有保存，也没有检查 `SOCKET_ERROR`、`WSAGetLastError()` 或 `ERROR_IO_PENDING`。
+- 因此若 WSASend 在提交阶段同步失败，队列消息已经出队并释放，没有重试、回滚或明确失败记录；可确认存在发送消息丢失路径。具体哪些错误场景实际发生仍需运行时注入验证。
+
+### 2. IOCP 发送完成分支没有处理剩余字节
+
+- `ServerWorkerThread()` 的 `OVERLAPPED_SEND` 分支只累计 `dwBytesTransferred` 并更新状态栏。
+- 原本的 `m_fDoSending = FALSE` 与 `pGateInfo->Send(NULL)` 续发逻辑整体处于注释状态。
+- 当前完成分支不保存本次提交长度、发送偏移或尚未发送的数据区间，也不在完成后推进队列。
+- 若一次成功完成只报告部分字节，当前分支没有补发剩余部分的逻辑；是否会在目标环境触发部分完成需动态测试，静态代码已足以确认没有显式处理机制。
+
+### 3. 两套发送实现并存但行为不一致
+
+- `xSend()` 是 ProcessUserHuman 当前调用的发送路径：没有检查 `m_fDoSending`，也不设置它。
+- `Send(_LPTSENDBUFF)` 旧路径会检查 `m_fDoSending`，提交后设置 TRUE；但其完成回调中负责清零并再次 Send 的代码被注释。
+- 生产端 `SendGateCheck()`、`OpenNewUser()`、`CloseOpenedUser()` 当前将消息 PushQ；不是直接调用旧 Send 路径。
+- 因此不能把旧 Send 的状态标志当成 xSend 的保护，也不能认为 IOCP 完成分支会自动续发。
+
+### 4. 目前可以明确的发送链路问题
+
+1. 无在途保护：同一 `OverlappedEx[1]` 可在前一发送未完成时再次被写入并提交。
+2. 提交失败丢消息：xSend 忽略 WSASend 立即返回错误，消息已经出队释放。
+3. 完成后不续发：IOCP 完成分支中的队列续发代码被注释。
+4. 部分完成无补发：完成分支没有维护偏移或剩余长度。
+5. GateInfo 并发释放：前节已确认列表无锁，IOCP 断连分支可能 delete 对象，而 ProcessUserHuman 仍持有裸指针调用 xSend。
+
+以上均为静态源码证据，不声称已在 Windows 环境复现数据截断、消息丢失或崩溃。
+
+### 5. Android 复刻发送器设计要求
+
+- 每个连接使用单一串行发送队列，最多一个 in-flight write。
+- 将消息保留到发送完成确认；异步提交失败必须把错误反馈给连接状态机，不能静默丢弃。
+- 跟踪 buffer、总长度、当前偏移；部分写完成后只提交剩余区间。
+- 连接关闭时取消或等待未完成写操作，并确保回调引用仍能安全访问连接状态。
+- 完成回调必须驱动下一次发送，不能依赖无锁轮询同时复用同一个底层缓冲区。
