@@ -74,3 +74,17 @@
 本轮读取 UserInfo.cpp 1150 行、ProcessUserHuman.cpp 123 行、ObjectEngine.h 389 行、Def/List.h 258 行、Def/_OrzEx/list.h 403 行和 GameSvr/GateInfo.cpp 257 行。均为本轮针对性读取，不计为此前未登记的整文件完整阅读；审计累计仍以 2026-12-11T11:48:19.530641Z 快照为准（425/495 read，422 understood）。
 
 GetDress/GetUseItem 的定义尚未定位；Git Trees API 确认 GameSvr 目录中没有 UserInfo.h，说明此前猜测的头文件路径不正确，后续需从实际包含头文件/宏或其他类定义定位。Android无新增运行验收证据。
+
+
+## 2026-12-11 本轮：GetUserHuman 调用方与登出对象生命周期
+
+固定源码：legend176/LegendOfMir2_VC，commit 23a64e435468ccbb198eff9c31d6dfcbc0c236ad。
+
+本轮读取并核对 UserInfo.cpp、ProcessLogin.cpp、ProcessUserHuman.cpp、ObjectPlayer.cpp、ObjectPlayer.h、Global.h、GateInfo.cpp，以及 Def/List.h。新增确认：
+1. GetUserHuman() 在 ObjectPlayer.cpp 中当前找到的实际调用方是 CPlayerObject::Whisper()（约第585行）。Whisper 将找到的目标玩家指针用于 AddProcess(RM_WHISPER...)。如果 GetUserHuman() 返回离线对象，则消息只是加入该对象队列；ProcessUserHuman 主循环只对 g_xUserInfoList 中 USERMODE_PLAYGAME 的 CUserInfo 调用 Operate()。因此“离线对象会收到并消费私聊”尚不能确认，需查普通登出后节点是否仍留列表、对象队列调度和登录模式变更。
+2. ProcessLogin.cpp 的 USERMODE_LOGOFF 分支确实只调用 CloseUserHuman() 并从 g_xLoginOutUserInfo 移除当前节点；该片段未见对 g_xUserInfoList 的 RemoveNode。ProcessUserHuman.cpp 的 g_fTerminated 清理路径会移除 g_xUserInfoList 节点，不能误当作普通登出路径。
+3. CloseUserHuman() 保存角色数据、清空玩家可见对象列表、移除地图对象、设 m_fIsAlive=FALSE、清空会话物品/魔法链表并设 CUserInfo::m_bEmpty=true；本段未见清除旧玩家对象 m_pUserInfo 或重置玩家对象 m_bEmpty。
+4. 本轮尚未找到 GetDress/GetUseItem 的定义；UserInfo.cpp 中可见 CalcWearWeightEx() 调用 GetUseItem(i)，说明它是可用成员接口，但其定义可能在未定位的包含头文件/其他头文件。不得推断空链表返回行为。
+5. 重新检查 Def/List.h 的 CWHList::GetNext()，它只读取传入节点 next，不依赖 this，因此此前跨列表实例调用被判为缺陷的结论继续保持撤回。
+
+审计统计：本轮没有新增完整文件阅读，继续使用审计 JSON 的既有快照（2026-12-11T11:48:19.530641+00:00），完整阅读 425/495，理解 422/495。Android 真机验收无新增证据。
