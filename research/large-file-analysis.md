@@ -5625,3 +5625,24 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 - 待验证：GameSvr监听初始化调用点、ProcessUserHuman启动位置、服务停止时IOCP/AcceptThread/ProcessUserHuman的退出与join顺序。
 
 本轮没有更新常规审计JSON；统计仍按原文件记录。此次是既有服务端源码的线程模型与槽分配器专项深化，不能把重读文件数算作新增完整审计文件。服务端全量逐文件研究仍未启动。
+
+
+## 2026-12-11：槽位分配器边界复核与登录路径交叉核验
+
+固定参考：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+本轮重新逐行核验`Def/StaticArray.h`（81行）、`Def/ServerSockHandler.cpp`（285行）、`GameSvr/ProcessLogin.cpp`（完整文件）、`GameSvr/MainWndProc.cpp`（281行）、`GameSvr/GameSvr.h`（205行）及`GameSvr/Global.h`（85行）。
+
+### 修正与新增结论
+1. 对`GetFreeKey`游标越界风险做了逐步状态推演：容量N，游标初始0；前N次从第一段找到空槽时游标可升到N。此后如果从第二段（0..N-1）找到已释放槽，每次仍只做`m_nCursor++`，不把游标限制在N以内。游标一旦变为N+1，而数组又没有空槽，第二段条件`nFind < m_nCursor`会让nFind走到N，访问`m_pElements[N]`，越过最后一个合法元素。确认这是**有明确可达状态序列的条件性越界读缺陷**，并非仅凭抽象可能性；尚未动态运行复现。
+2. `ProcessLogin.cpp::LoadPlayer`也使用同一`g_xPlayerObjectArr.GetFreeKey()`分配玩家对象槽；先GetFreeKey，之后才对选中PlayerObject Lock并置`m_bEmpty=false`。因此无锁扫描/占槽窗口不仅存在于UserInfo的Gate OpenNewUser，也存在于PlayerObject登录分配；多个处理线程若并发进入LoadPlayer，可能选中同一空PlayerObject槽。实际调用线程与并发度还需沿DB回包/登录处理路径继续追踪。
+3. `LoadPlayer`在UserInfo的`m_pxPlayerObject`和模式字段更新上，一处路径先锁UserInfo再赋值，另一处重载版本没有先锁UserInfo；两种重载需要分别核对调用方，不能将其视为统一安全路径。
+4. `MainWndProc.cpp`中Start Service调用`InitDataInDatabase`后创建`InitializingServer`线程；该函数只加载地图、命令、连接DB。它不调用`InitServerSocket`，当前已检查范围内也未创建`ProcessUserHuman`。因此服务启停界面与实际GameSvr监听/玩家处理线程启动仍有代码缺口；不能把初始化线程误认为主循环线程。
+5. `InitServerSocket`在IOCP模式下固定调用`CreateIOCPWorkerThread(1)`，然后创建AcceptThread。IOCP worker数为系统逻辑处理器数；但GameSvr具体哪个函数调用`InitServerSocket`仍未定位。前轮“每个GameSvr监听服务都已确认按CPU数创建worker”的措辞应限定为该函数自身行为，不应推断未定位调用点。
+
+### 当前风险状态
+- 确定实现缺陷：GetFreeKey的游标不封顶，第二段扫描边界使用游标而非数组容量；存在可达越界读状态序列。
+- 高优先级并发风险：UserInfo与PlayerObject两类静态池均先无锁找空槽、后锁定元素，未形成原子分配事务。
+- 待验证：LoadPlayer具体并发调用入口、GameSvr InitServerSocket调用点、ProcessUserHuman启动点、停止服务的线程等待/IOCP关闭顺序。
+
+本轮是既有文件的专项深化，不改变常规审计JSON的425 read / 422 understood / 70 pending统计；不增加首次阅读行覆盖。服务端全量逐文件阅读仍未启动。
