@@ -790,3 +790,33 @@ Android端不应照搬裸指针队列：
 - `Def/_OrzEx/list.h` SHA `bb4eafda14cf29f05624fc48be8ce86725e818c4`：ClearAll与节点数据delete语义。
 
 本轮未完成ObjectPlayer整文件理解闭环，审计统计不增加：常规源码阅读395/395、深入理解392/395；超大文件完整阅读7/7、专项理解闭环4/7。没有新的Android验收证据。
+
+
+
+## 2026-12-11 18:08:00 UTC Ghost状态AddProcess泄漏路径可达性闭环
+
+固定源码基线：`legend176/LegendOfMir2_VC` / `master`，HEAD `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。继续核对 `CPlayerObject::Operate()`、`CCharObject::Run()`、`CCharObject::AddProcess()`、`SpellXY()`与延迟魔法消息，确认上一轮提出的Ghost泄漏并非只有抽象条件，而存在一条源码可达调用链。
+
+### 1. 可达调用链
+
+- `ObjectEngine.cpp`中 `CCharObject::Run()` 在角色死亡超过三分钟时调用 `MakeGhost()`，随后从该分支返回FALSE。
+- `CPlayerObject::Operate()`调用 `Run()` 后没有根据返回值提前退出，而是继续读取并处理 `m_DelayProcessQ`。
+- `SpellXY()`的魔法攻击路径会把 `RM_DELAYMAGIC` 放入施法者自己的延迟队列；消息的 `lParam3` 保存被攻击目标指针。
+- `Operate()`处理到期 `RM_DELAYMAGIC` 时，在命中伤害大于0的分支调用 `SysMsg(szMsg, 0)`。该调用是对象自身的内联消息投递，展开为 `AddProcess(this, RM_SYSMESSAGE, ...)`。
+- 如果角色在本次Operate的Run阶段刚刚变为Ghost，而其延迟队列仍有到期且满足伤害条件的RM_DELAYMAGIC，后续SysMsg就会在 `m_fIsGhost == TRUE` 时调用AddProcess。
+- `AddProcess()`先执行 `new _TPROCESSMSG`，之后只在 `!m_fIsGhost` 分支初始化/入队；Ghost分支没有释放该指针。因此这条特定调用链会实际触发每次一次消息结构泄漏。
+
+### 2. 结论边界
+
+- 这将Ghost泄漏从“AddProcess若被调用则泄漏”的条件性判断，提升为**存在明确可达的静态调用链**。
+- 仍未做动态运行验证；实际发生次数取决于角色转Ghost时是否残留满足条件的延迟魔法消息及目标状态，不能推断每个Ghost都会泄漏或持续高频泄漏。
+- 普通AddRefMsg广播过滤Ghost接收者的结论仍成立，但不影响上述对象自身延迟消息处理路径。
+- 修复应将Ghost判断移到分配之前，或保证所有拒绝入队分支释放消息；更稳妥的方案是让消息对象使用RAII所有权。
+
+### 3. 源码证据
+
+- `ObjectEngine.cpp` SHA `528852b610026b1a718c7427f510c9d2015885a8`：Run中的死亡超时MakeGhost分支、AddProcess先分配后判断Ghost。
+- `ObjectPlayer.cpp` SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`：CPlayerObject::Operate先Run后处理延迟队列；RM_DELAYMAGIC命中分支中的SysMsg。
+- `ObjectEngine.h` SHA `93a6a31cc18694a03dd99c8defea681f3b96d09d`：SysMsg内联实现将消息投递到this自身的AddProcess。
+
+本轮补齐的是ObjectPlayer消息分派与ObjectEngine Ghost分支之间的可达性证据，不代表ObjectPlayer整文件专项理解闭环完成。审计统计不变：常规源码阅读395/395、深入理解392/395；超大文件完整阅读7/7、专项理解闭环4/7。无动态复现，无新的Android构建、截图或移动验收证据。
