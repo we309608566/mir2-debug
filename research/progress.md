@@ -432,3 +432,14 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 - DrawWithGrayBackBuffer硬编码800×500，而默认屏幕尺寸800×600；默认下底部100行不参与灰化，较小Surface下有越界可能（调用约束待查）。Present遇到SURFACELOST只Restore并随后返回原错误，没有重新Blt；Restore结果未检查。
 - 交叠混合函数的双交集为同一屏幕交叠区域在不同局部坐标系下的平移表示，理论宽高一致；实现仍缺少IntersectRect返回值、分配结果和Lock HRESULT检查。后续继续做几何边界和压缩流容量契约验证。
 - 审计JSON不变：495条记录、425 read、422 understood、70 pending；本轮没有新增完整审计文件或首次行覆盖。客户端三个已读待理解重点仍未闭环；服务端全量逐文件研究尚未启动。
+
+
+## 2026-12-11 本轮续查：ObjectEngine消息队列析构与载荷释放
+
+- 固定源码版本：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+- 复核 `GameSvr/ObjectEngine.cpp`（SHA `528852b610026b1a718c7427f510c9d2015885a8`）与 `GameSvr/ObjectEngine.h`（SHA `93a6a31cc18694a03dd99c8defea681f3b96d09d`）：`CCharObject`拥有普通和延迟两个`CWHQueue`成员；析构函数体只清理可见对象列表，没有显式清理两条消息队列。成员析构随后自动执行。
+- 读取 `Def/Queue.h`、`Def/_OrzEx/queue.h`、`Def/_OrzEx/list.h`、`Def/_OrzEx/syncobj.h/.cpp`：`CWHQueue::~CWHQueue`调用默认参数的`ClearAll()`；默认`bClearData=true,bDeleteArray=false`，所以底层链表逐节点执行`delete m_pData`并释放消息结构体指针所指对象，但不会自动释放`_TPROCESSMSG::pszData`指向的独立`new char[]`缓冲。若对象销毁时队列仍含带载荷消息，存在载荷缓冲泄漏路径。
+- 另一个需审慎记录的实现问题：消息以`new _TPROCESSMSG`分配，却通过`BYTE*`入队，`CList<BYTE>::ClearAll`再以`delete BYTE*`清理；静态类型与分配类型不匹配，属于不正确的释放表达式/未定义行为候选，实际运行表现未验证。
+- `CWHQueue::PushQ/PopQ`使用`CIntLock`保护单次队列操作；析构中的`ClearAll`没有取得该锁。因此对象销毁必须保证生产者/消费者已停止，否则析构清理与并发队列操作之间存在竞态。当前未证明对象销毁时是否已有全局停机屏障。
+- 已知`UpdateProcess`和`UpdateDelayProcessCheckParam1`匹配删除消息时会先释放`pszData`再删除结构体；这不覆盖队列残留消息的析构清理路径。
+- 本轮新增的是已读大文件的跨文件深入理解，不增加常规审计JSON的完整文件阅读数或首次行覆盖；审计统计仍以JSON为准。后续需追踪队列消费入口、对象销毁时序及服务停机同步协议。
