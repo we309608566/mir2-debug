@@ -7864,3 +7864,43 @@ Android 协议/UI 层还需要处理装备耐久、负重、金币、经验、�
 - 停机流程先阻止新生产者，再停止并Join工作线程，最后销毁队列与角色对象，避免退出期间悬空投递。
 
 本轮增加了玩家消费循环与怪物AI生产路径之间的静态证据关联；线程启动点尚未定位，故并发结论仍保留条件限定。
+
+## 2026-12-11 续：GameSvr启动/停止流程与初始化线程生命周期风险
+
+源码固定版本：legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad。本轮复核MainWndProc.cpp（SHA 15b96bfb9f8f5eee6b8a8e7a8677d44304b43042，1–70、60–125、120–220、220–281）、ProcessUserHuman.cpp（SHA 9fc896a8d16b56caf85c913d4971c69667b1e46a）和ProcessMonster.cpp（SHA e2e77e5e43c071bff4c65f2e05b91d63836fff37）。
+
+### 1. 已找到的启动线程不是玩家/怪物循环线程
+
+- OnCommand(IDM_STARTSERVICE)先清除g_fTerminated，调用InitDataInDatabase()，随后以_beginthreadex(..., InitializingServer, pMapInfo, ...)启动初始化线程。
+- hThreadForMsg和线程ID均是OnCommand()局部变量；线程句柄没有保存到全局服务状态，也没有在此处关闭或等待。
+- InitializingServer()负责加载地图、删除传入的地图信息数组、初始化管理命令列表，并发起数据库/网关连接；它不是ProcessUserHuman或ProcessMonster的启动点。
+- 本轮仍未找到ProcessUserHuman、ProcessMonster实际启动代码。不能把初始化线程误认成玩家/怪物逻辑线程，也不能把入口函数形式当成已证明的线程启动事实。
+
+### 2. 启动/停止之间存在初始化竞态风险
+
+- IDM_STARTSERVICE在_beginthreadex启动初始化线程后立即调用SwitchMenuItem(TRUE)，将停止服务菜单/工具栏设为可用。
+- IDM_STOPSERVICE只设置g_fTerminated=TRUE，随后立即调用UnInitializingServer()释放全局数据，再调用UnInitAdminCommandList()；没有等待初始化线程结束的代码。
+- InitializingServer()执行地图加载循环时没有检查g_fTerminated；其后还继续初始化管理命令和连接服务。
+- 因此若初始化尚未结束就触发停止，停止路径可能与初始化线程并发：全局怪物/魔法/物品/商人/移动地图事件等数组可能在初始化线程或其后续路径仍使用时被释放。线程句柄未保存/等待使得当前停止函数没有显式同步屏障。
+- 这是源码可达的生命周期竞态风险；是否必然触发取决于用户操作时机、加载耗时及后续函数对全局数据的访问，尚未动态复现。
+
+### 3. 菜单状态不是初始化完成状态
+
+- SwitchMenuItem(TRUE)发生在初始化线程刚启动之后，而非InitializingServer()完成之后。
+- 因此“停止服务”菜单可用仅说明启动命令已发起，不能证明地图、管理命令及服务连接初始化完成。
+- SwitchMenuItem(FALSE)在停止请求后立即调用，也不等于后台线程已经退出或全局对象已安全释放。
+
+### 4. 与消息队列线程并发问题的关系
+
+- 已确认玩家队列消费者路径为ProcessUserHuman → CUserInfo::Operate → CPlayerObject::Operate；怪物AI入口为ProcessMonster，怪物路径可向玩家队列投递消息。
+- 本轮定位到的_beginthreadex仅启动InitializingServer，尚未找到两个逻辑循环的创建点。可能存在其他启动机制或入口位于尚未定位的调用单元；在找到之前，队列GetCount()数据竞争仍按条件性高可信风险记录。
+- 下一步需要核查项目工程文件、计时器/窗口消息调度、初始化完成回调及其他服务模块，确认玩家/怪物循环究竟由何处驱动；同时追踪服务停止是否等待这些工作单元退出。
+
+### 5. Android复刻启示
+
+1. 服务状态必须区分STOPPED / STARTING / RUNNING / STOPPING，不能在后台初始化刚启动时就向UI宣称服务已完全启动。
+2. 初始化任务持有的资源应有明确生命周期；停止请求取消或等待初始化任务完成后，再释放共享数据。
+3. 所有后台任务句柄必须由服务管理对象持有，Stop流程先禁止新任务和新消息，再取消/停止任务、Join所有工作线程，最后释放资源。
+4. 初始化阶段和运行阶段使用不同的资源访问权限，避免停止时全局数组被后台任务并发释放。
+
+本轮新确认的是GameSvr初始化线程与服务停止路径之间缺少显式等待/Join屏障；没有确认ProcessUserHuman/ProcessMonster的启动点，也没有进行动态竞态复现。
