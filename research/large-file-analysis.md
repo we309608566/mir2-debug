@@ -5379,3 +5379,29 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 - 缓存与队列均有裸指针风险面，但对象池/断线回收同步关系尚未闭环；当前没有足够证据宣布已证实UAF。
 
 本轮新增完整阅读文件0，新增可计入的连续行覆盖0；新增的是消息类型逐项消费语义和两段式消息生命周期理解。
+
+
+## 2026-12-11：WHDXGraphic DirectDraw初始化与Surface锁定缺陷审计
+
+固定参考：legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad。
+源码文件：LegendOfMir2_Client/WindHorn/WHDXGraphic.cpp，SHA 4e5c144e0f6e4723ff04b7af0a52777b4799f38e，6295行。
+本轮复核区间：472–636、637–937、1530–1723、1724–1984、5986–6295。
+
+### 已证实的错误检查缺陷
+1. CWHDXGraphicWindow::CreateDXG()主Surface初始化处（约579行）写成 if ( FAILED(hr == CreatePrimarySurface()) )。这里先计算hr == CreatePrimarySurface()，得到bool，再传给FAILED；不是检查CreatePrimarySurface返回的HRESULT。由于bool为0或1，FAILED(bool)恒为false，因此CreatePrimarySurface失败不会被这个条件正确识别，后续仍会执行UpdateBoundsWnd以及可能的D3D设备创建。应为 if ( FAILED(hr = CreatePrimarySurface()) )。这是静态代码层面可直接确认的错误；实际运行表现尚未做复现。
+2. CreateDXG()在DirectDraw创建成功后，若SetCooperativeLevel、SetDisplayMode、主Surface创建或QueryInterface/设备创建失败，多条路径直接return E_FAIL，没有统一释放此前已成功创建的COM对象。调用方是否随后DestroyDXGObjects需结合调用链确认；不能直接定性为必然泄漏，但存在部分初始化失败清理不对称风险。
+3. DestroyDXGObjects()在释放Direct3D device前，如果Release()返回引用计数仍大于0会直接return E_FAIL；这会提前退出，后面的Surface、D3D、DD及字体释放不会执行。若存在外部持有COM引用，这会导致部分清理被跳过；需要验证调用方是否重试或处理该状态。
+
+### Surface绘制与锁定约束
+4. DrawWithImage()和DrawWithImagePerLineClipRgn()调用m_pddsBackBuffer->Lock(...)时忽略HRESULT，只检查ddsd.lpSurface。若Lock失败但结构体中残留/未初始化字段，后续逻辑不应依赖该指针；应先判断Lock返回值。
+5. 两个函数在lpSurface == NULL时直接return FALSE，没有调用Unlock。若Lock实际上成功而返回描述异常，这条路径会留下未配对的Lock；但因Lock HRESULT被忽略，具体可达条件仍需运行环境验证。更稳妥的实现应只在Lock成功后进入统一Unlock清理路径。
+6. DrawWithImage()用ddsd.lPitch >> 1计算16位像素行跨度，符合以WORD寻址的意图；逐像素循环对源像素0作透明跳过。DrawWithImagePerLineClipRgn()则按行memcpy，未执行同样的透明色跳过；这是两种API的语义差异，需由调用者保证该路径使用不含透明孔洞的数据，不能当作同一绘制函数的等价替代。
+7. DrawWithImageForCompMemToMem()对压缩行数据使用0xC0/0xC1/0xC2/0xC3控制码并按行游标解码，裁剪分支有多处游标和宽度累计逻辑。本轮只抽查开头，尚未对所有边界条件（行宽溢出、控制码截断、源缓冲区长度）完成审计，不做越界结论。
+8. Present()在DDERR_SURFACELOST时分别调用Front/BackBuffer Restore，但忽略两次Restore的返回值，然后继续循环或返回之前Blt结果；需核验后续帧是否一定重建Surface内容和Clipper。当前列为设备丢失恢复健壮性问题，不等于已证实崩溃。
+
+### 对Android复刻的架构启示
+- 原版渲染窗口集中持有DirectDraw、Direct3D、Front/Back/Z Surface；图像绘制函数在BackBuffer上执行，最后由Present复制/翻转到前台。
+- Android移植可采用单GPU渲染窗口，但应保留“资源解码/绘制命令→统一目标缓冲→Present”职责边界；不能将每个资源图像都独立创建窗口或Surface。
+- Surface丢失恢复、锁定/解锁配对和部分初始化回滚必须纳入资源设备生命周期管理。
+
+本轮新增完整文件阅读数0（该文件已有6295/6295历史覆盖）；新增连续行覆盖0。本轮新增的是对初始化、设备销毁、锁定和Present路径的缺陷审计。尚未做Windows运行复现或Android实现验收。
