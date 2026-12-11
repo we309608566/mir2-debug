@@ -194,3 +194,14 @@ ProcessUserMessage对物品/聊天等命令将_TDEFAULTMESSAGE之后的地址作
 同时发现GameGate::ProcReceiveBuffer把残留字节和新接收数据合并到固定szBuff[DATA_BUFSIZE]，其复制操作包含nLen+1字节，累计长度/残包边界值得单独检查；本轮尚未完成证明，保持待核验。
 
 本轮新增源码文件完整阅读0，连续行覆盖0；完成端到端调用链核验和上一轮短包可达性结论修正。
+
+
+## 2026-12-11 DATA_BUFSIZE固定缓冲区终止符越界复核
+
+Def/ServerSockHandler.h明确DATA_BUFSIZE=8192。GameGate/ClientSockMsg.cpp::ClientWorkerThread以8192字节Buffer提交WSARecv，完成后无条件写buf[dwBytesTransferred]=NUL；当WSARecv恰好返回8192时，写入下标8192，越界1字节。随后ProcReceiveBuffer也把接收长度与残留长度合并，向固定szBuff[8192]执行nLen+1字节memmove；nRecv=8192且无残留时同样复制8193字节，有残留时边界更紧。未发现接收长度预留NUL空间的检查。属于源码可证明的边界越界候选，未做运行时触发验证。
+
+GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结果后，无条件在packet末尾写NUL；packetLen恰为8192时越界1字节。是否可由Gate对端构造到该长度还要核验消息头定义与发送侧限制。
+
+风险修正：GameSvr::ProcessUserMessage短包缺少长度参数这一接口缺陷仍存在，但GameGate/ClientSockMsg.cpp::ProcMakeSocketStr只会转发nLength>=sizeof(_TDEFAULTMESSAGE)的正数负载，短正数包在标准客户端入口不会进入GameSvr；故不报告为已证实外部可达漏洞。
+
+源码证据SHA：ClientSockMsg.cpp 909963c13bf33fe41c1b3ef7dc8c04fe29f825d2；GameSvr/SockMsg_GateComm.cpp 3c46eec7ac51ca2f863e1ecccc36e2fa2b0dfb8b；GameSvr/GateInfo.cpp b03512a96b5e6e0f41c02bb3a561a2993d06689e；Def/ServerSockHandler.h 859ef3f2702f1ac83ffa283b46fa368f0057d529。
