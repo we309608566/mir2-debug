@@ -5868,3 +5868,32 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 ### 下一步
 
 对固定提交全树清点 `g_hIOCP`、`g_hAcceptThread`、`g_ssock`、`ClearSocket`、`closesocket`、`CloseHandle`、`PostQueuedCompletionStatus` 的引用与调用点，随后追查服务重启时完成端口是否重复创建、旧worker是否残留。
+
+
+## 2026-12-11：延迟消息载荷实参交叉核验（ObjectPlayer / ObjectMonster / ObjectEngine）
+
+固定源码：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+### 本轮实际读取与文件指纹
+
+- `GameSvr/ObjectPlayer.cpp` SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`，3211行；完整扫描AddProcess/AddDelayProcess调用点，并复核Operate延迟队列消费区间2120–2320。
+- `GameSvr/ObjectMonster.cpp` SHA `a4ad2a88c8ecfd65dce09d5bcb0e3a7cf785f874`，2492行；完整扫描AddDelayProcess调用点，并复核Operate延迟队列消费区间约850–1020。
+- `GameSvr/ObjectEngine.cpp` SHA `528852b610026b1a718c7427f510c9d2015885a8`，3344行；完整扫描AddDelayProcess调用点，并复核UpdateDelayProcessCheckParam1、AddDelayProcess实现（约980–1135行）。
+- `GameSvr/ObjectPlayerAdmin.cpp` SHA `a0672969cdc802d5e29310ea6bb66f0180575e84`，304行；未发现AddDelayProcess调用。
+- `GameSvr/ProcessUserHuman.cpp` SHA `9fc896a8d16b56caf85c913d4971c69667b1e46a`，123行；未发现AddDelayProcess调用。
+
+### 新证据与修正
+
+1. 已枚举的ObjectPlayer.cpp直接延迟投递点（约1763、1801、1815、1968、2012行）均显式传入`NULL`作为`pszData`。
+2. 已枚举的ObjectMonster.cpp直接延迟投递点（约1674、1792、2434行）均显式传入`NULL`。
+3. ObjectEngine.cpp中可见的直接业务投递点（约2155、2365、2558、2794、2983、3200行）均显式传入`NULL`。另有`UpdateDelayProcessCheckParam1`会将调用者传入的`pszData`原样转交`AddDelayProcess`；必须继续查清该包装函数的全部调用者，才能对全GameSvr延迟消息作最终结论。
+4. 因此，之前“延迟队列消费端delete消息结构体但不释放pszData”的代码事实仍成立；但目前已枚举的三份核心实现文件中的直接延迟消息调用都没有非空载荷，不能据此宣称这些路径已经造成实际载荷泄漏。风险收窄为：包装函数/其他未检查投递者若传入非空pszData，消费端和析构端缺少载荷释放仍会泄漏。
+5. Player与Monster的延迟队列消费路径在到期后均直接delete消息结构体；未到期时Pop后重新PushQ且未检查PushQ结果。后者是独立的消息所有权风险，与pszData是否为空无关。
+6. Player普通队列消费端存在非空pszData释放逻辑；Monster普通队列消费端未见相同释放逻辑，但本轮未对所有跨文件Monster普通消息投递者完成全仓库穷尽，继续保持条件性判断。
+
+### 下一步
+
+- 全树追踪`UpdateDelayProcessCheckParam1`的调用者及实参；
+- 追踪所有对象类型的AddDelayProcess跨文件调用，确认是否存在非空pszData；
+- 对延迟队列重新入队失败路径继续核验节点分配失败后的消息对象所有权；
+- 不因本轮交叉核验增加常规全仓库阅读数；这是已读大文件的专项深入记录。
