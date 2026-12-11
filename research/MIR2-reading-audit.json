@@ -6645,5 +6645,24 @@
       "understood": true,
       "notes": "完整阅读。仓库说明称其为传奇2客户端与服务器源码，并称封包解析部分曾做过验证；属于仓库作者说明，不作为协议正确性的独立证据。"
     }
-  ]
+  ],
+  "research_roadmap": {
+    "server_full_source_study": {
+      "status": "planned_after_client_completion",
+      "prerequisite": "Complete and verify reading and understanding of all readable client source files.",
+      "separate_metrics": true,
+      "requirements": [
+        "Inventory all server source files and record repository, branch/commit, path, file hash, file type, and line count.",
+        "Read every readable server source file; record exact line coverage for large files.",
+        "Track reading and understanding independently; do not equate reading with understanding.",
+        "Analyze class responsibilities, call graphs, data structures, state transitions, ownership, concurrency, and business workflows.",
+        "Deep-read oversized files in independently tracked segments without counting repeated ranges as new coverage.",
+        "Trace login, character creation/save, maps, movement, combat, magic, items, monsters, NPCs, database persistence, networking, concurrency, and lifecycle.",
+        "Cross-check client/server message IDs, structures, serialization, encoding, field semantics, request/response behavior, and error handling.",
+        "Maintain separate server metrics for total readable files, fully read, understood, read-pending-understanding, unread, and large-file line coverage.",
+        "Record evidence, unresolved questions, and verified defects; never infer completion from builds or file extraction counts."
+      ],
+      "scope_boundary": "Read-only reference server repository; all research records and any implementation changes remain in mir2-debug."
+    }
+  }
 }
