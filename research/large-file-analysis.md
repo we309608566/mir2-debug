@@ -8055,3 +8055,63 @@ Android 协议/UI 层还需要处理装备耐久、负重、金币、经验、�
 2. Stop时先关闭接入、拒绝新会话，再向所有阻塞工作循环发送退出信号。
 3. 等待网络线程和逻辑线程全部结束后，才能释放连接对象、玩家对象、地图与消息队列。
 4. 服务状态机要确保STOPPING阶段不会并发销毁仍被工作线程引用的资源。
+
+## 2026-12-11 续：网关 Accept 与 IOCP 工作线程启动位置闭环
+
+源码固定版本：legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad。
+
+新增关键文件：
+- LegendOfMir2_Server/Def/ServerSockHandler.cpp，SHA 877461768c7f6c2ae1e554f1529f657b9e0152b0，完整285行。
+- LegendOfMir2_Server/Def/ServerSockHandler.h，SHA 859ef3f2702f1ac83ffa283b46fa368f0057d529，完整44行。
+- 复核GameSvr/SockMsg_DBSrv.cpp，SHA 4620b39f686b840d3dc2b2699454b556471de7b6。
+- 复核GameSvr/SockMsg_GateComm.cpp，SHA 3c46eec7ac51ca2f863e1ecccc36e2fa2b0dfb8b。
+- 复核GameSvr/GameSvr.dsp，SHA cb3361588bf51159ee47dcdd1f13df39f68119f7。
+
+### 1. 启动链现已闭环
+
+- OnClientSockMsg()在数据库连接成功后创建四个逻辑线程，然后调用InitServerSocket(g_ssock, ..., _IDM_SERVERSOCK_MSG, nPort, 1)。
+- InitServerSocket()定义在Def/ServerSockHandler.cpp。
+- 默认构建分支（未定义_SOCKET_ASYNC_IO且未定义_SOCKET_OVERLAPPED_IO）中：
+  1. 创建WSASocketA(..., WSA_FLAG_OVERLAPPED)；
+  2. bind与listen；
+  3. 调用CreateIOCPWorkerThread(1)；
+  4. 调用InitThread(AcceptThread)。
+- CreateIOCPWorkerThread(1)创建IOCP，再按GetSystemInfo().dwNumberOfProcessors * 1创建对应数量的ServerWorkerThread。
+- InitThread(AcceptThread)通过_beginthreadex启动AcceptThread。
+- 因此在默认IOCP构建路径下，AcceptThread与ServerWorkerThread并非未启动：它们由数据库连接成功后InitServerSocket()间接启动。之前“尚未找到启动位置”的结论已修订。
+- 条件边界：这条链依赖宏分支。若编译定义_SOCKET_ASYNC_IO或_SOCKET_OVERLAPPED_IO，InitServerSocket()走其他分支，不能把IOCP启动路径无条件套用到所有构建配置。
+
+### 2. 线程句柄生命周期问题得到直接证据
+
+- InitThread()把_beginthreadex返回句柄保存在局部变量hThreadForMsg，成功后立即CloseHandle(hThreadForMsg)，没有把句柄存入全局g_hAcceptThread。
+- CreateIOCPWorkerThread()对每一个ServerWorkerThread也在创建成功后立即CloseHandle(ThreadHandle)。
+- 关闭线程句柄本身不会终止线程；线程继续执行，但服务管理器失去通过该句柄等待其结束的直接手段。
+- Global.cpp声明的g_hAcceptThread并未在本轮读取的ServerSockHandler.cpp初始化路径中赋值；该文件中只见全局定义/声明，没有将实际AcceptThread句柄保存进去。
+- g_hThreadForComm与g_hSvrMsgEvnt是全局变量，但当前核验到的ServerSockHandler.cpp实现没有使用它们管理上述线程。
+
+### 3. IOCP退出与资源清理
+
+- CreateIOCPWorkerThread()创建IOCP句柄g_hIOCP，但本文件没有对应的CloseHandle(g_hIOCP)、退出完成包投递或工作线程Join路径。
+- AcceptThread()在WSAAccept()返回后才检查g_fTerminated。
+- ServerWorkerThread()在GetQueuedCompletionStatus(..., INFINITE)返回后才检查g_fTerminated。
+- ClearSocket()可以设置linger并closesocket()监听socket，但本轮尚未定位停止服务流程调用ClearSocket(g_ssock)或等效关闭操作。
+- MainWndProc.cpp的IDM_STOPSERVICE仍只是设置g_fTerminated、切换菜单并立即调用UnInitializingServer()及UnInitAdminCommandList()；没有看到它等待上述线程。
+- 线程句柄被立即关闭、循环在阻塞API后才检查停止标志、停止流程不等待线程这三项静态事实共同表明，默认IOCP路径存在较强的线程失管与停止竞态风险。
+- 仍需检查工程编译宏、全仓库其他清理调用点和实际运行时关闭顺序；静态证据不能替代动态复现。
+
+### 4. 更新后的线程启动拓扑
+
+默认IOCP配置下：
+- DB连接成功回调启动：ProcessLogin、ProcessUserHuman、ProcessMonster、ProcessNPC。
+- 同一回调调用InitServerSocket。
+- InitServerSocket启动：1个AcceptThread，以及CPU逻辑处理器数 × 1个ServerWorkerThread。
+- AcceptThread负责接收网关连接，并把socket关联到g_hIOCP。
+- ServerWorkerThread通过GetQueuedCompletionStatus消费完成包。
+
+### 5. Android复刻启示
+
+1. 所有网络与逻辑线程句柄都应由服务级生命周期管理器保存，不能创建后立即丢弃唯一句柄。
+2. 启动失败需要逐线程检查并回滚已启动组件。
+3. Stop时先关闭监听socket并停止新会话，再投递IOCP退出包/取消待处理I/O，等待所有网络工作线程退出，随后停止逻辑线程。
+4. 所有工作线程Join完成后，才能释放网关连接、玩家会话、玩家对象、地图、队列和全局数据。
+5. 线程管理应有明确状态机和失败回滚，而不是仅依赖一个全局布尔停止标志。
