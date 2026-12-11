@@ -2641,3 +2641,34 @@ Android实现应把消息和载荷封装为一个明确拥有资源的消息对�
 - 队列析构：`CWHQueue::~CWHQueue()`调用`ClearAll()`，会删除队列残留消息结构体，但裸`pszData`不会随默认结构体析构释放。
 
 本轮结论基于静态源码追踪；未执行服务器、内存检测器或分配失败注入。没有新增首次阅读文件数；计数仍426/495阅读、423/495理解；C/C++ 347/347阅读、344/347理解；超大文件7/7阅读、4/7深入理解。
+
+
+
+## 2026-12-11 本轮续查：延迟载荷触发条件、玩家槽位标志与普通消息载荷调用点
+
+源码基线：`legend176/LegendOfMir2_VC` commit `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+### A. 延迟消息载荷缺陷的实际触发面进一步收窄
+
+完整读取`ObjectPlayer.cpp`（3211行，SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`）后，逐条枚举该文件中`AddDelayProcess`调用：
+- 1763行：`RM_MAGHEALING`，传入`NULL`；
+- 1801、1815、1968行：`RM_DELAYMAGIC`，传入`NULL`；
+- 2012行：`RM_MAKESLAVE`，传入`NULL`。
+在本文件完整内容中未发现其他调用点。此前全仓库调用扫描的结果也显示其他已扫描文件的活跃调用传NULL。故当前已知活跃调用都不触发非空载荷泄漏；但接口仍接受`pszData`，延迟队列消费路径（Operate约2140-2258行）只delete消息结构体，未delete[]载荷。应归类为接口层条件性缺陷，不宣称当前运行已发生。
+
+### B. 普通消息非空载荷是实际使用路径，且正常消费会释放
+
+`UserInfo.cpp` SHA `47a1558ae6454acf102d57ade63b22b457fce7d6`，约735、744、751行等将网络包体指针传给`CPlayerObject::AddProcess(..., pszData)`；`ObjectPlayer.cpp`约595行还将聊天文本传入普通消息队列。普通队列消费末尾约3198-3203行统一执行`delete[] pszData`再delete消息结构体。因此普通消息正常消费的载荷释放路径完整，先前误判继续撤销。
+
+### C. 玩家对象槽位m_bEmpty的复位疑点
+
+- `ObjectPlayer.cpp`（3211行）中`CPlayerObject::Constructor()`约14-18行将玩家对象自己的`m_bEmpty=true`，`IsEmpty()`约34-36行返回它。
+- `ProcessLogin.cpp` SHA `48460959b4948773e3a59564ca1fc00519392bcf` 两条加载路径约92行、201行将玩家对象`m_bEmpty=false`。
+- `UserInfo.cpp`的`CloseUserHuman()`约1023行设置的是`CUserInfo::m_bEmpty=true`，不是`CPlayerObject::m_bEmpty`；函数对玩家对象设置`m_fIsAlive=FALSE`，没有看到同步恢复玩家对象空闲标志。
+- 在本轮完整读取的`ObjectPlayer.cpp`、`ObjectPlayer.h`、`UserInfo.cpp`和`ProcessLogin.cpp`中，玩家对象`m_bEmpty`写点表现为构造初始化true和登录时false；未见下线复位true。
+
+结论：玩家对象槽位复用存在强静态疑点：下线释放的是UserInfo槽位，而PlayerObject槽位标志没有在已检查下线路径恢复。若仓库其他文件没有隐藏复位路径，玩家对象数组的槽位会逐渐耗尽。当前GitHub代码搜索接口未返回匹配结果，因此不能把本轮有限文件范围说成全仓库写点穷举；下一步仍需全仓库确认所有写点并查明对象数组是否有专门重置入口。未做反复登录/下线压力测试。
+
+### D. 阅读统计与动态验证边界
+
+本轮是既有C/C++文件的完整内容复核，不增加首次阅读数。审计计数仍为426/495阅读、423/495理解；C/C++ 347/347阅读、344/347理解；超大文件7/7完整阅读、4/7深入理解。静态源码分析，无服务器运行、ASan、故障注入或登录压力测试。
