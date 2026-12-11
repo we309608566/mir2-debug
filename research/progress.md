@@ -4,7 +4,7 @@
 - 固定提交：23a64e435468ccbb198eff9c31d6dfcbc0c236ad
 - 本次核验时间（UTC）：2026-12-11
 - 统计依据：research/MIR2-reading-audit.json（495项文件记录）
-- 常规完整阅读：424/495（85.66%）
+- 常规完整阅读：425/495（85.86%）
 - 常规理解完成：422/495（85.25%）
 - C/C++文件：完整阅读347/347；理解完成344/347
 - 未读71项：均为IDE状态/编译缓存、图标图片、可执行文件/目标文件及Patch.lst等非源码辅助文件。
@@ -1595,3 +1595,52 @@ Gate断线线程删除在线用户节点后，ProcessUserHuman主循环不再应
 - `GameSvr/UserInfo.cpp` SHA `47a1558ae6454acf102d57ade63b22b457fce7d6`，布尔开关初始化和修改函数。
 
 本轮是攻击调用链跨文件分析，不修改整文件阅读/理解标记。没有客户端协议动态抓包或服务端攻击模式注入测试。
+
+
+## 2026-12-11 CM_LONGHIT / CM_WIDEHIT 协议入口闭环与马匹记录生命周期复核
+
+固定源码基线：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+### 1. 攻击包从客户端到服务端的入口已闭环
+
+- 客户端 `GameProcess/Actor.cpp` 的近战输入处理会按本地开关选择攻击模式：`m_bUseErgum` 成立且目标满足长攻击距离时发送 `CM_LONGHIT`（约4571行）；`m_bUseBanwol` 成立且本地MP条件满足时发送 `CM_WIDEHIT`（约4594行）。普通攻击则走 `SendHitMsg(CM_HIT)`（约4616行）。
+- 客户端 `Common/ClientSocket.cpp::SendActMsg()` 将动作标识和目标坐标/方向封装为默认消息后发送；`Define.h` 中CM_LONGHIT=3019、CM_WIDEHIT=3024。
+- 服务端 `UserInfo.cpp::CUserInfo::ProcessUserMessage()` 对CM_HIT、CM_LONGHIT、CM_WIDEHIT等消息不做技能资格校验，直接将wIdent和坐标/方向参数放入玩家处理队列。
+- `ObjectPlayer.cpp` 的玩家处理分支把上述攻击标识交给 `HitXY()`；`HitXY()`做攻击节流、当前坐标匹配和前方目标查找，然后调用 `_Attack()`。
+- `Protocol.h` 同时定义客户端CM命令和服务端RM/SM表现消息；攻击结果由服务端发出RM_LONGHIT/RM_WIDEHIT，再由客户端Actor处理对应动画/表现。
+
+### 2. 新确认：服务端缺少LongHit/WideHit技能资格门禁
+
+- `HitXY()`只在“wIdent为CM_WIDEHIT且Banwol技能指针非NULL”时检查MP；若指针存在但MP不足，会降级为CM_HIT。
+- 关键边界：若Banwol技能指针本身为NULL，整个条件块不会执行，wIdent仍是CM_WIDEHIT，并继续进入`_Attack()`。因此此前把“无Banwol指针”理解成降级普通攻击是不准确的；应更正为“有指针但MP不足才降级，无指针时仍保留WideHit模式”。
+- LongHit在`HitXY()`没有技能指针或技能资格检查。
+- `_Attack(CM_LONGHIT)`在Ergum指针不存在时直接令次级攻击力等于基础攻击力，并调用`SwordLongAttack()`；`_Attack(CM_WIDEHIT)`在Banwol指针不存在时也直接使用基础攻击力并调用`SwordWideAttack()`。
+- `SwordLongAttack()`会检查前方第二格对象并尝试直接攻击；`SwordWideAttack()`会检查前方扇区相邻格并尝试直接攻击。两者不是单纯客户端动画。
+- 静态结论：服务端目前可见的CM_LONGHIT/CM_WIDEHIT处理路径没有对“技能记录是否存在”建立可靠的拒绝门禁；客户端本地开关不是安全边界。该路径值得作为协议滥用/战斗规则绕过候选问题。尚未进行伪造封包或动态战斗测试，因此不声称已实测利用。
+
+### 3. 马匹记录路径的新确认
+
+- `SockMsg_DBSrv.cpp::DBR_LOADHUMANRCD`存在活动马匹记录解码分支：当`DefMsg.wTag`非零时分配`new _THORSERCD`并解码；随后调用玩家对象`MakeFeature()`和`Initialize()`。
+- `CPlayerObject::MakeFeature()`通过`GetHorseFeatureEx()`读取马匹记录中的`btHorseType`，将其写入扩展外观，因此登录回包中的马匹记录可以影响角色外观/坐骑动画选择。
+- 之前在`ProcessLogin.cpp`看到的马匹解码段确实处于注释块；但不能据此推断服务端完全没有活动马匹恢复逻辑，因为实际活动入口位于`SockMsg_DBSrv.cpp`。
+- `CPlayerObject::DoRideHorse()`当前函数主体最终无条件返回FALSE，原本切换骑乘状态及发送RM_RIDE的代码处于注释状态。因此“加载出马匹外观记录”与“玩家可以执行骑乘/下马操作”是两回事；当前骑乘操作路径没有完成。
+- `GateInfo.cpp::OpenNewUser()`会把`m_lpTHorseRcd`直接置NULL。当前已检查的`UserInfo.cpp`、`GateInfo.cpp`、`SockMsg_DBSrv.cpp`路径没有看到对旧马匹记录的释放；若槽位在已有马匹记录后被复用，置NULL前未释放会形成泄漏候选，仍需完整对象析构/所有权路径复核。
+
+### 4. 本轮证据文件与行段
+
+- 客户端 `GameProcess/Actor.cpp` SHA `c48e1469fca7c528b8d6a12bd1f35d32610c01d8`：攻击模式选择约4550-4620行。
+- 客户端 `Common/ClientSocket.cpp` SHA `cef64015f3f15c76f1b54c187dd000cdffea0148`：`SendActMsg`、`SendHitMsg`。
+- 客户端 `Define.h` SHA `a8a7def820c178b098689dc4d71782d735de4c80`：CM命令编号。
+- 服务端 `Def/Protocol.h` SHA `7a7c2ac9222fa0b7fc3ef99548c2e877cc78d968`：CM/RM消息编号及马匹结构。
+- 服务端 `GameSvr/UserInfo.cpp` SHA `47a1558ae6454acf102d57ade63b22b457fce7d6`：`ProcessUserMessage`约700-745行。
+- 服务端 `GameSvr/ObjectPlayer.cpp` SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`：攻击队列处理约2330-2360行、`DoRideHorse`约1258-1280行。
+- 服务端 `GameSvr/ObjectEngine.cpp` SHA `528852b610026b1a718c7427f510c9d2015885a8`：`_Attack`约2040-2100行、`HitXY`约2160-2230行、`SwordLongAttack`约2803行起、`SwordWideAttack`约2840行起。
+- 服务端 `GameSvr/SockMsg_DBSrv.cpp` SHA `4620b39f686b840d3dc2b2699454b556471de7b6`：`DBR_LOADHUMANRCD`马匹解码约167-173行。
+- 服务端 `GameSvr/GateInfo.cpp` SHA `b03512a96b5e6e0f41c02bb3a561a2993d06689e`：新会话马匹指针清零约71行。
+
+### 5. 统计与验证边界
+
+- 本次重新解析审计JSON：495项记录，`status=read`为425项，`understood=true`为422项；未读70项。三个已读但未标记深入理解的文件仍为WHDXGraphic.cpp、ObjectEngine.cpp、ObjectPlayer.cpp。
+- C/C++扩展名口径（.cpp/.h）为347项，347项均已完整阅读，344项理解完成；剩余3项即上述三个大文件。历史进度段落中的“395/395”属于旧统计口径，当前应以审计JSON逐项状态和明确扩展名口径为准，不将两种分母混用。
+- 超大文件专项仍为7/7完整阅读、4/7深入理解完成；本轮只补充跨文件调用链证据，不增加整文件深入理解数。
+- 本轮没有执行Windows伪造封包/战斗动态测试，没有Android构建、模拟器截图或真机移动验收；Android验收状态无新增证据。
