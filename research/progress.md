@@ -202,3 +202,16 @@ DB_SAVEHUMANRCD的三个步骤在worker内按顺序调用：SaveHumanRcd→SaveH
 g_clsock复核：Global.cpp将其初始化为INVALID_SOCKET；GameSvr.cpp当前InitInstance可见启动路径建立ODBC数据库连接，未见LoginSvr socket连接；SockMsg_LogSvr.cpp只处理FD_CONNECT/FD_CLOSE/FD_READ事件，其中FD_CLOSE关闭并重置g_clsock，文件本身没有连接创建。此前在MainWndProc.cpp看到的LoginSvr ConnectToServer路径为注释状态。尚未全仓穷尽赋值点，因此只能报告当前可见启动路径无活动连接建立证据，不能断言所有路径都不会连接。
 
 审计数字未变：常规完整阅读425/495，理解完成422/495；C/C++完整阅读347/347、理解344/347。此轮只做已读文件的局部闭环核验，没有新增完整文件审计状态。三个超大文件仍均完整阅读、专项深入理解未完成；ObjectEngine.cpp本轮推进了队列入队端理解，但Operate消费端尚未闭环。Android实机验收无新证据。
+
+
+## 2026-12-11 本轮追加：CPlayerObject延迟队列与普通队列释放路径闭环
+
+固定源码 legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad。本轮从Git tree定位到真正的玩家消费函数位于GameSvr/ObjectPlayer.cpp::CPlayerObject::Operate（约2118行），而不是ObjectEngine.cpp。
+
+1. CPlayerObject::Operate先读取m_DelayProcessQ当前数量，逐项PopQ；未到DeliveryTime则重新PushQ并continue；到期消息按wIdent执行，随后仅delete lpProcessMsg，没有释放lpProcessMsg->pszData。故延迟消息若携带非空pszData，会在消费后泄漏该字符串缓冲区。随后读取普通m_ProcessQ，按进入循环时的队列数量逐条消费；switch后若pszData非空则delete[]，再delete消息结构，普通队列字符串负载有明确释放。
+2. CMonsterObject::Operate延迟队列采用同样的“未到期重入队，到期switch后delete消息结构”模式，也没有释放pszData；普通队列部分同样只看到delete消息结构，尚需检查怪物普通队列是否存在非空pszData生产者，不能直接外推玩家队列结论。
+3. 已在ObjectPlayer.cpp中定位到的AddDelayProcess调用（治疗、延迟魔法、召唤等）传入的pszData均为NULL；ObjectMonster.cpp已定位的蜂后产蜂和伤害延迟调用也传NULL。因此目前证明的是“延迟队列消费端对非空pszData没有释放”，尚未证明实际调用方传入非空字符串，不能把条件泄漏表述为已发生泄漏。还需对GameSvr全体源码AddDelayProcess调用点做穷尽扫描。
+4. 普通玩家队列尾部（ObjectPlayer.cpp约3198-3206行）明确先delete[] pszData再delete lpProcessMsg；这纠正并细化了此前“消息对象delete可能不释放内部字符串”的笼统说法：普通玩家队列有显式释放，延迟队列没有。
+5. 调度器ProcessUserHuman仅对USERMODE_PLAYGAME会话调用CUserInfo::Operate，后者转调m_pxPlayerObject->Operate；登出切为LOGOFF后，不能仅凭队列残留推断普通/延迟队列仍会被调度消费。
+
+常规审计未新增整文件状态：仍为425/495完整阅读、422/495理解完成。ObjectPlayer.cpp此前已完整阅读，本轮是在其基础上完成消息消费路径局部理解，不改变审计计数。ObjectEngine专项推进为“入队端已读、玩家消费端已定位并理解、非空延迟负载实际来源仍待穷尽”。
