@@ -1959,3 +1959,24 @@ Android/服务端复刻建议：
 - 服务端 `Handler_Map.cpp` SHA `a9db48abfd692d0e5fcae6cc77a6920c0c309a96`：LoadMapData第132-190行、CELLINFO字段复制及分配失败路径。
 
 本轮为客户端/服务端地图文件装载路径静态对照，不改变整文件阅读/理解审计统计。未读取真实10周年客户端MAP样本、未测量实际文件长度与头部字段分布，未做截断文件/分配失败故障注入，也未进行Android解析器运行测试。未构建APK、未进行模拟器或真机验收。
+
+
+
+## 2026-12-11 本轮新增：客户端地图格数组索引步长不一致风险
+
+固定源码基线：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+继续检查客户端 `CMapHandler` 对 `m_pstCellInfo` 的实际访问，发现活跃代码中存在两种不同的线性索引公式：
+
+1. `MapHandler.cpp:821-826` 的 `GetTileAttribute(x,y)` 使用 `y + x * shHeight`。
+2. `MapHandler.cpp:838-845` 的 `GetTileLightInfo(x,y)` 也使用 `y + x * shHeight`；同一文件 `GetEventNum(x,y)`（850-860）沿用相同公式。
+3. 活跃门索引函数 `GetDoor(x,y)`（约579行）、`IsDoorOpen(x,y)`（约590行）、`OpenDoor/CloseDoor`（约609-629行）和 `GetDoorImgIdx(x,y)`（约640行）使用 `y + x * shWidth`。
+4. 对同一块长度为 `shWidth * shHeight` 的CELLINFO数组，若约定坐标参数是(x,y)，列主序线性索引应使用 `y + x * shHeight`；行主序索引则应使用 `x + y * shWidth`。当前门函数的 `y + x * shWidth` 并不等同于标准行主序公式，且与属性/光照/事件函数采用的步长不同。若地图宽高不相等，门状态/门图像索引访问可能指向另一格，甚至在某些坐标下越界；若地图恰为正方形，两种步长数值相同，问题可能被掩盖。
+5. 当前尚不能仅凭静态代码断言所有地图都会出现可见故障：还需核实地图尺寸是否始终相等、门索引函数的调用坐标范围，以及资源数据的坐标约定。注释掉的旧门事件代码也使用过另一种 `x + y * shWidth` 写法，但它处于块注释内，不是当前活跃路径，不能用它替活跃门函数背书。
+6. Android复刻应集中封装唯一的 `cellIndex(x,y)`，明确采用的维度步长，并让地形阻挡、光照、事件、门索引全部调用同一实现；加入坐标边界检查。测试至少使用一个非正方形合成地图，并在四角及边缘布置不同格标记，逐函数交叉验证，避免正方形地图掩盖索引错误。
+
+证据：
+- 客户端 `MapHandler.cpp` SHA `8f8f7ca6f7e1f15251139ba480eb82f882bc6838`：`GetTileAttribute`约821-826行；`GetTileLightInfo`约838-845行；`GetEventNum`约850-860行；门索引函数约579-650行。
+- 客户端 `MapHandler.h` SHA `def62b22cc33f092a03b9e2e9be2d1be6469a902`：地图头含独立的 `shWidth` 与 `shHeight`，CELLINFO按 `width*height` 分配。
+
+本轮为客户端地图数组访问的静态索引对照，不改变整文件阅读/理解审计计数。尚未取得真实MAP样本核对宽高分布，尚未找到所有门函数调用点，未运行非正方形地图测试或Android解析/渲染测试。未构建APK、未进行模拟器或真机验收。
