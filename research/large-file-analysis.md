@@ -9127,3 +9127,25 @@ Gate 断线分支直接将 UserInfo `m_bEmpty=true`、从地图移除 PlayerObje
 分配端已定位至少两个入口，均把 PlayerObject 标记为非空；已核验的正常关闭路径和 Gate 断线路径仍没有同步复位 PlayerObject 的空闲标记。槽位泄漏风险进一步具体化，但全 GameSvr 49 个源文件赋值点穷尽、完整调用时序和运行时复现仍未完成。
 
 常规审计数字不变；本专项补读不并入常规逐文件统计。Android 实机验收没有新证据，仍为 0%。
+
+
+## 2026-12-11 本轮专项续读：可见性队列、恢复计时与DXG生命周期
+
+### ObjectEngine.cpp（固定SHA 528852b610026b1a718c7427f510c9d2015885a8）
+- 补齐 UpdateProcess / UpdateDelayProcessCheckParam1 的去重规则，以及 AddProcess / AddDelayProcess 的字符串复制和队列入队语义；锁调用被注释，PushQ失败返回值未检查。
+- 补齐 AddRefMsg 周边玩家广播缓存：刷新时扫描±12格，缓存复用时过滤≤11格；刷新/复用的边界半径不一致。缓存复用条件中的 pCharObject->m_pMap = m_pMap 是赋值，需核验是否会把缓存对象地图指针改写。
+- 补齐 SearchViewRange 的可见集合差分：角色、地面物品、事件分别生成SHOW/HIDE/DISAPPEAR类队列消息；超过1小时的地面物品被移除；新进入视野的角色根据死亡状态生成RM_DEATH或RM_TURN。
+- 再核WalkXY/RunTo：步行包含门事件检测和单格占位迁移；跑步先逐格检查普通2格/骑马3格，再一次性提交终点占位及坐标。
+
+### ObjectPlayer.cpp（固定SHA b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162）
+- 与 ObjectEngine.cpp::IncHealthSpell 对照确认 RestoreHealSpell 的增量魔法恢复错误：不足阈值时加到nMP，达到阈值的else分支却加到nHP，且仍扣减m_IncSpell。属于已确认逻辑错误。
+- 更正此前对死亡分支的推断：死亡分支在进入增量恢复条件前已return，因此运算符优先级问题不会令死亡角色执行该段增量恢复。
+- Run先处理恢复/死亡，再从召唤列表摘除死亡、幽灵或失去主人引用的对象节点，最后调用基类Run；本函数不直接delete召唤对象。
+- Operate调度顺序为地图事件→Run→延迟队列快照→普通队列快照。
+
+### WHDXGraphic.cpp（固定SHA 4e5c144e0f6e4723ff04b7af0a52777b4799f38e）
+- 补齐DestroyDXGObjects、FreeDXGEnumModeResources、CreateDXG的资源生命周期和初始化依赖。
+- 确认 FAILED(hr == CreatePrimarySurface()) 将HRESULT比较结果BOOL传给FAILED，永远无法检测该调用失败；属于确定错误。
+- 更正：Create/ResetDXG中把HRESULT覆盖为SUCCEEDED/FAILED宏的BOOL，虽然丢失原始HRESULT，但当前if分支本身仍能区分成功/失败，不能误报为完全无法检测失败。
+
+本轮没有增加文件完整阅读数；三份文件此前已全量覆盖，本轮增加的是函数语义和跨文件理解证据，understood标记暂不提前改为true。
