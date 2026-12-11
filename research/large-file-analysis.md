@@ -9422,3 +9422,12 @@ CloseUserHuman() 未将 CUserInfo::m_pxPlayerObject 置NULL，也未将旧 CPlay
 另发现 ProcessUserHuman() 中网关发送循环以 g_xGateList.GetHead() 取得节点，却使用 g_xUserInfoList.GetNext(pListNode) 推进。该代码存在明显跨链表迭代器使用错误候选。由于尚未读取两种列表的底层实现并做动态复现，目前只能记录为高优先级静态缺陷候选，不能宣称已确认崩溃或漏发结果。
 
 ObjectPlayer.cpp 两条 LoadPlayer() 路径均把玩家对象槽标记为非空并赋予 m_pUserInfo；本轮仅读取相关片段，不新增完整文件阅读。GetDress/GetUseItem 的定义尚未定位，空链表安全性未结论。
+
+
+## 2026-12-11 重要更正：CWHList::GetNext 的跨实例调用
+
+此前把 ProcessUserHuman.cpp 中 g_xGateList 遍历时调用 g_xUserInfoList.GetNext(pListNode) 标为跨链表迭代器错误候选。本轮读取 Def/List.h 后撤回该判断：CWHList<T>::GetNext(PLISTNODE) 是 inline 实现，只执行 ((LPLINKEDLIST)pListNode)->next，不访问 this 指针中的列表头尾或计数。由于两个列表使用相同 LINKEDLIST 节点布局，该调用在此处等价于读取当前节点 next；不能单凭调用对象不同认定缺陷。应将此前对应风险结论标为已撤回，而不是保留为未证实漏洞。
+
+同时复核 GetUserHuman()：名称匹配后只检查 !m_fIsDead，没有检查 m_fIsAlive。CloseUserHuman() 会将玩家对象 m_fIsAlive=FALSE；若登出后对应 CUserInfo 仍在 g_xUserInfoList，则可能返回离线角色。需要继续确认列表生命周期和调用方。
+
+UserInfo.cpp 真实路径为 GameSvr/UserInfo.cpp；树中未发现 GameSvr/UserInfo.h，故 GetDress/GetUseItem 定义尚未定位，不能假定空链表处理行为。
