@@ -8799,3 +8799,16 @@ Gate 列表、玩家列表和登出列表都使用同一 `CWHList` 模板，锁�
 - 尚未追完 GetNextPosition 的所有调用点，也未做八方向边界运行测试。
 - 尚未把 ObjectPlayer 的消息生产线程、队列实现、GameSvr 主循环与发送队列消费端完整闭环。
 - 本轮为三个已标记待理解文件的定点深入阅读；不更新常规审计理解标记，不把定点片段冒充整文件完全理解。
+
+
+## 2026-12-11 复核更正：ObjectEngine::GetNextPosition 的调用场景与方向边界
+
+固定源码基线 `legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`，重新读取 `ObjectEngine.cpp` 第 876 行附近的四参数 `CCharObject::GetNextPosition(int nSX, int nSY, int nDir, int nDistance, int& nX, int& nY)`，并核验其调用点：
+
+- 文件内已定位到该四参数重载的实际调用点为 `MagPassThroughMagic()`（约第 2569 行），用于沿魔法穿透方向逐格推进起点并检查沿途对象；因此不能把它描述成通用寻路主循环或普通角色 WALK/RUN 的直接移动入口。
+- `DR_UPRIGHT` 分支执行 `nX += nDistance; nY -= nDistance;`，但边界判断却要求 `nX > nDistance - 1` 且 `nY < height - nDistance`。按坐标增量，正确的边界方向应分别限制右边界与上边界，即 X 应小于宽度减距离，Y 应大于距离减一。
+- `DR_DOWNLEFT` 分支执行 `nX -= nDistance; nY += nDistance;`，但边界判断却要求 X 小于宽度减距离、Y 大于距离减一；这与左/下方向增量相反。
+- 因此，前述“DR_UPRIGHT / DR_DOWNLEFT 条件与坐标增量方向不匹配”的静态疑点经完整函数与调用点复核后仍成立；影响范围应限定为调用此重载的魔法穿透路径。普通走跑使用 `WalkNextPos/RunTo` 等独立逻辑，不能由此推断其边界移动同样有错。
+- 本轮仅确认静态条件错误及已找到的调用场景；尚未构造边界坐标/地图实测，实际是否造成魔法穿透提前终止或越界仍待测试。
+
+本补充是对前一轮定点分析的范围修正：此前将该调用泛称为路径循环不够准确，现明确为魔法穿透逐格追踪。常规唯一文件阅读/理解计数不变。
