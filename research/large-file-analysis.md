@@ -9431,3 +9431,12 @@ ObjectPlayer.cpp 两条 LoadPlayer() 路径均把玩家对象槽标记为非空�
 同时复核 GetUserHuman()：名称匹配后只检查 !m_fIsDead，没有检查 m_fIsAlive。CloseUserHuman() 会将玩家对象 m_fIsAlive=FALSE；若登出后对应 CUserInfo 仍在 g_xUserInfoList，则可能返回离线角色。需要继续确认列表生命周期和调用方。
 
 UserInfo.cpp 真实路径为 GameSvr/UserInfo.cpp；树中未发现 GameSvr/UserInfo.h，故 GetDress/GetUseItem 定义尚未定位，不能假定空链表处理行为。
+
+
+## 2026-12-11 本轮补充：GetUserHuman 实际调用方
+
+在 ObjectPlayer.cpp 中定位到当前已知 GetUserHuman() 调用方为 CPlayerObject::Whisper()。其取得目标玩家指针后调用目标对象 AddProcess(RM_WHISPER...)。但入队不等于消费：ProcessUserHuman 主循环只对 USERMODE_PLAYGAME 的 CUserInfo 调用 Operate()。因此离线目标收到并消费私聊的实际影响仍需先确认普通登出后用户节点是否留在 g_xUserInfoList，以及其 m_btCurrentMode 的状态。
+
+ProcessLogin.cpp 的 USERMODE_LOGOFF 分支调用 CloseUserHuman() 后只从 g_xLoginOutUserInfo 移除当前节点；当前代码片段未见同步从 g_xUserInfoList 移除。ProcessUserHuman.cpp 的终止清理循环会移除 g_xUserInfoList，但这是服务终止路径，不是普通登出路径。
+
+CloseUserHuman() 会把玩家对象 m_fIsAlive 置 FALSE，清理其会话物品和魔法记录，并将 CUserInfo::m_bEmpty 置 true；本函数片段未见把旧玩家对象 m_pUserInfo 清空或将玩家对象 m_bEmpty 置 true。GetDress/GetUseItem 定义尚未定位，空链表语义保持未结论。
