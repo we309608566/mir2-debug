@@ -8493,3 +8493,44 @@ Android 协议/UI 层还需要处理装备耐久、负重、金币、经验、�
 - 跟踪 buffer、总长度、当前偏移；部分写完成后只提交剩余区间。
 - 连接关闭时取消或等待未完成写操作，并确保回调引用仍能安全访问连接状态。
 - 完成回调必须驱动下一次发送，不能依赖无锁轮询同时复用同一个底层缓冲区。
+
+
+## 2026-12-11 追加：玩家注册表与登出队列同样存在跨线程无锁访问
+
+固定源码基准：`legend176/LegendOfMir2_VC` commit `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。本轮读取 `ProcessLogin.cpp`、`ProcessUserHuman.cpp`、`SockMsg_GateComm.cpp` 对玩家注册和断线清理的完整相关区段，并与前节 `Def/List.h` 的 CWHList 实现交叉核对。
+
+### 1. g_xUserInfoList 的跨线程拓扑
+
+- `ProcessLogin.cpp` 的玩家加载流程在 `LoadPlayer(...)` 中调用 `g_xUserInfoList.AddNewNode(pUserInfo)`（约179行），生产者是 ProcessLogin 线程。
+- `ProcessUserHuman.cpp` 的主循环通过 GetCount/GetHead/GetData/GetNext 遍历同一列表并调用玩家 `Operate()`，是持续读取者。
+- `SockMsg_GateComm.cpp` 的 IOCP worker 在断线清理分支遍历同一列表，匹配 `m_pGateInfo` 后调用 `RemoveNode()`，是另一个删除者。
+- `ProcessUserHuman.cpp` 在服务停止分支也遍历并 RemoveNode；该路径可能与尚未退出的 IOCP worker 同时访问列表。
+- `CWHList` 的锁成员、初始化和每个增删查操作的 Enter/LeaveCriticalSection 均被注释，因此上述操作没有容器级互斥保护。
+
+### 2. g_xLoginOutUserInfo 的跨线程拓扑
+
+- IOCP worker 在收到 GM_CLOSE 时向 `g_xLoginOutUserInfo` AddNewNode；断线清理也会把玩家状态置空并从 `g_xUserInfoList` 移除。
+- ProcessLogin 线程通过 GetCount/GetHead/GetData 遍历登出队列，根据玩家模式调用 CloseUserHuman，并 RemoveNode。
+- 列表容器本身无锁；因此 IOCP 插入与 ProcessLogin 遍历/删除可并发发生。
+- ProcessLogin 在处理玩家字段时调用 `pUserInfo->Lock()`，但这是玩家对象级锁，不保护 `g_xLoginOutUserInfo` 的 head/tail/next/count，也不能防止节点被其他线程释放。
+
+### 3. 可确认的静态风险
+
+- 玩家列表节点被 IOCP worker 删除时，ProcessUserHuman 或其他遍历者可能仍保存该节点地址，后续 GetData/GetNext 有释放后访问风险。
+- ProcessLogin 添加新节点时，其他线程可能正在读取链表结构或计数，存在结构竞态。
+- IOCP worker 对登出队列添加节点时，ProcessLogin 可能同时遍历或移除节点，存在相同类别的结构竞态。
+- 停止分支中的 ProcessUserHuman 清理与 IOCP worker 断线清理可能争抢同一玩家节点；即使玩家对象字段有锁，也不能保护节点链表操作。
+- 当前静态证据不证明竞态每次都会触发，也未动态复现崩溃或玩家状态损坏。
+
+### 4. 结论范围
+
+Gate 列表、玩家列表和登出列表都使用同一 `CWHList` 模板，锁机制在当前源码中被整体注释。当前已确认至少三个全局核心列表存在多线程访问拓扑，不能把风险限定为 Gate 列表。下一步需要继续逐个核对 ready-user、login-out、event、NPC、merchant 等列表的生产者、消费者和对象释放位置，并区分“对象字段锁”与“容器结构锁”。
+
+### 5. Android 复刻约束
+
+- 登录、玩家逻辑、网络断线处理不应直接跨线程增删共享裸链表；优先让单一逻辑线程拥有玩家注册表。
+- 网络线程将登录完成/断线事件投递到玩家逻辑线程，由其串行更新注册表和玩家状态。
+- 若必须共享容器，使用受控锁或不可变快照，并为节点/对象设置可验证的生命周期引用。
+- 停服必须先停止新事件，再排空或取消在途事件，等待线程退出后统一清理玩家和列表。
+
+本节为固定源码版本静态审计；未进行 Windows 运行时并发压力测试、PageHeap 或 Application Verifier 验证。
