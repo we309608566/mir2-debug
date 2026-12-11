@@ -108,3 +108,13 @@
 - 常规源码覆盖仍为347/347；理解完成仍为344/347；待理解3项（WHDXGraphic.cpp、ObjectEngine.cpp、ObjectPlayer.cpp）。本轮新增文件阅读0、新增行覆盖0，属于已覆盖源码的理解深化；不提前标记ObjectPlayer理解完成。
 - 大文件专项：三个重点文件行覆盖仍分别为WHDXGraphic 6295/6295、ObjectEngine 3344/3344、ObjectPlayer 3211/3211；本轮无新增覆盖行。
 - Android独立复刻可执行度仍为0%，本轮没有APK、模拟器截图或连续移动验收证据。
+
+
+## 2026-12-11 本轮研究：CM_DROPITEM网络入口可达性复核与风险结论纠正
+
+- 固定源码快照：`legend176/LegendOfMir2_VC` commit `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+- 实际读取并串联`SockMsg_GateComm.cpp`的ServerWorkerThread GM_DATA分支、`GateInfo.cpp`的HasCompletionPacket/ExtractPacket、`UserInfo.cpp`的ProcessUserMessage、`ObjectEngine.cpp`的AddProcess及`ObjectPlayer.cpp`的CM_DROPITEM处理。
+- **纠正上一轮误报**：ServerWorkerThread在ExtractPacket返回的包尾写入NUL；GM_DATA对已登录用户调用ProcessUserMessage；该函数CM_DROPITEM分支始终传入`pszPacket + sizeof(_TDEFAULTMESSAGE)`，即使无业务负载，该值仍是指向包尾NUL的非空指针。AddProcess复制空串，玩家队列消费时pszData非空，解码输出长度0并将szDecodeData[0]置NUL。因此，之前关于“正常GM_DATA入口可令CM_DROPITEM的pszData为NULL并外发未初始化栈内容”的结论不成立，撤销该漏洞判断。
+- **新增待核验风险**：GM_DATA分支调用ProcessUserMessage前未在该处检查外层nLength是否至少覆盖完整`_TDEFAULTMESSAGE`；ProcessUserMessage直接读取wIdent/nRecog等字段。需继续查找长度下限是否由其他协议层强制，并检查短包时completionPacket固定结构访问边界。当前只记录为风险候选，不定性为已证实漏洞。
+- 本轮新增文件阅读0、行覆盖0；属于跨文件网络入口和负载所有权核验。常规源码完整阅读347/347，理解完成344/347，待理解3项不变。大文件覆盖不变：WHDXGraphic 6295/6295、ObjectEngine 3344/3344、ObjectPlayer 3211/3211。
+- Android独立复刻可执行度仍为0%，无APK、模拟器截图或移动验收证据。
