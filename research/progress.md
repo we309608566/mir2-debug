@@ -626,3 +626,36 @@ Android端不应照搬裸指针队列：
 - `GameSvr/Global.cpp` SHA `9243d4080a89eda83695944b173e6a761935ee94`：ready列表类型及玩家数组容量。
 
 本轮为活动/遗留调用路径核验与结论纠偏，不构成新的整文件阅读或大文件专项理解闭环。统计保持常规源码阅读395/395、深入理解392/395；大文件阅读7/7、专项理解闭环4/7。未运行数据库回包/登录队列故障注入，未做Android构建或视觉验收。
+
+
+## 2026-12-11 17:56:00 UTC CWHList节点推进语义复核：撤销Gate列表游标缺陷误判
+
+固定源码基线：`legend176/LegendOfMir2_VC` / `master`。本轮实际读取 `LegendOfMir2_Server/Def/List.h`、`Def/List.cpp`、`GameSvr/ProcessUserHuman.cpp`，对此前Gate列表遍历问题重新核验。
+
+### 1. 纠正此前错误结论
+
+此前曾将`ProcessUserHuman.cpp` Gate遍历循环中的：
+`pListNode = g_xUserInfoList.GetNext(pListNode);`
+认定为使用了错误列表对象，可能跳项/越界。
+
+重新核对`Def/List.h` SHA `5612e85c2e3af8b58cd9383a1c4271e7337b2f1c`后发现：
+- `PLISTNODE`是`VOID*`。
+- `CWHList<T>::GetNext(PLISTNODE pListNode)`是内联函数，函数体仅判断节点非空，然后将传入节点转换为`LPLINKEDLIST`并返回该节点的`next`字段。
+- 该函数不读取调用对象的`m_lpHead`、`m_lpTail`或列表计数，也不检查节点属于哪个列表。
+- `CWHList<T>::LINKEDLIST`节点布局包含`lpData/prev/next`；不同类型实例的节点结构布局一致。Gate节点传给`g_xUserInfoList.GetNext`时，仍读取的是该Gate节点自身的next字段。
+- 因此，Gate循环使用`g_xUserInfoList.GetNext(pListNode)`虽然写法误导、应改为`g_xGateList.GetNext(pListNode)`以提高可读性，但在当前GetNext实现下，遍历语义相同。此前“错误列表对象导致Gate遍历损坏”的缺陷结论撤销，不应再计为已确认问题。
+
+### 2. 证据边界与额外观察
+
+- `Def/List.h` SHA `5612e85c2e3af8b58cd9383a1c4271e7337b2f1c`：模板节点定义及内联GetNext实现。
+- `GameSvr/ProcessUserHuman.cpp` SHA `9fc896a8d16b56caf85c913d4971c69667b1e46a`：Gate循环及其推进语句。
+- `Def/List.cpp` SHA `3ae90eeaa8a4ae6ad391fd27cf59ed152ae236ef`：存在另一份带临界区实现的模板定义文本，但其与List.h中的实现不同；本轮未将其直接当作当前编译版本的运行行为依据，后续需检查项目文件实际编译单元与头文件包含关系。
+- `List.h`中链表锁相关临界区初始化/进入/离开调用均为注释；`List.cpp`文本中则有不同的锁实现。实际编译选择需进一步核验，暂不据此对并发安全作最终结论。
+
+### 3. 保留的其他登录循环缺陷不受此次纠正影响
+
+`ProcessLogin.cpp`的ready队列循环将`GetNext(pReadyListNode)`结果写入外层`pListNode`，而未更新`pReadyListNode`。这与Gate遍历情况不同：这里不仅是调用对象名称不同，而是**赋值目标变量确实错误**，因此在ready节点未匹配或LoadPlayer失败时，内层游标不前进的静态结论仍成立。
+
+### 4. 统计与纠偏
+
+本轮纠正一个此前记录的错误缺陷判断，不增加源码阅读或理解完成数量。常规源码统计仍为395/395完整阅读、392/395深入理解；超大文件专项仍为7/7完整阅读、4/7深入理解闭环。后续报告不再把Gate遍历作为已确认缺陷，相关旧提交保留为历史研究记录，但本日志明确撤销其结论。
