@@ -82,3 +82,11 @@
 - Operate消费路径区分：普通队列释放pszData及消息结构；延迟队列到期只释放消息结构。当前延迟生产调用点传NULL，但AddDelayProcess接口允许非NULL，故接口级所有权不闭合。
 - AddProcess/AddDelayProcess忽略PushQ返回值，节点分配失败时消息对象/字符串无所有者；GetCount继承CList直接读取m_nCount不加锁，而PushQ/PopQ修改时有锁，Operate count快照存在数据竞争候选。
 - Android复刻可执行度保持0%。
+
+
+## 2026-12-11 03:10 UTC 本轮研究
+
+- 最新审计统计：{"total":495,"read":425,"understood":422,"pending":3,"unread":70}；常规文件覆盖无新增，理解深化不虚增文件数。
+- 对WHDX ToMem/Blend上游资源边界进行交叉核验：WIL/WIX SetIndex缺少索引和偏移边界；NewSetIndex先访问索引数组后检查上界；WIX/WIL ReadFile实际字节数未验证；帧dwImageLength未进入ToMem显式容量契约。WHWilTexture按Surface pitch写入正确，但压缩源无容量参数、Lock结果未检查且Restore吞掉复制失败。
+- BMP辅助压缩XOptimize临时行缓冲仅width*2 WORD，编码最坏情况可能超过容量，记录为风险候选；不混同WIL正式数据路径。
+- 服务端全量研究仍未启动，需等客户端可读源码审计完成；Android复刻可执行度0%。
