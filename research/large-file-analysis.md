@@ -8210,3 +8210,67 @@ Android 协议/UI 层还需要处理装备耐久、负重、金币、经验、�
 5. 在可运行Windows环境中验证关闭监听socket、关闭网关socket、设置停止标志后的线程退出时序。
 
 以上均为静态源码审计；没有动态复现或运行日志，不把风险推断写成已发生故障。
+
+
+## 2026-12-11 专项补充：服务停止资源清单与 IOCP 初始化失败路径
+
+固定源码版本：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+本轮实际重新读取并交叉核对：
+- `LegendOfMir2_Server/GameSvr/MainWndProc.cpp`，SHA `15b96bfb9f8f5eee6b8a8e7a8677d44304b43042`，完整281行。
+- `LegendOfMir2_Server/Def/ServerSockHandler.cpp`，SHA `877461768c7f6c2ae1e554f1529f657b9e0152b0`，完整285行。
+- `LegendOfMir2_Server/GameSvr/SockMsg_GateComm.cpp`，SHA `3c46eec7ac51ca2f863e1ecccc36e2fa2b0dfb8b`，完整246行。
+- `LegendOfMir2_Server/GameSvr/GateInfo.cpp`，SHA `b03512a96b5e6e0f41c02bb3a561a2993d06689e`，完整257行。
+- `LegendOfMir2_Server/GameSvr/Global.cpp`，SHA `9243d4080a89eda83695944b173e6a761935ee94`，完整145行。
+- `LegendOfMir2_Server/GameSvr/GameSvr.cpp`，SHA `ae2e86f52de8aef3b8f902a70bbb868106c86234`，完整293行（入口/初始化辅助代码，不包含服务清理函数）。
+
+### 1. UnInitializingServer() 的实际释放范围
+
+`MainWndProc.cpp` 中的 `UnInitializingServer()` 逐项释放并置空以下全局数组：
+- `g_pMagicInfo`
+- `g_pMonGenInfo`
+- `g_pMonRaceInfo`
+- `g_pStdItemSpecial`
+- `g_pStdItemEtc`
+- `g_pMerchantInfo`
+- `g_pMoveMapEventInfo`
+
+函数本身没有关闭监听 socket、遍历并关闭 `g_xGateList` 中的已接受 socket、关闭 `g_hIOCP`、投递 worker 退出包或等待网络线程。随后 `IDM_STOPSERVICE` 还调用 `UnInitAdminCommandList()`。不能据此断言地图、NPC、事件等所有对象都没有其他清理路径；本结论严格限定于该函数直接执行的操作。
+
+### 2. 线程停止时序的共享数据风险更具体
+
+`IDM_STOPSERVICE` 的顺序为：设置 `g_fTerminated=TRUE` → 更新菜单 → `UnInitializingServer()` → `UnInitAdminCommandList()`。而 `ServerWorkerThread()` 只有在 `GetQueuedCompletionStatus(..., INFINITE)` 返回后才检查停止标志；`AcceptThread()` 只有在 `WSAAccept()` 返回后才检查停止标志。
+
+因此，若工作线程仍在处理完成包或尚阻塞，服务停止路径会先释放上述业务数据，而不是先确认网络线程退出。由此构成共享资源并发访问/生命周期脱节风险。尚无动态复现，不能描述为已发生的崩溃。
+
+### 3. IOCP 创建失败与调用方忽略返回值
+
+`InitServerSocket()` 在默认 IOCP 分支中调用 `CreateIOCPWorkerThread(1)`，但不检查其返回值，随后继续调用 `InitThread(AcceptThread)`。
+
+`CreateIOCPWorkerThread()` 的具体行为：
+- 创建 IOCP 失败返回 -1。
+- 获取系统处理器数量后，循环创建 `dwNumberOfProcessors * nThread` 个 worker。
+- 任一 `_beginthreadex(ServerWorkerThread...)` 失败即返回 -1；此前已创建的 worker 句柄已经被关闭，函数没有在失败分支设置退出信号、关闭 IOCP 或等待已创建 worker。
+- 每个 worker 成功创建后立即 `CloseHandle(ThreadHandle)`；这只是关闭句柄，不会终止线程。
+- `InitServerSocket()` 忽略 -1 仍可能启动 AcceptThread。接受连接时 `CreateIoCompletionPort((HANDLE)socket, g_hIOCP,...)` 的返回值也未检查，随后仍将 GateInfo 加入列表并调用 Recv。
+
+静态风险：IOCP初始化部分失败时，系统可能进入“监听线程已启动，但完成端口/worker池未完整就绪”的半初始化状态；部分 worker 也缺少回滚路径。尚未进行故障注入验证。
+
+### 4. Accept 错误返回未检查
+
+`AcceptThread()` 在 `WSAAccept()` 返回后先检查 `g_fTerminated`，但没有检查 `Accept == INVALID_SOCKET` 或对应的 `WSAGetLastError()`。若不是停止请求导致的失败，它仍继续分配 `CGateInfo`、将返回值赋给 `m_sock`、尝试关联 IOCP并加入 Gate 列表。需要结合错误重试策略和运行环境验证其影响；静态上存在错误 socket 被继续处理的路径。
+
+### 5. GateInfo 发送队列所有权的局部证据
+
+`GateInfo.cpp` 中 `SendGateCheck()`、`OpenNewUser()`、`CloseOpenedUser()` 将新分配的 `_TSENDBUFF*` 转为 `BYTE*` 入队；`xSend()/Send()` 在成功出队并拼接到 OVERLAPPED 发送缓冲区后执行 `delete lpSendBuff`。这说明正常发送消费路径释放已出队缓冲对象。
+
+但本轮没有获得 `CGateInfo` 类声明/析构实现，也没有找到发送队列析构、未完成 WSARecv/WSASend 取消后的所有权闭环。因此不能据此断言 GateInfo 销毁时队列残留缓冲一定被释放，或 OVERLAPPED 缓冲区一定安全。后续需要找到准确头文件路径并检查队列类型析构语义。
+
+### 6. Android 复刻要求
+
+- 将服务/网络状态建模为 STARTING、RUNNING、STOPPING、STOPPED；初始化失败必须回滚已创建资源。
+- 停止时先禁止新连接和新消息，关闭/取消监听及已接受 socket，唤醒 IOCP worker，再 Join 所有网络线程，最后释放地图、角色、队列及共享数据。
+- 网络接入失败必须检查 socket、IOCP 关联和异步投递返回值；失败连接不得进入正常 Gate 列表。
+- 发送队列与异步发送缓冲必须有明确单一所有权和完成回调释放规则。
+
+本节所有问题均为固定版本源码静态审计结果；没有Windows动态复现、故障注入或线程检测器结果。
