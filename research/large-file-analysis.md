@@ -9440,3 +9440,10 @@ UserInfo.cpp 真实路径为 GameSvr/UserInfo.cpp；树中未发现 GameSvr/User
 ProcessLogin.cpp 的 USERMODE_LOGOFF 分支调用 CloseUserHuman() 后只从 g_xLoginOutUserInfo 移除当前节点；当前代码片段未见同步从 g_xUserInfoList 移除。ProcessUserHuman.cpp 的终止清理循环会移除 g_xUserInfoList，但这是服务终止路径，不是普通登出路径。
 
 CloseUserHuman() 会把玩家对象 m_fIsAlive 置 FALSE，清理其会话物品和魔法记录，并将 CUserInfo::m_bEmpty 置 true；本函数片段未见把旧玩家对象 m_pUserInfo 清空或将玩家对象 m_bEmpty 置 true。GetDress/GetUseItem 定义尚未定位，空链表语义保持未结论。
+
+
+## 2026-12-11 本轮补充：装备查找与离线目标条件
+
+GameSvr.h 中 CUserInfo::GetUseItem(int nPosition) 是 inline 包装，调用 GetItem(m_THumanRcd.szTakeItem[nPosition])；GetDress() 只是 GetUseItem(U_DRESS)。UserInfo.cpp::GetItem() 遍历 m_lpTItemRcd，匹配 _MAKEITEMINDEX；列表为空或未匹配返回 NULL。GetUseItem 的数组位置未做边界检查，调用点仍需核验。
+
+普通 USERMODE_LOGOFF 只从 g_xLoginOutUserInfo 移除节点；Gate socket 断开清理则会从 g_xUserInfoList 移除匹配节点。这两条路径不同。LoadPlayer() 登录成功路径会向 g_xUserInfoList 添加用户。GetUserHuman() 对列表中角色对象只检查 !m_fIsDead，未检查 m_fIsAlive / CUserInfo::m_bEmpty。当前可形成普通登出后潜在残留对象被查找的条件链，但是否可达取决于登出协议后是否紧接 Gate 断开，以及对象是否仍可被调度。Whisper 的 AddProcess 仅证明入队，尚未证明消费。
