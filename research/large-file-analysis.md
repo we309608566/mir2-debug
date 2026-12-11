@@ -9506,3 +9506,12 @@ CUserInfo复用时OpenNewUser会将m_pxPlayerObject置NULL，但旧CPlayerObject
 GameSvr目录共49个条目，其中48个C/C++源文件及头文件分批读取并检索AddDelayProcess。业务调用点共14处：ObjectEngine.cpp 6处、ObjectMonster.cpp 3处、ObjectPlayer.cpp 5处；逐处参数均传NULL作为pszData。其余匹配为函数定义、声明，以及UpdateDelayProcess将原pszData转交给AddDelayProcess的转发，不是新的独立业务调用点。结论：延迟队列消费端确实缺少对非空pszData的delete[]，但在本次穷尽的GameSvr调用点中未找到非空负载，因此现有业务路径未证明触发该泄漏。
 
 WHDXGraphic.cpp全文件6295行关键字扫描和局部源码回读显示，该文件职责是CWHDXGraphicWindow显示设备与Surface绘制：例如DrawWithImage接收WORD* pwSrc像素缓冲区，锁定BackBuffer后逐像素拷贝（0值作为透明像素），最后Unlock。文件内未发现RLE/WIL/WIX解析、资源文件读取入口。故此文件是渲染输出层，不是Mir资源包解码器；资源解码研究应转向WindHorn目录内资源管理/纹理加载文件，并追踪pwSrc上游来源。
+
+
+## 2026-12-11 纠正与追加：WHDXGraphic.cpp确实包含RLE像素流解析
+
+**纠正上一条“WHDXGraphic.cpp未发现RLE/WIL/WIX解码”的判断。** 该文件没有RLE字符串标签，但大量函数用0xC0/0xC1/0xC2/0xC3控制码遍历压缩像素流。特别是DrawWithImageForCompMemToMem（约1718行起）：按每行长度表定位行数据，0xC0读取跳过宽度并推进行像素坐标；0xC1读取长度并复制后续WORD像素；0xC2/0xC3读取像素段并以两个指定颜色之一做颜色调制。多个函数实现不同裁剪、混色、阴影/状态变体。此前将WHDXGraphic描述为纯Surface显示层的结论撤销。
+
+资源链：ImageHandler::LoadAllImage加载一组预定义WIL文件并调用CWHWilImageData::NewLoad；NewLoad读取同名WIX头及偏移表，再打开/映射WIL；NewSetIndex按索引偏移定位NEWWILIMAGEINFO和帧数据；Actor绘制代码把m_pbCurrImage送入WHDXGraphic的压缩绘制函数。纹理路径另由AddTextr→D3DWILTextr_CreateEmptyTexture→RestoreEx→CopyDataToSurface处理，后者也实现C0跳过、C1拷贝。
+
+已确认新格式头字段包括尺寸、绘制偏移、阴影标志/阴影偏移、数据长度；WIX包含图像计数与偏移数组。待进一步核验文件读取长度、句柄检查/释放、索引边界检查、压缩数据长度和输出尺寸边界，以及C2/C3在不同函数族中的一致语义。上述静态风险尚未动态复现。
