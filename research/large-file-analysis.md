@@ -8407,3 +8407,45 @@ Android 协议/UI 层还需要处理装备耐久、负重、金币、经验、�
 - 由此形成更准确的链路：生产者 PushQ → ProcessUserHuman 周期调用 xSend → WSASend → IOCP 完成通知。主要缺陷不是 xSend 不可达，而是 xSend 对同一 OVERLAPPED/Buffer 缺少在途保护与完成状态管理。
 
 本节为固定源码版本静态审计；尚未运行 Windows 服务端、构造并发生产压力或使用内存检测器/网络故障注入。
+
+
+## 2026-12-11 追加：g_xGateList 无锁并发修改与遍历生命周期
+
+固定源码基准：`legend176/LegendOfMir2_VC` commit `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。本轮逐段读取 `Def/List.h`、`GameSvr/SockMsg_GateComm.cpp`、`GameSvr/ProcessUserHuman.cpp`，确认 Gate 列表存在跨线程无锁访问。
+
+### 1. CWHList 的锁机制没有启用
+
+- `CWHList<T>` 的 `CRITICAL_SECTION m_cs` 成员声明被注释。
+- 构造函数中的 `InitializeCriticalSection`、析构中的 `DeleteCriticalSection` 被注释。
+- `AddNewNode`、`RemoveNode`、`RemoveNodeByData`、`Clear`、`FindNode`、`FindData` 中的 `EnterCriticalSection/LeaveCriticalSection` 均被注释。
+- `GetHead()`、`GetNext()`、`GetCount()`、`GetData()` 是直接读写链表指针/计数的 inline 方法，没有任何同步。
+- 因此不能把 CWHList 当作线程安全容器；它的锁代码只是残留注释，不会在当前构建中保护链表。
+
+### 2. g_xGateList 的并发访问者
+
+- `AcceptThread()` 接受新 Gate 后调用 `g_xGateList.AddNewNode(pGateInfo)`，是列表写入者。
+- IOCP `ServerWorkerThread()` 在零字节完成分支调用 `g_xGateList.RemoveNodeByData(pGateInfo)`，是并发删除者；随后立即 `delete pGateInfo`。
+- `ProcessUserHuman()` 周期调用 `GetCount()`、`GetHead()`、`GetData()`、`GetNext()` 遍历 Gate 列表，并对对象调用 `xSend()`。
+- 这些代码运行在 Accept、IOCP worker、ProcessUserHuman 不同线程中；当前列表没有互斥保护。
+
+### 3. 可推导的竞态类别
+
+- 链表结构竞态：AddNewNode 与 RemoveNodeByData 并发修改 head/tail/prev/next/count，读者可能观察到不一致结构。
+- 节点悬空：ProcessUserHuman 保存当前节点指针后，worker 可并发 GlobalFree 该节点；随后 GetData/GetNext 可能解引用已释放节点。
+- GateInfo 对象悬空：ProcessUserHuman 从节点取得 pGateInfo 后，worker 可从列表摘除并 delete；ProcessUserHuman 随后调用 xSend 可能访问已释放对象。
+- 计数竞态：GetCount 直接读取 m_nCount，与 AddNewNode/RemoveNode 并发写入之间没有同步。
+- 以上是由实际线程拓扑和容器实现得出的静态并发风险；尚未在 Windows 运行时压力测试中复现具体崩溃。
+
+### 4. 额外发现：列表遍历调用了另一张列表的 GetNext
+
+- `ProcessUserHuman.cpp` Gate 列表循环的下一节点语句是 `g_xUserInfoList.GetNext(pListNode)`，不是 `g_xGateList.GetNext(pListNode)`。
+- 当前两者都实例化相同的 `CWHList<T>` 模板，且 `GetNext` 仅从传入节点读取 next 指针，所以该行在当前实现下不必然改变结果；但表达的容器归属错误，容易掩盖类型和生命周期问题。应修正为 `g_xGateList.GetNext(pListNode)`。
+
+### 5. Android 复刻约束
+
+- Gate 注册表必须采用明确的并发策略：单线程事件循环/actor 管理，或读写锁保护遍历与增删。
+- 不能在持有列表锁时执行可能阻塞的网络发送；可在锁内取得受引用计数保护的对象句柄快照，解锁后投递发送。
+- Gate 对象不能只因从注册表摘除就立即释放；必须等所有发送/接收完成回调和遍历快照引用归零后回收。
+- 对列表节点和 Gate 对象采用不同生命周期：节点移除与对象销毁不能隐式绑定成不安全的裸指针流程。
+
+本节为固定源码版本静态审计，没有 Windows 多线程压力测试、PageHeap/Application Verifier 或 AddressSanitizer 实测。
