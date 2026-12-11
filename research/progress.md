@@ -7,7 +7,7 @@
 - 常规完整阅读：425/495（85.86%）
 - 常规理解完成：422/495（85.25%）
 - C/C++文件：完整阅读347/347；理解完成344/347
-- 未读71项：均为IDE状态/编译缓存、图标图片、可执行文件/目标文件及Patch.lst等非源码辅助文件。
+- 未读70项：均为IDE状态/编译缓存、图标图片、可执行文件/目标文件及Patch.lst等非源码辅助文件。
 - 三个超大文件专项：
   - LegendOfMir2_Client/WindHorn/WHDXGraphic.cpp：6295/6295行已完整阅读，深入理解未完成。
   - LegendOfMir2_Server/GameSvr/ObjectEngine.cpp：3344/3344行已完整阅读，分段记录覆盖1-3344，深入理解未完成。
@@ -1722,3 +1722,23 @@ Gate断线线程删除在线用户节点后，ProcessUserHuman主循环不再应
 证据文件：客户端`GameProcess/Actor.cpp` SHA `c48e1469fca7c528b8d6a12bd1f35d32610c01d8`，重点行段约709–760、3100–3134、3470–3520、4480–4540、4770–4825、5190–5335。
 
 本轮属于客户端移动协议与动画路径的跨函数分析，不增加整文件理解审计计数。
+
+
+## 2026-12-11 本轮新增：主角跑步结束时地图缓存平移参数错误的影响闭环
+
+固定源码版本：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+本轮重新读取并交叉核对：
+- `LegendOfMir2_Client/GameProcess/Actor.cpp`，SHA `c48e1469fca7c528b8d6a12bd1f35d32610c01d8`。
+- `LegendOfMir2_Client/GameProcess/MapHandler.cpp`，SHA `8f8f7ca6f7e1f15251139ba480eb82f882bc6838`。
+
+函数级证据（以下行号按固定提交的源码行号）：
+1. `Actor.cpp:5259`，主角 `UpdateMove()` 的 `_MT_RUN/_MT_HORSERUN` 动作收尾分支调用 `SetMovedTileBuffer(m_shShiftTileX, m_shShiftTileX)`；同文件的 WALK/HORSEWALK 收尾分支传入的是 `(m_shShiftTileX, m_shShiftTileY)`。RUN分支第二实参重复使用X，和函数参数语义不符。
+2. `MapHandler.cpp:666-674`，`SetMovedTileBuffer(SHORT shMovedTileX, SHORT shMovedTileY)` 分别将X/Y增量累加到 `m_shStartViewTileX/Y`，并清零像素视口偏移；其后按传入的X/Y增量搬移保存的地图像素缓存并补画新进入视口的基础瓦片。因此错误的第二实参会同时污染视口Y起点与缓存平移量，而不只是一个局部绘制参数。
+3. `Actor.cpp:4423-4450`，移动收尾随后调用 `CheckMyPostion()`：它比较主角逻辑格坐标与地图视口起点加固定角色中心格偏移；若不一致，`AdjustMyPostion()` 会用主角当前位置重新设置视口起点，并调用 `LoadNewMapBuffer()` 全量重建可见地图缓存。
+4. 因而静态控制流闭环为：RUN错误增量平移 → 位置一致性检查 → 当X/Y移动量不同则检测失败 → 重置视口起点并全量重建地图缓存。它更可能造成跑步结束时不必要的全屏地图缓存重载/帧时延，而非必然留下持续错误的地图位置；若本次跑步的X/Y增量恰好相等，则该参数错误可能不触发校正。
+5. WALK/HORSEWALK路径正确传递X/Y；RUN/HORSERUN共用错误调用。当前没有执行八方向、普通跑/骑马跑的动态画面测试，因此“会发生额外全量重建”的条件性静态结论已闭环，但卡顿程度、可见闪烁及实际帧耗时仍待模拟器/实机验证。
+
+Android复刻建议：移动结束时统一由逻辑位移 `(deltaTileX, deltaTileY)` 驱动地图缓存平移；将视口起点与角色逻辑坐标一致性作为断言/测试项。八方向测试至少覆盖纯X、纯Y、斜向，以及普通跑2格和骑马跑3格，记录是否意外触发全量地图重建。
+
+本轮仅增加函数级跨文件理解证据，不增加整文件阅读/理解计数；没有构建APK、模拟器截图或实机移动验收。
