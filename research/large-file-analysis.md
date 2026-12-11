@@ -9235,3 +9235,11 @@ Gate 断线分支直接将 UserInfo `m_bEmpty=true`、从地图移除 PlayerObje
 - `CalcWearWeightEx`只循环`i=0..7`，但`U_RINGR=8`；右戒指槽现有物品重量不会计入该函数的负重计算。`RecalcAbilitys`则遍历0..8，说明两处槽位循环边界不一致。
 - 数组第9下标在物理上合法，但不属于已定义槽位常量0..8，也未被`RecalcAbilitys`循环处理。其用途未明，不做设计意图推断。
 - Gate的`ProcMakeSocketStr`重编码默认消息头并原样附加后续负载；该函数中未见`wParam`槽位范围检查。完整网络入口审计尚未完成。
+
+
+## 2026-12-11 CM_DROPITEM 客户端发包与接收入口核验
+
+- 客户端`CClientSocket::SendPacket`：`pszData`非空时用`strlen`计算明文长度后6-bit编码并附在默认消息头后；空指针则仅发送默认消息头。`SendItemIndex`当前在`InventoryWnd.cpp`的已核调用点用于`CM_EAT`，`SendTakeOnOffItem`用于装备穿脱；当前检查的InventoryWnd未找到`CM_DROPITEM`发包调用，服务端该消息的正常客户端触发路径仍待查。
+- Gate `ThreadFuncForMsg.cpp`解析文本帧body长度后构造GM_DATA转发；GameSvr `SockMsg_GateComm.cpp`的GM_DATA分支检查UserInfo索引、游戏状态和socket匹配后直接调用`ProcessUserMessage`，未在该分支按GM_DATA长度核验CM_DROPITEM的最小payload长度。
+- `UserInfo::ProcessUserMessage`对CM_DROPITEM无条件传`pszPacket + sizeof(_TDEFAULTMESSAGE)`；零长度消息体时这仍是非NULL尾后指针。`CCharObject::AddProcess`遇非NULL指针调用`memlen`后复制，因此是否造成越界扫描/复制取决于上游接收缓冲区是否额外NUL终止及分配/清零方式，仍需核验。
+- `ObjectPlayer::Operate`的CM_DROPITEM分支若`pszData == NULL`，仍将未初始化`szDecodeData[16]`的前12字节编码回传；若非NULL但6-bit解码返回0/非法，同样未清零剩余字节。条件性未初始化栈数据回传静态路径明确，触发可达性和动态泄漏尚未验证。
