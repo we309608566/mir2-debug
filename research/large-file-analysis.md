@@ -7951,3 +7951,60 @@ Android 协议/UI 层还需要处理装备耐久、负重、金币、经验、�
 - 继续检查GameSvr工程其他源文件中是否存在间接启动/回调注册/线程包装器；尤其是数据库/网关连接成功后的消息处理路径。
 - 对照所有逻辑循环的停止标志检查，确认退出后谁等待线程结束、谁负责释放角色、地图、队列和事件列表。
 - 不把工程文件列出某个CPP文件等同于其线程已启动。
+
+## 2026-12-11 续：逻辑工作线程真实启动点已定位（DB连接成功回调）
+
+源码固定版本：legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad。
+
+本轮关键文件：
+- LegendOfMir2_Server/GameSvr/SockMsg_DBSrv.cpp，SHA 4620b39f686b840d3dc2b2699454b556471de7b6，完整350行；重点1–35、276–330。
+- LegendOfMir2_Server/GameSvr/ProcessLogin.cpp，SHA 48460959b4948773e3a59564ca1fc00519392bcf，完整298行；重点200–298。
+- LegendOfMir2_Server/GameSvr/SockMsg_GateComm.cpp，SHA 3c46eec7ac51ca2f863e1ecccc36e2fa2b0dfb8b，完整246行；重点1–110。
+- 复核ProcessNPC.cpp、ProcessMonster.cpp、ProcessUserHuman.cpp的线程入口及退出标志。
+
+### 1. 找到真正的启动位置
+
+在SockMsg_DBSrv.cpp的OnClientSockMsg()处理FD_CONNECT成功分支中：
+1. 检查数据库服务器连接结果。
+2. KillTimer关闭数据库连接重试定时器。
+3. 调用_beginthreadex启动ProcessLogin。
+4. 只有ProcessLogin线程句柄非零时，才继续依次启动ProcessUserHuman、ProcessMonster、ProcessNPC。
+5. 随后初始化服务监听socket，并更新服务状态栏。
+
+这就闭环了之前一直缺失的三个核心逻辑循环启动证据：ProcessUserHuman、ProcessMonster、ProcessNPC均在数据库连接成功事件回调中被直接创建。它们不是仅仅“具有线程入口形式”，而是有明确的_beginthreadex调用点。
+
+### 2. 启动次序与线程句柄问题
+
+- 启动顺序是ProcessLogin → ProcessUserHuman → ProcessMonster → ProcessNPC；线程创建调用连续发出，不能推断它们按该顺序完成初始化或开始执行。
+- hThreadForMsg与dwThreadIDForMsg均为OnClientSockMsg()局部变量；每次_beginthreadex后hThreadForMsg被覆盖。
+- 代码只检查ProcessLogin的线程创建返回值；后续三个线程创建返回值没有分别检查。
+- 四个工作线程句柄没有存入服务级集合，也没有看到CloseHandle或等待/Join。
+- 因此服务停止路径无法通过这些局部句柄显式等待所有工作线程退出；这与MainWndProc.cpp停止时立即UnInitializingServer()释放全局资源的证据结合，构成更明确的停止/销毁竞态风险。
+
+### 3. 玩家队列并发风险从条件推断升级为实际线程拓扑证据
+
+- ProcessUserHuman和ProcessMonster现在都已确认由同一个数据库连接成功回调分别创建为独立线程。
+- ProcessUserHuman路径消费玩家普通/延迟消息队列。
+- ProcessMonster路径执行怪物AI；此前已确认怪物攻击/广播路径会向玩家对象投递消息。
+- CWHQueue::PushQ/PopQ内部锁保护；继承的CList::GetCount()直接读取m_nCount且无同一锁。
+- 因而怪物线程对玩家队列生产消息与玩家线程读取/消费队列计数之间确实存在跨线程并发拓扑。GetCount()无锁读与Push/Pop锁内修改m_nCount构成真实的数据竞争风险，而不再只是“假设它们可能并发”。
+- 仍需区分：静态源码已经证明两个独立线程和生产/消费路径存在；尚未用ThreadSanitizer、故障注入或压力测试动态捕获具体竞态，也未证明每次运行必然触发。
+
+### 4. ProcessLogin与服务停止
+
+- ProcessLogin同样是独立线程入口；每轮检查g_fTerminated，随后处理登出、登录和用户数据加载。
+- ProcessUserHuman、ProcessMonster、ProcessNPC也具有合作式停止检查（各自循环内检查g_fTerminated，已在对应入口分析）。
+- 但当前已定位的启动代码不保留线程句柄，MainWndProc停止流程设置g_fTerminated后立即释放共享全局数据，没有等待这些线程实际返回的屏障。
+- 各循环在检查停止标志之前/之后可能仍持有局部对象指针；只设置布尔标志不等于线程已经退出。
+- 因此“停止请求与工作线程清理并发”风险进一步得到支持。仍待追查socket/IOCP工作线程及所有对象销毁次序，确定完整停止协议。
+
+### 5. 结论修订
+
+此前记录“尚未找到ProcessUserHuman/ProcessMonster/ProcessNPC的实际启动点”已由本轮源码证据更新为“已找到：SockMsg_DBSrv.cpp的OnClientSockMsg() / FD_CONNECT成功分支”。此前队列并发判断由条件性拓扑假设升级为静态源码确认的跨线程生产/消费拓扑；数据竞争本身仍未动态复现。
+
+### 6. Android复刻启示
+
+1. 线程/任务句柄必须由统一服务管理对象保存，不得用一个局部句柄反复覆盖。
+2. 每个工作任务启动失败必须回滚已经启动的任务，不能只检查第一个线程。
+3. Stop先切换STOPPING并阻止新连接/新消息，再停止IOCP/网络生产者和逻辑消费者，等待所有线程Join，最后销毁玩家、怪物、地图、队列与全局数据。
+4. 玩家逻辑队列建议Actor化：由玩家所属单一执行器消费，其他线程只向安全邮箱投递；计数与批量Drain必须受一致同步协议保护。
