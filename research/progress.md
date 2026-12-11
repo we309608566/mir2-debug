@@ -871,3 +871,25 @@ Android端不应照搬裸指针队列：
 延迟队列消费时未释放非空pszData仍是接口所有权不对称问题，但在当前已检查调用范围内没有发现触发该条件的调用点。后续必须完成剩余文件扫描，并继续检查宏、函数指针或封装调用是否隐藏真实调用。
 
 ObjectPlayer整文件专项理解仍未闭环；本轮是调用点覆盖扩展，不增加大文件理解计数。审计JSON仍为425项read、422项understood；常规源码阅读395/395、深入理解392/395；超大文件完整阅读7/7、专项理解闭环4/7。无动态测试及Android验收证据。
+
+
+
+## 2026-12-11 18:24:00 UTC GameSvr目录AddDelayProcess直接调用扫描完成
+
+固定源码基线：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。继续完成上一轮剩余的GameSvr头文件检查，并回查ObjectEngine.cpp中的所有匹配项。
+
+### 覆盖范围
+
+- GameSvr目录共有33个`.cpp`和15个`.h`源文件，本次已逐文件检索全部48个源码文件；另有`resource.h`，不是C++实现/头文件，不计入源码调用扫描口径。
+- 直接调用点集中在`ObjectEngine.cpp`和`ObjectMonster.cpp`。
+- ObjectEngine.cpp中6处实际业务调用传入的`pszData`均为NULL；ObjectMonster.cpp中3处调用的`pszData`也均为NULL。
+- ObjectEngine.h仅包含AddDelayProcess声明，没有其他头文件内联调用点。
+- ObjectEngine.cpp中还存在`UpdateDelayProcessCheckParam1()`内部把形参`pszData`转交给AddDelayProcess()的转发调用。该转发说明接口允许非空载荷，但是否有上层以非空参数调用UpdateDelayProcessCheckParam1仍需单独核对，不能把9处直接业务调用的NULL参数扩大为所有间接入口都为NULL。
+
+### 结论与边界
+
+- **GameSvr全部33个cpp和15个h已完成AddDelayProcess字面调用检索**；目前直接业务调用的9处均传NULL，没有发现直接以非空pszData调用的活动点。
+- 延迟队列消费路径缺少`delete[] pszData`仍是确定的所有权不对称；但尚未证明当前业务调用通过直接或间接入口把非空载荷送入该队列。
+- 下一步单独核对`UpdateDelayProcessCheckParam1()`调用者与参数来源，之后继续ObjectPlayer物品/装备/技能及对象退出生命周期闭环。
+
+本轮不增加源码理解审计标记。常规源码阅读395/395、深入理解392/395；超大文件完整阅读7/7、专项理解闭环4/7。审计JSON仍为425项read、422项understood。无动态测试及Android验收证据。
