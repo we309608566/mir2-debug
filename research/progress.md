@@ -1387,3 +1387,65 @@ ObjectPlayer整文件专项理解仍未闭环；本轮是调用点覆盖扩展�
 - `GameSvr/SockMsg_DBSrv.cpp`：`4620b39f686b840d3dc2b2699454b556471de7b6`
 
 本轮为链表读写与线程调用路径复核，不修改整文件阅读/理解标记。常规源码完整阅读395/395、深入理解392/395；超大文件完整阅读7/7、专项理解4/7。未执行并发压力测试、ASan或PageHeap验证。
+
+
+## 2026-12-11 Gate断线回收路径复核：用户槽位被提前标空但未执行完整登出清理
+
+固定源码基线：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。本轮沿Gate IOCP断线分支追踪CUserInfo槽位复用前是否执行CloseUserHuman及物品链表清理。
+
+### 1. Gate断线分支没有调用CloseUserHuman
+
+`SockMsg_GateComm.cpp::ServerWorkerThread()`在`GetQueuedCompletionStatus`返回`dwBytesTransferred == 0`时遍历`g_xUserInfoList`，匹配断线Gate后：
+- 对`pUserInfo`调用Lock，仅设置`m_bEmpty=true`，随后Unlock；
+- 若存在`m_pxPlayerObject`，直接从地图移除该玩家对象；
+- 从`g_xUserInfoList`移除用户节点；
+- 关闭socket并删除Gate对象。
+该分支没有调用`CUserInfo::CloseUserHuman()`，也没有清理普通物品链表、通用物品链表、技能链表，没有执行完整角色登出保存流程。
+
+### 2. 槽位很快重新具备分配条件
+
+`CStaticArray<CUserInfo>::GetFreeKey()`通过`IsEmpty()`寻找空槽。Gate断线分支已将`m_bEmpty`置TRUE，因此该槽可被后续`OpenNewUser()`分配。
+`GateInfo.cpp::OpenNewUser()`随后：
+- 再次Lock该用户槽；
+- 把它加入`g_xLoginOutUserInfo`；
+- 更新socket、用户/角色身份相关字段；
+- 将`m_pxPlayerObject=NULL`；
+- 重置认证和Gate索引；
+- 设置`m_bEmpty=false`。
+但该初始化路径没有清空`m_lpTItemRcd`、`m_lpTGenItemRcd`、`m_lpTMagicRcd`等链表，也没有释放旧节点。
+
+### 3. 新角色载入会向旧链表继续追加
+
+活动`ProcessLogin.cpp::LoadPlayer(CReadyUserInfo2*, CUserInfo*)`在DB加载成功后：
+- 绑定新`CPlayerObject`；
+- 解码DB返回的普通物品；
+- 对每个物品调用`pUserInfo->m_lpTItemRcd.AddNewNode(lpTItemRcd)`；
+- 对通用物品和技能链表也执行AddNewNode。
+该函数没有先清理用户槽位内已有链表。由此形成静态可达路径：Gate断线将用户槽标空但留下旧链表；新连接复用该槽；新角色加载时向旧链表追加新数据。可能出现旧角色物品/技能残留、新旧数据混合、背包重量或装备索引查找异常。具体表现取决于旧链表内容和新角色数据，尚未动态验证。
+
+### 4. 与旧DB回包问题的关联
+
+这条断线回收路径比正常`CloseUserHuman()`路径更直接：
+- 断线分支把CUserInfo标为空，但没有完整清理；
+- 用户槽可被GetFreeKey再次分配；
+- OpenNewUser把`m_pxPlayerObject`置NULL；
+- 旧`CPlayerObject::m_pUserInfo`反向指针仍可能指向可复用的CUserInfo；
+- 新登录绑定新玩家对象后，迟到DB回包仍可能沿旧玩家对象反向指针写入新会话。
+因此上一轮旧回包串会话闭环在Gate异常断线场景下同样成立，且槽位残留物品链表构成额外污染面。
+
+### 5. 修复建议
+
+- 将Gate断线和正常登出统一进入一个幂等清理状态机；先标记会话关闭并递增会话代次，禁止旧回包提交。
+- 不要仅设置`m_bEmpty=true`就把槽位交还给GetFreeKey；必须完成玩家对象解绑、链表释放/保存、地图对象清理和待处理请求终结后，才可重新分配。
+- OpenNewUser应有明确的空槽不变量检查；不应依赖“上一位用户已经清理”这一未被保证的隐含前提。
+- 为普通装备、通用物品、技能链表建立统一初始化/析构函数，并验证新登录前所有链表为空。
+
+### 6. 证据文件SHA
+
+- `GameSvr/SockMsg_GateComm.cpp`：`3c46eec7ac51ca2f863e1ecccc36e2fa2b0dfb8b`
+- `GameSvr/GateInfo.cpp`：`b03512a96b5e6e0f41c02bb3a561a2993d06689e`
+- `GameSvr/ProcessLogin.cpp`：`48460959b4948773e3a59564ca1fc00519392bcf`
+- `Def/StaticArray.h`：`0f6a9f65aae58a7ba95e9c9edeee1a268e72cfd4`
+- `GameSvr/UserInfo.cpp`：`47a1558ae6454acf102d57ade63b22b457fce7d6`
+
+本轮为断线清理与槽位复用静态闭环，不修改整文件阅读/理解标记。常规源码完整阅读395/395、深入理解392/395；超大文件完整阅读7/7、专项理解4/7。未执行断线重连、DB延迟注入或真实数据库动态测试。
