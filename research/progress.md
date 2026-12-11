@@ -45,3 +45,19 @@
 - 风险仍是静态条件路径，不代表已运行时复现。
 - 本轮未新增完整文件阅读；审计仍以 `MIR2-reading-audit.json` 的 `2026-12-11T11:48:19.530641Z` 快照为准：425/495完整阅读（85.86%），422/495理解完成（85.25%），3项已读未理解，70项未读。大型文件专项理解状态不变。
 - Android实机验收没有新证据；独立复刻可执行度仍为0%。
+
+
+## 2026-12-11 本轮源码恢复与调度/遍历核验
+
+固定参考源码：legend176/LegendOfMir2_VC，commit 23a64e435468ccbb198eff9c31d6dfcbc0c236ad。
+
+本轮重新成功读取 ProcessUserHuman.cpp、ProcessLogin.cpp、ObjectPlayer.cpp 的源码正文。没有把局部读取误计为整文件阅读，审计统计保持：495项中完整阅读425、理解422、已读未理解3、未完成70；统计快照仍为2026-12-11T11:48:19.530641Z。
+
+新增核验：
+1. ProcessUserHuman.cpp::GetUserHuman() 遍历 g_xUserInfoList，以角色名匹配并仅检查 !m_fIsDead，没有检查 m_fIsAlive。若登出对象仍留在该列表，可能返回离线但未死亡的玩家对象；调用方影响仍待逐一核验。
+2. ProcessUserHuman() 主循环只对 m_btCurrentMode==USERMODE_PLAYGAME 的 CUserInfo 调用 Operate()，因此不能仅凭旧对象队列有消息就断言登出后仍会消费。
+3. ProcessUserHuman.cpp 的网关发送循环遍历 g_xGateList，但推进游标时调用 g_xUserInfoList.GetNext(pListNode)。这是跨链表游标使用错误的强静态候选；需进一步核对两类链表实现、节点布局、数量和线程锁条件，尚未动态复现具体崩溃/漏发。
+4. ProcessLogin.cpp 的普通 USERMODE_LOGOFF 分支调用 CloseUserHuman() 后从 g_xLoginOutUserInfo 删除节点；当前已读取片段未见同步从 g_xUserInfoList 删除。
+5. ObjectPlayer.cpp::LoadPlayer() 两条路径都将玩家对象 m_bEmpty=false，并将 m_pUserInfo 指向会话对象；这与登出清理是否重置反向指针仍需结合 CloseUserHuman() 全文审查。
+
+本轮尝试 GitHub 代码搜索 GetDress/GetUseItem/GetUserHuman 均未返回命中；UserInfo.h 路径请求404，故尚未解决 GetDress/GetUseItem 的定义位置和空链表处理。未新增整文件阅读/理解计数；Android运行验收无新证据。
