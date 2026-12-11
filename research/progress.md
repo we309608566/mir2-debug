@@ -84,3 +84,20 @@
 - 若将来启用重生代码，原循环索引逻辑只在`0 .. count-1`间轮转；仍需单独审查重生启用后的初始化与边界。数据库COUNT查询失败时count可能保持0，分配一个哨兵元素，当前有效AI循环访问该元素的空列表；该路径从列表初始化角度看是安全的，但数据库连接/recordset失败处理仍需另查。
 
 本轮未增加整文件完整阅读数；未进行Android构建或实机验收。
+
+
+## 本轮新增：DB连接断开后的重连路径核验
+
+固定源码提交：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+本轮重新对照 `SockMsg_DBSrv.cpp`、`ThreadFuncForComm.cpp`、`MainWndProc.cpp` 的完整相关分支：
+
+1. 初次启动由 `InitializingServer()` 调用 `ConnectToServer()`，注册 `FD_CONNECT|FD_READ|FD_CLOSE`。
+2. `FD_CONNECT`失败分支关闭客户端Socket、设为`INVALID_SOCKET`，并设置`_ID_TIMER_CONNECTSERVER`，间隔10000ms。
+3. 定时器回调检查Socket为`INVALID_SOCKET`后，读取注册表DB地址并再次调用`ConnectToServer()`。
+4. `FD_CONNECT`成功分支会取消该重连timer。
+5. **已建立连接随后收到`FD_CLOSE`时，代码只关闭Socket、设为`INVALID_SOCKET`并记录断线日志；该分支没有设置重连timer。** 在本次核对的这些源码路径中，没有看到其他事件为这次FD_CLOSE补设timer。因此当前可确认：连接建立后的断线，不会由这个FD_CLOSE分支自身触发自动重连；若无其他外部调用补设timer，连接将停留在无效Socket状态。
+6. `FD_CONNECT`成功后每次都会进入四个处理线程创建代码。当前没有已核实的成功路径防重入标志或线程存活检查；但尚未证明Windows消息流程会对同一连接重复派发成功事件，因此“重复启动”仍是待验证风险，不写成已发生。
+7. 初始化线程句柄仅存于局部变量，函数返回前没有等待；停止服务立即释放全局数据，没有等待初始化线程或四个处理线程退出。此为代码可见的生命周期缺口，竞态尚未动态复现。
+
+本轮没有新增整文件完整阅读；没有Android构建、模拟器截图或实机移动测试。
