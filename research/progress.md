@@ -1061,3 +1061,53 @@ ObjectPlayer整文件专项理解仍未闭环；本轮是调用点覆盖扩展�
 - `ProcessUserMsg.cpp`：`3a5c53a1ad2b8cee2195aad872ff9ebe9b7645f1`
 
 整文件审计数字不变：常规源码完整阅读395/395、深入理解392/395；超大文件完整阅读7/7、专项理解4/7。该轮为已覆盖文件的跨文件调用点复核，不新增整文件阅读标记；无Android构建、模拟器截图或移动验收证据。
+
+
+## 2026-12-11 装备属性槽错位与实际耐久扣减路径复核
+
+固定源码基线：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。本轮继续核实前轮发现的SQL属性槽错位，并将GameSvr全部代码/头文件中`nDura`写入点与UPDATE持久化调用点交叉检查。
+
+### 一、btValue[14]的实际业务语义与数据库错位
+
+`Handler_Item.cpp::CStdItemSpecial::GetUpgradeStdItem()`与`UpgradeRandomItem()`显示：
+
+- 武器属性：`btValue[0]`破坏/DC，`[1]`魔力/MC，`[2]`道术/SC，`[3]`幸运相关，`[4]`诅咒，`[5]`准确，`[6]`攻击速度，`[7]`强度；后续槽位还用于鉴定/附加标志等。
+- 防具属性：`[0]`防御/AC，`[1]`魔防/MAC，`[2]`破坏/DC，`[3]`魔力/MC，`[4]`道术/SC。
+- 首饰属性：`[0]`准确/AC附加，`[1]`敏捷/MAC附加，`[2]`破坏/DC，`[3]`魔力/MC，`[4]`道术/SC。
+- `btValue`是按装备类型复用的14槽数组，不能用一种装备的索引解释所有类型。
+
+`ObjectPlayer.cpp::UpdateItemToDB()`在CREATE、THROW、PICKUP、UPDATE四个SQL参数列表中都出现同一错误：VALUE1-4正确对应索引0-3，之后却把`btValue[5]`连续写入VALUE5和VALUE6，跳过`btValue[4]`。结果是：
+- 武器诅咒槽`btValue[4]`不持久化，准确值`btValue[5]`被重复写入诅咒/准确对应的数据库槽位。
+- 防具和首饰的道术槽`btValue[4]`不持久化；VALUE6也会被错误填入准确槽数据。
+- 这不是单一UPDATE动作问题，CREATE、PICKUP、THROW和UPDATE都共用相同的错位参数序列；新造装备、拾取和丢弃转移均可能写坏属性值。
+- SQL脚本定义14个独立TINYINT列，因此不存在数据库列数不足导致的合理省略。
+
+### 二、普通装备耐久的真实扣减路径
+
+本轮按Git树枚举GameSvr目录内全部49个CPP/H文件条目，逐一检查`nDura`增减赋值与`UpdateItemToDB`调用：
+
+1. `ObjectEngine.cpp::DoDamageDress()`：受伤后扣减当前衣服耐久，耐久耗尽时清空装备槽并投递`RM_DURACHANGE`、`RM_FEATURECHANGED`；未调用`UpdateItemToDB()`。
+2. 同一函数循环检查8个已装备物品槽，随机扣减其耐久；耗尽时清空装备槽并投递属性/耐久变更消息；未调用`UpdateItemToDB()`。
+3. `ObjectEngine.cpp::DoDamageWeapon()`：攻击后按伤害扣减武器耐久；耗尽时清空武器槽并重算属性；只投递`RM_DURACHANGE`，未调用`UpdateItemToDB()`。
+4. `ObjectPlayer.cpp`中`nDura--`和`nDura -= 5`发生在`CanUseBujuk()`取得的通用消耗品/符咒路径，属于一般物品耐久消耗，不是普通装备UPDATE调用。
+5. `Handler_Item.cpp::UpgradeRandomItem()`中的nDura/nDuraMax赋值是随机装备生成时增加初始耐久，不是运行中装备损耗。
+6. 全目录唯一已定位的`_ITEM_ACTION_UPDATE`调用仍为`ObjectPlayerAdmin.cpp::CmdChangeItemPrefix()`修改装备前缀；没有发现`DoDamageDress()`、`DoDamageWeapon()`或装备槽随机损耗路径触发该UPDATE。
+
+### 三、持久化影响与结论边界
+
+- 现有证据表明，普通装备在运行中扣减耐久后主要更新内存记录并通知客户端；这些扣减路径没有主动触发普通装备UPDATE SQL。
+- 前序已核实`SaveHumanToDB()`保存角色基础、技能和通用物品记录，不序列化`m_lpTItemRcd`普通装备链表；普通装备由独立PICKUP/THROW持久化。因此在没有其他数据库更新机制的当前GameSvr调用路径下，普通装备耐久变化可能在重新登录后恢复为数据库上次保存的数值。该推断尚需动态“扣耐久—登出—重登”测试确认。
+- 装备耐久耗尽时，代码清空玩家装备槽，但未在上述路径中直接将该装备从普通物品链表移除或执行数据库删除；需继续追踪`SetEmptyDress/SetEmptyUseItem/SetEmptyWeapon`的对象所有权与数据库状态同步。
+- 不能把通用消耗品`CanUseBujuk()`的nDura变化误报成普通装备耐久持久化；两者属于不同物品记录/处理路径。
+
+### 证据文件SHA
+
+- `Handler_Item.cpp`：`535128404c6e7c95ab5963425b03ad5d3feedfb1`
+- `ObjectEngine.cpp`：`528852b610026b1a718c7427f510c9d2015885a8`
+- `ObjectPlayer.cpp`：`b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`
+- `ObjectPlayerAdmin.cpp`：`a0672969cdc802d5e29310ea6bb66f0180575e84`
+- `ItemHandler.h`：`c8fa838ea4e712a21fae780b3152d4c2ec0cfc93`
+- `create_tbl_useritem.sql`：`c072b1746b2d1ac95a84c6b8364f4aa593b348cc`
+- `ProcessLogin.cpp`：`48460959b4948773e3a59564ca1fc00519392bcf`
+
+本轮是已覆盖文件的属性语义和全目录写入点交叉核验，不修改整文件审计状态。常规源码完整阅读395/395、深入理解392/395；超大文件完整阅读7/7、专项理解4/7。未进行重登动态验证或Android验收。
