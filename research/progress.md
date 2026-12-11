@@ -117,3 +117,13 @@
 - AddRefMsg只向视野内非Ghost的玩家对象入队，但消息的pCharObject字段保存发送者this裸指针。因此在玩家消息队列尚未消费时，可能留有指向Ghost怪物的裸指针；怪物在3分钟后销毁。是否能形成实际悬空解引用，取决于玩家消息处理时序、消息类型对pCharObject的使用方式和队列残留情况，暂列为UAF风险候选，尚未证明可触发。
 - 消息消费路径的PopQ调用位于UpdateProcess/UpdateDelayProcessCheckParam1等更新函数；下一步要确认Operate中何时清空队列、哪些消息处理分支解引用pCharObject，以及Ghost发送的消息是否在删除前必然消费。
 - 本轮仍是跨文件函数级核验，未新增完整文件阅读；常规统计维持425/495阅读、422/495理解，C/C++维持347/347阅读、344/347理解。三个大文件仍完整覆盖、理解未闭环。Android真机验收没有新证据。
+
+
+## 2026-12-11 队列消费者对发送者裸指针的解引用核验
+
+- 继续读取 `ObjectPlayer.cpp::CPlayerObject::Operate()`（约2118行起）和 `ObjectMonster.cpp::CMonsterObject::Operate()`（约891行起），确认玩家与怪物均按队列长度快照逐条PopQ消费；延迟消息未到投递时间会重新PushQ，普通消息则按wIdent分支处理。未看到队列处理前统一验证 `pCharObject` 是否仍存活的机制。
+- 玩家队列消费者存在多处分支直接解引用 `lpProcessMsg->pCharObject`：延迟 `RM_STRUCK` 调用发送者的 `AddRefMsg`；`RM_TRANSPARENT` 调用发送者的 `MagMakePrivateTransparent`；普通队列中的 `RM_TURN/RM_WALK/RM_RUN` 等会读取发送者的灯光、外观和状态；`RM_STRUCK`、`RM_OPENHEALTH`、`RM_CHANGELIGHT`、`RM_USERNAME` 等也直接访问发送者字段或方法。
+- 怪物队列消费者同样在延迟 `RM_STRUCK` 分支访问 `lpProcessMsg->pCharObject->m_wObjectType`，在魔法伤害分支把该指针继续传给 `SetLastHiter` 等逻辑。
+- 与已确认的Ghost回收路径结合：怪物进入Ghost后从地图消失，但 `ProcessMonster` 在Ghost超时3分钟后直接delete；已入玩家队列的早先消息并无统一的指针存活检查，也没有在怪物删除前扫描所有玩家队列并移除引用的证据。因此这是具体的悬空指针解引用风险，而不只是结构体里“存在裸指针”。但实际触发仍依赖消息在3分钟后仍残留、消费者线程延迟或竞态；目前静态代码尚不能证明线上必现。
+- `RM_DISAPPEAR` 自身的消费者分支主要把对象地址编码进网络消息，并不代表所有队列消息都安全；真正风险在此前入队、稍后执行且会解引用发送者的消息。
+- 常规审计 JSON未变：425/495完整阅读、422/495理解；三个超大文件仍全部覆盖但未完全理解。本轮仍是函数级交叉核验，没有增加完整文件阅读数量。
