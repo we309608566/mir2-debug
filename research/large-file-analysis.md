@@ -5068,3 +5068,11 @@ ObjectPlayer.cpp全文件理解状态仍为部分完成：物品更新/删除的
 - ObjectPlayer：HAM_GROUP/HAM_GUILD/HAM_PKATTACK目标规则被注释，IsProperTarget默认FALSE；`_SKILL_KILLUNDEAD`依赖它，三种模式下目标判断必失败。
 - 玩家对象槽：正常CloseUserHuman与Gate异常断线两条已核验路径都没有恢复PlayerObject.m_bEmpty或释放对象。异常断线只把UserInfo标空、移除地图对象并摘在线列表，不走CloseUserHuman，未清PlayerObject存活状态或UserInfo中的对象指针。GameSvr目录内已扫描文件未发现释放点；仍需核验目录外全局引用后最终定论。
 - 本轮新增行覆盖0；理解状态维持未完成。
+
+
+## 2026-12-11 02:35 UTC：CWHQueue析构与消息所有权闭环
+
+- 实际头文件路径：`LegendOfMir2_Server/Def/_OrzEx/queue.h`、`LegendOfMir2_Server/Def/Queue.h`、`LegendOfMir2_Server/Def/_OrzEx/list.h`。`CWHQueue::~CWHQueue()`调用`ClearAll()`，默认`bClearData=true`，`CListNode::Clear(false)`会`delete m_pData`。所以队列析构并非不释放队列指针；但它不会释放_TPROCESSMSG内部pszData，队列销毁时剩余的非空字符串会泄漏。m_pData静态类型BYTE*，实际对象new _TPROCESSMSG，delete表达式类型不匹配为未定义行为候选。
+- `CPlayerObject::Operate()`先Run，延迟队列到期后只delete消息结构；普通队列在switch后delete[] pszData并delete消息结构。当前已见延迟消息生产点传NULL，但AddDelayProcess允许非NULL参数。
+- `AddProcess`/`AddDelayProcess`忽略`PushQ`返回值；CWHQueue PushQ底层Enqueue可能因new CListNode失败返回false，造成消息结构和嵌套字符串缓冲泄漏。`GetCount()`继承CList不加锁，Operate读取count与并发PushQ/PopQ存在数据竞争候选。
+- 此轮是理解深化，新增行覆盖0，未标记ObjectEngine/ObjectPlayer完成。
