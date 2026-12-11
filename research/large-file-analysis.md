@@ -5216,3 +5216,12 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 - `ObjectPlayer.cpp`（SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`）全文件核验未发现 `CPlayerObject` 自定义析构函数；两个构造函数均调用 `Constructor()`。玩家对象析构时会走基类 `CCharObject::~CCharObject`，因此基类仅显式delete可见角色包装对象、物品/事件列表只清节点的差异同样适用于玩家对象。
 - `CPlayerObject::Run` 对 `m_xSlaveObjList` 只移除已死亡、Ghost或主人关系不符的节点；召唤时保存 `CCharObject*` 裸指针并设置被召唤对象的 `m_pMasterObject`。该列表当前按非拥有型引用处理；对象最终销毁者尚待追踪，不能仅凭删除列表节点推断对象泄漏。
 - 此次为已阅读文件的跨文件生命周期深化，不增加首次阅读量或大文件行覆盖。
+
+
+## 2026-12-11 后续：SearchViewRange清理阶段与召唤物双向裸指针
+
+参考源码固定提交 `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+- `CCharObject::SearchViewRange` 对可见角色/物品/事件列表先清零可见标记，再按地图扫描更新标记；后续清理阶段负责对消失项发送通知、delete包装对象并移除链表节点。正常离开视野路径因此会回收包装对象；析构函数未覆盖物品/事件包装对象的缺口只在对象销毁时列表仍有残留项才成立。
+- `CPlayerObject::Run` 的 `m_xSlaveObjList` 只持有并检查 `CCharObject*`；无效关系时仅移除节点。主人与召唤对象分别保留对方的裸指针关系。仅凭这两个文件无法确定召唤实体的真正销毁者，因此不下UAF/泄漏结论，后续需追踪地图实体删除与怪物生命周期入口。
+- 无新增连续行覆盖；此记录用于约束风险定性和明确后续跨模块追踪目标。
