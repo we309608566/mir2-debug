@@ -1878,3 +1878,24 @@ Android/服务端复刻建议：
 - ObjectPlayer.cpp SHA b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162：按事件编号直接访问数组。
 
 本轮为跨文件静态数据流分析，不改变整文件阅读/理解审计计数。未读取实际数据库行、未检查具体地图格事件编号分布，也未动态测试索引错配、越界访问或服务器初始化失败路径。未构建 APK、未进行模拟器或真机验收。
+
+
+## 2026-12-11 本轮新增：客户端与服务端地图事件编号位宽差异
+
+固定源码基线：legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad。
+
+本轮把客户端地图文件读取/事件编号提取，与服务端读取同一 CELLINFO 数据/触发事件的逻辑进行对照：
+
+1. 客户端 MapHandler.cpp:204-225 读取 MAPFILEHEADER、TILEINFO 数组和 CELLINFO 数组；服务端 Handler_Map.cpp:132-177 跳过相同长度的 TILEINFO 区域，再读取 CELLINFO，并将每格 shLigntNEvent 原样存入 m_sLightNEvent。两端都直接使用地图文件中的格子事件字。
+2. 客户端 MapHandler.cpp:850-856 的 GetEventNum() 用 `(wLigntNEvent & 0xF0) >> 4` 提取事件编号，即仅提取 bit4–7，得到 0–15 的4位编号。
+3. 服务端 Handler_Map.cpp:279-301 的 CheckDoorEvent() 则用 `(m_sLightNEvent & 0x3FFF) >> 4` 提取编号，覆盖 bit4–13，结果最多10位；同时以 bit1（0x02）判断门/传送事件，以 bit3（0x08）区分地图移动事件。
+4. 因此两端对同一个16位地图格字段的事件编号提取位宽不一致：客户端仅4位，服务端最多10位。若 bit8–13 在真实地图数据中可能置位，服务端可能把这些高位元数据并入事件数组下标，而客户端忽略它们。若格式约定保证 bit8–13 永远为0，则两者在有效数据范围内结果相同。当前尚未获得实际地图文件逐格数据与格式规范，故记录为协议/格式一致性风险，不能直接断言线上数据触发了错误。
+5. 客户端 GetEventNum() 的无事件判断也值得单独验证：条件是 `(word == -1) && ((word & 0x07) != 3)`，只有两个子条件同时成立才返回 -1；对普通零值格，第一子条件为假，会继续提取并返回0。该函数可能依赖调用者先行筛选，必须追踪其调用点后才能判断是否造成误报。
+6. 复刻建议：统一定义地图格字段的位掩码和事件编号位宽；解码后先验证事件类型标志，再取事件编号；对编号范围、数组映射和目标地图/坐标进行启动时校验。不要分别复制客户端与服务端当前不同的掩码写法。
+
+证据：
+- 客户端 MapHandler.cpp SHA 8f8f7ca6f7e1f15251139ba480eb82f882bc6838：LoadMapData、GetEventNum。
+- 服务端 Handler_Map.cpp SHA a9db48abfd692d0e5fcae6cc77a6920c0c309a96：LoadMapData、CheckDoorEvent。
+- 服务端 ObjectPlayer.cpp SHA b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162：事件编号作为 g_pMoveMapEventInfo 下标使用。
+
+本轮为客户端/服务端跨模块静态对照，不改变整文件阅读/理解审计计数。未检查实际地图文件中的 bit8–13 分布，未追踪客户端 GetEventNum() 的所有调用点，未进行事件编号边界和运行时一致性测试。未构建 APK、未进行模拟器或真机验收。
