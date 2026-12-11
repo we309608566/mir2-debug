@@ -5646,3 +5646,29 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 - 待验证：LoadPlayer具体并发调用入口、GameSvr InitServerSocket调用点、ProcessUserHuman启动点、停止服务的线程等待/IOCP关闭顺序。
 
 本轮是既有文件的专项深化，不改变常规审计JSON的425 read / 422 understood / 70 pending统计；不增加首次阅读行覆盖。服务端全量逐文件阅读仍未启动。
+
+
+
+## 2026-12-11：WHDX设备枚举容量与零模式资源泄漏闭环
+
+固定参考：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+本轮专项核验：
+- `LegendOfMir2_Client/WindHorn/WHDXGraphic.cpp` SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`，复核1–130、570–635、5650–5785、5986–6295；
+- `LegendOfMir2_Client/WindHorn/WHDXGraphic.h` SHA `58a7a82d7c7a2ef74091d5e8018f3bba55f95f6a`，完整246行；
+- `LegendOfMir2_Client/WindHorn/WHEngine.h` SHA `c7caa5f9bad12f3e09fec8a6918f034d54ea3401`，确认`_MAX_DEVICES=10`。
+
+### 新确认的设备枚举缺陷
+1. 设备全局数组为`g_stDXGEnumDeviceInfo[_MAX_DEVICES]`，容量10；`DXG3DDeviceEnumCallback`在写入`g_stDXGEnumDeviceInfo[g_bNumDevices]`之前没有容量检查。如果枚举到第11个满足模式筛选条件的设备，将写数组边界之外。风险依赖设备枚举结果，但容量和缺少检查均为源码直接证据。
+2. 零模式资源泄漏路径闭环：回调先为`pDeviceInfo->pddsdModes`分配数组，筛选后若`dwNumModes==0`就直接返回，不增加`g_bNumDevices`。而`FreeDXGEnumModeResources`只遍历`0..g_bNumDevices-1`释放数组，因此该槽位分配的缓冲不会被统一清理；后续回调重用同一槽并`ZeroMemory`还会覆盖旧指针。该泄漏路径由分配、提前返回和清理范围三段代码共同支持。
+3. `DXGDriverEnumCallbackEx`在`EnumDisplayModes`失败后仍继续qsort和EnumDevices，错误处理不完整；目前不直接定性为越界。
+4. `Present()`遇到`DDERR_SURFACELOST`仅调用Front/BackBuffer的Restore，忽略恢复结果；随后返回原始`DDERR_SURFACELOST`，不会在本次调用中重新Blt。
+5. `CreateDXG()`中的`FAILED(hr == CreatePrimarySurface())`是比较表达式误用，创建失败检查不成立。
+
+### 风险归类
+- 确认静态缺陷：零模式设备缓冲未进入统一清理计数，形成资源泄漏；CreateDXG检查表达式错误。
+- 条件性边界风险：设备数量超过10且枚举到第11个合格设备时，固定数组越界写。
+- 恢复语义问题：Present恢复后不在当前调用重试Blt，且忽略Restore结果。
+- 未完成：DrawWithABlendForIntersectCompData的负坐标/部分裁剪几何推演；ToMem调用方容量契约追踪。
+
+本轮是对已完整阅读的WHDXGraphic.cpp的专项深入，不增加完整文件阅读数或首次覆盖行数，不调整理解统计。WHDX仍为3个read-not-understood之一。
