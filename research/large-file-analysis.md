@@ -9447,3 +9447,10 @@ CloseUserHuman() 会把玩家对象 m_fIsAlive 置 FALSE，清理其会话物品
 GameSvr.h 中 CUserInfo::GetUseItem(int nPosition) 是 inline 包装，调用 GetItem(m_THumanRcd.szTakeItem[nPosition])；GetDress() 只是 GetUseItem(U_DRESS)。UserInfo.cpp::GetItem() 遍历 m_lpTItemRcd，匹配 _MAKEITEMINDEX；列表为空或未匹配返回 NULL。GetUseItem 的数组位置未做边界检查，调用点仍需核验。
 
 普通 USERMODE_LOGOFF 只从 g_xLoginOutUserInfo 移除节点；Gate socket 断开清理则会从 g_xUserInfoList 移除匹配节点。这两条路径不同。LoadPlayer() 登录成功路径会向 g_xUserInfoList 添加用户。GetUserHuman() 对列表中角色对象只检查 !m_fIsDead，未检查 m_fIsAlive / CUserInfo::m_bEmpty。当前可形成普通登出后潜在残留对象被查找的条件链，但是否可达取决于登出协议后是否紧接 Gate 断开，以及对象是否仍可被调度。Whisper 的 AddProcess 仅证明入队，尚未证明消费。
+
+
+## 2026-12-11 本轮：GM_CLOSE—CUserInfo复用—GetUserHuman 生命周期链
+
+静态证据：SockMsg_GateComm.cpp::GM_CLOSE设置USERMODE_LOGOFF并加入g_xLoginOutUserInfo，不从g_xUserInfoList移除；ProcessLogin.cpp::USERMODE_LOGOFF调用CloseUserHuman后仅移除g_xLoginOutUserInfo节点；CloseUserHuman最终将CUserInfo::m_bEmpty置true，却未清空m_pxPlayerObject或移除g_xUserInfoList节点。CUserInfo::IsEmpty返回m_bEmpty，CStaticArray::GetFreeKey按IsEmpty分配槽位；新Gate的OpenNewUser复用槽后将m_pxPlayerObject置NULL，后续LoadPlayer再将同一CUserInfo*加入g_xUserInfoList。GetUserHuman不检查m_bEmpty/m_fIsAlive/m_btCurrentMode，只检查对象非空及非dead。由此形成高置信的列表残留/会话槽复用生命周期候选；具体重复节点和可见后果依赖线程交错，尚未动态复现。
+
+真正Gate socket断开路径会在ServerWorkerThread(dwBytesTransferred==0)中按m_pGateInfo移除g_xUserInfoList节点；GM_CLOSE本身只发送CloseOpenedUser响应，当前代码片段未显示它必然关闭Gate socket。Whisper消息入队与离线消费仍须区分：调度器仅对USERMODE_PLAYGAME会话调用Operate()。
