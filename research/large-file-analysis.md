@@ -5819,3 +5819,12 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 - 全局`g_hThreadForComm`虽然存在，但不是上述四个线程的句柄存储目标。
 - 由于ProcessNPC、ProcessMonster、ProcessUserHuman循环会访问全局列表/对象，Stop路径同步释放/清理共享状态时存在明确的并发访问窗口。结论定为“缺少可见的确定性停服等待机制，高置信度同步缺口”；不能据此直接断言必然UAF或稳定复现，仍需动态时序验证及Socket/IOCP线程退出链完整核验。
 - 常规审计计数不增加。
+
+
+## 2026-12-11：IOCP worker / Accept线程生命周期补查
+
+- `Def/ServerSockHandler.cpp`中的`InitThread`使用`_beginthreadex`创建线程，随后立即`CloseHandle`局部线程句柄，不等待线程完成。
+- `InitServerSocket`在IOCP模式下先调用`CreateIOCPWorkerThread(1)`，后启动`AcceptThread`。IOCP worker按逻辑处理器数量创建，线程句柄每次创建后立即关闭；AcceptThread通过InitThread启动，句柄也随即关闭。文件声明的`g_hAcceptThread`在该实现中未见赋值。
+- 关闭线程句柄不会终止线程，故不能把此行为描述为线程立即停止或线程句柄泄漏；但它意味着此处没有保留Wait句柄。需继续确认IOCP完成端口关闭、退出包投递、socket关闭及worker退出的完整协议。
+- 结合GameSvr逻辑线程句柄被覆盖、Stop路径未见等待，当前更强的综合判断是：多个服务线程采用脱离式句柄管理，服务关闭缺乏可见的统一join/退出屏障。具体竞态后果仍需动态复现。
+- 正式审计计数不变。
