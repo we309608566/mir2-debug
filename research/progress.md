@@ -2086,3 +2086,24 @@ Android/服务端复刻建议：
 对上一节“亮化压缩绘制在裁剪左边界处可能卡死”的逐语句复核后，撤回该结论。先前把 `x += (rc.left-nLastWidth)` 误读为0；当 `rc.left == nCurrWidth` 且 `nLastWidth < rc.left` 时，该增量恰好等于整个run的像素数，源指针已前进到run末尾。随后 `x += (nCurrWidth-rc.left)` 为0，但并不影响此前已经完成的推进，因此不会因这一条件停留在同一run。0xC2/0xC3分支具有同样的推进方式。
 
 因此该边界条件不是已证实的死循环缺陷；上一节只保留为已撤回的误报记录，不应作为源码缺陷或Android修复依据。本轮没有由此确认新的渲染缺陷。仍需继续检查RLE源缓冲区长度、行长度与异常run数据的健壮性，并通过最小样本做动态验证。
+
+
+## 2026-12-11 本轮新增：客户端与服务端八方向阻挡检查语义对照
+
+源码基线：`legend176/LegendOfMir2_VC`，commit `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+证据：
+- 客户端 `LegendOfMir2_Client/GameProcess/MapHandler.cpp`，SHA `8f8f7ca6f7e1f15251139ba480eb82f882bc6838`，`GetNextTileCanMove()` 约864-935行。
+- 客户端 `LegendOfMir2_Client/GameProcess/Actor.cpp`，SHA `c48e1469fca7c528b8d6a12bd1f35d32610c01d8`，`CMyHero::SetMotionState()` 约4486-4525行；键盘方向移动/跑步输入分支约5890-5901行。
+- 服务端 `LegendOfMir2_Server/GameSvr/Handler_Map.cpp`，SHA `a9db48abfd692d0e5fcae6cc77a6920c0c309a96`，`CMirMap::CanMove()` 约226-270行。
+- 服务端 `LegendOfMir2_Server/GameSvr/ObjectEngine.cpp`，SHA `528852b610026b1a718c7427f510c9d2015885a8`，`RunTo()` 约1663-1707行、`WalkXY()` 约1712-1743行、`RunXY()` 约1746-1768行。
+- 服务端 `LegendOfMir2_Server/GameSvr/ObjectPlayer.cpp`，SHA `c48e1469fca7c528b8d6a12bd1f35d32610c01d8`，CM_WALK/CM_RUN处理约2300-2355行。
+
+对照结论：
+1. 客户端 `GetNextTileCanMove(x,y,dir,gap)` 对八个方向均直接计算一个目标格坐标，并只对该目标格调用 `GetTileAttribute()`；对角方向没有额外检查两个相邻正交格。
+2. 服务端 `RunTo()` 按方向逐步累加目标坐标，每一步仅调用 `CMirMap::CanMove(x,y)`；服务端 `CanMove()` 检查该目标格地形标志及其对象列表，不额外检查对角相邻正交格。
+3. 因此客户端和服务端在“对角移动是否检查侧边两个正交格”这一点上实现一致：均只检查对角目标格。不能把现代常见的禁止斜向切角规则擅自加入Android复刻，否则可能改变原版可通过的路线。
+4. 服务端普通步行由 `WalkXY()` 先调用 `CheckDoorEvent()` 再检查 `CanMove()`；跑步由 `RunTo()` 逐格调用 `CanMove()`，随后 `RunXY()` 直接迁移终点，不经过 `CheckDoorEvent()`。客户端跑步输入同样按步长调用 `GetNextTileCanMove()`，但地图事件触发差异仍需按完整消息/地图数据链单独处理。
+5. 这是一项已由客户端/服务端双端源码交叉验证的兼容性行为，不是新发现的缺陷。对Android移动实现的意义是：方向格计算、阻挡检查和跑步步数应与原版一致；地图事件则不能简单地把步行逻辑复制给跑步。
+
+证据类型：双端静态源码交叉验证；尚未用实际地图做八方向/斜角边界运行测试，也未进行Android输入延迟或网络预测测试。
