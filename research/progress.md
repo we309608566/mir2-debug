@@ -155,3 +155,17 @@
 6. 本轮证据支持“阻塞线程缺少明确唤醒/等待路径”；尚未运行Windows停服动态测试，不能宣称已复现线程永久挂起或UAF。
 
 Android方面本轮没有构建、截图或移动测试；常规阅读审计与三个超大文件专项行数没有变化。
+
+
+## 本轮新增：Gate 接入失败与 IOCP 完成状态检查缺口
+
+根据固定提交的`GameSvr/SockMsg_GateComm.cpp`：
+
+1. `AcceptThread()`调用`WSAAccept(g_ssock,...)`后，没有检查返回值是否为`INVALID_SOCKET`，而是无条件分配`CGateInfo`并把该返回值赋给`m_sock`。
+2. 随后无条件调用`CreateIoCompletionPort((HANDLE)m_sock,...)`，其返回值也未检查；若Gate列表节点添加成功，继续设置socket选项并调用`Recv()`。
+3. 因此accept失败可能被当成一个Gate对象继续初始化，后续无效socket关联/收发错误处理存在缺口。失败时是否一定进入列表取决于内存分配与节点添加成功，不能说必然。
+4. `ServerWorkerThread()`调用`GetQueuedCompletionStatus(..., INFINITE)`后没有检查BOOL返回值，直接检查终止标志、完成字节数，并在接收/发送分支使用`lpOverlapped`及`pGateInfo`。当API因非正常完成而返回FALSE时，`lpOverlapped`可能为NULL；当前代码没有先区分失败完成包与正常完成包，存在空指针解引用风险。需进一步确认每种失败条件及pGateInfo值，尚未动态复现。
+5. `AcceptThread()`在`WSAAccept`返回后才检查`g_fTerminated`，故之前发现的阻塞唤醒缺口仍成立。
+6. `CGateInfo::Recv()`设置OVERLAPPED接收标志、缓冲区长度与偏移，然后直接调用`WSARecv()`；调用方初始接收时未检查返回值，worker后续重投递接收时仅在SOCKET_ERROR且错误码不是ERROR_IO_PENDING时记日志，不关闭Gate或回收会话。该错误恢复路径还需继续检查。
+
+本轮没有完成整文件阅读，也没有Windows网络故障注入；Android构建、截图及实机移动验收均未执行。
