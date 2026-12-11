@@ -1644,3 +1644,19 @@ Gate断线线程删除在线用户节点后，ProcessUserHuman主循环不再应
 - C/C++扩展名口径（.cpp/.h）为347项，347项均已完整阅读，344项理解完成；剩余3项即上述三个大文件。历史进度段落中的“395/395”属于旧统计口径，当前应以审计JSON逐项状态和明确扩展名口径为准，不将两种分母混用。
 - 超大文件专项仍为7/7完整阅读、4/7深入理解完成；本轮只补充跨文件调用链证据，不增加整文件深入理解数。
 - 本轮没有执行Windows伪造封包/战斗动态测试，没有Android构建、模拟器截图或真机移动验收；Android验收状态无新增证据。
+
+
+## 2026-12-11 马匹记录分配/释放/槽位复用生命周期闭环
+
+固定源码基线：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+本轮沿马匹记录指针 `m_lpTHorseRcd` 完成分配、会话关闭和槽位复用的静态生命周期核验：
+
+- `GameSvr/SockMsg_DBSrv.cpp`（SHA `4620b39f686b840d3dc2b2699454b556471de7b6`）约167–173行：DBR_LOADHUMANRCD分支在 `DefMsg.wTag` 非零时，若 `m_lpTHorseRcd` 为空则执行 `new _THORSERCD`，随后将回包内容解码进该对象。
+- `GameSvr/UserInfo.cpp`（SHA `47a1558ae6454acf102d57ade63b22b457fce7d6`）约910–1020行：`CloseUserHuman()` 清理玩家可见对象、普通物品、通用物品和技能链表，随后将 `m_bEmpty=true`；函数内未释放 `m_lpTHorseRcd`。
+- `GameSvr/GateInfo.cpp`（SHA `b03512a96b5e6e0f41c02bb3a561a2993d06689e`）约38–73行：`OpenNewUser()` 取得可复用用户槽后，将 `m_lpTHorseRcd=NULL`，但置空前未释放旧指针。
+- `GameSvr/GameSvr.h`（SHA `30cc2a95b456c817df0755420814051208446d5c`）约75–130行：`CUserInfo` 类声明了 `CUserInfo()`，未声明自定义析构函数；该类把马匹记录保存为裸指针成员。
+
+结论：当用户槽已经通过DB回包分配马匹记录，之后执行 `CloseUserHuman()` 并再次被 `OpenNewUser()` 复用时，旧指针没有被释放便被覆盖为NULL，造成确定的条件性堆内存泄漏路径。此前“泄漏候选、所有权待核验”现可提升为“源码生命周期路径已闭环”。仍未做运行时重复登录/登出压力测试，也未证明实际部署环境中每次会话都带马匹记录；因此不报告具体泄漏字节数或增长速率。
+
+本轮未更改整文件阅读/理解审计标记；该结论属于跨文件生命周期分析，不代表三个未完成超大文件已完成深入理解。
