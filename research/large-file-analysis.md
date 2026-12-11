@@ -5698,3 +5698,30 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 - Surface丢失恢复应在恢复成功后重新提交当前帧，锁定/解锁应由统一作用域管理。
 
 本轮是WHDX已读大文件专项深化；首次覆盖行数为0，常规审计JSON未更新。客户端尚有3个已读待理解重点文件；服务端全量逐文件任务仍未启动。
+
+
+## 2026-12-11：ObjectEngine消息队列析构与载荷缓冲生命周期
+
+固定源码：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+### 核验文件与结论
+- `GameSvr/ObjectEngine.cpp`（3344行，SHA `528852b610026b1a718c7427f510c9d2015885a8`）：`CCharObject::~CCharObject`只在析构函数体内清理可见对象列表；两个消息队列是类成员，会在析构函数体结束后自动析构。
+- `GameSvr/ObjectEngine.h`（SHA `93a6a31cc18694a03dd99c8defea681f3b96d09d`）：`m_ProcessQ`和`m_DelayProcessQ`均为`CWHQueue`。
+- `Def/Queue.h`（SHA `bfaeba74c3e6903312b8b3730527319302050da3`）：`CWHQueue::~CWHQueue`调用`ClearAll()`；PushQ/PopQ分别用`CIntLock`包围Enqueue/Dequeue。
+- `Def/_OrzEx/queue.h`（SHA `9d34c0a7bb518389294f7b7ab9ba77e10318002a`）将队列建立在`CList<T>`之上。
+- `Def/_OrzEx/list.h`（SHA `bb4eafda14cf29f05624fc48be8ce86725e818c4`）：`ClearAll`默认参数为`bClearData=true,bDeleteArray=false`，逐节点调用`CListNode<T>::Clear(false)`，其实现为`delete m_pData`，然后删除节点。
+- `Def/_OrzEx/syncobj.h/.cpp`确认`CIntLock`基于CRITICAL_SECTION，Lock/Unlock为Enter/LeaveCriticalSection。
+
+### 生命周期判断
+1. 消息入队处使用`new _TPROCESSMSG`，并将`pszData`作为独立`new char[nLen]`分配。匹配删除路径显式释放载荷和消息结构体；但队列整体析构的`ClearAll`只删除队列元素指针所指的消息结构体，不会访问并释放结构体内部的`pszData`。因此若对象析构时仍有含载荷的消息留在队列，载荷缓冲会泄漏。
+2. 队列以`BYTE*`存储`_TPROCESSMSG*`，默认清理最终执行`delete BYTE*`。分配类型与删除表达式静态类型不匹配，是未定义行为候选；尚未动态验证运行时表现。
+3. `ClearAll`析构清理不经过`CWHQueue::Lock`。对象销毁必须先确保队列生产者/消费者停止；目前停机/对象销毁是否具备该同步屏障仍待跨线程核验。
+4. 不应将`UpdateProcess`等匹配删除分支的正确载荷释放，误当作队列残留消息的析构清理保证。
+
+### 后续核验
+- 找出普通与延迟队列的实际PopQ消费点及到期调度点；
+- 查明怪物/玩家/地图实体销毁时队列是否仍可能有残留消息；
+- 查明服务停止、工作线程退出与对象析构之间是否有join/等待或等价同步；
+- 核验队列插入失败时消息对象及载荷是否被调用方释放。
+
+本轮为ObjectEngine已读大文件的专项深化，不增加审计JSON中的完整文件阅读数或首次覆盖行数。
