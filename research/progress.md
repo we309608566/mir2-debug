@@ -989,3 +989,45 @@ ObjectPlayer整文件专项理解仍未闭环；本轮是调用点覆盖扩展�
 - `ProcessLogin.cpp`：`48460959b4948773e3a59564ca1fc00519392bcf`
 
 本轮不改变整文件阅读/理解审计数字。常规源码完整阅读395/395、深入理解392/395；超大文件完整阅读7/7、专项理解闭环4/7；审计JSON仍为425项read、422项understood。无动态测试及Android验收证据。
+
+
+## 2026-12-11 19:36:00 UTC DBR_MAKEITEMRCD2断线后回包生命周期追踪
+
+固定源码基线：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。本轮沿上轮发现的临时装备异步创建链，追踪GameSvr请求、DBSvr转发与回包，以及断线清理的指针状态。
+
+### 调用链证据
+
+1. `ObjectPlayer.cpp::CPlayerObject::UpdateItemToDB()`在临时MakeIndex条件下构造`DB_MAKEITEMRCD2`，消息`Def.nRecog`直接填入`(int)this`，即当前`CPlayerObject*`。随后通过`SendRDBSocket()`异步发送请求。
+2. DBSvr的`ServerCommSockMsg.cpp`识别`DB_MAKEITEMRCD2`，解码物品请求数据并放入DB处理队列。
+3. `ProcessDBMsg.cpp`处理该请求时调用`MakeNewItem(..., pSendBuff->DefMsg.nRecog)`，将请求头中的`nRecog`原样传给`MakeNewItem()`。
+4. `MakeNewItem()`数据库INSERT成功后构造`DBR_MAKEITEMRCD2`回包，并把同一个`nRecog`原样写回响应头；数据库失败则直接返回FALSE，没有对应失败回包。
+5. GameSvr的`SockMsg_DBSrv.cpp`收到`DBR_MAKEITEMRCD2`后，将`DefMsg.nRecog`直接强转为`CPlayerObject*`并解引用，读取`pPlayerObject->m_pUserInfo`；没有验证对象是否仍处于登录态、该指针是否对应当前会话、回包是否过期，也没有检查`pUserInfo`或其`m_pxPlayerObject`是否为空。随后将新物品加入`pUserInfo->m_lpTItemRcd`，并通过`pUserInfo->m_pxPlayerObject`发送`SM_ADDITEM`。
+
+### 与断线清理的交叉核对
+
+- `CUserInfo::CloseUserHuman()`清理玩家物品列表并将`CUserInfo::m_bEmpty=true`，但没有把`CUserInfo::m_pxPlayerObject`置NULL，也没有把`CPlayerObject::m_pUserInfo`置NULL。
+- `CPlayerObject`与`CUserInfo`均来自GameSvr全局固定数组：`g_xPlayerObjectArr(10000)`和`g_xUserInfoArr(10000)`，不是断线时立刻delete的堆对象。
+- Gate断线/关闭流程在`SockMsg_GateComm.cpp`中按`wUserListIndex`取出固定数组中的`CUserInfo*`，设置LOGOFF并送入登录登出队列；处理线程调用CloseUserHuman。Gate断线分支也将用户对象标记为空并从活动列表移除。
+- 因而DB回包若在CloseUserHuman清理之后到达，旧的`CPlayerObject*`及其`m_pUserInfo`地址仍可能指向固定数组内的对象；回包处理没有会话代次或登录状态校验，会把物品追加到已清理的用户物品链表，并尝试经该用户对象的玩家指针发送消息。此为静态可达的过期回包处理缺口；实际发生要求DB成功回包晚于登出清理，尚无动态时序复现。
+- 如果同一`CUserInfo`固定槽位在旧回包到达前已被新会话复用，旧玩家对象的`m_pUserInfo`仍指向该槽位内存，回包有可能把旧请求的物品写入新会话的物品列表并使用新会话的`m_pxPlayerObject`发送。当前已确认固定数组地址和未清空反向指针，但尚未完整闭环Gate槽位复用与异步回包交错的时序，因此将“串会话污染”保留为待验证风险，不作为已确认发生的缺陷。
+- DB失败无失败回包还会使GameSvr侧缺少明确的异步请求终结通知；需与此前已发现的拾取/入包状态窗口一起处理，但不能把失败回包缺失等同于断线UAF。
+
+### 修复方向（研究建议，尚未改原始源码）
+
+- 不再把进程内裸指针作为跨服务异步请求的会话标识；使用稳定玩家ID + 会话代次/请求ID。
+- 回包回到GameSvr后先在受控会话表中验证请求仍属于活动会话，再修改物品列表或发客户端消息；过期回包应明确丢弃并释放载荷。
+- 登出时取消或标记该会话的未完成异步请求；玩家对象和用户槽位的回收必须与异步请求生命周期协调。
+- DB端必须对成功/失败都发送终结响应，GameSvr按请求ID收敛成功、失败、取消三种状态。
+
+### 证据文件SHA
+
+- `ObjectPlayer.cpp`：`b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`
+- `SockMsg_DBSrv.cpp`：`4620b39f686b840d3dc2b2699454b556471de7b6`
+- `ServerCommSockMsg.cpp`：`54c831e23ddd369d663fbedc228f0bc5119a2875`
+- `ProcessDBMsg.cpp`：`7a866757276d25428950114be6df3db989ea7ba3`
+- `UserInfo.cpp`：`47a1558ae6454acf102d57ade63b22b457fce7d6`
+- `SockMsg_GateComm.cpp`：`3c46eec7ac51ca2f863e1ecccc36e2fa2b0dfb8b`
+- `ProcessLogin.cpp`：`48460959b4948773e3a59564ca1fc00519392bcf`
+- `Global.cpp`：`9243d4080a89eda83695944b173e6a761935ee94`
+
+本轮是跨文件调用链理解新增，不改变常规395项及专项7个大文件的整文件审计标记；无动态断线竞态测试、无Android新构建或视觉验收证据。
