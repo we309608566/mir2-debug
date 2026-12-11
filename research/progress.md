@@ -2055,3 +2055,27 @@ Android/服务端复刻建议：
 - `LegendOfMir2_Client/WindHorn/WHDXGraphic.h` SHA `58a7a82d7c7a2ef74091d5e8018f3bba55f95f6a`：亮化分派包装器约160-168行。
 
 本轮是静态同类函数对照；未运行DirectDraw测试、未加载真实资源样本、未在Android验证。源码审计计数不变。
+
+
+## 2026-12-11 本轮新增：亮化压缩绘制在裁剪左边界处可能卡死
+
+源码基线：`legend176/LegendOfMir2_VC`，`master`，commit `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+证据文件：`LegendOfMir2_Client/WindHorn/WHDXGraphic.cpp`，blob SHA `4e5c144e0f6e4723ff04b7af0a52777b4799f38e`。
+
+静态路径：
+1. `CWHDXGraphicWindow::DrawWithABlendCompDataWithLightedColor()` 的RLE逐行解析循环为 `for (INT x = nWidthStart; x < nWidthEnd; )`，循环体必须保证每轮推进x。
+2. 普通像素run（0xC1）先保存 `nLastWidth=nCurrWidth`，再令 `nCurrWidth += nCntCopyWord`。当run区间为 `[nLastWidth,nCurrWidth)`，且其末端恰好等于裁剪左边界 `rc.left`（即 `nLastWidth < rc.left && rc.left == nCurrWidth`）时，非相交判断 `rc.left > nCurrWidth || rc.right < nLastWidth` 不成立，进入相交分支；随后左边界分支 `nLastWidth < rc.left && rc.left <= nCurrWidth` 成立。
+3. 该左边界分支的像素循环次数 `nCurrWidth-rc.left` 为0，跳过像素的 `x += (rc.left-nLastWidth)` 也是0；分支末尾再次执行 `x += (nCurrWidth-rc.left)`，仍为0。因此x不变，外层RLE循环再次读取同一个run标签，可能无限循环。
+4. 染色run（0xC2/0xC3）复制了同样的裁剪条件与推进方式，在相同边界关系下也有同类风险。
+5. 这要求某个可见/透明run边界恰好落在裁剪左边界，属于边界条件触发风险；静态分析已能证明该分支没有推进x，但尚未构造实际RLE样本或运行原客户端确认挂起表现。当前影响仅能限定到显式走亮化压缩绘制函数的调用路径。
+6. 修复方向：把RLE区间与裁剪区间统一按半开区间判断；无交集时明确推进源指针；任何分支退出前断言/保证 `x > oldX`，并对run长度和行内剩余源字数做边界校验。可用run末端刚好等于clip.left、run起点刚好等于clip.right、跨越左右边界等最小用例覆盖0xC1与0xC2/0xC3。
+
+关键行号（固定commit）：
+- 3673：0xC0透明run分支；
+- 3680-3725：0xC1普通像素run，左边界分支和可能零推进；
+- 3790-3869：0xC2/0xC3染色run，对应的同类零推进分支；
+- 3689、3809：当前非相交判断使用严格比较；
+- 3696、3816：左边界分支允许 `rc.left == nCurrWidth`；
+- 3725、3869：末尾推进量在该等值条件下为0。
+
+证据类型：源码静态控制流分析；未做动态复现、真实WIL/WIX资源验证或Android测试。
