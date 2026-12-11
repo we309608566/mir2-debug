@@ -3,7 +3,7 @@
 - 来源仓库：legend176/LegendOfMir2_VC
 - 固定源码提交：23a64e435468ccbb198eff9c31d6dfcbc0c236ad
 - 审计记录：research/MIR2-reading-audit.json
-- 审计记录时间：2026-12-11T07:44:57.293Z
+- 审计记录时间：2026-12-11T07:45:23.621Z
 - 文件清点率：100%（495/495）
 - 已完整阅读文件：85.86%（425/495）
 - 已标记理解文件：85.25%（422/495）
@@ -31,7 +31,7 @@
 
 - 复核 Actor.cpp 4855–4953、5097–5285：主角 WALK/RUN 的 motion lock 与 input lock 是两阶段释放；GOOD/动作锁超时解除 motion lock，动作到末帧后且 motion lock 已解除才清 input lock；FAIL 的 SetOldPosition 直接回滚并清两锁。
 - 确认动作锁超时只清 motion lock，SetOldPosition 调用仍为注释；不能把超时误解为自动回滚。
-- 发现 RUN/HORSERUN 的 SetMovedTileBuffer 参数疑点：第二参数重复传入 X 偏移，需八方向实测验证纵向/斜向缓存平移影响，尚未复现为画面故障。
+- 确认 RUN/HORSERUN 的 SetMovedTileBuffer 第二参数误传 X：对照 MapHandler.h/.cpp 签名与实现，第二参数明确用于 Y 方向起点偏移；这是已确认的参数传递错误，实际画面影响仍需八方向跑步实测。
 - 本次更新大文件专项记录与审计 JSON；常规阅读仍425/495、理解仍422/495；Actor.cpp 已在此前常规审计中标记完整阅读和理解，本次二次核验不重复计数。
 
 ## 下一批研究重点
