@@ -335,3 +335,21 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 ## 2026-12-11 本轮复核补记
 
 本轮重读WHDXGraphic.cpp 5986–6295行，补齐设备枚举回调与Present的清理边界。零模式设备槽位分配是否泄漏仍需追踪全局数组清理；设备数组越界为条件性风险；模式扩容失败缺少显式处理，但不未经编译配置确认就断言NULL解引用。Present在SurfaceLost后调用Restore但忽略结果，且不在当前调用中重试Blt。本轮新增完整文件阅读0、首次连续行覆盖0，属于既有覆盖文件的专项复核。
+
+## 2026-12-11 本轮：PlayerObject静态槽位回收路径交叉核验
+
+固定参考源码：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+本轮实际读取并交叉核验以下源码：
+- `GameSvr/Def/StaticArray.h`（模板实现）：`GetFreeKey()`仅通过元素`IsEmpty()`判断槽位可用；找到空槽后推进游标，遍历完返回-1。
+- `GameSvr/Global.cpp` SHA `9243d4080a89eda83695944b173e6a761935ee94`：`g_xPlayerObjectArr`为容量10000的`CStaticArray<CPlayerObject>`。
+- `GameSvr/ObjectPlayer.cpp` SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`：`CPlayerObject::Constructor()`将自身`m_bEmpty=true`；`IsEmpty()`直接返回该成员。
+- `GameSvr/ProcessLogin.cpp` SHA `48460959b4948773e3a59564ca1fc00519392bcf`：两条LoadPlayer路径取得空槽后都把`CPlayerObject::m_bEmpty=false`，设置数组索引和UserInfo指针。
+- `GameSvr/UserInfo.cpp` SHA `47a1558ae6454acf102d57ade63b22b457fce7d6`：`CloseUserHuman()`执行保存、清可见对象、地图移除、设`m_fIsAlive=false`、清理用户物品/魔法，并在末尾设置的是`CUserInfo::m_bEmpty=true`；没有把`CPlayerObject::m_bEmpty`重置为true，也没有清空`m_pxPlayerObject`。
+- `GameSvr/SockMsg_GateComm.cpp` SHA `3c46eec7ac51ca2f863e1ecccc36e2fa2b0dfb8b`：Gate异常断开路径设置`CUserInfo::m_bEmpty=true`、从地图移除PlayerObject并移除在线UserInfo链表节点；未调用`CloseUserHuman()`，未将PlayerObject的`m_bEmpty`重置，也未在该分支设置`m_fIsAlive=false`。
+
+**结论（高置信，限当前固定快照及已检查生命周期路径）：** PlayerObject数组槽位的可用性由`CPlayerObject::IsEmpty()`决定；正常登出和Gate断线处理重置的是UserInfo自己的空闲标志，而不是PlayerObject的空闲标志。两条LoadPlayer路径均将PlayerObject标记为占用。当前已检查的登出/断线回收路径没有对应释放动作，因此PlayerObject槽位会持续被占用；达到10000个不同槽位分配后，`GetFreeKey()`返回-1，新玩家无法取得PlayerObject槽位。该问题比此前“疑似槽位累计耗尽”证据更完整，但仍应继续排查GameSvr目录外是否有重置PlayerObject::m_bEmpty的隐藏调用；不能声称已证明全仓库绝无其他赋值。
+
+另一个需单独保留的问题：Gate断线路径没有走完整CloseUserHuman清理流程，除槽位不释放外，还留下玩家对象活性标志/持久化清理差异；其后果需继续沿Gate重连、UserInfo重建和对象消息队列追踪，不与槽位耗尽混成同一个结论。
+
+本轮新增完整源码文件阅读0、首次连续行覆盖0；属于既有服务端大文件的跨文件生命周期深化。常规客户端审计基线仍为495条记录、425 read、422 understood、3项已读待理解、70项pending；C++/头文件347/347已读、344/347理解。服务端全量逐文件研究尚未启动，不能把这次服务端专项交叉核验计入服务端全量阅读进度。
