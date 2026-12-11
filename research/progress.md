@@ -56,3 +56,11 @@
 - WHDXGraphic.cpp再次核对设备创建/重置、DirectDraw surface生命周期、3D设备枚举回调和颜色混合裁剪分支。确认CreateDXG/ResetDXG多处把HRESULT与BOOL混用，主surface创建失败和设备重建失败的判断逻辑无效；设备枚举回调对固定10项数组缺容量保护；模式枚举扩容分配未检查；Present遇SurfaceLost后Restore结果未检查；部分颜色混合函数右边界裁剪路径通道移位与其他分支不一致。
 - 大文件新增行覆盖仍为0：文件早已全量覆盖1–6295，本轮属于定向复核和理解深化，不重复计数。
 - Android复刻可执行度仍为0%，无新APK/截图/移动测试证据。
+
+
+## 2026-12-11 01:35 UTC 本轮研究
+
+- 常规统计：495条记录；完整阅读425；理解完成422；已读待理解3；未完整阅读70。本轮仍不提前完成三个待理解文件。
+- 追踪`_TPROCESSMSG`的`pCharObject`裸指针、`pszData`堆缓冲及普通/延迟队列消费者。确认`AddProcess`先分配消息结构再判断Ghost，Ghost路径未入队且未释放，形成可达泄漏路径；延迟队列当前生产调用均传NULL字符串，不能据此声称已有延迟字符串泄漏。
+- 对照`ProcessLogin::LoadPlayer`与`CUserInfo::CloseUserHuman`确认：PlayerObject槽被设为`m_bEmpty=false`，正常登出流程只把UserInfo设空，没有恢复PlayerObject槽的`m_bEmpty`。若无外部回收点，玩家槽位存在累计耗尽风险。CloseUserHuman另有未判空的`m_pMap->RemoveObject`调用。
+- 本轮新增行覆盖0；均为既有已读文件的跨文件生命周期核验。Android复刻可执行度保持0%。
