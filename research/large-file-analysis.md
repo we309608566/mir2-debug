@@ -5325,3 +5325,29 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 4. ProcessEvents延迟删除事件时，需核验角色可见事件包装列表是否先行清除。
 
 本轮首次阅读文件0，新增完整行覆盖0；新增的是消息消费者与实体生命周期的跨文件闭环。风险定性以本次修正为准。
+
+
+## 2026-12-11：实际队列消费路径定位及裸指针解引用边界
+
+固定源码：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+读取/复核：
+- `GameSvr/ObjectPlayer.cpp` SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`，2080–2320、2260–2700、3035–3125、3180–3211。
+- `GameSvr/ObjectEngine.cpp` SHA `528852b610026b1a718c7427f510c9d2015885a8`，1138–1225、1535–1605及全文件符号定位。
+- `GameSvr/ObjectEngine.h` SHA `93a6a31cc18694a03dd99c8defea681f3b96d09d`，队列及缓存成员。
+- `GameSvr/ProcessMonster.cpp` SHA `e2e77e5e43c071bff4c65f2e05b91d63836fff37`，怪物Ghost回收。
+
+### 关键新证据
+1. 已定位真正消费点：`CPlayerObject::Operate()`先消费`m_DelayProcessQ`，再消费`m_ProcessQ`。到期前的延迟消息重新入队；已消费消息最后delete消息结构，并释放其pszData。
+2. 延迟`RM_STRUCK`分支直接调用`lpProcessMsg->pCharObject->AddRefMsg(...)`，因此该pCharObject不是单纯网络标识，而是会被解引用的攻击者对象指针。
+3. 延迟`RM_DELAYMAGIC`把`lParam3`转为`CCharObject*`并调用目标对象方法、读取其坐标，属于第二种会解引用的裸指针载荷。
+4. 普通队列大量动作广播（RM_TURN/RM_WALK/RM_RUN等）会读取`pCharObject`的灯光、外观、状态和对象类型。故队列对象指针有效期必须覆盖每个接收玩家的消费时刻。
+5. 已核实`RM_ITEMHIDE`只将lParam1数值封入SM_ITEMHIDE；`RM_HIDEEVENT`也只把lParam1数值封入SM_HIDEEVENT，均不在这些case中解引用对应实体指针。此前关于RM_ITEMHIDE的修正同样适用于该消费分支。
+6. `CCharObject::AddRefMsg`缓存附近玩家裸指针500ms；缓存刷新时Clear旧链表节点并从地图格扫描重建，缓存复用时先读取`pCharObject->m_fIsGhost`，之后才检查地图指针/坐标。是否会悬空取决于玩家对象是否可能在缓存窗口内被立即析构，以及退出流程是否先使其Ghost或清理缓存。当前未读完用户退出/析构调用链，不定性为UAF。
+7. `MakeGhost`先设置Ghost标志和时间，再调用`Disappear`从地图移除对象并广播消失；怪物AI线程在Ghost超过3分钟后delete怪物。这个顺序为常规怪物引用提供了回收缓冲，但仍需确认延迟消息最大存活时间、玩家退出回收路径和跨线程同步。
+
+### 当前风险定性
+- `RM_STRUCK`的攻击者裸指针和`RM_DELAYMAGIC`的目标裸指针确实会被解引用；这是已证实的生命周期约束，不等于已证实UAF。需把消息最大延迟、Ghost/析构时间和对象类型逐一闭环。
+- `AddRefMsg`缓存裸指针存在潜在失效窗口，但尚无证据证明玩家在500ms内可直接析构，暂列待核验。
+- `RM_ITEMHIDE/RM_HIDEEVENT`地址载荷在对应消费case中仅作为网络标识数值使用，不应标为该处UAF。
+
+本轮新增完整阅读文件0，新增连续行覆盖0；新增专项成果是队列消费调用链及裸指针实际解引用位置。全仓库阅读/理解计数不变。
