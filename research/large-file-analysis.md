@@ -6530,3 +6530,20 @@ Android重写不应照搬该容器的隐式释放方式。建议以强类型消�
 ### 复刻启示
 
 Android/服务端对象生命周期应区分“对象内存仍存在”“角色已离线”“对象池槽位可复用”三个状态。目标引用宜携带会话代次/稳定句柄；离线时先撤销目标引用并停止向该角色投递，再回收槽位。单一 alive/empty 布尔值不应同时承担内存占用、在线状态和对象复用语义。
+
+
+## 2026-12-11 续：登录线程退出路径与会话对象复用边界
+
+本轮进一步核对 ProcessLogin.cpp、UserInfo.cpp、ProcessLogin 的退出分支及 LoadPlayer 分配路径：
+
+- ProcessLogin() 在处理 g_xLoginOutUserInfo 时，先取得 CUserInfo 指针并调用 pUserInfo->Lock()；当 m_btCurrentMode 为 USERMODE_LOGOFF 时，调用 CloseUserHuman()，随后从 g_xLoginOutUserInfo 移除该节点并继续遍历。
+- CloseUserHuman() 自身也调用 Lock()，并在函数末尾将 CUserInfo::m_bEmpty 设为 true、Unlock()。外层 ProcessLogin() 分支在 continue 前没有显式执行对应的 pUserInfo->Unlock()；需要结合 CIntLock/CCriticalSection 的递归语义和调用栈继续核对，不能直接推断为永久锁死。
+- LoadPlayer() 将 CUserInfo::m_pxPlayerObject 指向 g_xPlayerObjectArr[nIndex]，并将玩家对象的 m_pUserInfo 指向该 CUserInfo。已检查的 CloseUserHuman() 路径没有清空玩家对象的 m_pUserInfo，也没有将玩家对象 m_bEmpty 复位。
+- 因而退出完成后，至少有两个独立对象池状态需要分别追踪：CUserInfo 会话槽位通过自身 m_bEmpty=true 表示可回收；CPlayerObject 槽位却未在该路径归还。若 CUserInfo 槽位被新连接复用，旧玩家对象仍保留指向该 CUserInfo 槽位的裸指针，这构成跨会话代次引用风险。尚未证明新会话复用后旧对象确实再次被访问，因此不定性为已复现故障。
+- CloseUserHuman() 从地图移除玩家对象并将 m_fIsAlive=false；怪物已有目标的 Run() 路径检查目标超时、死亡、幽灵状态和距离，但当前检查片段没有检查 m_fIsAlive，也没有在每次攻击前重新调用 IsProperTarget()。IsProperTarget() 检查的是 CPlayerObject::IsEmpty()，而该字段在退出路径未复位。这使“已经被选中的目标”与“新扫描目标”的校验强度并不相同。
+
+### 当前结论边界
+
+确认：登录退出分支调用 CloseUserHuman() 后移除会话列表节点；CloseUserHuman() 将会话对象标为空，但没有在已读路径清除玩家对象的 m_pUserInfo，也没有复位玩家对象 m_bEmpty。  
+风险推断：CUserInfo 槽位复用后，旧玩家对象可能通过残留裸指针观察到新会话；怪物可能继续使用已经离线的玩家对象目标。  
+未确认：会话槽位复用后是否存在可达的实际错误访问；是否有其他线程/清理路径在此后统一撤销这些引用；退出分支的锁是否由外围设计有意保持。以上均需继续追踪，不宣称动态复现。
