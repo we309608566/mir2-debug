@@ -2358,3 +2358,24 @@ Android/服务端重构建议：把跨图迁移改成有结果的事务式操作
 - `LegendOfMir2_Client/Mir2Ex.positions` SHA `a3788ededdacd34b479b6d5b57fa79f483baa00f`，完整读取532字节。内容为Visual Studio WndTabs的Tab Positions工作区状态，记录IDE打开文档/窗格标签位置及本机路径片段，不是游戏运行资源或逻辑代码；已在审计表标记为read/understood。
 
 本轮新增常规审计完成1项；C/C++文件统计不变。未进行APK构建、模拟器截图或真机移动验收。
+
+
+## 2026-12-11 本轮新增：玩家消息队列的所有权、Ghost分支泄漏与队列计数同步边界
+
+源码基线：`legend176/LegendOfMir2_VC`，固定commit `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+证据：
+- `LegendOfMir2_Server/GameSvr/ObjectEngine.cpp` SHA `528852b610026b1a718c7427f510c9d2015885a8`，`CCharObject::AddProcess()`约1067-1100行：先执行`new _TPROCESSMSG`，随后才判断`!m_fIsGhost`。若对象已经是Ghost，刚分配的消息结构不会入队，也没有delete，调用一次泄漏一个`_TPROCESSMSG`。相邻`AddDelayProcess()`约1104-1135行没有Ghost条件，会继续分配并入延迟队列。
+- `LegendOfMir2_Server/GameSvr/ObjectEngine.h` SHA `efdb7948191daf0255caf9db3ac3a3730c90b3f6`，约178-179行：普通队列和延迟队列成员均为`CWHQueue`。
+- `LegendOfMir2_Server/Def/Queue.h` SHA `bfaeba74c3e6903312b8b3730527319302050da3`：`CWHQueue::PushQ/PopQ`分别在调用`Enqueue/Dequeue`前后执行`Lock/Unlock`；因此`ObjectEngine.cpp`中AddProcess和Operate外围注释掉的显式锁，并不等于Push/Pop完全无锁。
+- `LegendOfMir2_Server/Def/_OrzEx/syncobj.h` SHA `e251277431d16eb46cd2b564358b3f28acaae03a`及`syncobj.cpp`：`CIntLock`是`CCriticalSection`别名，Lock/Unlock使用Windows临界区。
+- `LegendOfMir2_Server/Def/_OrzEx/list.h` SHA `9d34c0a7bb518389294f7b7ab9ba77e10318002a`：`CList::GetCount()`直接返回`m_nCount`，没有获取锁；CWHQueue没有重写GetCount。因此队列Push/Pop有锁，但`CPlayerObject::Operate()`读取队列计数的快照并非同一把锁保护。并发入队时，快照可能偏旧：本轮少处理或多尝试Pop空队列；Pop本身仍受锁保护，不能据此直接断言链表结构被并发破坏。
+- 同一`list.h`：`CWHQueue::~CWHQueue()`调用`ClearAll()`；`CList::ClearAll()`默认删除每个节点所指向的`_TPROCESSMSG`对象，但不会知道并释放消息结构内部的`pszData`数组。
+- `ObjectEngine.cpp` SHA同上，`AddProcess()`和`AddDelayProcess()`约1085-1130行：当`pszData`非空时另行`new char[nLen]`并复制；`ObjectEngine.h`声明的`CCharObject`析构函数由队列成员析构接管队列节点，但`CCharObject::~CCharObject()`约79-95行只显式清理可见对象列表，没有在队列清理前逐条释放消息的`pszData`。
+- `LegendOfMir2_Server/GameSvr/ObjectPlayer.cpp` SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`，`CPlayerObject::Operate()`约2118-2270行：先执行Run，再按进入本轮时读取的延迟队列计数逐条处理；随后读取普通队列计数并处理该批消息。处理期间新入队的消息通常留到下一轮Operate。
+
+结论：确认至少两处有条件的消息内存泄漏路径：Ghost状态下调用AddProcess会泄漏刚分配的消息结构；对象析构时若队列里仍有带pszData的消息，队列节点清理会删除消息结构，却不会释放其独立字符串缓冲区。另有GetCount快照没有锁保护的问题，但Push/Pop本身由CWHQueue临界区保护，影响应表述为批次计数可能过期，而不是未经证明的队列链表损坏。
+
+Android实现建议：消息对象采用RAII/托管所有权，入队失败或Ghost丢弃时立即释放；消息载荷使用自包含字节数组/不可变消息体；队列批量取消息应在同一锁内交换出队批次或提供原子Drain API，避免无锁GetCount快照。角色销毁时应明确排空并释放所有排队消息及其载荷。
+
+限制：静态源码和容器实现交叉阅读，未运行服务器、未进行堆分析或并发压力测试；泄漏路径由分配/释放控制流推导，尚无动态复现。审计文件阅读计数不变；超大文件专项仍7/7完整阅读、4/7深入理解。
