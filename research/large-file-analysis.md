@@ -5076,3 +5076,12 @@ ObjectPlayer.cpp全文件理解状态仍为部分完成：物品更新/删除的
 - `CPlayerObject::Operate()`先Run，延迟队列到期后只delete消息结构；普通队列在switch后delete[] pszData并delete消息结构。当前已见延迟消息生产点传NULL，但AddDelayProcess允许非NULL参数。
 - `AddProcess`/`AddDelayProcess`忽略`PushQ`返回值；CWHQueue PushQ底层Enqueue可能因new CListNode失败返回false，造成消息结构和嵌套字符串缓冲泄漏。`GetCount()`继承CList不加锁，Operate读取count与并发PushQ/PopQ存在数据竞争候选。
 - 此轮是理解深化，新增行覆盖0，未标记ObjectEngine/ObjectPlayer完成。
+
+
+## 2026-12-11 03:10 UTC：WIL/WIX上游边界与渲染解码容量交叉核验
+
+- `CWHWilImageData::SetIndex`不验证索引范围、偏移范围或文件剩余长度；`NewSetIndex`先读`pnPosition[dwIndex]`后判断索引上界，检查顺序错误，失败时索引字段已更新而旧图像指针可能残留。Load/NewLoad忽略WIX头、偏移表和WIL数据ReadFile的实际字节数；索引计数直接用于数组分配；WIX句柄以`if(hWixFile)`判断而非`INVALID_HANDLE_VALUE`；旧Load无条件SetIndex(0)，无空索引保护。新NewLoad成功路径未关闭hWixFile，句柄泄漏候选。
+- WIL元数据结构含dwImageLength，但WHDX ToMem接口无源长度/目标容量参数；本轮未能证明上游长度字段在所有绘制调用中得到强制校验。RLE解码对源控制字、行头和run payload缺少显式缓冲边界契约。
+- `WHWilTexture::CopyDataToSurface`按`lPitch`逐行写Surface，stride处理正确；但源RLE流无长度参数，Lock HRESULT不检查，Restore忽略复制函数错误并可能仍返回S_OK。
+- `WHImage::XOptimize`每行临时WORD缓冲为`width*2`，而RLE字面段和透明段混合可使编码开销超过2 WORD/像素，存在容量不足候选；BMP辅助工具路径，与WIL运行时帧解码分开记录。
+- 本轮新增源码行覆盖0，属于已读文件理解深化；WHDX仍待调用方全链路与像素语义表核验，不能标记理解完成。
