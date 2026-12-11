@@ -9387,3 +9387,27 @@ CloseUserHuman() 未将 CUserInfo::m_pxPlayerObject 置NULL，也未将旧 CPlay
 新增静态证据：`CCharObject::SendSocket()` 直接从 `m_pUserInfo` 读取 Gate索引、用户槽索引、socket，并使用 `m_pGateInfo` 发送队列；因此若旧玩家对象的消息消费链在登出后仍运行，复用后的 CUserInfo 指针可能影响消息路由。`CCharObject::AddProcess()` 则只是把消息压入接收对象自己的普通队列，不能据此推断消息已经消费或发出。`CUserInfo::Operate()` 以 `m_pxPlayerObject->Operate()` 驱动玩家对象；登出后 CUserInfo 的 `m_pxPlayerObject` 会在新连接初始化时被置NULL，旧玩家对象本身的 `m_fIsAlive` 置FALSE，但对象槽的 `m_bEmpty` 和 `m_pUserInfo` 未复位。
 
 结论分级：跨会话 CUserInfo 裸指针复用及旧对象访问新会话装备数据仍是已连接的条件性静态路径；跨会话消息实际出队、调用 SendSocket 并被新 socket 接收尚未证实。后续优先追踪 ProcessPlayer/Operate 队列消费与消息处理分支，以及 UserInfo.h 中 GetDress/GetUseItem/SetEmpty* 的具体实现。
+
+
+## 本轮补充核验：普通登出后的用户列表与旧对象队列调度边界
+
+固定源码：`legend176/LegendOfMir2_VC`，commit `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+### 已确认的调度事实
+
+1. `ProcessLogin.cpp` 的 `USERMODE_LOGOFF` 分支调用 `CUserInfo::CloseUserHuman()`，随后只从 `g_xLoginOutUserInfo` 删除节点；该分支没有同步从 `g_xUserInfoList` 删除同一个 `CUserInfo*`。
+2. `CloseUserHuman()` 负责保存角色数据、清理可见对象列表、从地图移除玩家、设置玩家对象 `m_fIsAlive=FALSE`，释放会话物品/普通物品/魔法记录，最后将 `CUserInfo::m_bEmpty=true`。没有看到它清除旧玩家对象 `m_pUserInfo` 或将旧玩家对象 `m_bEmpty` 复位。
+3. `ProcessUserHuman.cpp` 的循环遍历 `g_xUserInfoList`，仅当 `m_btCurrentMode == USERMODE_PLAYGAME` 时调用 `CUserInfo::Operate()`；而 `CUserInfo::Operate()` 才会调用当前 `m_pxPlayerObject->Operate()`。
+4. `GateInfo.cpp::OpenNewUser()` 分配空闲 `CUserInfo` 时会先把该槽的 `m_pxPlayerObject=NULL`，再设置新的 socket/gate 信息与 `USERMODE_NOTICE`。这与旧玩家对象自身残留的反向裸指针 `m_pUserInfo` 是两个不同字段。
+5. 因此普通登出后，旧玩家对象的 `m_ProcessQ`/`m_DelayProcessQ` 没有已证实的持续消费入口。此前“旧对象消息排队后会继续通过新会话 socket 发送”的推断必须降级为未证实，不能作为已确认路径。
+6. 但怪物攻击旧玩家对象时，`CCharObject::StruckDamage()` 会直接沿该对象的 `m_pUserInfo` 调用 `GetDress()`、`GetUseItem()`，并在装备耐久变化时把 `RM_DURACHANGE`、`RM_FEATURECHANGED` 放入旧玩家对象自己的队列。装备访问/修改发生在入队之前，因此“旧对象指针访问复用后的 CUserInfo 数据”仍是独立的条件性静态风险；只是入队消息是否被消费、发送尚未证实。
+7. `ProcessUserHuman.cpp::GetUserHuman()` 按 `g_xUserInfoList` 搜索角色名时检查 `!m_fIsDead`，没有检查 `m_fIsAlive`；普通登出后若节点仍留在该列表，存在把已离线但未死亡的玩家对象作为结果返回的候选路径。尚需逐一核验调用方是否可能在登出状态命中它。
+
+### 当前结论修订
+
+- 已确认：普通登出从 `g_xLoginOutUserInfo` 移除，但当前代码片段未见同步从 `g_xUserInfoList` 移除；`ProcessUserHuman` 只调度 PLAYGAME 状态的 `CUserInfo`。
+- 已确认：`StruckDamage` 对装备记录的访问/修改是同步直接操作，发生在消息入队前。
+- 未确认：旧对象的消息队列在登出后仍被消费；跨会话消息实际送达新 socket；调用方实际利用离线玩家 `GetUserHuman` 结果。
+- 风险仍是静态条件路径，不代表已运行时复现。
+- 本轮未新增完整文件阅读；审计仍以 `MIR2-reading-audit.json` 的 `2026-12-11T11:48:19.530641Z` 快照为准：425/495完整阅读（85.86%），422/495理解完成（85.25%），3项已读未理解，70项未读。大型文件专项理解状态不变。
+- Android实机验收没有新证据；独立复刻可执行度仍为0%。
