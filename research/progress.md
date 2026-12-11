@@ -145,3 +145,16 @@ GetDress/GetUseItem 的定义尚未定位；Git Trees API 确认 GameSvr 目录�
 7. CloseUserHuman末尾设置m_bEmpty=true；它清理物品/魔法记录并关闭账号，但未将m_pxPlayerObject置NULL。OpenNewUser随后会置NULL，故复用时旧玩家对象指针从会话槽消失；旧CPlayerObject自身m_pUserInfo反向指针仍可能指向复用槽。该反向指针风险与旧列表节点重复是两个相关但不同的问题，需继续追查对象生命周期和并发。
 
 本轮无新增完整文件审计；当前审计快照仍425/495已读，422/495理解完成。70项未读均为非代码辅助文件，源代码待读为0。未改变审计JSON。
+
+
+## 2026-12-11 本轮追加：重复列表节点对广播与服务终止清理的影响
+
+固定源码 legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad。本轮按 Git tree 列出 GameSvr 目录 49 个 C/C++ 文件，并读取关键文件核对 g_xUserInfoList 的实际引用点：ProcessLogin.cpp 添加节点；ProcessUserHuman.cpp 遍历、CryCry、服务终止时移除节点；SockMsg_GateComm.cpp 在 Gate socket 断开时按 m_pGateInfo 移除节点。正常 USERMODE_LOGOFF 分支仍没有显示同步从 g_xUserInfoList 移除。
+
+新增影响分析：
+1. ProcessUserHuman.cpp::CryCry() 对列表逐节点遍历；每个匹配地图、未死亡、坐标范围的玩家节点都会调用 AddProcess。ObjectEngine.cpp 当前可见的直接调用点是行会战比分广播。因此若同一 CUserInfo* 重复入列且满足条件，同一玩家可能被重复投递该广播。
+2. ProcessUserHuman() 的 g_fTerminated 清理分支对每个列表节点调用 CloseUserHuman()，再移除节点。若重复节点尚存，同一 CUserInfo* 可能被重复调用 CloseUserHuman()。
+3. UserInfo.cpp::CloseUserHuman() 在第一次调用后仍未把 m_pxPlayerObject 置 NULL；第二次调用时会再次进入玩家对象分支，再次保存角色、再次调用地图 RemoveObject、再次设置 m_fIsAlive=FALSE，并再次调用 CloseAccount；物品/魔法链表因第一次已清空，第二次通常为空。由此确认重复调用路径存在，但是否导致DB副作用、地图结构破坏或账号异常，仍需追踪 SaveHumanToDB/CloseAccount/地图 RemoveObject 的幂等性与线程时序，不能直接断言必然崩溃。
+4. 对 CryCry 的仓库搜索结果为空，不能据此证明全仓调用只有一个；直接源码核对 ObjectEngine.cpp 可见一处实际调用，后续仍需检查其它目录和语言文件。
+
+常规审计未变：425/495完整阅读、422/495理解完成；三个超大文件仍为完整阅读、深入理解未完成。未新增完整文件审计标记。
