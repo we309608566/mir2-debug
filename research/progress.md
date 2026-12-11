@@ -1031,3 +1031,33 @@ ObjectPlayer整文件专项理解仍未闭环；本轮是调用点覆盖扩展�
 - `Global.cpp`：`9243d4080a89eda83695944b173e6a761935ee94`
 
 本轮是跨文件调用链理解新增，不改变常规395项及专项7个大文件的整文件审计标记；无动态断线竞态测试、无Android新构建或视觉验收证据。
+
+
+## 2026-12-11 普通装备UPDATE持久化调用点全目录复核（纠正先前未发现调用者的结论）
+
+固定源码基线：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。为确认普通装备耐久是否存在独立UPDATE持久化路径，本轮按Git树枚举GameSvr目录49个代码/头文件条目，逐个核对全部活动CPP源文件中的`UpdateItemToDB`、`_ITEM_ACTION_UPDATE`、`_ITEM_ACTION_PICKUP`和`_ITEM_ACTION_THROW`调用。此前progress中“当前已检查GameSvr调用点没有找到UPDATE调用者”的说法需要纠正。
+
+### 实际发现的调用点
+
+1. `ObjectPlayer.cpp::CPlayerObject::UpdateItemToDB()`是成员实现，支持CREATE/THROW/PICKUP/UPDATE等动作。文件内直接调用为拾取路径`UpdateItemToDB(lptItemRcd, _ITEM_ACTION_PICKUP)`。
+2. `ObjectPlayerAdmin.cpp::CPlayerObject::CmdChangeItemPrefix()`在修改装备`szPrefixName`后调用成员`UpdateItemToDB(lpUserItemRcd, _ITEM_ACTION_UPDATE)`，成功后向角色队列投递`RM_ITEMUPDATE`。因此UPDATE动作并非完全没有调用者；已找到的活动调用场景是GM/管理命令修改装备前缀。
+3. `UserInfo.cpp::CUserInfo::UserDropItem()`在`DropItemDown()`成功后调用`m_pxPlayerObject->UpdateItemToDB(lpTItemRcd, _ITEM_ACTION_THROW)`，随后无条件从`m_lpTItemRcd`移除物品节点，没有检查DB更新返回值。这进一步支持此前关于丢弃DB失败时内存地图、内存物品链表和数据库记录可能分叉的风险。
+4. 在本轮枚举并读取的GameSvr活动CPP文件中，没有发现普通装备耐久扣减后专门调用`_ITEM_ACTION_UPDATE`的路径。唯一找到的UPDATE动作调用仅由`CmdChangeItemPrefix()`触发，虽然UPDATE SQL会同时写入DURA、DURAMAX和btValue等字段，但不能因此认定耐久变化会自动持久化。当前更准确结论是：**UPDATE接口有活动调用者，但已定位调用只服务于前缀修改；尚未发现普通装备耐久变化触发该UPDATE接口的活动路径。**
+5. SQL UPDATE的值映射仍存在`btValue[5]`重复填入VALUE5和VALUE6、漏掉`btValue[4]`的问题；该错位同时影响THROW/PICKUP/UPDATE路径，需结合物品属性定义继续评估实际影响。
+
+### 本轮结论边界
+
+- 此次检查覆盖GameSvr目录中枚举到的全部活动CPP文件；结论限于该目录当前固定源码基线，不代表外部模块或运行时注入行为。
+- 没有动态数据库故障注入，也没有实际装备耐久消耗/重登对照测试。
+- 对此前“没有UPDATE调用者”的说法作明确纠正：应改为“找到一个UPDATE调用者，场景为CmdChangeItemPrefix；未发现普通装备耐久变化路径调用UPDATE”。
+
+### 证据文件SHA
+
+- `ObjectPlayer.cpp`：`b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`
+- `ObjectPlayerAdmin.cpp`：`a0672969cdc802d5e29310ea6bb66f0180575e84`
+- `UserInfo.cpp`：`47a1558ae6454acf102d57ade63b22b457fce7d6`
+- `ProcessLogin.cpp`：`48460959b4948773e3a59564ca1fc00519392bcf`
+- `ProcessUserHuman.cpp`：`9fc896a8d16b56caf85c913d4971c69667b1e46a`
+- `ProcessUserMsg.cpp`：`3a5c53a1ad2b8cee2195aad872ff9ebe9b7645f1`
+
+整文件审计数字不变：常规源码完整阅读395/395、深入理解392/395；超大文件完整阅读7/7、专项理解4/7。该轮为已覆盖文件的跨文件调用点复核，不新增整文件阅读标记；无Android构建、模拟器截图或移动验收证据。
