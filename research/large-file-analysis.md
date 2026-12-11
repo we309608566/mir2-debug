@@ -7823,3 +7823,44 @@ Android 协议/UI 层还需要处理装备耐久、负重、金币、经验、�
 5. 为验证失败路径，应对链表节点分配注入失败，并检查消息对象、字符串载荷和队列节点是否全部回收。
 
 本轮把此前“队列清空/析构可能只用delete释放BYTE指针”的疑点进一步落实为活动容器路径的所有权问题，并发现PushQ失败未处理这一独立风险。以上均为固定源码版本的静态分析，未进行动态故障注入。
+
+
+## 2026-12-11 续：玩家消息队列跨线程访问证据闭环（线程启动点仍待定位）
+
+源码固定版本：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。本轮继续核对队列计数数据竞争的调用上下文，读取：
+
+- `LegendOfMir2_Server/GameSvr/ProcessUserHuman.cpp`（SHA `9fc896a8d16b56caf85c913d4971c69667b1e46a`）
+- `LegendOfMir2_Server/GameSvr/ProcessMonster.cpp`（SHA `e2e77e5e43c071bff4c65f2e05b91d63836fff37`）
+- `LegendOfMir2_Server/GameSvr/UserInfo.cpp`（SHA `47a1558ae6454acf102d57ade63b22b457fce7d6`）
+- `LegendOfMir2_Server/GameSvr/ObjectPlayer.cpp`（SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`）
+
+### 1. 玩家队列消费循环
+
+- `ProcessUserHuman()`是`UINT WINAPI`线程入口形式的循环函数；在未终止时遍历`g_xUserInfoList`，对处于`USERMODE_PLAYGAME`的用户调用`pUserInfo->Operate()`。
+- `CUserInfo::Operate()`先可能调用玩家对象的`SearchViewRange()`并投递昼夜消息，随后直接调用`m_pxPlayerObject->Operate()`。
+- `CPlayerObject::Operate()`分别读取`m_DelayProcessQ.GetCount()`和`m_ProcessQ.GetCount()`，然后循环Pop并消费两条队列。
+- 因此玩家对象的延迟队列和普通队列消费者位于ProcessUserHuman处理路径中。
+
+### 2. 怪物AI生产消息的独立处理循环
+
+- `ProcessMonster()`同样是`UINT WINAPI`循环函数，遍历怪物生成器及怪物对象。
+- 对非Ghost怪物，在运行tick到期时执行`SearchViewRange()`，随后调用怪物对象的`Operate()`。
+- `ObjectMonster.cpp`此前已核验多个怪物攻击路径会向目标角色调用`AddDelayProcess(RM_STRUCK...)`；怪物对象也继承`CCharObject`，可通过基类消息投递接口向玩家对象队列生产消息。
+- `CCharObject::AddRefMsg()`在视野广播路径中对玩家对象调用`AddProcess()`；怪物AI执行视野搜索与攻击时可能进入该消息广播链路。
+- 两个函数均具有独立线程入口形态和各自循环，但本轮尚未定位到它们被`_beginthreadex/CreateThread`启动的确切代码位置。因此“由不同线程实际同时运行”的最终启动证据仍待补齐；当前已建立清晰的消费者路径和跨对象生产路径。
+
+### 3. 对GetCount无锁读取结论的精确分级
+
+- 已确认：`CWHQueue::PushQ/PopQ`在`CIntLock`内执行；继承的`CList::GetCount()`不加锁，直接读取`m_nCount`。
+- 已确认：玩家Operate在消费队列前读取`GetCount()`；怪物AI路径存在向玩家消息队列投递的调用点。
+- 高可信风险：若ProcessMonster与ProcessUserHuman线程确实并行运行，则同一玩家队列的`m_nCount`存在无锁读/锁内写数据竞争；`GetCount()`后再执行多次Pop/Push的快照循环还可能与并发生产者交错，导致本轮处理数量不是稳定快照。
+- 尚待最终闭环：定位`ProcessUserHuman`和`ProcessMonster`的实际线程创建位置、线程句柄与停止/等待顺序；核对服务停止时是否先终止线程再销毁队列及玩家对象。
+- 因此本轮不将数据竞争描述为已动态复现，也不把“函数是线程入口”单独等同于已证明它们必然同时运行。
+
+### 4. Android复刻启示
+
+- 玩家逻辑队列应明确采用单线程Actor/消息循环模型，其他系统只向线程安全邮箱投递；队列长度、批量Drain和关闭操作必须在同一同步语义内。
+- 不要将`GetCount()`与随后的多次Pop视为原子快照；可提供一次性Drain批次，或在锁内移动队列节点到本地批次。
+- 停机流程先阻止新生产者，再停止并Join工作线程，最后销毁队列与角色对象，避免退出期间悬空投递。
+
+本轮增加了玩家消费循环与怪物AI生产路径之间的静态证据关联；线程启动点尚未定位，故并发结论仍保留条件限定。
