@@ -9205,3 +9205,14 @@ Gate 断线分支直接将 UserInfo `m_bEmpty=true`、从地图移除 PlayerObje
 - Lock路径虽然未检查HRESULT，但先将lpSurface置NULL并在使用前检查，因此不把它误报为直接空指针解引用；RLE源流缺少显式缓冲区长度参数，需核验上游解码器是否先行做完整边界校验。
 
 本轮仍为函数级/调用链级复核，未新增完整文件阅读；三份大型文件的理解状态暂不提前改为完成。
+
+
+## 2026-12-11 补充：丢弃物品报文解码与回包缓冲区
+
+### ObjectPlayer.cpp / UserInfo.cpp / EnDecode.cpp
+- UserInfo::ProcessUserMessage对CM_DROPITEM把默认消息头之后的负载指针交给AddProcess；AddProcess复制以memlen计长的字符串。
+- ObjectPlayer::Operate的CM_DROPITEM分支仅在pszData非空时调用fnDecode6BitBufA，但无论解码是否成功，后续都会将局部szDecodeData固定12字节编码并回发。
+- fnDecode6BitBufA对空字符串返回0；遇非法字符时也会将输出位置重置为0；它只写实际解码字节，不负责清空整个目标缓冲区。调用方只设置szDecodeData[nPos]='\\0'，未清零其余区域。
+- 因此空/非法编码负载时，回包会将未初始化栈缓冲区的剩余字节送入6-bit编码，构成条件性栈数据泄漏风险。仍需在模拟器/服务端构造空与非法CM_DROPITEM报文做运行时确认，不把静态路径描述成已完成动态利用验证。
+- 装备槽位参数路径已从UserInfo消息分派追到Operate及三个穿脱函数：报文nRecog作为wWhere，函数直接访问szTakeItem[wWhere]；所查路径没有显式范围检查。尚未找到szTakeItem数组容量定义，暂不宣称精确越界范围。
+
