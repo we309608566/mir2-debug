@@ -5801,3 +5801,12 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 - 因为本轮为定向检索抽样，并非逐个完整阅读所有182项，结论限定为“所检查文件未命中”，不宣称全仓库绝对不存在其他间接调用。
 - 后续重点仍是队列对象析构时的残留载荷所有权，以及线程退出与对象析构的同步屏障。
 - 未增加常规完整阅读文件数。
+
+
+## 2026-12-11：CWHQueue实际编译实现、析构清理及服务停止时序
+
+- 核对头文件后确认实际CWHQueue是Queue.h中的模板链表队列适配器；PushQ/PopQ使用CIntLock锁。Queue.cpp中的环形缓冲区版本在Queue.h中整段注释，不是当前类实现，之前涉及其无锁访问的推断不适用于实际代码，现予以校正。
+- CWHQueue析构调用CList::ClearAll默认参数；该函数对每个节点调用CListNode::Clear(false)，即delete队列元素指针（_TPROCESSMSG结构体），但不会delete[]其成员pszData。残留非空载荷的消息因此仍有泄漏路径。
+- ClearAll本身不经CWHQueue::Lock封装；析构前若还有线程并发PushQ/PopQ，会与链表清理并发。尚需通过所有对象销毁路径证明线程退出屏障。
+- GameSvr Stop命令置g_fTerminated后立即做数据/命令清理；ProcessUserHuman线程在自己下一次检查到标志后才CloseUserHuman并退出。MainWndProc这条可见路径未见等待该线程退出。该证据提示停服时序缺少显式join/wait，但还需完整线程句柄/其他工作线程调用链确认具体对象生命周期风险。
+- 正式全量审计统计不变；本轮只深化已读文件，不标记新文件完整阅读。
