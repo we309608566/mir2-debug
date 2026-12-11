@@ -5111,3 +5111,13 @@ ObjectPlayer.cpp全文件理解状态仍为部分完成：物品更新/删除的
 - **新增待核验风险**：GM_DATA分支调用ProcessUserMessage前未在该处检查外层nLength是否至少覆盖完整`_TDEFAULTMESSAGE`；ProcessUserMessage直接读取wIdent/nRecog等字段。需继续查找长度下限是否由其他协议层强制，并检查短包时completionPacket固定结构访问边界。当前只记录为风险候选，不定性为已证实漏洞。
 - 本轮新增文件阅读0、行覆盖0；属于跨文件网络入口和负载所有权核验。常规源码完整阅读347/347，理解完成344/347，待理解3项不变。大文件覆盖不变：WHDXGraphic 6295/6295、ObjectEngine 3344/3344、ObjectPlayer 3211/3211。
 - Android独立复刻可执行度仍为0%，无APK、模拟器截图或移动验收证据。
+
+
+## 2026-12-11 本轮研究：ObjectPlayer装备槽边界与物品持久化
+
+- 继续逐段重读ObjectPlayer.cpp 446–565、1285–1508、2380–2510，并核对UserInfo.cpp ProcessUserMessage、Protocol.h装备槽及物品结构声明。
+- **新增已证实边界缺陷候选**：客户端CM_TAKEONITEM/CM_TAKEOFFITEM消息中的wParam经ProcessUserMessage原样传入玩家队列，ObjectPlayer将lParam2转WORD后直接作为wWhere索引。ServerGetTakeOnItem、ServerGetTakeOnGenItem和ServerGetTakeOffItem均直接访问`m_THumanRcd.szTakeItem[wWhere]`，未见索引范围检查；Protocol.h定义槽位0..8，数组为10项。输入wWhere>=10会越过该数组边界。需进一步评估结构后果与客户端/网关输入可达性，但索引可控链已闭合。
+- CheckTakeOnItem在访问`g_pStdItemSpecial[lpTItemRcd->nStdIndex]`前未检查nStdIndex范围；记录是否安全取决于角色物品DB载入校验，待核验。
+- UpdateItemToDB的THROW/PICKUP/UPDATE SQL格式参数映射均跳过`btValue[4]`并重复传入`btValue[5]`，导致物品属性列映射异常候选；仍需DB列与读取路径交叉验证。
+- 新物品DB分支构造并填充`_TMAKEITEMRCD tMakeItemRcd`，但编码时传入的是`lpMakeItemRcd`，长度参数却为`sizeof(_LPTMAKEITEMRCD)`（指针typedef大小，而非结构体大小）；局部tMakeItemRcd未被编码。需继续核验DB接收端DB_MAKEITEMRCD2。
+- 本轮新增文件阅读0、行覆盖0；属于ObjectPlayer既有完整覆盖文件的理解深化。常规C++统计仍347/347阅读、344/347理解、3待理解。大文件覆盖仍为WHDXGraphic 6295/6295、ObjectEngine 3344/3344、ObjectPlayer 3211/3211。
