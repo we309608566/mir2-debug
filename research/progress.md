@@ -491,3 +491,33 @@ Android端不应照搬裸指针队列：
 ### 4. 统计与验证
 
 本轮新增的是跨文件分配/退出状态核验，不构成新的整文件理解闭环，不改变审计计数：常规源码完整阅读395/395、深入理解392/395；超大文件完整阅读7/7、专项理解闭环4/7。未执行服务器运行压力测试、反复登录退出测试或Android构建/运行验收。
+
+
+## 2026-12-11 17:46:00 UTC ProcessUserHuman Gate遍历链表游标核验
+
+固定源码基线：`legend176/LegendOfMir2_VC` / `master`。本轮重新读取 `GameSvr/ProcessUserHuman.cpp` 的完整线程循环，并对照同一文件内用户列表和Gate列表的遍历方式。
+
+### 1. 新发现：Gate列表遍历使用了用户列表的GetNext
+
+在 `ProcessUserHuman()` 的常规循环中：
+- 用户列表遍历从 `g_xUserInfoList.GetHead()` 开始，后续使用 `g_xUserInfoList.GetNext(pListNode)`，与当前列表一致。
+- Gate列表遍历从 `g_xGateList.GetHead()` 开始，读取 `CGateInfo*`，但循环尾部却调用 `g_xUserInfoList.GetNext(pListNode)`，而不是 `g_xGateList.GetNext(pListNode)`。
+- 停服分支遍历用户列表时也正确使用 `g_xUserInfoList.RemoveNode(pListNode)`。
+
+这是源码中可直接确认的列表所有者不一致。若两个列表使用各自独立的链表节点，Gate遍历将用用户列表节点结构推进Gate节点，可能导致跳项、错误指针或访问越界；如果底层列表共享节点池或有特殊实现，具体表现需结合列表模板实现判断。因此将其定为高优先级静态缺陷候选，尚未动态复现。建议修复候选是将Gate循环尾部改为 `g_xGateList.GetNext(pListNode)`，但合并前应核实链表API语义并跑多Gate连接/断开测试。
+
+### 2. 与玩家对象回收研究的关联边界
+
+- 同一线程在主循环中顺序轮询用户和Gate列表，用户处理调用 `pUserInfo->Operate()`。
+- 停服分支只在 `g_fTerminated` 为真时遍历用户列表并调用 `CloseUserHuman()`，然后移除用户列表节点。
+- 目前未看到常规断线/会话移除路径在此函数中直接复位玩家对象的 `m_bEmpty`；对象槽位问题仍需容器实现/其他回收调用点证据。
+- 本轮不把该Gate遍历问题与玩家对象空闲标志问题合并为同一个缺陷。
+
+### 3. 证据与统计
+
+- `GameSvr/ProcessUserHuman.cpp` SHA `9fc896a8d16b56caf85c913d4971c69667b1e46a`：完整线程循环中用户列表与Gate列表遍历的游标调用不一致。
+- `GameSvr/ProcessLogin.cpp` SHA `48460959b4948773e3a59564ca1fc00519392bcf`：玩家对象分配时通过GetFreeKey并设置m_bEmpty=false。
+- `GameSvr/ObjectPlayer.cpp` SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`：Initialize与Operate路径；Initialize未清空两条既有消息队列，Operate处理延迟队列与普通队列。
+- `GameSvr/UserInfo.cpp` SHA `47a1558ae6454acf102d57ade63b22b457fce7d6`：CloseUserHuman退出清理未见清空玩家对象两条消息队列。
+
+本轮新增跨文件控制流理解，不构成一个大文件完整专项理解闭环，审计计数保持常规源码阅读395/395、深入理解392/395；大文件阅读7/7、专项理解闭环4/7。未执行多Gate连接压力测试、链表节点复用测试或服务器运行验证。
