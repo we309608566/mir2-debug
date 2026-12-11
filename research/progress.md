@@ -1249,3 +1249,54 @@ ObjectPlayer整文件专项理解仍未闭环；本轮是调用点覆盖扩展�
 - `SQL_Scripts/create_tbl_useritem.sql`：`c072b1746b2d1ac95a84c6b8364f4aa593b348cc`
 
 本轮是已有发现的业务语义复核和结论收窄，不修改整文件阅读/理解标记。常规源码完整阅读395/395、深入理解392/395；超大文件完整阅读7/7、专项理解4/7。无动态验证或Android验收。
+
+
+## 2026-12-11 Gate用户槽位复用与DBR_MAKEITEMRCD2旧回包：串会话污染路径进一步闭环
+
+固定源码基线：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+### 1. CUserInfo槽位确实可在登出后重新分配
+
+- `Global.cpp`定义`CStaticArray<CUserInfo> g_xUserInfoArr(10000)`。
+- `GateInfo.cpp::OpenNewUser()`通过`g_xUserInfoArr.GetFreeKey()`分配槽位；分配后设置`m_bEmpty=false`，重置`m_pxPlayerObject=NULL`，并写入新socket、Gate索引、服务端索引等会话信息。
+- `UserInfo.cpp::CloseUserHuman()`完成保存和清理后设置`m_bEmpty=true`，因此该CUserInfo槽位重新满足`GetFreeKey()`的可分配条件。
+- `CloseUserHuman()`没有将旧玩家对象的`m_pUserInfo`置NULL；也没有把`m_pxPlayerObject`置NULL。之后新会话OpenNewUser会把同一个CUserInfo槽位的`m_pxPlayerObject`重置为NULL，再由新LoadPlayer设置为新玩家对象。
+
+### 2. 玩家对象与用户信息之间的反向指针形成可复用的旧引用
+
+- 活动`ProcessLogin.cpp::LoadPlayer(CReadyUserInfo2*, CUserInfo*)`从`g_xPlayerObjectArr`分配玩家对象，设置`m_bEmpty=false`、`m_nArrIndex`，并令该玩家对象的`m_pUserInfo=pUserInfo`。
+- 已登录玩家对象的`m_bEmpty`在CloseUserHuman中没有复位；与此前对象池研究一致，玩家对象槽不会按IsEmpty条件重新分配。因此旧玩家对象作为固定数组对象继续存在，其`m_pUserInfo`仍指向原CUserInfo槽位。
+- 新会话复用同一个CUserInfo槽位时，会分配另一个可用玩家对象，并将新玩家对象的`m_pUserInfo`也设为该同一个CUserInfo地址。旧玩家对象仍保留同一地址的反向指针。
+
+### 3. DBR_MAKEITEMRCD2回包可将旧物品写入新会话
+
+此前已核实：
+- `ObjectPlayer.cpp::UpdateItemToDB()`发送临时物品请求时把当前`CPlayerObject*`作为`Def.nRecog`。
+- DBSvr成功后将相同`nRecog`原样放入`DBR_MAKEITEMRCD2`回包。
+- `SockMsg_DBSrv.cpp`收到回包后把该裸指针转回旧`CPlayerObject*`，取`pPlayerObject->m_pUserInfo`，向该CUserInfo的`m_lpTItemRcd`添加新物品，然后通过`pUserInfo->m_pxPlayerObject`发送`SM_ADDITEM`。没有核验该CUserInfo槽位当前会话是否仍等于发起请求的会话，也没有核验旧玩家对象是否仍在线。
+
+由此形成具体静态可达时序：
+1. 会话A使用CUserInfo槽位U和玩家对象P发出DB_MAKEITEMRCD2，nRecog=P。
+2. 会话A登出，CloseUserHuman清理U的物品链表并令U.m_bEmpty=true；P仍保留P.m_pUserInfo=U。
+3. 新会话B复用U，OpenNewUser重置U.m_pxPlayerObject，LoadPlayer为B分配新玩家对象Q并设置U.m_pxPlayerObject=Q、Q.m_pUserInfo=U。
+4. A的DB成功回包迟到，回包仍带P；处理代码通过P.m_pUserInfo取得U，将A的物品追加到当前U的物品链表（此时属于B），并通过U.m_pxPlayerObject即Q向B发送SM_ADDITEM。
+
+这不再只是“潜在旧指针”抽象风险：静态代码已经闭环证明用户槽位可复用、旧玩家对象保留指向该槽位的反向指针、回包按旧玩家对象取回可复用槽位、最终发送使用槽位当前玩家对象。**因此串会话污染是可达的静态缺陷路径**。但尚未通过延迟DB回包与快速重登的动态测试确认实际运行时序；报告中不声称已经实测发生。
+
+### 4. 并发与修复边界
+
+- `CloseUserHuman()`自身持有`CUserInfo::Lock()`，但`SockMsg_DBSrv.cpp`的`DBR_MAKEITEMRCD2`分支没有在访问`m_pUserInfo`、插入物品链表和发送消息前获取同一用户锁；登出清理与回包处理还存在未同步并发访问风险。
+- 修复不能只在登出时把旧玩家对象的`m_pUserInfo`置NULL，因为该指针和请求回包可能并发；也不能只判断`m_bEmpty`，因为槽位可能已被新会话重新占用。
+- 应以稳定会话令牌（用户槽位索引+单调递增会话代次，或不可复用request/session ID）关联请求；回包必须验证令牌仍匹配当前会话，且验证与物品插入/发送在同一同步保护下完成。过期响应丢弃并释放载荷；DB失败也应有终结响应。
+
+### 证据文件SHA
+
+- `GameSvr/GateInfo.cpp`：`b03512a96b5e6e0f41c02bb3a561a2993d06689e`
+- `GameSvr/UserInfo.cpp`：`47a1558ae6454acf102d57ade63b22b457fce7d6`
+- `GameSvr/SockMsg_GateComm.cpp`：`3c46eec7ac51ca2f863e1ecccc36e2fa2b0dfb8b`
+- `GameSvr/ProcessLogin.cpp`：`48460959b4948773e3a59564ca1fc00519392bcf`
+- `GameSvr/SockMsg_DBSrv.cpp`：`4620b39f686b840d3dc2b2699454b556471de7b6`
+- `GameSvr/Global.cpp`：`9243d4080a89eda83695944b173e6a761935ee94`
+- `Def/StaticArray.h`：`0f6a9f65aae58a7ba95e9c9edeee1a268e72cfd4`
+
+本轮为跨文件会话生命周期和异步回包路径深入复核，不修改整文件阅读/理解标记。常规源码完整阅读395/395、深入理解392/395；超大文件完整阅读7/7、专项理解4/7。无动态并发测试、DB延迟注入或Android验收。
