@@ -487,3 +487,14 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 - 复核 `ObjectPlayer.cpp` 2118–2260行：玩家延迟队列消息到期后直接delete结构体，没有释放`pszData`；本段可见延迟消息分支中生成的后续消息均传NULL。延迟消息重排时PushQ失败也没有回滚处理。
 - 复核 `ObjectMonster.cpp` 891–970行：怪物延迟队列到期后直接delete结构体；普通队列消费区亦需继续核对其统一删除尾段及跨文件非空载荷投递点。本轮未据局部片段推断所有怪物消息都无载荷。
 - 本轮是已读文件的跨文件/路径深化，不增加审计JSON中的完整阅读数。仍需完成全仓库AddProcess/AddDelayProcess投递点盘点、队列残留消息析构与线程停机屏障核验。
+
+
+## 2026-12-11 本轮续查：Ghost消息泄漏路径可达性边界
+
+- 固定源码版本：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+- 对ObjectEngine.cpp、ObjectPlayer.cpp、ObjectMonster.cpp、ProcessUserHuman.cpp、UserInfo.cpp全文检索`MakeGhost`及`m_fIsGhost =`：CCharObject构造时初始化FALSE；ObjectEngine.cpp的MakeGhost在死亡超过3分钟路径置TRUE；ObjectMonster.cpp的KickException、ElfMonster/ElfWarriorMonster死亡后路径也调用MakeGhost。当前检查的这些文件中未找到将其重新置FALSE的赋值点。
+- 追踪`MakeGhost -> Disappear -> AddRefMsg`：Disappear从地图移除对象并调用AddRefMsg；AddRefMsg遍历附近对象时，对接收对象先判断`!pCharObject->m_fIsGhost`才调用其AddProcess。因此常见的广播消息投递路径会过滤Ghost接收者，不能据此断言Ghost状态下AddProcess泄漏在常规广播路径必然触发。
+- AddProcess本身仍存在“先new消息结构体、再以`!m_fIsGhost`包住初始化/入队、Ghost分支不delete”的确定控制流缺陷；但直接调用者是否能在对象已Ghost时触达，仍需全仓库核验。当前应定为条件性潜在泄漏，不标为已复现。
+- 复核UpdateProcess/UpdateDelayProcess：它们从队列取出匹配消息时会先检查并delete[] pszData，再delete消息结构体；这提供了部分队列消息的显式取消清理路径。非匹配消息会重新PushQ，返回值未检查；对象销毁时残留消息仍依赖队列析构，而队列析构不会释放结构体内部pszData。
+- AddDelayProcess的已检索调用点主要传NULL载荷（攻击、治疗、显血、透明、召唤等）；玩家私聊/系统广播的非空载荷走普通AddProcess。尚未完成全仓库所有调用目标与实参审计。
+- 本轮是已读大文件的可达性与消息清理路径深化，不增加常规审计完整阅读数。服务端全量逐文件任务仍未启动。
