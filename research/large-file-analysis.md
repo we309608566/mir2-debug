@@ -9149,3 +9149,15 @@ Gate 断线分支直接将 UserInfo `m_bEmpty=true`、从地图移除 PlayerObje
 - 更正：Create/ResetDXG中把HRESULT覆盖为SUCCEEDED/FAILED宏的BOOL，虽然丢失原始HRESULT，但当前if分支本身仍能区分成功/失败，不能误报为完全无法检测失败。
 
 本轮没有增加文件完整阅读数；三份文件此前已全量覆盖，本轮增加的是函数语义和跨文件理解证据，understood标记暂不提前改为true。
+
+
+## 2026-12-11 后续专项续读：玩家命令执行与服务器权威移动
+
+### ObjectPlayer.cpp：CPlayerObject::Operate（固定SHA b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162）
+- 完整复核延迟队列和普通队列的快照消费机制：每轮只消费开始时的GetCount数量；未到期延迟消息重新入队，避免在同一轮无限处理新入队消息。
+- 检索ObjectEngine.cpp与ObjectPlayer.cpp所有AddDelayProcess调用点，当前可见调用全部传NULL pszData；因此延迟队列处理只delete结构体的现状，尚未发现实际字符串负载泄漏调用实例。
+- 确认移动和战斗命令由服务端权威执行：CM_TURN→TurnXY，CM_WALK→WalkTo，CM_RUN→RunTo，攻击→HitXY，魔法→SpellXY；成功/失败均通过结果消息附服务器tick反馈。CM_WALK/CM_RUN分支中客户端坐标执行路径已注释，服务端根据方向和自身当前坐标重新计算目标格。这是Android输入适配必须遵循的权威同步边界。
+- 周边玩家动作消息RM_TURN/RM_WALK/RM_RUN由Operate编码为SM_*并发送角色坐标、方向、光照、外观和状态；登录进入视野时发送地图、角色登录描述、用户名和地图名。
+- 新确认缺陷候选：CM_DROPITEM在pszData为空时构造失败响应，但仍将未初始化的栈数组szDecodeData前12字节编码并发送。需继续核验消息入口能否产生空pszData；修复应清零缓冲区或避免失败分支编码该数组。
+
+此轮新增函数语义理解与协议链核验，不增加完整文件阅读数；C/C++ understood计数维持344/347，待三个文件完成剩余专项后再更新。
