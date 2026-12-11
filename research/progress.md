@@ -73,3 +73,12 @@
 - 交叉核验正常登出和Gate异常断线：前者只恢复UserInfo空槽；后者只标空UserInfo、地图移除并摘在线列表，不调用CloseUserHuman，也未置PlayerObject死亡/空闲。已扫描的GameSvr源文件中未找到PlayerObject槽释放点，槽位耗尽结论提升为高置信，但仍待排除GameSvr目录外全局引用。
 - WHDX ToMem两个函数输出紧密(width*height) WORD阵列，无stride/容量参数，调用方必须提供足量缓冲并传入有效RLE帧；混合交叠路径按面积分配临时数组，但未检查new、Lock HRESULT、ToMem返回值或Unlock结果；最终回写按lPitch寻址。大文件行覆盖不变。
 - Android复刻可执行度仍0%。
+
+
+## 2026-12-11 02:35 UTC 本轮研究
+
+- 重新读取审计：{"total":495,"read":425,"understood":422,"pending":3,"unread":70}，常规覆盖统计不变；本轮没有新文件/新行覆盖。
+- 找到并读取真实队列头文件`Def/_OrzEx/queue.h`、`Def/Queue.h`和`Def/_OrzEx/list.h`，纠正此前“析构未知”的判断：CWHQueue析构调用ClearAll默认删除队列数据指针，但不会释放_TPROCESSMSG内嵌pszData；队列剩余消息的静态删除类型为BYTE*而实际new类型为_TPROCESSMSG*，存在delete类型不匹配候选。
+- Operate消费路径区分：普通队列释放pszData及消息结构；延迟队列到期只释放消息结构。当前延迟生产调用点传NULL，但AddDelayProcess接口允许非NULL，故接口级所有权不闭合。
+- AddProcess/AddDelayProcess忽略PushQ返回值，节点分配失败时消息对象/字符串无所有者；GetCount继承CList直接读取m_nCount不加锁，而PushQ/PopQ修改时有锁，Operate count快照存在数据竞争候选。
+- Android复刻可执行度保持0%。
