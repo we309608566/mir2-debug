@@ -8369,3 +8369,41 @@ Android 协议/UI 层还需要处理装备耐久、负重、金币、经验、�
 可以确认 `SendGateCheck()`、`OpenNewUser()`、`CloseOpenedUser()` 三个函数自身只入队；它们原有的直接发送调用已注释。不能据此直接断言网关完全无法发送，因为仍需排查仓库其他位置是否显式调用 `Send()` 或 `xSend()`，以及不同宏配置是否启用另一套发送实现。
 
 本节为固定版本静态代码审计，尚未运行 Windows 服务端验证实际网络发送。
+
+
+## 2026-12-11 追加：确认 xSend 调用入口及同一 OVERLAPPED 重用风险
+
+本轮在固定源码版本 `23a64e435468ccbb198eff9c31d6dfcbc0c236ad` 中找到此前未覆盖的调用点，并修正“xSend 是否可达尚不明确”的状态。
+
+### 1. xSend 有实际调用入口
+
+- `LegendOfMir2_Server/GameSvr/ProcessUserHuman.cpp` 的 `ProcessUserHuman()` 主循环，在遍历 `g_xGateList` 时对每个非空 `CGateInfo*` 调用 `pGateInfo->xSend()`。
+- 该线程在每轮逻辑处理后调用 `SleepEx(1, TRUE)`，因此这不是仅声明或注释掉的函数调用，而是实际周期性调度入口。
+- 由此修正前一节的边界：不能说 xSend 无调用；已确认它由 ProcessUserHuman 周期驱动。
+
+### 2. xSend 没有串行发送保护
+
+- `CGateInfo::xSend()` 从发送队列取出数据，复制到 `OverlappedEx[1].Buffer`，随后对同一个 `OverlappedEx[1].Overlapped` 清零并发起 `WSASend`。
+- 该函数没有检查 `m_fDoSending`，也没有在投递后将其设置为 TRUE。
+- 若一次 WSASend 尚未完成时，另一个生产者又向队列放入消息，ProcessUserHuman 下一轮便可能再次进入 xSend；它会重写同一发送 Buffer 和同一个 OVERLAPPED 结构，再次提交 WSASend。
+- 因而存在同一 OVERLAPPED / 缓冲区被未完成 I/O 重用的高风险。此结论是由控制流和对象复用关系推导出的静态风险，尚未通过 Windows IOCP 运行时压力测试确认具体故障表现。
+
+### 3. 发送完成分支没有恢复 xSend 状态
+
+- IOCP 的 `OVERLAPPED_SEND` 完成分支当前只统计发送字节；原来用于重置 `m_fDoSending` 和调用 `Send(NULL)` 的代码被注释。
+- 对 `xSend()` 而言，`m_fDoSending` 本身并未被该函数维护，因此这段被注释代码也不会构成 xSend 的发送互斥保护。
+- 当前结构没有展示“一个 GateInfo 同时最多一个未完成发送”的有效状态机或缓冲区双缓冲机制。
+
+### 4. Gate 列表迭代器细节
+
+- `ProcessUserHuman()` 遍历 `g_xGateList` 时，下一节点调用写成 `g_xUserInfoList.GetNext(pListNode)`，而不是 `g_xGateList.GetNext(pListNode)`。
+- 本版本 `CWHList<T>::GetNext(PLISTNODE)` 是 inline 实现，只读取传入节点的 `next` 指针，不依赖列表实例状态，因此在当前容器实现下不能仅凭这处对象名不一致就断言遍历错误；但它是明显的维护性/类型语义错误，建议复刻时改为对称且明确的 gate-list 调用。
+
+### 5. 已确认的调用拓扑
+
+- Gate 消息生产端：`SendGateCheck()`、`OpenNewUser()`、`CloseOpenedUser()` 只将消息入队，函数内原本直接调用 `Send()` 的位置已注释。
+- Gate 发送调度端：`ProcessUserHuman()` 周期遍历 Gate 列表并调用 `xSend()`，因此消息实际发送由该线程驱动。
+- 发送完成端：IOCP worker 收到 `OVERLAPPED_SEND` 后没有执行队列续发状态逻辑。
+- 由此形成更准确的链路：生产者 PushQ → ProcessUserHuman 周期调用 xSend → WSASend → IOCP 完成通知。主要缺陷不是 xSend 不可达，而是 xSend 对同一 OVERLAPPED/Buffer 缺少在途保护与完成状态管理。
+
+本节为固定源码版本静态审计；尚未运行 Windows 服务端、构造并发生产压力或使用内存检测器/网络故障注入。
