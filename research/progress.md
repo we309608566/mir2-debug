@@ -1980,3 +1980,24 @@ Android/服务端复刻建议：
 - 客户端 `MapHandler.h` SHA `def62b22cc33f092a03b9e2e9be2d1be6469a902`：地图头含独立的 `shWidth` 与 `shHeight`，CELLINFO按 `width*height` 分配。
 
 本轮为客户端地图数组访问的静态索引对照，不改变整文件阅读/理解审计计数。尚未取得真实MAP样本核对宽高分布，尚未找到所有门函数调用点，未运行非正方形地图测试或Android解析/渲染测试。未构建APK、未进行模拟器或真机验收。
+
+
+
+## 2026-12-11 本轮补充：门索引不一致已追到渲染与移动调用点
+
+在上一节的数组步长疑点基础上，本轮继续读取调用方，确认这不是未使用的孤立函数：
+
+1. `GameProc.cpp` 的 `RenderObject()` 以 `nXCnt`、`nYCnt` 遍历地图，并计算 `nArrayNum = nYCnt + nXCnt * shHeight`；对象绘制、格子动画及地图对象数据均使用这个CELLINFO线性索引。它与 `GetTileAttribute/GetTileLightInfo/GetEventNum` 的列步长一致。
+2. 同一渲染循环在绘制门对象时，直接使用当前 `nXCnt,nYCnt` 调用 `GetDoorImgIdx()`。该函数内部却用 `y + x * shWidth` 访问CELLINFO。地图格的普通对象索引与门图像偏移索引因此可能来自不同格子。
+3. `GameProc.cpp` 的地图调试/阻挡显示路径调用 `GetTileAttribute(nXCnt,nYCnt)` 和 `IsDoorOpen(nXCnt,nYCnt)`；后者使用 `y+x*shWidth`。所以同一个显示坐标的阻挡格和门状态格可能错位。
+4. `Actor.cpp` 的 `CMyHero::SetMotionState()` 在发送 `CM_WALK/CM_RUN` 前，用 `GetNextTileCanMove()` 计算目标格，再调用 `IsDoorOpen(ptNext.x,ptNext.y)` 与 `GetDoor(ptNext.x,ptNext.y)`；这两者均按 `y+x*shWidth` 取格。故该差异实际进入客户端步行/跑步的自动开门请求路径，而非只影响编辑器调试显示。
+5. `GameProc.cpp` 收到 `SM_OPENDOOR_OK` / `SM_CLOSEDOOR` 后，调用 `GetDoor`，再调用 `OpenDoor/CloseDoor`；这三个函数都以 `y+x*shWidth` 查找门格。开关门状态通过 `bDoorOffset` 的最高位修改，`IsDoorOpen` 再读取同一标志。该门状态机制本身的位操作闭环存在，但其CELLINFO地址步长与地图主体数据访问不同。
+6. 因此可以把结论从“存在函数内部公式差异”提升为“活跃渲染与移动路径确实调用了这些差异函数”。若地图宽高不相等，存在错读门标记、门图像偏移错位、自动开门请求发错门ID的风险；若所有实际地图宽高相等，则该具体步长差异数值上被掩盖。实际地图宽高分布尚未取得，不能断言现网资源已触发。
+7. 注释中的旧 `GetDoorState/SetDoorState` 与旧 doorinfo 结构不属于活跃路径；当前活跃门状态主要依赖CELLINFO内的 `bDoorIdx/bDoorOffset`，不要把注释代码当成当前数据装载流程。
+
+证据：
+- `GameProc.cpp` SHA `08160d7c150f58b2a0b597f02b4b21c5fb6c43e7`：RenderObject约1140-1220行的x/y循环、`nArrayNum`计算和`GetDoorImgIdx`调用；约2656-2688行的属性/门状态调用；约3534-3551行的开关门回包处理。
+- `Actor.cpp` SHA `c48e1469fca7c528b8d6a12bd1f35d32610c01d8`：`CMyHero::SetMotionState`约4487-4528行的步行/跑步开门请求。
+- `MapHandler.cpp` SHA `8f8f7ca6f7e1f15251139ba480eb82f882bc6838`：`GetDoor/IsDoorOpen/OpenDoor/CloseDoor/GetDoorImgIdx`约575-650行；`GetTileAttribute/GetTileLightInfo/GetEventNum`约819-860行。
+
+本轮为跨文件调用链静态核验，不改变整文件阅读/理解审计计数。未获得真实MAP文件宽高样本，未构建合成非正方形地图进行动态复现，也未进行Android测试或APK验收。
