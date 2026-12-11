@@ -750,3 +750,43 @@ Android端不应照搬裸指针队列：
 - `UserInfo.cpp` SHA `47a1558ae6454acf102d57ade63b22b457fce7d6`：CloseUserHuman未清理玩家消息队列。
 
 本轮是ObjectPlayer专项理解的一部分，未完成整文件闭环，故专项理解统计不增加。审计JSON无新标记：常规源码阅读395/395、深入理解392/395；大文件完整阅读7/7、专项理解闭环4/7。未进行动态并发检测、断线压力测试或Android运行验收。
+
+
+## 2026-12-11 18:06:00 UTC ObjectPlayer队列析构所有权复核与Ghost调用边界
+
+固定源码基线：`legend176/LegendOfMir2_VC` / `master`。在上一轮队列同步/生命周期分析基础上，继续复核`CWHQueue`继承关系、底层节点删除语义、`CCharObject::MakeGhost()`调用上下文及`AddRefMsg()`的接收者筛选，补充以下结论。
+
+### 1. 队列析构的元素释放类型与消息载荷所有权不匹配
+
+证据：
+- `Def/Queue.h` SHA `9d34c0a7bb518389294f7b7ab9ba77e10318002a`：`CWHQueue : public CQueue<BYTE>`；析构函数直接调用`ClearAll()`；PushQ接收`BYTE*`并交给Enqueue。
+- `Def/_OrzEx/queue.h` SHA `9d34c0a7bb518389294f7b7ab9ba77e10318002a`：`CQueue<T>`继承`CList<T>`，Enqueue将传入指针直接存入链表节点，Dequeue移除节点并返回该指针。
+- `Def/_OrzEx/list.h` SHA `bb4eafda14cf29f05624fc48be8ce86725e818c4`：`CListNode<T>::Clear()`使用静态类型T*执行delete；`ClearAll()`默认bClearData=true。
+- `ObjectEngine.h` SHA `93a6a31cc18694a03dd99c8defea681f3b96d09d`：队列中实际放入的是通过`(BYTE*)lpProcessMsg`转换的`_TPROCESSMSG*`，结构内另有裸`char* pszData`。
+- 因此当CWHQueue析构时，底层按`BYTE*`执行delete，而对象最初按`new _TPROCESSMSG`分配，静态删除类型与实际分配类型不匹配，属于C++对象生命周期/释放类型不正确的风险；此外即使只释放了消息结构，`pszData`也没有由结构析构函数释放，队列中仍未处理的带载荷消息会遗留字符串缓冲区。
+- 该路径只在队列对象析构且队列仍有元素时触发；尚未验证运行时停服是否会实际销毁带未处理消息的角色对象。应记录为条件性析构缺陷，不等同于已观察到运行时泄漏。
+- 修复方向：队列应存储拥有明确析构语义的消息类型（例如消息对象智能指针/专用节点清理器），由消息析构统一释放pszData；避免把不同对象指针伪装成BYTE*后交给通用容器delete。
+
+### 2. Ghost分支泄漏结论进一步限定了触发条件
+
+- `ObjectEngine.cpp` SHA `528852b610026b1a718c7427f510c9d2015885a8`：`CCharObject::AddProcess()`先分配`_TPROCESSMSG`，然后仅在`!m_fIsGhost`时初始化并入队；Ghost分支确实没有释放新分配的消息对象。
+- 同文件`CCharObject::MakeGhost()`将标志设为TRUE并调用`Disappear()`，从地图移除对象。
+- 同文件`AddRefMsg()`在扫描地图对象和缓存对象时都先检查接收者`!pCharObject->m_fIsGhost`，所以普通邻近对象广播路径会排除Ghost接收者；不能把每次广播都算作Ghost泄漏触发。
+- `CPlayerObject::Operate()`先调用`Run()`，再继续处理已排队的延迟/普通消息；而死亡超过三分钟的路径可在Run内触发MakeGhost。若本轮后续消息处理又走到对该对象自身调用AddProcess的分支，Ghost分配泄漏才会发生。具体是否可稳定触发，仍需按消息类型和对象类别做动态验证。
+- 因而静态结论保持为：Ghost状态下任何实际进入AddProcess的调用都会泄漏一个消息结构；普通AddRefMsg广播接收路径已被Ghost过滤，泄漏频率/可达性尚未动态确认。不能写成所有Ghost都会持续大量泄漏。
+
+### 3. 本轮理解边界与下一步
+
+- 已核实`CWHQueue`并非所有操作都无锁：PushQ/PopQ加锁；GetCount继承的读取不加锁；析构ClearAll也不持有CWHQueue临界区。
+- 下一步继续从`CPlayerObject::Operate()`消息分派逐类核对哪些分支会向Ghost自身重新投递消息，并追踪延迟队列的每种目标指针参数；随后完成ObjectPlayer整文件的函数/状态闭环。
+- 对象池释放/重用、Gate跨线程释放、队列同步问题均为静态分析；本轮没有动态并发测试、断线测试或Android运行验证。
+
+### 4. 本轮证据
+
+- `ObjectEngine.cpp` SHA `528852b610026b1a718c7427f510c9d2015885a8`：MakeGhost、AddProcess、AddRefMsg接收者筛选。
+- `ObjectPlayer.cpp` SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`：Operate先Run再处理消息队列；消息处理分支。
+- `ObjectEngine.h` SHA `93a6a31cc18694a03dd99c8defea681f3b96d09d`：_TPROCESSMSG及两条CWHQueue成员。
+- `Def/Queue.h`、`Def/_OrzEx/queue.h` SHA `9d34c0a7bb518389294f7b7ab9ba77e10318002a`：队列类型及析构清理。
+- `Def/_OrzEx/list.h` SHA `bb4eafda14cf29f05624fc48be8ce86725e818c4`：ClearAll与节点数据delete语义。
+
+本轮未完成ObjectPlayer整文件理解闭环，审计统计不增加：常规源码阅读395/395、深入理解392/395；超大文件完整阅读7/7、专项理解闭环4/7。没有新的Android验收证据。
