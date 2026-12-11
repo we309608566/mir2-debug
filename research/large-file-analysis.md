@@ -7904,3 +7904,50 @@ Android 协议/UI 层还需要处理装备耐久、负重、金币、经验、�
 4. 初始化阶段和运行阶段使用不同的资源访问权限，避免停止时全局数组被后台任务并发释放。
 
 本轮新确认的是GameSvr初始化线程与服务停止路径之间缺少显式等待/Join屏障；没有确认ProcessUserHuman/ProcessMonster的启动点，也没有进行动态竞态复现。
+
+## 2026-12-11 续：NPC循环线程与事件/商人调度归属辨析
+
+源码固定版本：legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad。
+
+本轮读取：
+- LegendOfMir2_Server/GameSvr/ProcessNPC.cpp，SHA e24a52ada2fe0b02ff212a46dc7ed2d21708537f，完整120行。
+- LegendOfMir2_Server/GameSvr/ProcessEvents.cpp，SHA b93f190dab2ad7f4d05df2d3b02f8024a9ddd744，完整100行。
+- LegendOfMir2_Server/GameSvr/ProcessMerchants.cpp，SHA 1a09d7a7f952cd797a7dfc64cb84a3f90596e45a，完整82行。
+- LegendOfMir2_Server/GameSvr/GameSvr.cpp，SHA ae2e86f52de8aef3b8f902a70bbb868106c86234，完整293行。
+- LegendOfMir2_Server/GameSvr/GameSvr.dsp，SHA cb3361588bf51159ee47dcdd1f13df39f68119f7，完整380行。
+- 同时复核MainWndProc.cpp的服务启动/停止片段。
+
+### 1. 新确认的NPC逻辑循环
+
+- ProcessNPC.cpp定义UINT WINAPI ProcessNPC(LPVOID)，内部为while(TRUE)循环。
+- 每轮先检查g_fTerminated；为TRUE则return 0L，说明它具有合作式退出条件。
+- 循环中执行脚本对象定时Operate、ProcessMerchants()、ProcessEvents()、NPC对象视野搜索及昼夜时间更新，末尾SleepEx(1, TRUE)。
+- 因此ProcessNPC是NPC/商人/事件/脚本调度循环的候选线程入口；但本轮仍未找到它被_beginthreadex/CreateThread实际启动的位置。
+
+### 2. ProcessEvents与ProcessMerchants不是独立线程入口
+
+- ProcessEvents定义为void WINAPI ProcessEvents()，直接遍历事件列表、关闭列表和圣域对象列表，处理事件运行、延时销毁及圣域状态。
+- ProcessMerchants定义为void WINAPI ProcessMerchants()，负责首次生成商人对象，之后更新商人视野和RunRace。
+- ProcessNPC在自己的循环中直接调用这两个void函数。当前证据支持它们是ProcessNPC循环中的同步子步骤，而不是独立线程入口。
+- 这意味着事件、商人和NPC对象的这些更新逻辑在同一ProcessNPC循环上下文中执行；但仍不能推断其与玩家/怪物循环的线程并发关系，除非找到线程创建点。
+
+### 3. 工程文件核对结果
+
+- GameSvr.dsp确认ProcessNPC.cpp、ProcessMonster.cpp、ProcessUserHuman.cpp、ProcessEvents.cpp、ProcessMerchants.cpp和MainWndProc.cpp都被编入GameSvr工程。
+- 工程文件只列出编译单元，不提供这些函数的线程启动调用关系。
+- GameSvr.cpp的WinMain只建立窗口并运行消息循环；InitInstance负责窗口、数据库连接初始化。本轮未在该文件中找到逻辑循环的线程启动调用。
+- MainWndProc的IDM_STARTSERVICE目前可见的_beginthreadex仍只启动InitializingServer。
+
+### 4. 当前线程图（证据分级）
+
+- 已确认线程入口函数：InitializingServer、ProcessNPC、ProcessMonster、ProcessUserHuman。
+- 已确认启动调用：当前只定位到OnCommand(IDM_STARTSERVICE)启动InitializingServer。
+- 已确认循环退出条件：ProcessNPC循环每轮检查g_fTerminated；ProcessMonster和ProcessUserHuman的循环细节已在此前分析中记录。
+- 未确认：ProcessNPC、ProcessMonster、ProcessUserHuman分别由谁创建、是否在初始化完成回调中启动、句柄保存位置及Join顺序。
+- 因此玩家队列GetCount无锁读与怪物线程生产者之间的并发风险仍是条件性结论；NPC/事件/商人处理逻辑的线程归属也仅能确认到ProcessNPC循环内部。
+
+### 5. 下一步
+
+- 继续检查GameSvr工程其他源文件中是否存在间接启动/回调注册/线程包装器；尤其是数据库/网关连接成功后的消息处理路径。
+- 对照所有逻辑循环的停止标志检查，确认退出后谁等待线程结束、谁负责释放角色、地图、队列和事件列表。
+- 不把工程文件列出某个CPP文件等同于其线程已启动。
