@@ -1774,3 +1774,21 @@ Android/服务端复刻建议：
 3. 增加目标格添加失败故障注入、并发同格移动测试、地图反复加载/释放的堆内存计数测试。
 
 本轮仅新增跨文件函数级理解证据，不改变整文件阅读/理解统计。未构建APK，未进行模拟器或实机验收。
+
+
+## 2026-12-11 本轮新增：服务端移动阻挡规则与门事件处理差异
+
+固定源码基线：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+本轮复核 `GameSvr/Handler_Map.cpp` 与 `GameSvr/ObjectEngine.cpp` 的 `CanMove`、`CheckDoorEvent`、`WalkXY`、`RunTo`、`RunXY`：
+
+1. `CMirMap::CanMove(int nX, int nY, BOOL fFlag)` 先检查地图格有效且 `m_chFlag & 0x01`，再遍历目标格对象列表。对活着、非监察、非隐身的移动角色，只有 `fFlag == FALSE` 时才将该格判为不可移动；`fFlag == TRUE` 时允许与这类角色重叠。死亡、监察或隐身角色不会在该判断中阻挡。
+2. `RunTo()` 对每个跑步经过格调用 `CanMove(nX,nY)`，使用默认参数 `FALSE`，因此沿途每一格都按“可见且活动角色阻挡”的规则预检查；随后 `RunXY()` 本身不再调用 `CanMove`，而是直接提交对象列表迁移。
+3. `WalkXY()` 的顺序不同：先调用 `CheckDoorEvent`，再调用默认 `CanMove`，最后执行对象列表迁移。也就是说，行走和跑步都采用默认角色阻挡规则，但只有行走路径在本函数中显式查询门/地图事件。
+4. `CheckDoorEvent()` 通过格子 `m_sLightNEvent` 的位标志区分门、普通事件及地图移动方向，并写入引用参数 `m_nEvent`。但当前 `WalkXY()` 对返回值只在 `_DOOR_OPEN` 时发送 `RM_DOOROPEN`；对于 `_DOOR_MAPMOVE_FRONT/BACK` 返回值没有在该函数中执行地图切换，而是继续做 `CanMove` 和普通格移动。是否由后续事件处理器读取 `m_nEvent` 完成地图切换，仍需追踪，不能据此断言地图传送功能完全失效。
+5. `WalkXY()` 的 `CheckDoorEvent` 发生在 `CanMove` 之前，因此门事件消息可能先于移动阻挡结果被发出；若目标格随后被判定不可通行，当前函数仍可能已经发送 `RM_DOOROPEN`。该顺序值得在动态门格/阻挡格测试中验证。
+6. `CanMove` 遍历对象链表的临界区代码仍被注释；本轮确认的是阻挡判定语义与调用差异，不新增并发缺陷的动态证据。
+
+证据：`Handler_Map.cpp` SHA `a9db48abfd692d0e5fcae6cc77a6920c0c309a96`（`CanMove`、`CheckDoorEvent`、`MoveToMovingObject`）；`ObjectEngine.cpp` SHA `528852b610026b1a718c7427f510c9d2015885a8`（`WalkTo`、`RunTo`、`WalkXY`、`RunXY`）；`ObjectPlayer.cpp` SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`（`CM_WALK/CM_RUN`方向请求分派）。
+
+本轮为跨函数语义分析，不增加整文件阅读/深入理解审计计数。尚未进行服务端运行时门事件测试、并发移动测试或Android构建/实机验收。
