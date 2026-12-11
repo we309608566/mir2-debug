@@ -9484,3 +9484,16 @@ CUserInfo复用时OpenNewUser会将m_pxPlayerObject置NULL，但旧CPlayerObject
 - 本轮在ObjectEngine.cpp中未发现CCharObject::Operate定义；全文件共3344行，AddProcess/AddDelayProcess属于生产端，尚未闭合消费端。下一步定位Operate实际定义、m_ProcessQ/m_DelayProcessQ的清空/析构行为和所有AddDelayProcess调用参数。
 
 同时核验DBSvr/ProcessDBMsg.cpp：ProcessDBMsg工作循环每次PopQ一个DB消息并同步执行，再释放消息；目前看到的是单worker函数的串行消费语义。DB_SAVEHUMANRCD调用SaveHumanRcd后不检查其BOOL返回值，仍执行SaveHumanMagicRcd和SaveGenItemRcd；所以主角色UPDATE失败时，附属表仍可能被更新，形成跨表快照不一致。SaveHumanMagicRcd与SaveGenItemRcd均先删除该角色所有对应行，再逐条插入，代码片段未见事务包裹。
+
+
+## 2026-12-11 本轮追加：CPlayerObject::Operate队列消费与字符串释放对照
+
+固定源码 ObjectPlayer.cpp@b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162、ObjectMonster.cpp@a4ad2a88c8ecfd65dce09d5bcb0e3a7cf785f874、ObjectEngine.cpp@528852b610026b1a718c7427f510c9d2015885a。
+
+- 消费端定位：CPlayerObject::Operate定义在ObjectPlayer.cpp约2118行。先Run，再处理延迟队列，最后处理普通队列；两队列均按进入循环时GetCount()快照限制本轮消费数。
+- 延迟队列：未到期消息Pop后重新Push并continue；到期消息执行switch后只delete _TPROCESSMSG，没有delete[] pszData。若未来或当前存在非空延迟负载生产者，则对应字符缓冲区泄漏。已定位的ObjectPlayer.cpp所有AddDelayProcess调用传NULL；已定位的ObjectMonster.cpp调用也传NULL，故实际触发尚未证实。
+- 普通玩家队列：switch结束后显式检查pszData，非空时delete[]并置NULL，再delete消息对象。因此普通队列数据负载有释放闭环。
+- CMonsterObject::Operate（ObjectMonster.cpp约891行）延迟队列同样只delete消息对象而不释放pszData；普通队列释放策略尚需与其生产者一起核查。
+- 该结论仅适用于当前读取到的玩家/怪物Operate实现；不能把所有CCharObject子类统一概括为同一种队列释放策略。
+
+理解边界：已定位玩家队列消费端，但尚未穷尽所有AddDelayProcess调用点，也未检查全部怪物普通队列生产者；故专项理解仍未完成。
