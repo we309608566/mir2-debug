@@ -2436,3 +2436,29 @@ Android建议：延迟与普通消息统一使用RAII消息对象，载荷作为
 3. 下一步需追查玩家下线、怪物回收/死亡、Ghost超时清理、对象管理器/对象池的真正delete入口，以及这些入口与队列析构/排空的先后顺序。
 
 方法与限制：静态读取析构、Ghost、地图移除路径；未运行服务端、未做ASan/堆检测或延迟消息并发复现。阅读审计计数不变；超大文件专项仍7/7完整阅读、4/7深入理解。
+
+
+## 2026-12-11 本轮新增：确认怪物Ghost超时释放入口，继续收窄延迟裸指针风险
+
+源码基线：`legend176/LegendOfMir2_VC`，commit `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+本轮新增读取：
+- `LegendOfMir2_Server/GameSvr/ProcessMonster.cpp` SHA `e2e77e5e43c071bff4c65f2e05b91d63836fff37`，214行。
+- `LegendOfMir2_Server/GameSvr/UserInfo.cpp` SHA `47a1558ae6454acf102d57ade63b22b457fce7d6`，1150行。
+- `LegendOfMir2_Server/GameSvr/ProcessUserHuman.cpp` SHA `9fc896a8d16b56caf85c913d4971c69667b1e46a`，123行。
+- `LegendOfMir2_Server/GameSvr/ObjectMonster.cpp` SHA `a4ad2a88c8ecfd65dce09d5bcb0e3a7cf785f874`，2492行（补读怪物初始化、死亡转Ghost代码）。
+
+关键证据：
+1. `ProcessMonster.cpp`约166-199行：怪物生成器列表遍历中，非Ghost怪物按节拍执行SearchViewRange/Operate；Ghost怪物不再执行Operate。若Ghost持续超过3分钟，代码直接`delete pMonsterObject`，随后从`xMonsterObjList`移除节点。已找到明确的怪物对象释放入口。
+2. `ObjectMonster.cpp`约80-95行：`CMonsterObject::KickException()`设置死亡标志/死亡时间并调用`MakeGhost()`；`CElfMonster::Run()`和`CElfWarriorMonster::Run()`约2265、2349行一带也存在死亡后等待约2秒再MakeGhost的路径。故怪物从活跃Operate阶段转入Ghost回收阶段有明确业务路径。
+3. Ghost怪物在ProcessMonster中不会继续Operate其自身消息队列；达到3分钟后被delete。基类`CCharObject::~CCharObject()`只显式清理可见对象列表，队列后续由成员析构；此前已确认队列析构删除消息结构但不释放消息结构内独立`pszData`，也不会自动管理`lParam3`里整数化保存的对象地址。
+4. `UserInfo.cpp`约900-970行的`CloseUserHuman()`保存玩家数据、清理可见对象列表、从地图移除玩家并设置`m_fIsAlive=FALSE`；本函数片段没有直接delete玩家对象。玩家对象真正释放入口尚未定位，不能把下线等同析构。
+5. `ProcessUserHuman.cpp`主循环对PlayGame状态用户调用`CUserInfo::Operate()`；服务端终止时调用CloseUserHuman并移除UserInfo节点。该文件未出现玩家对象delete语句。
+
+阶段性判断：
+- 怪物释放入口已定位：Ghost超过3分钟后由ProcessMonster直接delete并移出生成器列表。
+- 延迟裸指针风险因此有了明确的潜在生命周期终点，但尚不能证明其他对象的延迟消息会在该怪物释放后仍被处理；常规延迟攻击消息的到期时间约550-600ms，而Ghost回收窗口为3分钟，正常调度下通常早于释放，但队列停滞、目标状态变化等边界仍需验证。
+- Ghost怪物自身消息队列停止Operate，直到对象释放；这使其队列内尚未到期消息是否被丢弃、是否有安全清理成为值得单独审查的点。尚未发现可证明UAF的完整时序。
+- 玩家CloseUserHuman仅确认地图移除和Alive标志变更；玩家对象生命周期仍待查。
+
+限制：本轮为静态源码阅读与控制流分析；未运行服务端、未做ASan/堆检测或延迟队列时序复现。审计阅读/理解统计不变；超大文件仍7/7完整阅读、4/7深入理解。
