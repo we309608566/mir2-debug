@@ -2513,3 +2513,34 @@ Android建议：延迟与普通消息统一使用RAII消息对象，载荷作为
 证据边界：GitHub代码搜索对该成员未返回结果，因此本轮不能把“全仓库不存在其它写入点”作为已完全证明事实；已直接完整检查 `ObjectPlayer.cpp`、`ProcessLogin.cpp`、`UserInfo.cpp` 并核对字段声明与数组实现。下一步应以仓库完整树/全部服务端源文件做一次精确赋值点枚举，并检查是否有其它初始化或内存清零路径。尚未运行登录/下线压力测试。
 
 阅读审计计数未变化：426/495阅读、423/495理解；C/C++ 347/347阅读、344/347理解；超大文件7/7完整阅读、4/7深入理解。本轮为既有源码的证据复核，不增加文件阅读计数。
+
+
+## 2026-12-11 本轮新增：CStaticArray游标越界风险与玩家槽位泄漏的不同触发条件
+
+源码基线：`legend176/LegendOfMir2_VC`，commit `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+新增完整复核文件：
+- `LegendOfMir2_Server/Def/StaticArray.h` SHA `0f6a9f65aae58a7ba95e9c9edeee1a268e72cfd4`，81行，完整读取。
+- `LegendOfMir2_Server/GameSvr/UserInfo.cpp` SHA `47a1558ae6454acf102d57ade63b22b457fce7d6`，补读构造函数与下线/复位上下文。
+- `LegendOfMir2_Server/GameSvr/ProcessUserHuman.cpp` SHA `9fc896a8d16b56caf85c913d4971c69667b1e46a`，补读用户主循环与服务终止关闭路径。
+- `LegendOfMir2_Server/GameSvr/ProcessLogin.cpp` SHA `48460959b4948773e3a59564ca1fc00519392bcf`，补读登出处理与登录槽位分配上下文。
+
+### A. CStaticArray游标可能越界
+
+`StaticArray.h:34-39` 将 `m_nCursor=0`；`GetFreeKey()`（约51-74行）两轮扫描：第一轮从 `m_nCursor` 到 `m_nSize-1`；第二轮却使用 `nFind < m_nCursor`，没有将上界限制为 `m_nSize`。每次找到空槽都会执行 `m_nCursor++`，即使找到的是第二轮中较小索引的空槽，也不会把游标限制或回绕到数组容量内。
+
+条件推演：当游标已经达到数组大小N、数组中出现一个可复用空槽时，第二轮找到它并把游标增加到N+1。若此后数组所有合法槽位均被占用，下一次调用第一轮因起点大于等于N而不访问元素；第二轮会依次访问索引0至N，其中索引N是越界访问。此路径是由循环边界直接推导的静态风险；尚未运行ASan或构造满槽复用测试。
+
+该模板在 `Global.cpp:47-48` 至少用于 `g_xUserInfoArr(10000)` 和 `g_xPlayerObjectArr(10000)`。用户连接槽位的 `CUserInfo::CloseUserHuman()` 会将其自身 `m_bEmpty=true`（UserInfo.cpp约1023行），因此连接数组具备释放后复用空槽的路径；当游标达到容量后继续复用，再遇到全满分配请求，可能触发越界读取。玩家对象数组则另有上一轮发现的 `CPlayerObject::m_bEmpty` 未复位问题；若该缺陷成立，玩家数组在正常下线路径不会出现空槽复用，因此不能把CStaticArray游标越界的触发条件直接套用到玩家数组。
+
+建议修正方向：第二轮上界必须限定为 `min(m_nCursor, m_nSize)`，更稳妥的是游标每次成功分配后执行有界回绕，或以 `m_nCursor = (nFind + 1) % m_nSize` 更新；同时为N=1、小容量、反复分配/释放/重新填满添加边界测试。
+
+### B. 玩家槽位标志与连接槽位标志继续区分
+
+`UserInfo.cpp:6-11` 显示CUserInfo构造时自己的 `m_bEmpty=true`、`m_pxPlayerObject=NULL`；`ProcessUserHuman.cpp`终止路径逐个调用 `CloseUserHuman()`；`ProcessLogin.cpp`登出路径也调用 `CloseUserHuman()`。CloseUserHuman复位的是CUserInfo的空闲标志，而不是玩家对象槽位标志。登录时LoadPlayer会重新写入 `m_pxPlayerObject` 指针并将所分配玩家对象的 `m_bEmpty=false`。
+
+因此当前可明确区分两条问题：
+1. CUserInfo连接槽位有正常复位/复用路径，但CStaticArray游标在长期分配复用后存在越界边界风险。
+2. CPlayerObject玩家槽位当前看到的下线流程没有复位其空闲标志，可能逐步耗尽玩家对象数组；不能假设玩家对象槽位可正常复用来触发上述游标问题。
+
+限制：静态源码推演；未运行服务端、ASan、满容量压力测试或登录/下线循环。审计计数不变：426/495阅读、423/495理解；C/C++ 347/347阅读、344/347理解；超大文件7/7完整阅读、4/7深入理解。本轮对既有文件补充理解，不增加文件阅读数量。
