@@ -5837,3 +5837,17 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 - WM_CLOSE虽关闭监听socket，但仍未等待AcceptThread或IOCP worker结束；关闭监听socket也不能替代向完成端口阻塞worker发送退出通知。
 - 当前静态证据支持“服务Stop缺少网络线程唤醒/等待闭环”，比单纯句柄未保存更具体。不能仅据静态代码断言每次退出都挂死；仍需运行时确认OS对关闭监听socket的具体唤醒表现，以及是否存在其他未发现的完成包来源。
 - 本轮没有新增完整阅读文件，审计计数不变。
+
+
+## 2026-12-11 01:35 UTC：IOCP Worker 唤醒与 Accept 阻塞路径
+
+### 源码证据
+
+- `ServerSockHandler.cpp`：`CreateIOCPWorkerThread` 创建完成端口后按逻辑处理器数创建 worker；每个worker句柄立即 `CloseHandle`。函数只返回线程数量，没有把句柄保存到可供停服等待的集合。
+- `SockMsg_GateComm.cpp::ServerWorkerThread`：循环先执行 `GetQueuedCompletionStatus(..., INFINITE)`，随后检查 `g_fTerminated`。因此标志位本身不能打断空闲线程的无限等待。当前检视的文件未见对该完成端口投递专用退出包；若服务停止时没有其他IO完成事件，worker不会仅因flag置位而自行运行到检查点。
+- `SockMsg_GateComm.cpp::AcceptThread`：阻塞 `WSAAccept(g_ssock,...)` 后才检查终止标志。Stop菜单命令只置位标志并调用 `UnInitializingServer`；监听socket在WM_CLOSE路径另行 `ClearSocket(g_ssock)`。这意味着菜单Stop和窗口关闭的唤醒行为并不相同。
+- `MainWndProc.cpp::IDM_STOPSERVICE`：未见等待worker/Accept线程退出；WM_CLOSE路径清监听socket并调用WSACleanup，也未见IOCP worker join/wait。
+
+### 当前判断与边界
+
+静态证据支持“IOCP worker缺少可见的确定性唤醒/退出/等待闭环”，以及“Accept线程的终止依赖监听socket操作解除阻塞”。尚未核实 `UnInitializingServer` 内部是否间接关闭完成端口或触发所有挂起IO；因此不能断言所有停服路径必然挂死。下一步追踪该函数、g_hIOCP所有写入/关闭点、Accept socket错误处理和重启时的句柄/端口重建。
