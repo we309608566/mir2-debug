@@ -5277,3 +5277,18 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 5. `SearchViewRange`物品超时分支直接delete`_TOSOBJECT`包装节点并从地图格链表移除，没有显式delete`pOSObject->pObject`（CMapItem实体）。实体是否由其他容器/定时清理器拥有仍未知。
 
 本轮新增完整阅读文件0、连续行覆盖0；属于ObjectEngine既有行段的消息队列语义深化。C++专项历史统计不变（347/347阅读、344/347理解）；ObjectEngine仍待生命周期闭环，服务端全量研究未启动。
+
+
+## 2026-12-11 后续：ObjectEngine战斗消息延迟与召唤物死亡解绑交叉核验
+
+固定源码：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+新增读取 `GameSvr/ObjectEngine.cpp` 1600–2500、2850–3344，及 `GameSvr/ObjectMonster.cpp` 1–500；并复核 `ObjectPlayer.cpp` 相关构造/能力更新区段。
+
+1. `CCharObject::RunTo`按方向预检查连续2格，骑马时3格；随后统一进入`RunXY`，由地图`MoveToMovingObject`完成占位移动，成功后更新逻辑坐标并`AddRefMsg(RM_RUN,...)`。步行`WalkXY`还先检查门事件并可能排入`RM_DOOROPEN`。这补充了服务端移动权威规则，与客户端Actor步行/跑步长度相互印证。
+2. `CCharObject::_Attack`命中后对目标调用`AddDelayProcess(pObject, RM_STRUCK,..., (LONG)this,...,550)`；非玩家目标还额外调用目标自身`AddProcess(...RM_STRUCK...)`。因此队列不只是保存地图物品/事件指针，也保存攻击者对象裸指针（作为lParam），延迟消费时攻击者生命周期同样需要保证。当前未定位队列消费函数，仍不能判断实际失效风险。
+3. `CMonsterObject::MakeClone`将克隆的`m_pMasterObject`设为原怪物的主人，并在主人可转成`CPlayerObject`时将克隆指针加入玩家`m_xSlaveObjList`；然后复制能力、状态、目标、最后攻击者和方向。列表仍是引用关系，未见由该列表拥有/释放克隆实体。
+4. `CMonsterObject::Die`先根据`m_pExpHitterObject`及其主人结算经验，再执行掉落，之后将自己的`m_pMasterObject=NULL`，最后调用`CCharObject::Die()`。这确认主人解绑发生在基类死亡流程之前；但玩家列表节点何时移除、实体何时真正析构，仍要追踪Ghost和地图对象回收。
+5. `ObjectEngine.cpp` 2850–3344主要覆盖魔法区域效果及Socket发送封包，并未找到`m_ProcessQ/m_DelayProcessQ`实际消费循环。Socket发送把消息复制到发送缓冲队列，和对象处理队列是不同队列，不能混淆。
+
+本轮没有新增完整阅读文件或连续行覆盖；新增的是服务端移动规则、延迟战斗消息载荷、克隆与死亡解绑时序理解。仍不下UAF结论。C++专项历史统计维持347/347阅读、344/347理解；大文件专项状态不变，服务端全量任务仍未启动。
