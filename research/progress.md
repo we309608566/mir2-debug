@@ -84,3 +84,14 @@
 - GameSvr GM_DATA分支完成会话/socket检查后直接进入ProcessUserMessage；CM_DROPITEM把消息体尾后地址传给AddProcess。AddProcess对非NULL数据用memlen扫描并复制，空消息体时尾后指针仍非NULL，需继续查接收缓冲区NUL终止/容量规则，暂不判定为已证实越界读取。
 - Operate的CM_DROPITEM分支在无数据或解码失败时仍会编码固定12字节局部缓冲区；未初始化栈数据回传静态路径成立，但报文可达性及动态泄漏未验证。
 - 本轮新增完整文件阅读0；只增加函数级与跨模块入口核验，阅读/理解统计不变；Android验收无新证据。
+
+
+## 2026-12-11 消息队列析构与负载所有权核验
+
+- 沿 GameSvr/StdAfx.h 确认实际包含 Def/Queue.h；CWHQueue 继承 CQueue<BYTE>，析构调用 ClearAll()。
+- Def/_OrzEx/queue.h 的 Dequeue 只摘除节点并返回 BYTE*；Def/_OrzEx/list.h 的 ClearAll 默认 bClearData=true、bDeleteArray=false，最终由 CListNode<BYTE>::Clear(false) 对队列数据指针执行 delete。
+- ObjectEngine.h 的 _TPROCESSMSG 含独立 char* pszData；ObjectEngine.cpp 的 AddProcess/AddDelayProcess 对非空 pszData 单独 new char[nLen] 并复制。队列 ClearAll 不会释放 _TPROCESSMSG::pszData。
+- 因此对象析构时若队列残留带非空 pszData 的消息，外层消息内存虽被队列清理，但内部字符串分配会泄漏。已发现真实非空负载入队调用：ObjectEngine.cpp 的 AddRefMsg 转发 m_szName / 地图物品 szName，ObjectPlayer.cpp 的 RM_WHISPER 使用 szChatMsg。是否在销毁瞬间仍残留，需进一步追踪对象销毁与队列排空时序；当前结论限定为条件性泄漏风险。
+- CWHQueue 锁住 PushQ/PopQ，但析构 ClearAll 未加锁；对象析构期间是否仍有并发生产者/消费者，需结合玩家对象销毁线程和调度停止顺序核验。
+- _TPROCESSMSG::pCharObject 是裸指针，队列本身未提供引用计数；延迟事件在目标对象销毁后是否可能解引用，仍需核对实体移除/销毁路径。
+- 本轮仅新增函数/跨文件理解核验；不增加常规完整文件阅读计数。三个大型文件仍保持 read=true、understood=false。
