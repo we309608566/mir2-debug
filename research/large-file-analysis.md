@@ -5924,3 +5924,37 @@ GameSvr侧也存在相同模式：completionPacket[8192]接收ExtractPacket结�
 - 尚未完整核验WalkTo/RunTo的可通行检查、步数/速度约束及底层MoveTo链，因此本条属于请求入口与广播出口已理解，完整移动算法仍待交叉核验。
 
 本轮是已读大文件的专项深入分析，不增加常规全仓库完整阅读数，也不代表Android移动功能已经实现或验收。
+
+
+## 2026-12-11：WalkTo / RunTo / WalkXY / RunXY 算法链核验
+
+固定源码：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+### 文件证据
+
+- `LegendOfMir2_Server/GameSvr/ObjectEngine.cpp` SHA `528852b610026b1a718c7427f510c9d2015885a8`，3344行。
+- 本轮读取约1590–1770行，覆盖TurnXY、WalkNextPos、WalkTo、RunTo、WalkXY、RunXY实现。
+
+### 已核验算法
+
+1. `WalkNextPos(dir)`将八方向映射为相邻逻辑格：上下左右各移动一格，对角方向同时改变X/Y各一格。
+2. `WalkTo(dir)`先通过WalkNextPos计算单格目标，再调用WalkXY；成功后才处理固定隐身模式下的透明状态。
+3. `WalkXY(x,y,dir)`先调用地图的CheckDoorEvent；若结果为`_DOOR_OPEN`，投递`RM_DOOROPEN`。随后检查`CanMove(x,y)`，再调用`MoveToMovingObject(oldX,oldY,newX,newY,this)`。成功后投递`RM_WALK`，更新逻辑坐标与方向，并将`m_dwHealthTick`减20。
+4. `RunTo(dir)`默认沿方向连续计算2格；骑马时计算3格。每经过一格都调用`CanMove`，任意一格不可移动即整次Run返回失败；通过后调用RunXY。
+5. `RunXY`通过`MoveToMovingObject`完成最终移动对象占位/冲突处理；成功后投递`RM_RUN`，一次性更新最终逻辑坐标和方向，并调整Health/Spell tick及药品计数。
+6. `TurnXY(x,y,dir)`仅在请求坐标等于当前逻辑坐标时投递`RM_TURN`并更新方向，否则拒绝。
+
+### 对Android实现的约束
+
+- 逻辑坐标是地图格坐标，不是屏幕像素；方向共有八向。
+- 走路一次一格；跑步一次跨2格，骑马跑步跨3格，且跑步前逐格检查CanMove，不能只检查终点格。
+- 走路有门事件处理，跑步函数本身未见同样的CheckDoorEvent调用；不可擅自把两者合并成完全相同的算法。
+- 服务端在成功移动后投递动作消息，再更新对象坐标；Android客户端应把服务端动作消息与本地逐帧像素过渡分开，不能用摇杆采样频率直接等同服务端格移动频率。
+- WalkXY明确调用CanMove与MoveToMovingObject；RunXY直接调用MoveToMovingObject，推测后者还承担最终占位/冲突检查，但需要读取其实现才能确认，不能把推测写成事实。
+- WalkNextPos对未知方向没有default分支；本轮未核实调用入口是否严格校验方向枚举，因此非法方向下目标坐标初始化安全性仍是待核验项。
+
+### 未完成边界
+
+尚未读取地图类中`CanMove`、`MoveToMovingObject`、`CheckDoorEvent`的定义；尚未核验客户端Actor侧动作持续时间、帧序列、移动插值和视口跟随。故此处是服务端移动算法主体已读，完整移动闭环仍未完成。
+
+本轮只更新大文件专项理解，不增加常规完整阅读计数，也不代表Android端已实现或通过移动验收。
