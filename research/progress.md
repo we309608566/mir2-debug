@@ -2702,3 +2702,32 @@ Android实现应把消息和载荷封装为一个明确拥有资源的消息对�
 ### D. 进度计数
 
 本轮仍是既有文件的深度复核，不增加首次阅读数量：审计495项中阅读426、理解423；C/C++ 347/347阅读、344/347理解；7个超大文件均已完整阅读，4/7深入理解。未执行动态服务器、ASan或压力测试。
+
+
+
+## 2026-12-11 本轮继续：CM_DROPITEM空载荷分支的未初始化缓冲区读取
+
+源码基线：`legend176/LegendOfMir2_VC` commit `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+### A. 静态问题定位
+
+`LegendOfMir2_Server/GameSvr/ObjectPlayer.cpp`（SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`）约2468-2508行的`CM_DROPITEM`分支：
+- 局部数组`char szDecodeData[16]`未初始化；
+- `pszData`非空分支才调用`fnDecode6BitBufA`写入解码结果；
+- `pszData`为空分支只构造`SM_DROPITEM_FAIL`；
+- 两条分支汇合后无条件对`szDecodeData`前12字节执行`fnEncode6BitBufA`并发送。
+因此若该消息以空`pszData`进入`Operate()`，失败响应仍会读取未初始化栈缓冲区内容，可能把非确定数据编码回客户端。静态上属于未初始化内存读取/潜在信息暴露风险，不是越界写结论。
+
+### B. 触发入口核对与限制
+
+`UserInfo.cpp`（SHA `47a1558ae6454acf102d57ade63b22b457fce7d6`）约755-758行的标准网络分派，对`CM_DROPITEM`与`CM_EAT`均把`pszPacket + sizeof(_TDEFAULTMESSAGE)`传给`AddProcess()`，即传入包体起始地址，而不是显式NULL。故通过这条标准入口通常会进入非空分支；但本轮尚未核验网络包长度校验、包体最短长度和其他直接调用者，不能声称外部用户已能稳定触发。
+修复方向：空载荷失败分支也应将`szDecodeData`清零或直接发送不带该编码负载的失败响应；同时在网络层校验包体长度，避免`memlen`和解码器越过实际包边界。
+
+### C. 普通消息队列尾部与其他载荷分支
+
+完整读取`ObjectPlayer.cpp` 2280-3211行，确认普通消息消费统一在switch之后检查`pszData`并`delete[]`，然后删除消息结构体；此前“普通消息消费时载荷泄漏”的说法不成立，继续维持撤销状态。
+同段发现`RM_ITEMSHOW`、`RM_ITEMUPDATE`、`RM_USERNAME`分支对`pszData`直接传给编码函数而没有NULL判断；已找到的`RM_ITEMSHOW`生产者传入地图物品名称，但本轮尚未定位后两种消息的完整生产者集合，故只记为参数契约核查项，不上升为确认缺陷。
+
+### D. 统计和验证边界
+
+本轮是对已读超大文件`ObjectPlayer.cpp`的专项深读，不增加首次阅读计数。仍为审计495项阅读426、理解423；C/C++ 347/347阅读、344/347理解；超大文件7/7完整阅读、4/7深入理解。以上为静态分析，未运行服务器、未使用内存检测器，也未构造空载荷消息动态复现。
