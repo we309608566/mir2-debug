@@ -169,3 +169,17 @@ Android方面本轮没有构建、截图或移动测试；常规阅读审计与�
 6. `CGateInfo::Recv()`设置OVERLAPPED接收标志、缓冲区长度与偏移，然后直接调用`WSARecv()`；调用方初始接收时未检查返回值，worker后续重投递接收时仅在SOCKET_ERROR且错误码不是ERROR_IO_PENDING时记日志，不关闭Gate或回收会话。该错误恢复路径还需继续检查。
 
 本轮没有完成整文件阅读，也没有Windows网络故障注入；Android构建、截图及实机移动验收均未执行。
+
+
+## 本轮新增：Gate 异步收发与帧长校验
+
+固定版本的`GameSvr/GateInfo.cpp`和`GameSvr/SockMsg_GateComm.cpp`进一步核对：
+
+1. `CGateInfo::Recv()`将`DATA_BUFSIZE - bufLen`作为接收长度，缓冲区指针偏移为`Buffer + bufLen`，并将同一`OverlappedEx[0]`作为异步OVERLAPPED。调用方需要确保单一接收操作未完成前不重复投递；当前worker处理完RECV完成包后才再次调用Recv，主路径符合这一顺序。
+2. `HasCompletionPacket()`在收到完整消息头后直接信任网络消息的`nLength`，只判断当前缓冲区长度是否达到`sizeof(header)+nLength`，没有看到对`nLength`相对`DATA_BUFSIZE`的上限检查。若对端声明超过缓冲区可容纳范围的长度，帧无法被提取，接收缓冲区可能被耗尽，协议解析进入停滞；这是拒绝服务/解析状态风险，不是已复现崩溃。
+3. `ExtractPacket()`按消息头中的`nLength`计算packetLen，再复制并压缩剩余缓冲区。其安全性依赖`HasCompletionPacket()`先确认bufLen足够；但前者未校验协议长度上限，无法保证超大长度报文能恢复处理。
+4. `Recv()`调用`WSARecv()`后直接返回结果。worker对重投递接收仅记录非`ERROR_IO_PENDING`错误，没有在该分支关闭socket、移除Gate节点或释放Gate对象；初始接收调用也未检查返回值。故接收失败的会话回收路径未闭环。
+5. `CGateInfo::Send()`存在一个待核查候选：函数内部声明`int nRet = WSASend(...)`遮蔽外层`nRet`，外层函数最终仍返回初始值0；且在调用后无条件置`m_fDoSending=TRUE`。但当前代码检索未能可靠确认该函数是否有实际调用点，因此暂列为局部实现缺陷候选，不把它认定为活跃运行路径。
+6. `ServerWorkerThread()`的发送完成分支中，重置`m_fDoSending=FALSE`及继续发送队列的代码处于注释块内；但是否影响实际发送流程，仍需先确认当前活跃发送入口，不能仅凭此断言队列永久堵塞。
+
+本轮没有完成整文件阅读；常规阅读与三个超大文件专项统计不变。没有Windows网络故障注入、Android APK构建或实机验收。
