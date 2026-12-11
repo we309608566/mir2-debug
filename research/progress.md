@@ -98,3 +98,13 @@
 - 原统计中未完整阅读的70项全部是非源码：IDE/构建元数据（.ncb/.opt/.plg/.positions/.suo/.aps/.scc）、二进制资源（.ico/.bmp/.cur）及编译产物（.exe/.obj）。已在审计清单为这些文件添加`scope=excluded_non_source`和逐类排除原因，避免把二进制/IDE缓存混作源码未读。它们仍保留在495条仓库文件记录中，不伪报为已阅读源码。
 - C++/头文件阅读覆盖率为347/347（100%）；理解完成数与客户端完成条件仍以逐文件understood标记为准，不能据此提前启动服务端全量研究。
 - 本轮没有新增源代码行覆盖；本轮工作为覆盖范围审计、分类和口径修正。Android复刻可执行度0%。
+
+
+## 2026-12-11 本轮研究：ObjectPlayer丢弃物品响应分支复核
+
+- 复核服务端`ObjectPlayer.cpp` 2475–2506行及`Def/EnDecode.cpp`的`fnDecode6BitBufA`实现，固定源码SHA分别为`b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`、`dfe61f20ac882cb5fa17b432fcddf5481af818d0`。
+- 新增发现：CM_DROPITEM在pszData为空时虽构造失败响应，但仍无条件把未初始化的`szDecodeData[16]`前12字节编码并发送，构成条件性栈数据外发路径；仍需从Gate/消息入口确认空负载请求的可达性。
+- 同时纠正旧风险判断：6bit解码函数返回实际写入长度且受12字节上限保护，后续NUL写入位置在16字节数组范围内，不能认定此处越界。短/非法输入导致空串时，业务层校验仍待核验。
+- 常规源码覆盖仍为347/347；理解完成仍为344/347；待理解3项（WHDXGraphic.cpp、ObjectEngine.cpp、ObjectPlayer.cpp）。本轮新增文件阅读0、新增行覆盖0，属于已覆盖源码的理解深化；不提前标记ObjectPlayer理解完成。
+- 大文件专项：三个重点文件行覆盖仍分别为WHDXGraphic 6295/6295、ObjectEngine 3344/3344、ObjectPlayer 3211/3211；本轮无新增覆盖行。
+- Android独立复刻可执行度仍为0%，本轮没有APK、模拟器截图或连续移动验收证据。
