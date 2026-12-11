@@ -9317,3 +9317,17 @@ Gate 断线分支直接将 UserInfo `m_bEmpty=true`、从地图移除 PlayerObje
 - CCharObject成员中的两个队列在析构函数体结束后按逆序析构；外层消息指针会由队列节点清理，内部pszData没有独立析构释放路径。
 - Ghost怪物字符串负载泄漏因此继续保留为条件性风险，待确认可达的非空负载生产者；不可将玩家RM_WHISPER的字符串消息外推为怪物队列消息。
 - 本轮只增加调用点分类和继承路径理解证据，不增加完整文件阅读数。
+
+
+## 怪物目标指针跨玩家登出生命周期（2026-12-11）
+
+固定源码提交：`23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+1. `CMonsterObject::MonsterNormalAttack()`、`GotoTargetXY()` 等路径会把可见对象的 `pObject` 传给基类 `SelectTarget()`；`CCharObject::SelectTarget()` 直接保存裸指针到 `m_pTargetObject`。
+2. `CMonsterObject::Run()` 检查目标时验证焦点时间、`m_fIsDead`、`m_fIsGhost` 和坐标距离，没有验证玩家 `m_fIsAlive`。同地图分支会继续读取目标坐标。
+3. `CMonsterObject::Think()` 的周期性检查调用 `IsProperTarget()`；玩家目标分支调用 `CPlayerObject::IsEmpty()`。但 `IsEmpty()` 返回对象池字段 `m_bEmpty`，该字段登出时没有复位：构造时true、LoadPlayer占槽时false，CloseUserHuman未写回true。
+4. `CUserInfo::CloseUserHuman()` 将玩家从地图移除并设置 `m_fIsAlive=FALSE`，但没有将玩家实体设为dead/Ghost，也没有扫描并清理怪物持有的目标指针。玩家对象是静态对象池元素，普通登出不delete实体。
+5. 因而目前更有证据支持陈旧目标/登出状态清理缺陷，而非玩家实体立即释放造成的UAF：怪物可能继续把离线玩家当作有效目标。是否能造成实际伤害、状态修改或其他副作用，需要继续核对攻击路径是否尊重 `m_fIsAlive`，以及离线对象从地图移除后的攻击逻辑；目前是静态路径推断，未动态复现。
+6. 地图移除会阻止后续常规地图广播把该玩家列为接收者，但并不会自动改写已经保存在怪物 `m_pTargetObject` 中的指针；两者生命周期不同。
+
+该发现与“怪物Ghost销毁后其他对象消息队列可能UAF”是两类问题：前者是玩家实体静态存活但会话已结束的陈旧目标；后者是怪物实体最终delete后的潜在悬空发送者指针。不能混为一谈。
