@@ -8812,3 +8812,29 @@ Gate 列表、玩家列表和登出列表都使用同一 `CWHList` 模板，锁�
 - 本轮仅确认静态条件错误及已找到的调用场景；尚未构造边界坐标/地图实测，实际是否造成魔法穿透提前终止或越界仍待测试。
 
 本补充是对前一轮定点分析的范围修正：此前将该调用泛称为路径循环不够准确，现明确为魔法穿透逐格追踪。常规唯一文件阅读/理解计数不变。
+
+
+## 2026-12-11 继续专项：WHDXGraphic.cpp 设备重置、表面恢复与释放路径
+
+固定源码基线 legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad，继续读取 WHDXGraphic.cpp 的 OnSysKeyDown、ResetDXG、DestroyDXGObjects、CreateDXG、CreatePrimarySurface、Present、RestoreSurfaces 及绘图 Lock/Unlock 片段。文件 blob：4e5c144e0f6e4723ff04b7af0a52777b4799f38e。
+
+### 已确认的生命周期关系
+
+- Alt+Enter (WM_SYSKEYDOWN/VK_RETURN) 先将窗口 ready 标志清 FALSE，失效 Direct3D/WIL 纹理缓存并销毁 WIL 纹理；随后调用 ResetDXG 在窗口/全屏模式间切换，最后恢复 Direct3D 纹理并将 ready 置 TRUE。
+- ResetDXG 的正常顺序是 DestroyDXGObjects -> 更新尺寸/模式 -> CreateDXG -> CreateDefFont。相同设备模式、分辨率和 BPP 会直接返回 E_FAIL。
+- 窗口模式使用 primary front surface + offscreen back surface；全屏模式使用带 flip/complex 的 primary surface 并取得 attached backbuffer。D3D device 创建在 backbuffer 上，Z-buffer 可选附着到 backbuffer。
+- Present 当前实际使用 front->Blt(backbuffer)，Flip 路径被注释。遇到 DDERR_SURFACELOST 时分别调用 front/back Restore，但不检查 Restore 返回值；本次 Present 仍以原始 Blt 的 hr 返回（因为之后只对 DDERR_WASSTILLDRAWING 做循环判断）。因此调用方必须处理 surface-lost 并在资源恢复后重新绘制/Present；不能认为 Present 已在本函数内可靠恢复成功。
+- RestoreSurfaces() 另有独立实现：检查 m_pDD 后调用 RestoreAllSurfaces，并正确传播失败 HRESULT。
+
+### 新确认的高风险清理问题 / 待验证项
+
+- DestroyDXGObjects() 在检查 m_pDD 是否为空之前，若当前模式为全屏就先调用 m_pDD->RestoreDisplayMode()。若初始化中途失败、对象已部分清理或重复清理时 m_pDD 为 NULL，此处存在空指针解引用路径。当前是静态控制流确认，是否可达取决于生命周期调用顺序。
+- CreateDXG() 在多个中间步骤失败时直接 return E_FAIL（协作级别、显示模式、表面、D3D interface/device、viewport、ZBuffer）；Create() / ResetDXG() 的失败分支没有在本函数内统一回收已经创建的部分 COM 对象。需要结合调用者退出/重试路径确认泄漏是否实际发生；现阶段记为部分初始化失败清理不完整风险。
+- CreatePrimarySurface() 创建 front/back surface 或 clipper 的中途失败会留下先前成功创建的成员对象；某些失败分支只 Release clipper 而没有将成员指针置 NULL。后续 DestroyDXGObjects 若可靠执行可回收部分资源，但其 fullscreen/null 检查顺序使异常路径仍需谨慎验证。
+- Present() 对两个 Restore() 调用均未检查 HRESULT；如果恢复失败，返回的仍是最初 Blt 的 DDERR_SURFACELOST。上层需要明确处理，而不能仅依赖本函数的 Restore 调用。
+
+### 直接影响 Android 移植的架构结论
+
+Android 不应照搬 DirectDraw COM 对象，但需保留其生命周期语义：窗口/Surface 尺寸变化或前后台切换时暂停提交帧、使 GPU 纹理/缓冲资源失效、重建渲染目标和纹理缓存、恢复 ready 状态；任何重建中途失败都必须可回滚或进入明确错误状态，不能继续使用半初始化资源。帧提交失败应区分 surface/context lost 与普通绘制失败，并由上层安排重建后重绘。
+
+本轮属于 WHDXGraphic.cpp 的分段专项深入，不将该文件标记为整文件完全理解；常规审计仍 347/347 源码已读、344/347 源码已理解。
