@@ -8901,3 +8901,28 @@ Android 不应照搬 DirectDraw COM 对象，但需保留其生命周期语义�
 ### 修正后的结论
 
 原结论“生产端和消费端均没有显式同步，因此队列本身可能被并发破坏”不成立，予以撤回。更准确的结论是：队列入队/出队已有包装锁；Operate 对队列计数的读取没有同一锁保护，可能与并发计数修改构成数据竞争，需追踪真实线程关系与运行时行为。常规审计数字不变。
+
+
+## 2026-12-11 专项续查：队列计数读取与用户调度入口
+
+固定源码基线：legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad。
+
+新增核验：
+- `LegendOfMir2_Server/GameSvr/UserInfo.cpp`，Blob `47a1558ae6454acf102d57ade63b22b457fce7d6`。
+- `LegendOfMir2_Server/GameSvr/MainWndProc.cpp`，Blob `15b96bfb9f8f5eee6b8a8e7a8677d44304b43042`。
+- `LegendOfMir2_Server/GameSvr/ObjectPlayer.cpp`，固定基线文件；重点复核 `CPlayerObject::Operate()`。
+- `LegendOfMir2_Server/GameSvr/ObjectEngine.h`，Blob `93a6a31cc18694a03dd99c8defea681f3b96d09d`。
+
+### 新确认的调用关系
+
+- `CUserInfo::Operate()` 每次先按 `m_dwSearchTime/m_dwSearchTick` 检查是否执行 `SearchViewRange()`；必要时更新昼夜状态并向角色队列 `AddProcess(RM_DAYCHANGING,...)`；随后无条件调用 `m_pxPlayerObject->Operate()`。
+- `CPlayerObject::Operate()` 的延迟队列和即时队列处理都先调用各自 `GetCount()` 取快照，再按该数量循环 PopQ。
+- `MainWndProc.cpp` 的服务启动命令创建 `InitializingServer` 线程；该线程负责加载地图数据并连接 DB Server。此证据只证明初始化线程存在，不证明它就是角色 Operate 的调度线程。
+- 目前在 GameSvr 目录已定位到 UserInfo.cpp 与服务端窗口消息分发入口，但尚未找到稳定、完整的所有用户 Operate 调用者/调度循环。不能据此宣称 GetCount 数据竞争已在运行时成立。
+
+### 并发结论细化
+
+- 队列 PushQ/PopQ 由 CWHQueue 内部临界区保护，这是已确认事实。
+- `GetCount()` 继承自 CList，读取普通 `m_nCount` 时不加锁；`Operate()` 在调用前也没有围绕该读取持有 CWHQueue 的同一把锁。故若任何其他线程同时对队列 PushQ/PopQ，则存在计数读取与写入的数据竞争候选，并且 nCount 快照还可能与随后实际可 Pop 数量变化不一致。
+- 当前未证明这种并发调用实际发生：还缺少所有 CUserInfo::Operate 调用点、用户对象调度循环、服务停止/回收与析构顺序的闭环证据。
+- 这项专项研究只补充函数级证据，不修改常规阅读/理解审计状态。
