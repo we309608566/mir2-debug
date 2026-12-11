@@ -387,3 +387,43 @@ Android方面本轮没有构建、截图或移动测试；常规阅读审计与�
 ### 5. 统计与验收口径
 
 本轮是新增跨文件源码证据，不改审计JSON计数：常规代码类完整阅读仍`395/395`、深入理解仍`392/395`；超大文件完整阅读`7/7`、深入理解闭环`4/7`。未做数据库故障注入、网络动态回放或Android运行测试；无APK/截图/摇杆验收证据。
+
+
+## 2026-12-11 17:36:10.239 UTC 物品数据库字段、保存入口与耐久生命周期继续核验
+
+固定基线仍为 `legend176/LegendOfMir2_VC` / `master`。本轮进一步核对SQL脚本、DB读取/插入、GameSvr保存函数和物品耐久更新点。
+
+### 1. btValue 映射问题得到更强证据
+
+- `SQL_Scripts/create_tbl_useritem.sql`声明`FLD_VALUE1`到`FLD_VALUE14`共14个独立TINYINT列。
+- `Def/Protocol.h`的`_TUSERITEMRCD`也声明`btValue[14]`。
+- `DBSvr/ProcessDBMsg.cpp::GetHumanItemRcd()`只给`btValue[0]`至`btValue[12]`赋值，未给`btValue[13]`赋值；记录通过`new _TUSERITEMRCD`分配，并未在该函数中整体清零，因此最后一个属性槽可能保持未初始化值。
+- INSERT/UPDATE写入路径都包含14个数据库值列，但已核实的INSERT/THROW/PICKUP/UPDATE参数列表将`btValue[5]`重复写入VALUE5/VALUE6，遗漏`btValue[4]`；这与读取端连续映射不一致。
+- 注意：仓库脚本`create_tbl_character_item.sql`定义的是66个角色物品索引槽，和`ProcessDBMsg.cpp`查询/插入的同名`TBL_CHARACTER_ITEM`字段布局明显不同；另一个`create_tbl_useritem.sql`定义14个属性字段，但表名为`TBL_USERITEM`。因此仓库内SQL脚本与当前C++访问的表名/结构存在版本或部署脚本不一致，不能仅凭该脚本断言线上实际数据库结构。需确认实际部署schema及建库脚本版本后再做迁移。
+- 影响评估：至少存在VALUE5/6写入映射错误的静态证据；`btValue[13]`读回未初始化的风险也已确认。各字段对具体装备属性的影响仍需按物品类别核对，未做数据库回归测试。
+
+### 2. 装备/耐久保存入口追踪结果
+
+- `CUserInfo::SaveHumanToDB()`发出`DB_SAVEHUMANRCD`时，编码角色基础记录、技能记录和通用物品记录；没有序列化`m_lpTItemRcd`普通装备/特殊物品链表。
+- 普通装备/特殊物品记录是独立持久化：拾取成功走`UpdateItemToDB(..., PICKUP)`，丢弃走`UpdateItemToDB(..., THROW)`。
+- `UpdateItemToDB(..., UPDATE)`实现了耐久/属性更新SQL，但在当前已检查的GameSvr调用点中没有找到调用者；`ObjectPlayer.cpp`调用点为PICKUP，`UserInfo.cpp`调用点为THROW。
+- 当前检索到的`nDura -= 5`发生在`ObjectPlayer.cpp`神兽召唤消耗符咒路径，变量类型为`_LPTGENERALITEMRCD`（通用物品），其状态通过`EncodeGenItem()`编码进`DB_SAVEHUMANRCD`。本轮未发现普通装备`_TUSERITEMRCD::nDura`被扣减的活跃代码路径。
+- 因此不能简单说“装备耐久没有保存”：当前活跃代码未证明普通装备耐久在运行时有扣减；但如果未来或其他未检索模块修改了普通装备耐久，`UPDATE`动作没有已确认调用点，必须继续全仓搜索和追踪具体损耗入口。
+
+### 3. 丢弃物品的数据库失败补偿风险
+
+- `CUserInfo::UserDropItem()`先调用`DropItemDown()`创建地图掉落物，成功后调用`UpdateItemToDB(..., THROW)`，但不检查该函数返回值，随后无条件从玩家`m_lpTItemRcd`链表移除物品。
+- `UpdateItemToDB(THROW)`在SQL失败或影响行数不大于0时返回0。静态控制流显示，若地图掉落成功而数据库所有权更新失败，内存中物品已从玩家链表移除、地图上已有掉落物，但数据库记录可能仍归属原角色；存在重登后重复或状态分叉风险。尚未动态注入DB失败复现。
+- 这与前轮拾取失败窗口相呼应：拾取和丢弃两个方向都缺少完整的数据库失败补偿/事务式提交。
+
+### 4. 本轮新增证据文件
+
+- `SQL_Scripts/create_tbl_useritem.sql` SHA `c072b1746b2d1ac95a84c6b8364f4aa593b348cc`
+- `SQL_Scripts/create_tbl_character_item.sql` SHA `764fd8eb91c7e766f4e6c1f34a0f4f0a5dab74ae`
+- `DBSvr/ProcessDBMsg.cpp` SHA `7a866757276d25428950114be6df3db989ea7ba3`
+- `GameSvr/UserInfo.cpp` SHA `47a1558ae6454acf102d57ade63b22b457fce7d6`
+- `GameSvr/ObjectPlayer.cpp` SHA `b4c35b3bd7c30c5be73d0716ae5e8da9d4a1c162`
+
+### 5. 统计与验收
+
+本轮增加了数据库schema、普通装备持久化和丢弃补偿路径的源码证据，但没有达到`ObjectPlayer.cpp`整文件理解闭环，不更新审计计数：常规代码类阅读`395/395`、深入理解`392/395`；超大文件阅读`7/7`、深入理解闭环`4/7`。没有执行数据库故障注入、客户端/服务器动态测试或Android构建验收。
