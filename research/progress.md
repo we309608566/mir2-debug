@@ -178,3 +178,13 @@
 - 由此确认固定源码中存在“离线玩家对象仍可能被怪物AI作为目标并执行StruckDamage”的静态调用路径。这里的“确认”指代码路径与缺失状态检查已被交叉验证，不代表已在服务器运行时复现，也不推断离线玩家数据最终是否会被持久化覆盖；实际触发仍依赖登出瞬间怪物已持有该玩家目标且后续AI攻击条件成立。
 - 仍需继续检查 StruckDamage() 对离线对象的HP/状态写入、m_pUserInfo 的会话重用影响，以及怪物是否会在地图移除后因目标坐标/地图状态最终清空目标。
 - 本轮仍未新增完整文件阅读；阅读/理解审计统计不变，Android真机验收无新证据。
+
+
+## 2026-12-11 追查离线伤害写入与UserInfo指针残留
+
+- 固定源码基准仍为 legend176/LegendOfMir2_VC commit 23a64e435468ccbb198eff9c31d6dfcbc0c236ad。
+- CCharObject::StruckDamage() 在伤害生效时先处理目标的装备耐久：若 m_pUserInfo 非空，会通过 GetDress()/GetUseItem() 访问用户物品记录，并可能修改耐久、移除装备记录、调用 AddProcess()；随后 DamageHealth() 直接减少实体 m_WAbility.HP。DamageHealth() 本身不检查 m_fIsAlive。
+- CUserInfo::CloseUserHuman() 保存角色数据后，清理并delete该会话的物品、普通物品、魔法记录；随后只将 CUserInfo 自身 m_bEmpty=true。它没有把 m_pxPlayerObject->m_pUserInfo 置空，也没有将 m_pxPlayerObject 置空或重置玩家实体的 m_bEmpty。玩家对象上的 m_pUserInfo 因而保留指向该 CUserInfo 对象的裸指针。
+- 这使上一轮攻击路径产生更深的条件性风险：怪物若在登出后仍攻击该静态池玩家对象，StruckDamage() 会继续尝试通过残留 m_pUserInfo 访问会话数据。若对应用户记录链已被CloseUserHuman清空，访问通常可能返回空；但若CUserInfo对象被重新分配给其他会话，旧玩家对象的 m_pUserInfo 就可能指向被复用的会话容器，存在跨会话数据访问/错误装备耐久修改的风险候选。必须继续核验 CUserInfo 对象池/复用策略及 GetDress/GetUseItem 在清空后和复用后的具体行为，暂不能断言已发生跨用户污染。
+- 玩家对象的 HP 变化只发生在内存中的 m_WAbility.HP；CloseUserHuman() 在登出时先 SaveHumanToDB()，之后才执行地图移除和 m_fIsAlive=false。怪物在登出后造成的HP变化不会自动通过本调用链再次触发 SaveHumanToDB；因此目前没有证据证明该伤害会持久化到角色数据库或影响重登HP。
+- 本轮未新增完整文件阅读；审计数字不变。Android真机验收无新证据。
