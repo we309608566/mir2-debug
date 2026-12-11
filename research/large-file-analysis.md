@@ -7371,3 +7371,40 @@ Android 协议/UI 层还需要处理装备耐久、负重、金币、经验、�
 4. 核验 `MagDefenceUp()` 的固定 FALSE 是否为历史遗留/调用约定，并追踪所有调用方。
 5. 继续读取 `MagMakePrivateTransparent()` 后续，梳理隐身的目标范围、状态广播与到期恢复。
 6. 本段为 ObjectEngine.cpp 2751–3150 专项阅读，不增加常规逐文件审计完成数。
+
+
+## 2026-12-11 续：ObjectEngine 隐身、群体隐身、不死系即死与网络封包（源码行 3151–3550）
+
+源码基准：`legend176/LegendOfMir2_VC@23a64e435468ccbb198eff9c31d6dfcbc0c236ad`，`LegendOfMir2_Server/GameSvr/ObjectEngine.cpp`，blob SHA `528852b610026b1a718c7427f510c9d2015885a8`。
+
+### 1. 个人隐身状态收尾
+
+- `MagMakePrivateTransparent()` 在前段扫描周围对象并处理其目标指针关系后，将自身 `STATE_TRANSPARENT` 设为持续时间。
+- 随后重算角色状态 `GetCharStatus()`，广播 `RM_CHARSTATUSCHANGED`，并设置 `m_fHumHideMode` 与 `m_fFixedHideMode`。
+- 当前片段没有在这里看到直接的 `RM_ABILITY`；隐身视觉/状态更新主要走角色状态消息，状态到期清理仍需追踪。
+
+### 2. 群体隐身
+
+- `MagMakeGroupTransparent(x,y,nHTime)` 查询指定坐标周围1格对象。
+- 仅对合法友方且当前未隐身者排入800毫秒延迟 `RM_TRANSPARENT`，并返回是否至少找到一个可处理目标。
+- 注意这是延迟消息，不应在 Android 端收到施法输入时就立即把范围内所有人物强制切换状态；应按服务端消息时序表现。
+
+### 3. 亡灵系技能
+
+- `MagTurnUndead()` 先确认目标生命属性为不死系，再调用目标 `Struck(this)` 并选择目标。
+- 目标等级需满足施法者等级与随机等级门槛，且目标等级低于50；随后再按技能等级与等级差进行概率判定。
+- 成功时设置最后攻击者并直接把目标HP设为0。注释中的逃跑逻辑已被注释，不能作为当前执行行为。
+
+### 4. Socket 封包
+
+- `SendSocket()` 构造网关消息头，区分带默认消息头的消息、默认消息加字符串负载，以及纯字符串负载；最终将发送缓冲压入网关发送队列。
+- 发现一个需核验的资源释放问题：函数一开始分配 `_TSENDBUFF`，但带默认消息头且字符串包长达到上限时直接返回，当前路径未释放刚分配的缓冲对象，疑似泄漏。
+- 该函数体现了客户端/服务端复刻时不可忽略的封包长度、消息头、字符串编码和网关队列边界；不能只复刻消息ID。
+
+### 5. 待核验
+
+1. `STATE_TRANSPARENT` 到期时如何清理 `m_fHumHideMode/m_fFixedHideMode`，以及向周围观察者发送什么消息。
+2. 群体隐身的延迟消息执行路径及目标在延迟期间离开地图/死亡时的安全性。
+3. `MagTurnUndead()` 直接设置HP为0后，死亡流程是否由后续tick统一触发，是否有特殊掉落/归属处理。
+4. `SendSocket()` 长包返回路径是否由其他封装层承担缓冲释放；在核对调用约定前不直接判定为确定泄漏。
+5. 本段为 ObjectEngine.cpp 3151–3550 专项阅读，不增加常规逐文件审计完成数。
