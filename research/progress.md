@@ -64,3 +64,12 @@
 - 追踪`_TPROCESSMSG`的`pCharObject`裸指针、`pszData`堆缓冲及普通/延迟队列消费者。确认`AddProcess`先分配消息结构再判断Ghost，Ghost路径未入队且未释放，形成可达泄漏路径；延迟队列当前生产调用均传NULL字符串，不能据此声称已有延迟字符串泄漏。
 - 对照`ProcessLogin::LoadPlayer`与`CUserInfo::CloseUserHuman`确认：PlayerObject槽被设为`m_bEmpty=false`，正常登出流程只把UserInfo设空，没有恢复PlayerObject槽的`m_bEmpty`。若无外部回收点，玩家槽位存在累计耗尽风险。CloseUserHuman另有未判空的`m_pMap->RemoveObject`调用。
 - 本轮新增行覆盖0；均为既有已读文件的跨文件生命周期核验。Android复刻可执行度保持0%。
+
+
+## 2026-12-11 02:05 UTC 本轮研究
+
+- 审计统计保持：{"total":495,"read":425,"understood":422,"pending":3,"unread":70}；没有新增文件阅读覆盖，也没有将待理解项提前标记完成。
+- `ObjectPlayer::IsProperTarget`完整函数复核：HAM_ALL/HAM_PEACE有实现，HAM_GROUP/HAM_GUILD/HAM_PKATTACK主体均被注释，返回值默认FALSE；`_SKILL_KILLUNDEAD`调用该函数，故这三种攻击模式下该技能目标检查必失败。
+- 交叉核验正常登出和Gate异常断线：前者只恢复UserInfo空槽；后者只标空UserInfo、地图移除并摘在线列表，不调用CloseUserHuman，也未置PlayerObject死亡/空闲。已扫描的GameSvr源文件中未找到PlayerObject槽释放点，槽位耗尽结论提升为高置信，但仍待排除GameSvr目录外全局引用。
+- WHDX ToMem两个函数输出紧密(width*height) WORD阵列，无stride/容量参数，调用方必须提供足量缓冲并传入有效RLE帧；混合交叠路径按面积分配临时数组，但未检查new、Lock HRESULT、ToMem返回值或Unlock结果；最终回写按lPitch寻址。大文件行覆盖不变。
+- Android复刻可执行度仍0%。
