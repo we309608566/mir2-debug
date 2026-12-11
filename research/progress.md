@@ -2493,3 +2493,23 @@ Android建议：延迟与普通消息统一使用RAII消息对象，载荷作为
 - 怪物仍是独立动态对象，Ghost超时delete路径仍是当前裸指针生命周期审计重点。
 
 静态分析限制：未运行服务端、未做10000次登录/下线压力测试，也未检查外部注入代码或未纳入该仓库的二进制行为。阅读审计计数不变；超大文件仍7/7完整阅读、4/7深入理解。
+
+
+## 2026-12-11 本轮复核：区分玩家对象槽位标志与用户连接槽位标志，修正回收结论的证据边界
+
+源码基线：`legend176/LegendOfMir2_VC`，commit `23a64e435468ccbb198eff9c31d6dfcbc0c236ad`。
+
+本轮重新逐段核验了 `StaticArray.h`、`Global.cpp`、`ProcessLogin.cpp`、`UserInfo.cpp`、`ObjectPlayer.cpp` 和 `ObjectPlayer.h`，重点排除同名成员混淆：
+
+- `Global.cpp:47-48` 定义 `g_xPlayerObjectArr(10000)`；`StaticArray.h:34-47` 表明数组元素由一次性 `new T[nSize]` 构造，析构时 `delete[]`。
+- `StaticArray.h:51-74` 的 `GetFreeKey()` 仅检查元素的 `IsEmpty()`，找不到时返回-1。
+- `ObjectPlayer.h:10` 的 `CPlayerObject::m_bEmpty` 是玩家对象槽位标志；`ObjectPlayer.cpp:14-18,32-36` 中默认构造路径的 `Constructor()` 将其置为true，`IsEmpty()` 返回该字段。
+- `ProcessLogin.cpp:77-93,187-203` 两条玩家加载路径均从玩家对象数组取空槽，并将该玩家对象的 `m_bEmpty=false`。
+- `UserInfo.cpp:910-1024` 的 `CloseUserHuman()` 最后执行的是 `CUserInfo::m_bEmpty=true`（该函数属于CUserInfo），不是 `m_pxPlayerObject->m_bEmpty=true`。它此前将玩家对象的 `m_fIsAlive=false`，但未见复位玩家对象槽位标志。
+- `ObjectPlayer.cpp` 完整文件内对 `m_bEmpty` 的写入只见初始化为true；`ProcessLogin.cpp` 中只见两处设置为false。头文件仅声明该字段，没有内联复位实现。当前检查的相关文件中未找到登录/下线时重新调用玩家对象 `Constructor()` 的路径。
+
+复核结论：此前“玩家对象槽位回收标志未复位”的核心推断仍成立，但需要明确：`CloseUserHuman()` 中的 `m_bEmpty=true` 是用户连接对象的标志，不能误读为玩家对象槽位已复位。玩家对象的 `m_bEmpty` 在两条登录路径被置false，而本轮核验的下线路径只复位 `CUserInfo` 标志；在没有其它写入/重建路径的前提下，玩家对象槽位会持续被占用，最终可能导致10000个槽位耗尽。
+
+证据边界：GitHub代码搜索对该成员未返回结果，因此本轮不能把“全仓库不存在其它写入点”作为已完全证明事实；已直接完整检查 `ObjectPlayer.cpp`、`ProcessLogin.cpp`、`UserInfo.cpp` 并核对字段声明与数组实现。下一步应以仓库完整树/全部服务端源文件做一次精确赋值点枚举，并检查是否有其它初始化或内存清零路径。尚未运行登录/下线压力测试。
+
+阅读审计计数未变化：426/495阅读、423/495理解；C/C++ 347/347阅读、344/347理解；超大文件7/7完整阅读、4/7深入理解。本轮为既有源码的证据复核，不增加文件阅读计数。
