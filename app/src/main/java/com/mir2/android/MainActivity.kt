@@ -74,7 +74,7 @@ class MainActivity : Activity() {
         box.addView(emblem, LinearLayout.LayoutParams(58, 58))
         val titles = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         titles.addView(text("东夷蛮荒", 27, gold, true))
-        titles.addView(text("ANDROID 控制中心     v0.0.1", 10, cream))
+        titles.addView(text("ANDROID 控制中心     v0.0.2", 10, cream))
         box.addView(titles, LinearLayout.LayoutParams(0, -2, 1f))
         return box
     }
@@ -91,7 +91,7 @@ class MainActivity : Activity() {
         }
         val status = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         status.addView(text("● 连接状态：未连接", 12, green, true))
-        status.addView(text("游戏版本：0.0.1", 11, cream))
+        status.addView(text("游戏版本：0.0.2", 11, cream))
         status.addView(text("资源目录：mir2", 11, cream))
         footer.addView(status, LinearLayout.LayoutParams(0, -2, 1f))
         val home = TextView(this).apply {
@@ -111,6 +111,7 @@ class MainActivity : Activity() {
         selected = index
         content.removeAllViews()
         tabs.removeAllViews()
+        tabs.visibility = if (index == 3) View.GONE else View.VISIBLE
         val names = listOf("⚙ 客户端设置", "⚔ M2设置", "▤ 服务管理")
         names.forEachIndexed { i, name ->
             val tab = TextView(this).apply {
@@ -130,7 +131,8 @@ class MainActivity : Activity() {
         when (index) {
             0 -> clientPage()
             1 -> m2Page()
-            else -> servicePage()
+            2 -> servicePage()
+            else -> logPage()
         }
     }
 
@@ -214,7 +216,7 @@ class MainActivity : Activity() {
         })
     }
 
-    private fun actionRow(parent: LinearLayout, first: String, second: String? = null) {
+    private fun actionRow(parent: LinearLayout, first: String, second: String? = null, onFirstClick: (() -> Unit)? = null) {
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         fun button(label: String): TextView = TextView(this).apply {
             text = label
@@ -225,7 +227,9 @@ class MainActivity : Activity() {
             setPadding(8, 11, 8, 11)
             background = frame(red, gold)
         }
-        row.addView(button(first), LinearLayout.LayoutParams(0, -2, 1f))
+        val firstButton = button(first)
+        firstButton.setOnClickListener { onFirstClick?.invoke() }
+        row.addView(firstButton, LinearLayout.LayoutParams(0, -2, 1f))
         if (second != null) {
             val spacer = View(this)
             row.addView(spacer, LinearLayout.LayoutParams(8, 1))
@@ -309,6 +313,48 @@ class MainActivity : Activity() {
             setPadding(8, 12, 8, 12)
             background = frame(stone3, Color.rgb(113, 90, 63))
         })
-        actionRow(p, "查看详细日志", "导出日志")
+        actionRow(p, "放大日志 · 单页显示", "导出日志") { showPage(3) }
+    }
+
+    private fun logPage() {
+        val p = section("日志放大显示")
+        val toolbar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        toolbar.addView(text("服务运行日志（全屏阅读）", 12, cream),
+            LinearLayout.LayoutParams(0, -2, 1f))
+        val clear = text("清空日志", 12, gold, true).apply {
+            gravity = Gravity.CENTER
+            setPadding(10, 9, 10, 9)
+            background = frame(stone3, gold)
+        }
+        toolbar.addView(clear)
+        p.addView(toolbar)
+
+        val logs = buildString {
+            append("[--:--:--] UI 原型已加载\\n")
+            append("[--:--:--] 尚未连接服务端\\n")
+            append("[--:--:--] 服务状态为演示数据\\n")
+            append("[--:--:--] 登录网关等待连接\\n")
+            append("[--:--:--] 游戏网关等待连接\\n")
+            append("[--:--:--] 登录服务器等待连接\\n")
+            append("[--:--:--] 游戏服务器等待连接\\n")
+            append("[--:--:--] 数据库服务器等待连接\\n")
+            append("[--:--:--] 本页面仅用于 UI 布局测试")
+        }
+        p.addView(ScrollView(this).apply {
+            isFillViewport = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            addView(text(logs, 15, Color.rgb(117, 211, 235)).apply {
+                setPadding(12, 14, 12, 14)
+                setLineSpacing(5f, 1f)
+                background = frame(stone3, Color.rgb(145, 112, 68))
+            })
+        }, LinearLayout.LayoutParams(-1, 0, 1f))
+        actionRow(p, "返回服务管理") { showPage(2) }
+        content.addView(text("提示：当前为静态日志样例，不连接服务端、不采集真实日志。", 11, Color.LTGRAY).apply {
+            setPadding(4, 8, 4, 4)
+        })
     }
 }
