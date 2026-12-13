@@ -113,15 +113,18 @@ private class StoneUi(context: android.content.Context) : View(context) {
         stroke(c, x + 3, y + 3, w - 6, h - 6, Color.rgb(205, 160, 83), 0.8f)
         stroke(c, x + 6, y + 6, w - 12, h - 12, Color.rgb(79, 57, 38), 0.7f)
         val k = 11f
-        for ((cx, cy, sx, sy) in listOf(
-            listOf(x + 7, y + 7, 1, 1), listOf(x + w - 7, y + 7, -1, 1),
-            listOf(x + 7, y + h - 7, 1, -1), listOf(x + w - 7, y + h - 7, -1, -1)
-        )) {
+        val corners = listOf(
+            floatArrayOf(x + 7, y + 7, 1f, 1f),
+            floatArrayOf(x + w - 7, y + 7, -1f, 1f),
+            floatArrayOf(x + 7, y + h - 7, 1f, -1f),
+            floatArrayOf(x + w - 7, y + h - 7, -1f, -1f)
+        )
+        for ((cx, cy, sx, sy) in corners) {
             p.color = gold
             p.strokeWidth = 1.1f
             p.style = Paint.Style.STROKE
-            c.drawLine(cx.toFloat(), cy.toFloat(), cx.toFloat() + sx * k, cy.toFloat(), p)
-            c.drawLine(cx.toFloat(), cy.toFloat(), cx.toFloat(), cy.toFloat() + sy * k, p)
+            c.drawLine(cx, cy, cx + sx * k, cy, p)
+            c.drawLine(cx, cy, cx, cy + sy * k, p)
             p.style = Paint.Style.FILL
         }
     }
