@@ -11,8 +11,8 @@ android {
         applicationId = "com.mir2.android"
         minSdk = 26
         targetSdk = 28
-        versionCode = 3
-        versionName = "0.0.3"
+        versionCode = 4
+        versionName = "0.0.4"
     }
 
     compileOptions {
