@@ -19,6 +19,8 @@ class MainActivity : Activity() {
     private val green = Color.rgb(53, 220, 68)
     private lateinit var content: LinearLayout
     private lateinit var tabs: LinearLayout
+    private lateinit var header: View
+    private lateinit var footer: View
     private var selected = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -31,7 +33,8 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(stone3)
         }
-        root.addView(makeHeader())
+        header = makeHeader()
+        root.addView(header)
         tabs = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(7, 6, 7, 8)
@@ -49,7 +52,8 @@ class MainActivity : Activity() {
         }
         scroll.addView(content)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        root.addView(makeFooter())
+        footer = makeFooter()
+        root.addView(footer)
         setContentView(root)
         showPage(0)
     }
@@ -111,7 +115,10 @@ class MainActivity : Activity() {
         selected = index
         content.removeAllViews()
         tabs.removeAllViews()
+        header.visibility = if (index == 3) View.GONE else View.VISIBLE
+        footer.visibility = if (index == 3) View.GONE else View.VISIBLE
         tabs.visibility = if (index == 3) View.GONE else View.VISIBLE
+        content.setPadding(if (index == 3) 0 else 10, if (index == 3) 0 else 3, if (index == 3) 0 else 10, if (index == 3) 0 else 10)
         val names = listOf("⚙ 客户端设置", "⚔ M2设置", "▤ 服务管理")
         names.forEachIndexed { i, name ->
             val tab = TextView(this).apply {
@@ -312,26 +319,12 @@ class MainActivity : Activity() {
         p.addView(text("[--:--:--] UI 原型已加载\n[--:--:--] 尚未连接服务端\n[--:--:--] 此页面仅用于布局检查", 12, Color.rgb(120, 205, 230)).apply {
             setPadding(8, 12, 8, 12)
             background = frame(stone3, Color.rgb(113, 90, 63))
+            setOnClickListener { showPage(3) }
         })
-        actionRow(p, "放大日志 · 单页显示", "导出日志") { showPage(3) }
+        actionRow(p, "查看完整日志", "导出日志") { showPage(3) }
     }
 
     private fun logPage() {
-        val p = section("日志放大显示")
-        val toolbar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        toolbar.addView(text("服务运行日志（全屏阅读）", 12, cream),
-            LinearLayout.LayoutParams(0, -2, 1f))
-        val clear = text("清空日志", 12, gold, true).apply {
-            gravity = Gravity.CENTER
-            setPadding(10, 9, 10, 9)
-            background = frame(stone3, gold)
-        }
-        toolbar.addView(clear)
-        p.addView(toolbar)
-
         val logs = buildString {
             append("[--:--:--] UI 原型已加载\\n")
             append("[--:--:--] 尚未连接服务端\\n")
@@ -343,18 +336,19 @@ class MainActivity : Activity() {
             append("[--:--:--] 数据库服务器等待连接\\n")
             append("[--:--:--] 本页面仅用于 UI 布局测试")
         }
-        p.addView(ScrollView(this).apply {
-            isFillViewport = false
+        content.addView(ScrollView(this).apply {
+            isFillViewport = true
             overScrollMode = View.OVER_SCROLL_NEVER
             addView(text(logs, 15, Color.rgb(117, 211, 235)).apply {
-                setPadding(12, 14, 12, 14)
-                setLineSpacing(5f, 1f)
+                setPadding(14, 18, 14, 18)
+                setLineSpacing(6f, 1f)
                 background = frame(stone3, Color.rgb(145, 112, 68))
             })
-        }, LinearLayout.LayoutParams(-1, 0, 1f))
-        actionRow(p, "返回服务管理") { showPage(2) }
-        content.addView(text("提示：当前为静态日志样例，不连接服务端、不采集真实日志。", 11, Color.LTGRAY).apply {
-            setPadding(4, 8, 4, 4)
-        })
+        }, LinearLayout.LayoutParams(-1, -1))
+    }
+
+    @Deprecated("Deprecated in Android")
+    override fun onBackPressed() {
+        if (selected == 3) showPage(2) else super.onBackPressed()
     }
 }
