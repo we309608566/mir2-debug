@@ -52,11 +52,22 @@ class MainActivity : Activity() {
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
     private fun panelBg(): android.graphics.drawable.Drawable = DragonStoneDrawable()
-    private fun editBg() = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-        intArrayOf(Color.rgb(17, 15, 13), Color.rgb(39, 30, 23))).apply {
-        cornerRadius = dp(4).toFloat(); setStroke(dp(1), Color.rgb(142, 105, 59))
+    private fun carvedFrame(primary: Boolean, field: Boolean = false): android.graphics.drawable.Drawable {
+        val top = if (field) Color.rgb(12, 11, 10) else if (primary) Color.rgb(150, 31, 18) else Color.rgb(78, 58, 42)
+        val bottom = if (field) Color.rgb(35, 27, 21) else if (primary) Color.rgb(62, 8, 7) else Color.rgb(24, 19, 16)
+        val outer = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(top, bottom)).apply {
+            cornerRadius = dp(if (field) 4 else 5).toFloat()
+            setStroke(dp(2), Color.rgb(75, 49, 29))
+        }
+        val inner = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(Color.TRANSPARENT, Color.TRANSPARENT)).apply {
+            cornerRadius = dp(3).toFloat()
+            setStroke(dp(1), Color.rgb(213, 169, 94))
+        }
+        return android.graphics.drawable.LayerDrawable(arrayOf(outer, android.graphics.drawable.InsetDrawable(inner, dp(3))))
     }
-    private fun label(s: String, size: Float = 13f, color: Int = Color.rgb(239, 222, 187), bold: Boolean = false) =
+    private fun editBg() = carvedFrame(false, true)
+    private fun label(s: String, size: Float = 13f, color: Int = Color.WHITE, bold: Boolean = false) =
         TextView(this).apply {
             text = s; textSize = size; setTextColor(color)
             typeface = if (bold) Typeface.create("serif", Typeface.BOLD) else Typeface.DEFAULT
@@ -65,11 +76,7 @@ class MainActivity : Activity() {
     private fun button(s: String, primary: Boolean = false, click: () -> Unit) = Button(this).apply {
         text = s; textSize = 13f; isAllCaps = false
         setTextColor(Color.WHITE)
-        background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-            if (primary) intArrayOf(Color.rgb(153, 37, 24), Color.rgb(66, 8, 8))
-            else intArrayOf(Color.rgb(91, 67, 45), Color.rgb(30, 23, 18))).apply {
-            cornerRadius = dp(4).toFloat(); setStroke(dp(1), Color.rgb(205, 160, 83))
-        }
+        background = carvedFrame(primary)
         setOnClickListener { click() }
     }
     private fun card(title: String): LinearLayout {
@@ -99,7 +106,7 @@ class MainActivity : Activity() {
     }
     private fun field(caption: String, key: String, default: String): LinearLayout {
         val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        line.addView(label(caption, 12f, Color.rgb(239, 222, 187), true),
+        line.addView(label(caption, 12f, Color.WHITE, true),
             LinearLayout.LayoutParams(dp(94), dp(44)))
         val input = EditText(this).apply {
             setSingleLine(true); textSize = 13f; setTextColor(Color.WHITE)
@@ -113,7 +120,7 @@ class MainActivity : Activity() {
         return line
     }
     private fun check(caption: String, key: String, default: Boolean) = CheckBox(this).apply {
-        text = caption; textSize = 12f; setTextColor(Color.rgb(239, 222, 187))
+        text = caption; textSize = 12f; setTextColor(Color.WHITE)
         buttonTintList = android.content.res.ColorStateList.valueOf(Color.rgb(225, 178, 88))
         isChecked = prefs.getBoolean(key, default); tag = key
     }
@@ -155,7 +162,7 @@ class MainActivity : Activity() {
         header.addView(DragonArt(this), FrameLayout.LayoutParams(dp(100), -1, Gravity.LEFT))
         val title = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
         title.addView(label("东夷蛮荒", 25f, Color.rgb(235, 190, 83), true))
-        title.addView(label("ANDROID 控制中心  ·  v0.0.5", 10f))
+        title.addView(label("ANDROID 控制中心  ·  v0.0.7", 10f, Color.WHITE))
         header.addView(title, FrameLayout.LayoutParams(-1, -1).apply { leftMargin = dp(94) })
         root.addView(header, LinearLayout.LayoutParams(-1, dp(88)))
         val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(5), 0, dp(5)) }
