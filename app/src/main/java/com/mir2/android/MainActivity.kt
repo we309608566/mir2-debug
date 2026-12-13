@@ -147,8 +147,8 @@ private class StoneUi(context: android.content.Context) : View(context) {
         p.shader = null
         p.alpha = 255
         ornateBorder(c, x, y, w, h)
-        gradient(c, x + 5, y + 5, w - 10, 31, Color.rgb(113, 21, 17), Color.rgb(37, 25, 22), 2f)
-        stroke(c, x + 5, y + 5, w - 10, 31, Color.rgb(163, 117, 65), .8f)
+        gradient(c, x + 5, y + 5, w - 10, 31f, Color.rgb(113, 21, 17), Color.rgb(37, 25, 22), 2f)
+        stroke(c, x + 5, y + 5, w - 10, 31f, Color.rgb(163, 117, 65), .8f)
         label(c, title, x + 15, y + 27, 17f, paleGold, true)
     }
 
