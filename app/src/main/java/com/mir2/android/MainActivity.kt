@@ -32,6 +32,7 @@ class MainActivity : Activity() {
     private var generation = 0
     private var lastTap = 0L
     private var autoScroll = true
+    private var m2Status: TextView? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -218,7 +219,8 @@ class MainActivity : Activity() {
         val scroll = scrollPage()
         val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val server = card("M2 服务端参数")
-        server.addView(label("当前状态：已停止（本地模拟管理）", 12f, Color.rgb(255, 207, 110), true))
+        m2Status = label(if (running) "当前状态：模拟运行中" else "当前状态：已停止（本地模拟管理）", 12f, if (running) Color.GREEN else Color.rgb(255, 207, 110), true)
+        server.addView(m2Status)
         server.addView(field("监听地址", "m2_host", "127.0.0.1"))
         server.addView(field("监听端口", "m2_port", "7000"))
         server.addView(field("数据库目录", "db_path", "./DB"))
@@ -339,6 +341,7 @@ class MainActivity : Activity() {
     private fun startLocalServices() {
         if (running) { appendLog("启动请求忽略：本地模拟服务已在运行。"); return }
         running = true; generation++
+        refreshServiceUi()
         val token = generation
         footer.text = "服务状态：正在加载资源（本地模拟）"
         appendLog("M2Server 启动请求。")
@@ -368,10 +371,19 @@ class MainActivity : Activity() {
             }, i * 650L)
         }
     }
+    private fun refreshServiceUi() {
+        m2Status?.text = if (running) "当前状态：模拟运行中" else "当前状态：已停止（本地模拟管理）"
+        m2Status?.setTextColor(if (running) Color.GREEN else Color.rgb(255, 207, 110))
+        if (::servicePage.isInitialized && page == 2) {
+            servicePage = buildServicePage()
+            showPage(2)
+        }
+    }
     private fun stopLocalServices() {
         generation++
         if (!running) { appendLog("停止请求：服务当前未运行。"); return }
         running = false; footer.text = "连接状态：已停止"
+        refreshServiceUi()
         appendLog("收到停止命令，正在关闭本地模拟服务...")
         appendLog("LoginGate / GameGate / SelGate 已停止。")
         appendLog("M2Server 模拟运行流程已结束。")
