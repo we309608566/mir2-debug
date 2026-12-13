@@ -33,6 +33,12 @@ class MainActivity : Activity() {
     private var lastTap = 0L
     private var autoScroll = true
     private var m2Status: TextView? = null
+    private val tabButtons = mutableListOf<Button>()
+    private val serviceLights = mutableListOf<TextView>()
+    private val serviceStateLabels = mutableListOf<TextView>()
+    private var simulatedPlayers = 0
+    private var simulatedMonsters = 0
+    private var blinkPhase = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -58,7 +64,7 @@ class MainActivity : Activity() {
         }
     private fun button(s: String, primary: Boolean = false, click: () -> Unit) = Button(this).apply {
         text = s; textSize = 13f; isAllCaps = false
-        setTextColor(if (primary) Color.rgb(255, 224, 145) else Color.rgb(235, 190, 83))
+        setTextColor(Color.WHITE)
         background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
             if (primary) intArrayOf(Color.rgb(153, 37, 24), Color.rgb(66, 8, 8))
             else intArrayOf(Color.rgb(91, 67, 45), Color.rgb(30, 23, 18))).apply {
@@ -113,8 +119,17 @@ class MainActivity : Activity() {
     }
     private fun spinner(values: List<String>, key: String, default: Int): Spinner {
         val sp = Spinner(this)
-        sp.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, values).also {
-            it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        sp.adapter = object : ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, values) {
+            override fun getView(position: Int, convertView: View?, parent: android.view.ViewGroup): View =
+                (super.getView(position, convertView, parent) as TextView).apply {
+                    setTextColor(Color.WHITE); textSize = 13f; setPadding(dp(9), dp(7), dp(9), dp(7))
+                    setBackgroundColor(Color.rgb(31, 24, 19))
+                }
+            override fun getDropDownView(position: Int, convertView: View?, parent: android.view.ViewGroup): View =
+                (super.getDropDownView(position, convertView, parent) as TextView).apply {
+                    setTextColor(Color.WHITE); textSize = 14f; setPadding(dp(12), dp(11), dp(12), dp(11))
+                    setBackgroundColor(Color.rgb(31, 24, 19))
+                }
         }
         sp.setSelection(prefs.getInt(key, default).coerceIn(0, values.size - 1))
         sp.background = editBg(); sp.tag = key
@@ -144,9 +159,11 @@ class MainActivity : Activity() {
         header.addView(title, FrameLayout.LayoutParams(-1, -1).apply { leftMargin = dp(94) })
         root.addView(header, LinearLayout.LayoutParams(-1, dp(88)))
         val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(5), 0, dp(5)) }
-        listOf("客户端设置", "M2 设置", "服务管理").forEachIndexed { i, s ->
-            tabs.addView(button(s, i == page) { showPage(i) },
-                LinearLayout.LayoutParams(0, dp(42), 1f).apply { if (i > 0) leftMargin = dp(3) })
+        tabButtons.clear()
+        listOf("⚙  客户端设置", "⚔  M2设置", "▤  服务管理").forEachIndexed { i, name ->
+            val tab = button(name, i == page) { showPage(i) }
+            tabButtons.add(tab)
+            tabs.addView(tab, LinearLayout.LayoutParams(0, dp(48), 1f).apply { if (i > 0) leftMargin = dp(3) })
         }
         root.addView(tabs)
         content = FrameLayout(this)
@@ -256,17 +273,23 @@ class MainActivity : Activity() {
         val scroll = scrollPage()
         val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val status = card("服务运行状态")
-        listOf("登录网关 LoginGate", "游戏网关 GameGate", "选服网关 SelGate", "登录服务器 LoginSvr", "游戏服务器 GameSvr", "数据库服务 DBServer").forEach { name ->
+        serviceLights.clear(); serviceStateLabels.clear()
+        listOf("登录网关 (LoginGate)    端口:7000", "游戏网关 (GameGate)    端口:7200",
+            "选服网关 (SelGate)    端口:7100", "登录服务器 (LoginSvr)    端口:5500",
+            "游戏服务器 (GameSvr)    端口:5000", "数据库服务器 (DBSvr)    端口:无").forEach { name ->
             val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-            line.addView(label(if (running) "●" else "●", 14f, if (running) Color.GREEN else Color.GRAY, true))
-            line.addView(label("  " + name, 12f), LinearLayout.LayoutParams(0, dp(30), 1f))
-            line.addView(label(if (running) "运行中" else "已停止", 11f, if (running) Color.GREEN else Color.LTGRAY))
-            status.addView(line)
+            val light = label("●", 16f, if (running) Color.GREEN else Color.GRAY, true)
+            serviceLights.add(light)
+            line.addView(light, LinearLayout.LayoutParams(dp(24), dp(31)))
+            line.addView(label(name, 11.5f, Color.WHITE), LinearLayout.LayoutParams(0, dp(31), 1f))
+            val state = label(if (running) "运行中" else "已停止", 11f, if (running) Color.GREEN else Color.LTGRAY)
+            serviceStateLabels.add(state); line.addView(state); status.addView(line)
         }
         body.addView(status)
         val info = card("运行信息")
-        info.addView(label("运行模式：本地模拟加载器（未连接真实 M2 进程）", 11f, Color.rgb(255, 207, 110)))
-        info.addView(label("启动时检查配置目录，并扫描可见资源文件。", 11f))
+        info.addView(label("运行模式：本地模拟监控（尚未连接真实 M2 进程）", 11f, Color.rgb(255, 207, 110)))
+        info.addView(label("在线人物：$simulatedPlayers 人     怪物活动：$simulatedMonsters 只", 12f, Color.WHITE, true))
+        info.addView(label("统计值为演示数据；接入真实服务端后才显示实际在线与刷怪数据。", 10f, Color.LTGRAY))
         body.addView(info)
         val logCard = card("实时日志输出")
         logCard.addView(label("双击日志窗口放大；在放大页再次双击即可缩小。", 10.5f, Color.rgb(255, 224, 145)))
@@ -299,7 +322,18 @@ class MainActivity : Activity() {
     }
 
     private fun showPage(index: Int) {
-        page = index; content.removeAllViews()
+        page = index
+        tabButtons.forEachIndexed { i, tab ->
+            val selectedTab = i == index
+            tab.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                if (selectedTab) intArrayOf(Color.rgb(165, 35, 22), Color.rgb(69, 8, 8))
+                else intArrayOf(Color.rgb(75, 59, 44), Color.rgb(25, 20, 17))).apply {
+                cornerRadius = dp(4).toFloat()
+                setStroke(dp(1), if (selectedTab) Color.rgb(255, 203, 103) else Color.rgb(161, 119, 65))
+            }
+            tab.setTextColor(Color.WHITE)
+        }
+        content.removeAllViews()
         val selected = when (index) { 0 -> clientPage; 1 -> m2Page; else -> servicePage }
         content.addView(selected, FrameLayout.LayoutParams(-1, -1))
         if (index == 2) renderLog()
@@ -341,7 +375,8 @@ class MainActivity : Activity() {
     private fun startLocalServices() {
         if (running) { appendLog("启动请求忽略：本地模拟服务已在运行。"); return }
         running = true; generation++
-        refreshServiceUi()
+        simulatedPlayers = 1; simulatedMonsters = 12
+        refreshServiceUi(); startStatusBlink()
         val token = generation
         footer.text = "服务状态：正在加载资源（本地模拟）"
         appendLog("M2Server 启动请求。")
@@ -365,12 +400,46 @@ class MainActivity : Activity() {
                     } else appendLog("警告：素材目录不可用，请检查客户端设置。")
                 }
                 if (i == stages.lastIndex) {
-                    footer.text = "服务状态：模拟运行中    ·    " + clock()
-                    appendLog("注意：当前为 UI/资源加载流程模拟，并非真实 M2 服务端日志。")
+                    footer.text = "服务状态：本地模拟运行中    ·    " + clock()
+                    appendLog("模拟统计初始化：在线人物 $simulatedPlayers 人，活动怪物 $simulatedMonsters 只。")
+                    startSimulationCounters()
+                    appendLog("说明：当前日志和统计为模拟数据，不是原版 M2 实际输出。")
                 }
             }, i * 650L)
         }
     }
+    private var counterTick = 0
+    private val counterRunnable = object : Runnable {
+        override fun run() {
+            if (!running) return
+            counterTick++
+            simulatedPlayers = 1 + (counterTick / 3) % 8
+            simulatedMonsters = 12 + (counterTick * 3) % 47
+            if (page == 2) { servicePage = buildServicePage(); showPage(2) }
+            if (counterTick % 2 == 0) appendLog("模拟运行统计：在线人物 $simulatedPlayers 人，地图活动怪物 $simulatedMonsters 只。")
+            handler.postDelayed(this, 5000L)
+        }
+    }
+    private fun startSimulationCounters() { handler.removeCallbacks(counterRunnable); handler.postDelayed(counterRunnable, 5000L) }
+    private val blinkRunnable = object : Runnable {
+        override fun run() {
+            if (!running) {
+                serviceLights.forEach { it.setTextColor(Color.GRAY); it.alpha = 1f }
+                serviceStateLabels.forEach { it.setTextColor(Color.LTGRAY) }
+                return
+            }
+            blinkPhase++
+            serviceLights.forEachIndexed { i, light ->
+                val period = intArrayOf(2, 3, 4, 2, 5, 6)[i % 6]
+                val on = blinkPhase % period != 0
+                light.setTextColor(if (on) Color.rgb(46, 255, 65) else Color.rgb(20, 76, 25))
+                light.alpha = if (on) 1f else 0.45f
+            }
+            serviceStateLabels.forEach { it.setTextColor(Color.rgb(72, 255, 84)) }
+            handler.postDelayed(this, 300L)
+        }
+    }
+    private fun startStatusBlink() { handler.removeCallbacks(blinkRunnable); handler.post(blinkRunnable) }
     private fun refreshServiceUi() {
         m2Status?.text = if (running) "当前状态：模拟运行中" else "当前状态：已停止（本地模拟管理）"
         m2Status?.setTextColor(if (running) Color.GREEN else Color.rgb(255, 207, 110))
@@ -382,12 +451,15 @@ class MainActivity : Activity() {
     private fun stopLocalServices() {
         generation++
         if (!running) { appendLog("停止请求：服务当前未运行。"); return }
-        running = false; footer.text = "连接状态：已停止"
-        refreshServiceUi()
+        running = false
+        handler.removeCallbacks(counterRunnable); handler.removeCallbacks(blinkRunnable)
+        simulatedPlayers = 0; simulatedMonsters = 0
+        footer.text = "连接状态：已停止"; refreshServiceUi()
         appendLog("收到停止命令，正在关闭本地模拟服务...")
         appendLog("LoginGate / GameGate / SelGate 已停止。")
         appendLog("M2Server 模拟运行流程已结束。")
     }
+    override fun onDestroy() { handler.removeCallbacksAndMessages(null); super.onDestroy() }
     override fun onBackPressed() { if (page != 0) showPage(0) else super.onBackPressed() }
 }
 
