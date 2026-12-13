@@ -112,20 +112,49 @@ private class StoneUi(context: android.content.Context) : View(context) {
         stroke(c, x, y, w, h, Color.rgb(105, 78, 48), 2f)
         stroke(c, x + 3, y + 3, w - 6, h - 6, Color.rgb(205, 160, 83), 0.8f)
         stroke(c, x + 6, y + 6, w - 12, h - 12, Color.rgb(79, 57, 38), 0.7f)
-        val k = 11f
+        // Four carved dragon-head corner emblems: layered relief strokes, horns,
+        // curled whiskers and an inset eye replace the former plain L-shaped lines.
         val corners = listOf(
-            floatArrayOf(x + 7, y + 7, 1f, 1f),
-            floatArrayOf(x + w - 7, y + 7, -1f, 1f),
-            floatArrayOf(x + 7, y + h - 7, 1f, -1f),
-            floatArrayOf(x + w - 7, y + h - 7, -1f, -1f)
+            Triple(x + 8f, y + 8f, 0f),
+            Triple(x + w - 8f, y + 8f, 90f),
+            Triple(x + w - 8f, y + h - 8f, 180f),
+            Triple(x + 8f, y + h - 8f, 270f)
         )
-        for ((cx, cy, sx, sy) in corners) {
-            p.color = gold
-            p.strokeWidth = 1.1f
+        for ((cx, cy, rotation) in corners) {
+            c.save()
+            c.rotate(rotation, cx, cy)
+            val path = Path().apply {
+                moveTo(cx, cy + 17f)
+                cubicTo(cx + 2f, cy + 8f, cx + 9f, cy + 5f, cx + 17f, cy + 7f)
+                cubicTo(cx + 13f, cy + 1f, cx + 10f, cy - 4f, cx + 13f, cy - 10f)
+                cubicTo(cx + 5f, cy - 8f, cx + 1f, cy - 4f, cx - 1f, cy + 2f)
+                cubicTo(cx - 5f, cy - 3f, cx - 10f, cy - 5f, cx - 16f, cy - 3f)
+                cubicTo(cx - 10f, cy + 1f, cx - 8f, cy + 7f, cx - 10f, cy + 13f)
+                cubicTo(cx - 4f, cy + 9f, cx + 1f, cy + 11f, cx, cy + 17f)
+            }
             p.style = Paint.Style.STROKE
-            c.drawLine(cx, cy, cx + sx * k, cy, p)
-            c.drawLine(cx, cy, cx, cy + sy * k, p)
+            p.strokeWidth = 2.1f
+            p.color = Color.rgb(92, 58, 29)
+            c.drawPath(path, p)
+            p.strokeWidth = 1.05f
+            p.color = paleGold
+            c.drawPath(path, p)
+            val curl = Path().apply {
+                moveTo(cx - 9f, cy + 10f)
+                cubicTo(cx - 2f, cy + 3f, cx + 4f, cy + 4f, cx + 7f, cy + 10f)
+                cubicTo(cx + 9f, cy + 14f, cx + 4f, cy + 16f, cx + 2f, cy + 12f)
+                moveTo(cx + 5f, cy - 5f)
+                cubicTo(cx + 10f, cy - 12f, cx + 17f, cy - 11f, cx + 19f, cy - 16f)
+            }
+            p.strokeWidth = 1.25f
+            p.color = gold
+            c.drawPath(curl, p)
             p.style = Paint.Style.FILL
+            p.color = Color.rgb(255, 218, 133)
+            c.drawCircle(cx + 4f, cy + 1f, 1.7f, p)
+            p.color = Color.rgb(50, 18, 10)
+            c.drawCircle(cx + 4f, cy + 1f, .7f, p)
+            c.restore()
         }
     }
 
@@ -221,7 +250,7 @@ private class StoneUi(context: android.content.Context) : View(context) {
         label(c, "龍", 13f, 62f, 48f, paleGold, true)
         label(c, "东夷蛮荒", 76f, 48f, 29f, gold, true)
         label(c, "ANDROID 控制中心", 78f, 69f, 10.5f, ivory)
-        label(c, "v0.0.3", viewW - 62f, 69f, 10.5f, paleGold, true)
+        label(c, "v0.0.4", viewW - 62f, 69f, 10.5f, paleGold, true)
     }
 
     private fun drawTabs(c: Canvas) {
@@ -238,7 +267,7 @@ private class StoneUi(context: android.content.Context) : View(context) {
         ornateBorder(c, 1f, y + 1, viewW - 2, 68f)
         label(c, "龍", 8f, y + 43f, 30f, gold, true)
         label(c, "连接状态：未连接", 43f, y + 23f, 11.5f, green, true)
-        label(c, "游戏版本：0.0.3", 43f, y + 41f, 10.5f, ivory)
+        label(c, "游戏版本：0.0.4", 43f, y + 41f, 10.5f, ivory)
         label(c, "资源目录：mir2", 43f, y + 58f, 10.5f, ivory)
         button(c, viewW - 58f, y + 8f, 51f, 53f, "⌂", false)
     }
