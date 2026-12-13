@@ -44,10 +44,7 @@ class MainActivity : Activity() {
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
-    private fun panelBg() = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-        intArrayOf(Color.rgb(65, 49, 35), Color.rgb(24, 19, 16))).apply {
-        cornerRadius = dp(5).toFloat(); setStroke(dp(1), Color.rgb(174, 129, 65))
-    }
+    private fun panelBg(): android.graphics.drawable.Drawable = DragonStoneDrawable()
     private fun editBg() = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
         intArrayOf(Color.rgb(17, 15, 13), Color.rgb(39, 30, 23))).apply {
         cornerRadius = dp(4).toFloat(); setStroke(dp(1), Color.rgb(142, 105, 59))
@@ -74,10 +71,20 @@ class MainActivity : Activity() {
             setPadding(dp(10), dp(7), dp(10), dp(9))
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) }
         }
-        box.addView(label("龍  " + title, 15f, Color.rgb(255, 224, 145), true),
-            LinearLayout.LayoutParams(-1, dp(34)))
-        box.addView(View(this).apply { setBackgroundColor(Color.rgb(133, 91, 49)) },
-            LinearLayout.LayoutParams(-1, dp(1)))
+        val titleBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.rgb(112, 24, 17), Color.rgb(38, 21, 17))).apply {
+                cornerRadius = dp(3).toFloat()
+                setStroke(dp(1), Color.rgb(165, 119, 62))
+            }
+            setPadding(dp(4), 0, dp(5), 0)
+        }
+        titleBar.addView(DragonArt(this), LinearLayout.LayoutParams(dp(34), dp(30)))
+        titleBar.addView(label(title, 14f, Color.rgb(255, 224, 145), true),
+            LinearLayout.LayoutParams(0, dp(32), 1f))
+        box.addView(titleBar, LinearLayout.LayoutParams(-1, dp(34)).apply { bottomMargin = dp(5) })
         return box
     }
     private fun scrollPage() = ScrollView(this).apply {
@@ -404,4 +411,79 @@ private class DragonArt(context: android.content.Context) : View(context) {
         canvas.drawArc(22f, 42f, 52f, 68f, 195f, 125f, false, paint)
         canvas.restore()
     }
+}
+
+
+private class DragonStoneDrawable : android.graphics.drawable.Drawable() {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    override fun draw(canvas: Canvas) {
+        val b = bounds
+        val w = b.width().toFloat()
+        val h = b.height().toFloat()
+        if (w <= 0f || h <= 0f) return
+        val shader = LinearGradient(0f, 0f, 0f, h,
+            Color.rgb(65, 51, 39), Color.rgb(20, 17, 15), Shader.TileMode.CLAMP)
+        paint.shader = shader
+        paint.style = Paint.Style.FILL
+        canvas.drawRect(b, paint)
+        paint.shader = null
+        // Subtle stone grain and chiseled veins.
+        paint.strokeWidth = 0.65f
+        for (i in 0..9) {
+            val y = h * (i + 1) / 11f
+            paint.color = Color.argb(if (i % 2 == 0) 25 else 14, 225, 187, 129)
+            canvas.drawLine(5f, y, w - 5f, y + ((i % 3) - 1) * 1.4f, paint)
+        }
+        // Double engraved gold frame.
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 2f
+        paint.color = Color.rgb(91, 62, 37)
+        canvas.drawRect(1f, 1f, w - 1f, h - 1f, paint)
+        paint.strokeWidth = 0.9f
+        paint.color = Color.rgb(205, 160, 83)
+        canvas.drawRect(4f, 4f, w - 4f, h - 4f, paint)
+        paint.strokeWidth = 0.55f
+        paint.color = Color.rgb(112, 79, 46)
+        canvas.drawRect(7f, 7f, w - 7f, h - 7f, paint)
+        paint.style = Paint.Style.STROKE
+        paint.strokeCap = Paint.Cap.ROUND
+        paint.strokeJoin = Paint.Join.ROUND
+        val corners = arrayOf(
+            floatArrayOf(12f, 12f, 0f), floatArrayOf(w - 12f, 12f, 90f),
+            floatArrayOf(w - 12f, h - 12f, 180f), floatArrayOf(12f, h - 12f, 270f)
+        )
+        corners.forEach { corner ->
+            val cx = corner[0]; val cy = corner[1]
+            canvas.save()
+            canvas.rotate(corner[2], cx, cy)
+            val dragon = Path().apply {
+                moveTo(cx - 1f, cy + 14f)
+                cubicTo(cx - 12f, cy + 8f, cx - 12f, cy - 2f, cx - 3f, cy - 8f)
+                cubicTo(cx + 1f, cy - 13f, cx + 8f, cy - 10f, cx + 12f, cy - 15f)
+                cubicTo(cx + 10f, cy - 5f, cx + 3f, cy - 2f, cx + 1f, cy + 3f)
+                cubicTo(cx + 10f, cy + 1f, cx + 15f, cy + 6f, cx + 15f, cy + 12f)
+                cubicTo(cx + 7f, cy + 7f, cx + 3f, cy + 8f, cx - 1f, cy + 14f)
+            }
+            paint.strokeWidth = 2.2f
+            paint.color = Color.rgb(76, 43, 22)
+            canvas.drawPath(dragon, paint)
+            paint.strokeWidth = 1.05f
+            paint.color = Color.rgb(229, 184, 99)
+            canvas.drawPath(dragon, paint)
+            val whisker = Path().apply {
+                moveTo(cx + 1f, cy + 5f)
+                cubicTo(cx + 8f, cy + 12f, cx + 15f, cy + 8f, cx + 17f, cy + 2f)
+                moveTo(cx - 2f, cy - 5f)
+                cubicTo(cx - 9f, cy - 12f, cx - 15f, cy - 9f, cx - 18f, cy - 15f)
+            }
+            paint.strokeWidth = 0.9f
+            canvas.drawPath(whisker, paint)
+            canvas.restore()
+        }
+        paint.style = Paint.Style.FILL
+    }
+    override fun setAlpha(alpha: Int) { paint.alpha = alpha; invalidateSelf() }
+    override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) { paint.colorFilter = colorFilter; invalidateSelf() }
+    @Suppress("DEPRECATION")
+    override fun getOpacity(): Int = android.graphics.PixelFormat.TRANSLUCENT
 }
