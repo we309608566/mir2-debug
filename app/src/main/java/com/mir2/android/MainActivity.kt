@@ -162,7 +162,7 @@ class MainActivity : Activity() {
         header.addView(DragonArt(this), FrameLayout.LayoutParams(dp(100), -1, Gravity.LEFT))
         val title = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
         title.addView(label("东夷蛮荒", 25f, Color.rgb(235, 190, 83), true))
-        title.addView(label("ANDROID 控制中心  ·  v0.0.7", 10f, Color.WHITE))
+        title.addView(label("ANDROID 控制中心  ·  v0.0.8", 10f, Color.WHITE))
         header.addView(title, FrameLayout.LayoutParams(-1, -1).apply { leftMargin = dp(94) })
         root.addView(header, LinearLayout.LayoutParams(-1, dp(88)))
         val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(5), 0, dp(5)) }
