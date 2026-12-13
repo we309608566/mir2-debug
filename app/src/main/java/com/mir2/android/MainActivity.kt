@@ -1,433 +1,407 @@
 package com.mir2.android
 
 import android.app.Activity
+import android.app.Dialog
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.graphics.*
-import android.view.MotionEvent
-import android.view.View
-import java.util.Random
-import kotlin.math.max
-import kotlin.math.min
+import android.graphics.drawable.GradientDrawable
+import android.view.*
+import android.widget.*
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class MainActivity : Activity() {
+    private val prefs by lazy { getSharedPreferences("mir2_control", MODE_PRIVATE) }
+    private val handler = Handler(Looper.getMainLooper())
+    private val logs = mutableListOf<String>()
+    private val fields = mutableMapOf<String, EditText>()
+    private lateinit var root: LinearLayout
+    private lateinit var content: FrameLayout
+    private lateinit var footer: TextView
+    private lateinit var logText: TextView
+    private lateinit var clientPage: ScrollView
+    private lateinit var m2Page: ScrollView
+    private lateinit var servicePage: ScrollView
+    private var page = 0
+    private var running = false
+    private var generation = 0
+    private var lastTap = 0L
+    private var autoScroll = true
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = Color.rgb(18, 15, 13)
-        window.navigationBarColor = Color.rgb(18, 15, 13)
-        window.decorView.systemUiVisibility = 0
-        setContentView(StoneUi(this))
+        window.statusBarColor = Color.rgb(20, 16, 13)
+        window.navigationBarColor = Color.rgb(20, 16, 13)
+        buildUi()
+        appendLog("控制中心已启动。")
+        appendLog("配置存储：本地 SharedPreferences。")
+        showPage(0)
     }
 
-    @Deprecated("Deprecated in Android")
-    override fun onBackPressed() {
-        val v = window.decorView.findViewById<View>(android.R.id.content)
-        if (v is StoneUi && v.back()) return
-        super.onBackPressed()
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+    private fun panelBg() = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+        intArrayOf(Color.rgb(65, 49, 35), Color.rgb(24, 19, 16))).apply {
+        cornerRadius = dp(5).toFloat(); setStroke(dp(1), Color.rgb(174, 129, 65))
     }
+    private fun editBg() = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+        intArrayOf(Color.rgb(17, 15, 13), Color.rgb(39, 30, 23))).apply {
+        cornerRadius = dp(4).toFloat(); setStroke(dp(1), Color.rgb(142, 105, 59))
+    }
+    private fun label(s: String, size: Float = 13f, color: Int = Color.rgb(239, 222, 187), bold: Boolean = false) =
+        TextView(this).apply {
+            text = s; textSize = size; setTextColor(color)
+            typeface = if (bold) Typeface.create("serif", Typeface.BOLD) else Typeface.DEFAULT
+            gravity = Gravity.CENTER_VERTICAL
+        }
+    private fun button(s: String, primary: Boolean = false, click: () -> Unit) = Button(this).apply {
+        text = s; textSize = 13f; isAllCaps = false
+        setTextColor(if (primary) Color.rgb(255, 224, 145) else Color.rgb(235, 190, 83))
+        background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+            if (primary) intArrayOf(Color.rgb(153, 37, 24), Color.rgb(66, 8, 8))
+            else intArrayOf(Color.rgb(91, 67, 45), Color.rgb(30, 23, 18))).apply {
+            cornerRadius = dp(4).toFloat(); setStroke(dp(1), Color.rgb(205, 160, 83))
+        }
+        setOnClickListener { click() }
+    }
+    private fun card(title: String): LinearLayout {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; background = panelBg()
+            setPadding(dp(10), dp(7), dp(10), dp(9))
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) }
+        }
+        box.addView(label("龍  " + title, 15f, Color.rgb(255, 224, 145), true),
+            LinearLayout.LayoutParams(-1, dp(34)))
+        box.addView(View(this).apply { setBackgroundColor(Color.rgb(133, 91, 49)) },
+            LinearLayout.LayoutParams(-1, dp(1)))
+        return box
+    }
+    private fun scrollPage() = ScrollView(this).apply {
+        isFillViewport = true; clipToPadding = false; setPadding(0, dp(3), 0, dp(8))
+    }
+    private fun field(caption: String, key: String, default: String): LinearLayout {
+        val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        line.addView(label(caption, 12f, Color.rgb(239, 222, 187), true),
+            LinearLayout.LayoutParams(dp(94), dp(44)))
+        val input = EditText(this).apply {
+            setSingleLine(true); textSize = 13f; setTextColor(Color.WHITE)
+            setHintTextColor(Color.GRAY); background = editBg()
+            setPadding(dp(9), 0, dp(8), 0)
+            setText(prefs.getString(key, default)); imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
+        }
+        fields[key] = input
+        line.addView(input, LinearLayout.LayoutParams(0, dp(42), 1f))
+        line.setPadding(0, dp(3), 0, dp(3))
+        return line
+    }
+    private fun check(caption: String, key: String, default: Boolean) = CheckBox(this).apply {
+        text = caption; textSize = 12f; setTextColor(Color.rgb(239, 222, 187))
+        buttonTintList = android.content.res.ColorStateList.valueOf(Color.rgb(225, 178, 88))
+        isChecked = prefs.getBoolean(key, default); tag = key
+    }
+    private fun spinner(values: List<String>, key: String, default: Int): Spinner {
+        val sp = Spinner(this)
+        sp.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, values).also {
+            it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        }
+        sp.setSelection(prefs.getInt(key, default).coerceIn(0, values.size - 1))
+        sp.background = editBg(); sp.tag = key
+        return sp
+    }
+    private fun save(keys: List<String>, checks: List<CheckBox>, spinners: List<Spinner>) {
+        val e = prefs.edit()
+        keys.forEach { e.putString(it, fields[it]?.text?.toString()?.trim() ?: "") }
+        checks.forEach { e.putBoolean(it.tag as String, it.isChecked) }
+        spinners.forEach { e.putInt(it.tag as String, it.selectedItemPosition) }
+        e.apply()
+        appendLog("配置已保存。")
+        footer.text = "配置状态：已保存    ·    " + clock()
+        Toast.makeText(this, "配置已保存", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun buildUi() {
+        root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.rgb(22, 18, 16))
+            setPadding(dp(7), dp(7), dp(7), dp(5))
+        }
+        val header = FrameLayout(this).apply { background = panelBg() }
+        header.addView(DragonArt(this), FrameLayout.LayoutParams(dp(100), -1, Gravity.LEFT))
+        val title = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
+        title.addView(label("东夷蛮荒", 25f, Color.rgb(235, 190, 83), true))
+        title.addView(label("ANDROID 控制中心  ·  v0.0.5", 10f))
+        header.addView(title, FrameLayout.LayoutParams(-1, -1).apply { leftMargin = dp(94) })
+        root.addView(header, LinearLayout.LayoutParams(-1, dp(88)))
+        val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(5), 0, dp(5)) }
+        listOf("客户端设置", "M2 设置", "服务管理").forEachIndexed { i, s ->
+            tabs.addView(button(s, i == page) { showPage(i) },
+                LinearLayout.LayoutParams(0, dp(42), 1f).apply { if (i > 0) leftMargin = dp(3) })
+        }
+        root.addView(tabs)
+        content = FrameLayout(this)
+        root.addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
+        footer = label("连接状态：未启动    ·    配置保存在本机", 10.5f, Color.rgb(255, 213, 132))
+        footer.setPadding(dp(8), dp(7), dp(8), dp(7)); footer.background = panelBg()
+        root.addView(footer, LinearLayout.LayoutParams(-1, dp(39)))
+        setContentView(root)
+        clientPage = buildClientPage()
+        m2Page = buildM2Page()
+        servicePage = buildServicePage()
+    }
+
+    private fun buildClientPage(): ScrollView {
+        val scroll = scrollPage()
+        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val server = card("客户端连接设置")
+        server.addView(field("服务器地址", "client_host", "127.0.0.1"))
+        server.addView(field("服务器端口", "client_port", "7000"))
+        server.addView(field("素材目录", "asset_root", "/storage/emulated/0/mir2"))
+        body.addView(server)
+        val display = card("画面与显示")
+        val radios = RadioGroup(this).apply { orientation = RadioGroup.HORIZONTAL }
+        val full = RadioButton(this).apply { text = "全屏模式"; textSize = 12f; setTextColor(Color.WHITE); id = View.generateViewId() }
+        val windowed = RadioButton(this).apply { text = "窗口模式"; textSize = 12f; setTextColor(Color.WHITE); id = View.generateViewId() }
+        radios.addView(full); radios.addView(windowed)
+        radios.check(if (prefs.getBoolean("fullscreen", true)) full.id else windowed.id)
+        radios.setOnCheckedChangeListener { _, id -> prefs.edit().putBoolean("fullscreen", id == full.id).apply() }
+        display.addView(radios)
+        display.addView(label("画面质量", 12f, Color.rgb(239, 222, 187), true))
+        val quality = spinner(listOf("低画质", "标准画质", "高画质", "极高画质"), "quality", 2)
+        display.addView(quality, LinearLayout.LayoutParams(-1, dp(42)))
+        body.addView(display)
+        val audio = card("音效设置")
+        val music = check("背景音乐", "music_enabled", true)
+        val sound = check("游戏音效", "sound_enabled", true)
+        audio.addView(music); audio.addView(sound)
+        audio.addView(label("音效音量", 12f, Color.rgb(239, 222, 187), true))
+        val volume = SeekBar(this).apply {
+            max = 100; progress = prefs.getInt("volume", 75)
+            progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(235, 190, 83))
+            thumbTintList = android.content.res.ColorStateList.valueOf(Color.rgb(255, 224, 145))
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(s: SeekBar?, value: Int, fromUser: Boolean) { if (fromUser) prefs.edit().putInt("volume", value).apply() }
+                override fun onStartTrackingTouch(s: SeekBar?) {}
+                override fun onStopTrackingTouch(s: SeekBar?) {}
+            })
+        }
+        audio.addView(volume); body.addView(audio)
+        val other = card("启动与保存选项")
+        val remember = check("记住设置", "remember_settings", true)
+        val autoLogin = check("启动时自动连接", "auto_login", false)
+        other.addView(remember); other.addView(autoLogin)
+        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        actions.addView(button("保存设置", true) {
+            save(listOf("client_host", "client_port", "asset_root"), listOf(music, sound, remember, autoLogin), listOf(quality))
+            prefs.edit().putBoolean("fullscreen", radios.checkedRadioButtonId == full.id).putInt("volume", volume.progress).apply()
+        }, LinearLayout.LayoutParams(0, dp(44), 1f))
+        actions.addView(button("恢复默认") {
+            fields["client_host"]?.setText("127.0.0.1"); fields["client_port"]?.setText("7000")
+            fields["asset_root"]?.setText("/storage/emulated/0/mir2")
+            full.isChecked = true; quality.setSelection(2); volume.progress = 75
+            music.isChecked = true; sound.isChecked = true; remember.isChecked = true; autoLogin.isChecked = false
+        }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { leftMargin = dp(7) })
+        other.addView(actions); body.addView(other)
+        scroll.addView(body); return scroll
+    }
+
+    private fun buildM2Page(): ScrollView {
+        val scroll = scrollPage()
+        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val server = card("M2 服务端参数")
+        server.addView(label("当前状态：已停止（本地模拟管理）", 12f, Color.rgb(255, 207, 110), true))
+        server.addView(field("监听地址", "m2_host", "127.0.0.1"))
+        server.addView(field("监听端口", "m2_port", "7000"))
+        server.addView(field("数据库目录", "db_path", "./DB"))
+        server.addView(field("游戏名称", "game_name", "东夷蛮荒"))
+        server.addView(field("游戏端口", "game_port", "7100"))
+        server.addView(field("地图目录", "map_path", "./mir2/map"))
+        body.addView(server)
+        val db = card("数据库与启动选项")
+        db.addView(label("数据库类型", 12f, Color.rgb(239, 222, 187), true))
+        val dbType = spinner(listOf("SQLite", "自定义 DB", "原版目录数据库"), "db_type", 0)
+        db.addView(dbType, LinearLayout.LayoutParams(-1, dp(42)))
+        val auto = check("启动时自动加载（本地模拟）", "m2_auto_start", false)
+        db.addView(auto)
+        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        actions.addView(button("保存配置", true) {
+            save(listOf("m2_host", "m2_port", "db_path", "game_name", "game_port", "map_path"), listOf(auto), listOf(dbType))
+        }, LinearLayout.LayoutParams(0, dp(44), 1f))
+        actions.addView(button("恢复默认") {
+            val defaults = mapOf("m2_host" to "127.0.0.1", "m2_port" to "7000", "db_path" to "./DB", "game_name" to "东夷蛮荒", "game_port" to "7100", "map_path" to "./mir2/map")
+            defaults.forEach { (k,v) -> fields[k]?.setText(v) }; dbType.setSelection(0); auto.isChecked = false
+        }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { leftMargin = dp(7) })
+        db.addView(actions); body.addView(db)
+        val controls = card("服务控制")
+        val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        buttons.addView(button("启动", true) { startLocalServices() }, LinearLayout.LayoutParams(0, dp(44), 1f))
+        buttons.addView(button("停止") { stopLocalServices() }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { leftMargin = dp(5) })
+        buttons.addView(button("重启") { stopLocalServices(); handler.postDelayed({ startLocalServices() }, 350) }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { leftMargin = dp(5) })
+        controls.addView(buttons); body.addView(controls)
+        scroll.addView(body); return scroll
+    }
+
+    private fun buildServicePage(): ScrollView {
+        val scroll = scrollPage()
+        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val status = card("服务运行状态")
+        listOf("登录网关 LoginGate", "游戏网关 GameGate", "选服网关 SelGate", "登录服务器 LoginSvr", "游戏服务器 GameSvr", "数据库服务 DBServer").forEach { name ->
+            val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            line.addView(label(if (running) "●" else "●", 14f, if (running) Color.GREEN else Color.GRAY, true))
+            line.addView(label("  " + name, 12f), LinearLayout.LayoutParams(0, dp(30), 1f))
+            line.addView(label(if (running) "运行中" else "已停止", 11f, if (running) Color.GREEN else Color.LTGRAY))
+            status.addView(line)
+        }
+        body.addView(status)
+        val info = card("运行信息")
+        info.addView(label("运行模式：本地模拟加载器（未连接真实 M2 进程）", 11f, Color.rgb(255, 207, 110)))
+        info.addView(label("启动时检查配置目录，并扫描可见资源文件。", 11f))
+        body.addView(info)
+        val logCard = card("实时日志输出")
+        logCard.addView(label("双击日志窗口放大；在放大页再次双击即可缩小。", 10.5f, Color.rgb(255, 224, 145)))
+        val logScroll = ScrollView(this).apply {
+            background = GradientDrawable().apply { setColor(Color.rgb(12, 11, 10)); cornerRadius = dp(3).toFloat(); setStroke(dp(1), Color.rgb(154, 112, 61)) }
+            setPadding(dp(7), dp(5), dp(7), dp(5)); isFillViewport = true
+        }
+        logText = label("", 10.5f, Color.rgb(125, 211, 236)).apply {
+            typeface = Typeface.MONOSPACE; setPadding(dp(3), dp(3), dp(3), dp(3))
+            setOnTouchListener { _, ev ->
+                if (ev.action == MotionEvent.ACTION_UP) {
+                    val t = SystemClock.elapsedRealtime()
+                    if (t - lastTap < 350) openExpandedLog()
+                    lastTap = t
+                }
+                true
+            }
+        }
+        logScroll.addView(logText)
+        logCard.addView(logScroll, LinearLayout.LayoutParams(-1, dp(235)))
+        val auto = check("日志自动滚动", "log_auto_scroll", true)
+        autoScroll = prefs.getBoolean("log_auto_scroll", true); auto.isChecked = autoScroll
+        auto.setOnCheckedChangeListener { _, checked -> autoScroll = checked; prefs.edit().putBoolean("log_auto_scroll", checked).apply() }
+        logCard.addView(auto); body.addView(logCard)
+        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        actions.addView(button("启动服务", true) { startLocalServices() }, LinearLayout.LayoutParams(0, dp(44), 1f))
+        actions.addView(button("停止服务") { stopLocalServices() }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { leftMargin = dp(7) })
+        body.addView(actions)
+        scroll.addView(body); return scroll
+    }
+
+    private fun showPage(index: Int) {
+        page = index; content.removeAllViews()
+        val selected = when (index) { 0 -> clientPage; 1 -> m2Page; else -> servicePage }
+        content.addView(selected, FrameLayout.LayoutParams(-1, -1))
+        if (index == 2) renderLog()
+    }
+    private fun clock() = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
+    private fun appendLog(s: String) {
+        logs.add("[" + clock() + "] " + s)
+        if (logs.size > 1200) logs.removeAt(0)
+        if (::logText.isInitialized) renderLog()
+    }
+    private fun renderLog() {
+        if (!::logText.isInitialized) return
+        logText.text = logs.joinToString("\n")
+        if (autoScroll) logText.post { (logText.parent as? ScrollView)?.fullScroll(View.FOCUS_DOWN) }
+    }
+    private fun openExpandedLog() {
+        val dialog = Dialog(this)
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.rgb(14, 12, 11)); setPadding(dp(12), dp(12), dp(12), dp(12)) }
+        box.addView(label("龍  服务运行日志  ·  双击缩小", 17f, Color.rgb(255, 224, 145), true), LinearLayout.LayoutParams(-1, dp(44)))
+        val sc = ScrollView(this).apply { isFillViewport = true }
+        val full = label(logs.joinToString("\n"), 12f, Color.rgb(125, 211, 236)).apply {
+            typeface = Typeface.MONOSPACE; setPadding(dp(7), dp(7), dp(7), dp(7))
+            setOnTouchListener { _, ev ->
+                if (ev.action == MotionEvent.ACTION_UP) {
+                    val t = SystemClock.elapsedRealtime()
+                    if (t - lastTap < 350) dialog.dismiss()
+                    lastTap = t
+                }; true
+            }
+        }
+        sc.addView(full); box.addView(sc, LinearLayout.LayoutParams(-1, 0, 1f))
+        dialog.setContentView(box); dialog.show()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        dialog.window?.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
+        full.post { sc.fullScroll(View.FOCUS_DOWN) }
+    }
+
+    private fun startLocalServices() {
+        if (running) { appendLog("启动请求忽略：本地模拟服务已在运行。"); return }
+        running = true; generation++
+        val token = generation
+        footer.text = "服务状态：正在加载资源（本地模拟）"
+        appendLog("M2Server 启动请求。")
+        appendLog("读取服务器配置：" + prefs.getString("m2_host", "127.0.0.1") + ":" + prefs.getString("m2_port", "7000"))
+        val rootDir = File(prefs.getString("asset_root", "/storage/emulated/0/mir2") ?: "/storage/emulated/0/mir2")
+        val mapDir = File(prefs.getString("map_path", "./mir2/map") ?: "./mir2/map")
+        val stages = listOf("初始化服务运行环境...", "正在读取物品数据库配置...", "正在加载地图索引与地图目录...",
+            "正在加载怪物刷新配置...", "正在加载 NPC 与任务配置...", "正在初始化登录网关 LoginGate...",
+            "正在初始化游戏网关 GameGate...", "正在初始化选服网关 SelGate...",
+            "正在初始化 LoginSvr / GameSvr...", "启动流程完成（本地模拟模式，未创建真实服务器进程）。")
+        stages.forEachIndexed { i, message ->
+            handler.postDelayed({
+                if (token != generation || !running) return@postDelayed
+                appendLog(message)
+                if (i == 2) {
+                    appendLog("素材根目录：" + rootDir.absolutePath + "；存在=" + rootDir.exists())
+                    appendLog("地图目录：" + mapDir.absolutePath + "；存在=" + mapDir.exists())
+                    if (rootDir.isDirectory) {
+                        val count = rootDir.walkTopDown().maxDepth(4).count { it.isFile }
+                        appendLog("资源扫描完成：检测到 " + count + " 个文件（扫描深度 4 层）。")
+                    } else appendLog("警告：素材目录不可用，请检查客户端设置。")
+                }
+                if (i == stages.lastIndex) {
+                    footer.text = "服务状态：模拟运行中    ·    " + clock()
+                    appendLog("注意：当前为 UI/资源加载流程模拟，并非真实 M2 服务端日志。")
+                }
+            }, i * 650L)
+        }
+    }
+    private fun stopLocalServices() {
+        generation++
+        if (!running) { appendLog("停止请求：服务当前未运行。"); return }
+        running = false; footer.text = "连接状态：已停止"
+        appendLog("收到停止命令，正在关闭本地模拟服务...")
+        appendLog("LoginGate / GameGate / SelGate 已停止。")
+        appendLog("M2Server 模拟运行流程已结束。")
+    }
+    override fun onBackPressed() { if (page != 0) showPage(0) else super.onBackPressed() }
 }
 
-private class StoneUi(context: android.content.Context) : View(context) {
-    private val density = resources.displayMetrics.density
-    private val gold = Color.rgb(235, 190, 83)
-    private val paleGold = Color.rgb(255, 224, 145)
-    private val ivory = Color.rgb(239, 222, 187)
-    private val dark = Color.rgb(22, 18, 16)
-    private val panel = Color.rgb(47, 37, 29)
-    private val red = Color.rgb(111, 18, 14)
-    private val green = Color.rgb(43, 225, 61)
-    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        typeface = Typeface.create("serif", Typeface.BOLD)
-    }
-    private val texture: BitmapShader = makeTexture()
-    private var page = 0
-    private var scrollY = 0f
-    private var downX = 0f
-    private var downY = 0f
-    private var lastY = 0f
-    private var moved = false
-    private var viewW = 360f
-    private var viewH = 700f
-    private var logTapBounds = RectF()
-
-    init { isFocusable = true }
-
-    private fun makeTexture(): BitmapShader {
-        val size = 128
-        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.RGB_565)
-        val r = Random(2003)
-        for (y in 0 until size) for (x in 0 until size) {
-            val n = r.nextInt(31) - 15
-            val vein = if ((x + y * 3) % 47 < 2) 12 else 0
-            val base = 35 + n + vein
-            bmp.setPixel(x, y, Color.rgb(
-                (base + 8).coerceIn(0, 255),
-                (base + 3).coerceIn(0, 255),
-                base.coerceIn(0, 255)
-            ))
-        }
-        return BitmapShader(bmp, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
-    }
-
-    private fun px(v: Float) = v * density
-    private fun rect(c: Canvas, x: Float, y: Float, w: Float, h: Float, color: Int, radius: Float = 0f) {
-        p.shader = null
-        p.color = color
-        p.style = Paint.Style.FILL
-        c.drawRoundRect(x, y, x + w, y + h, radius, radius, p)
-    }
-
-    private fun stroke(c: Canvas, x: Float, y: Float, w: Float, h: Float, color: Int, sw: Float = 1f, radius: Float = 0f) {
-        p.shader = null
-        p.color = color
-        p.style = Paint.Style.STROKE
-        p.strokeWidth = sw
-        c.drawRoundRect(x, y, x + w, y + h, radius, radius, p)
-        p.style = Paint.Style.FILL
-    }
-
-    private fun gradient(c: Canvas, x: Float, y: Float, w: Float, h: Float, top: Int, bottom: Int, radius: Float = 0f) {
-        p.shader = LinearGradient(x, y, x, y + h, top, bottom, Shader.TileMode.CLAMP)
-        p.style = Paint.Style.FILL
-        c.drawRoundRect(x, y, x + w, y + h, radius, radius, p)
-        p.shader = null
-    }
-
-    private fun label(c: Canvas, s: String, x: Float, baseline: Float, size: Float, color: Int = ivory, bold: Boolean = false) {
-        textPaint.textSize = size
-        textPaint.color = color
-        textPaint.typeface = if (bold) Typeface.create("serif", Typeface.BOLD) else Typeface.create("sans-serif", Typeface.NORMAL)
-        textPaint.setShadowLayer(if (bold) 1.4f else 0f, 1f, 1f, Color.BLACK)
-        c.drawText(s, x, baseline, textPaint)
-        textPaint.clearShadowLayer()
-    }
-
-    private fun center(c: Canvas, s: String, cx: Float, baseline: Float, size: Float, color: Int = ivory, bold: Boolean = true) {
-        textPaint.textSize = size
-        textPaint.typeface = if (bold) Typeface.create("serif", Typeface.BOLD) else Typeface.DEFAULT
-        label(c, s, cx - textPaint.measureText(s) / 2f, baseline, size, color, bold)
-    }
-
-    private fun ornateBorder(c: Canvas, x: Float, y: Float, w: Float, h: Float) {
-        stroke(c, x, y, w, h, Color.rgb(105, 78, 48), 2f)
-        stroke(c, x + 3, y + 3, w - 6, h - 6, Color.rgb(205, 160, 83), 0.8f)
-        stroke(c, x + 6, y + 6, w - 12, h - 12, Color.rgb(79, 57, 38), 0.7f)
-        // Four carved dragon-head corner emblems: layered relief strokes, horns,
-        // curled whiskers and an inset eye replace the former plain L-shaped lines.
-        val corners = listOf(
-            Triple(x + 8f, y + 8f, 0f),
-            Triple(x + w - 8f, y + 8f, 90f),
-            Triple(x + w - 8f, y + h - 8f, 180f),
-            Triple(x + 8f, y + h - 8f, 270f)
-        )
-        for ((cx, cy, rotation) in corners) {
-            c.save()
-            c.rotate(rotation, cx, cy)
-            val path = Path().apply {
-                moveTo(cx, cy + 17f)
-                cubicTo(cx + 2f, cy + 8f, cx + 9f, cy + 5f, cx + 17f, cy + 7f)
-                cubicTo(cx + 13f, cy + 1f, cx + 10f, cy - 4f, cx + 13f, cy - 10f)
-                cubicTo(cx + 5f, cy - 8f, cx + 1f, cy - 4f, cx - 1f, cy + 2f)
-                cubicTo(cx - 5f, cy - 3f, cx - 10f, cy - 5f, cx - 16f, cy - 3f)
-                cubicTo(cx - 10f, cy + 1f, cx - 8f, cy + 7f, cx - 10f, cy + 13f)
-                cubicTo(cx - 4f, cy + 9f, cx + 1f, cy + 11f, cx, cy + 17f)
-            }
-            p.style = Paint.Style.STROKE
-            p.strokeWidth = 2.1f
-            p.color = Color.rgb(92, 58, 29)
-            c.drawPath(path, p)
-            p.strokeWidth = 1.05f
-            p.color = paleGold
-            c.drawPath(path, p)
-            val curl = Path().apply {
-                moveTo(cx - 9f, cy + 10f)
-                cubicTo(cx - 2f, cy + 3f, cx + 4f, cy + 4f, cx + 7f, cy + 10f)
-                cubicTo(cx + 9f, cy + 14f, cx + 4f, cy + 16f, cx + 2f, cy + 12f)
-                moveTo(cx + 5f, cy - 5f)
-                cubicTo(cx + 10f, cy - 12f, cx + 17f, cy - 11f, cx + 19f, cy - 16f)
-            }
-            p.strokeWidth = 1.25f
-            p.color = gold
-            c.drawPath(curl, p)
-            p.style = Paint.Style.FILL
-            p.color = Color.rgb(255, 218, 133)
-            c.drawCircle(cx + 4f, cy + 1f, 1.7f, p)
-            p.color = Color.rgb(50, 18, 10)
-            c.drawCircle(cx + 4f, cy + 1f, .7f, p)
-            c.restore()
-        }
-    }
-
-    private fun button(c: Canvas, x: Float, y: Float, w: Float, h: Float, text: String, active: Boolean = false) {
-        gradient(c, x, y, w, h, if (active) Color.rgb(166, 37, 23) else Color.rgb(83, 60, 42),
-            if (active) Color.rgb(76, 8, 8) else Color.rgb(25, 21, 18), 4f)
-        stroke(c, x, y, w, h, Color.rgb(16, 12, 10), 2f, 4f)
-        stroke(c, x + 2, y + 2, w - 4, h - 4, gold, 1.2f, 3f)
-        stroke(c, x + 5, y + 5, w - 10, h - 10, Color.rgb(122, 77, 42), 0.7f, 2f)
-        rect(c, x + 7, y + 5, w - 14, 1f, Color.argb(100, 255, 220, 143))
-        center(c, text, x + w / 2, y + h / 2 + 5, min(17f, h * .48f), if (active) paleGold else gold)
-    }
-
-    private fun section(c: Canvas, x: Float, y: Float, w: Float, h: Float, title: String) {
-        gradient(c, x, y, w, h, Color.rgb(62, 49, 38), Color.rgb(29, 23, 19), 3f)
-        p.shader = texture
-        p.alpha = 105
-        c.drawRoundRect(x + 1, y + 1, x + w - 1, y + h - 1, 3f, 3f, p)
-        p.shader = null
-        p.alpha = 255
-        ornateBorder(c, x, y, w, h)
-        gradient(c, x + 5, y + 5, w - 10, 31f, Color.rgb(113, 21, 17), Color.rgb(37, 25, 22), 2f)
-        stroke(c, x + 5, y + 5, w - 10, 31f, Color.rgb(163, 117, 65), .8f)
-        label(c, title, x + 15, y + 27, 17f, paleGold, true)
-    }
-
-    private fun field(c: Canvas, x: Float, y: Float, w: Float, caption: String, value: String) {
-        label(c, caption, x, y + 13, 12.5f, ivory, true)
-        val fx = x + 91
-        val fw = w - 98
-        gradient(c, fx, y - 1, fw, 27f, Color.rgb(13, 12, 11), Color.rgb(36, 29, 24), 3f)
-        stroke(c, fx, y - 1, fw, 27f, Color.rgb(7, 6, 5), 2f, 3f)
-        stroke(c, fx + 1, y, fw - 2, 25f, Color.rgb(154, 117, 70), .8f, 2f)
-        label(c, value, fx + 8, y + 18, 13.5f, Color.WHITE, false)
-    }
-
-    private fun check(c: Canvas, x: Float, y: Float, text: String, checked: Boolean) {
-        gradient(c, x, y, 17f, 17f, Color.rgb(255, 215, 111), Color.rgb(163, 95, 27), 2f)
-        stroke(c, x, y, 17f, 17f, Color.rgb(38, 24, 14), 1f, 2f)
-        if (checked) {
-            p.color = Color.rgb(47, 38, 23)
-            p.strokeWidth = 2.8f
-            p.strokeCap = Paint.Cap.ROUND
-            c.drawLine(x + 3, y + 9, x + 7, y + 13, p)
-            c.drawLine(x + 7, y + 13, x + 14, y + 4, p)
-        }
-        label(c, text, x + 24, y + 14, 13f, ivory)
-    }
-
+private class DragonArt(context: android.content.Context) : View(context) {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        viewW = width / density
-        viewH = height / density
-        val c = canvas
-        c.save()
-        c.scale(density, density)
-        rect(c, 0f, 0f, viewW, viewH, dark)
-        p.shader = texture
-        p.alpha = 90
-        c.drawRect(0f, 0f, viewW, viewH, p)
-        p.shader = null
-        p.alpha = 255
-
-        if (page == 3) {
-            drawLog(c)
-        } else {
-            drawHeader(c)
-            drawTabs(c)
-            drawFooter(c)
-            val top = 133f
-            val bottom = viewH - 72f
-            c.save()
-            c.clipRect(0f, top, viewW, bottom)
-            c.translate(0f, top - scrollY)
-            when (page) {
-                0 -> drawClient(c)
-                1 -> drawM2(c)
-                else -> drawService(c)
-            }
-            c.restore()
+        canvas.save(); canvas.scale(width / 100f, height / 88f)
+        val gold = Color.rgb(224, 176, 88)
+        val dark = Color.rgb(91, 49, 23)
+        val head = Path().apply {
+            moveTo(12f, 62f); cubicTo(18f, 48f, 31f, 43f, 44f, 46f)
+            cubicTo(39f, 38f, 37f, 31f, 43f, 23f); cubicTo(49f, 28f, 54f, 30f, 62f, 27f)
+            cubicTo(57f, 37f, 59f, 43f, 69f, 47f); cubicTo(79f, 43f, 84f, 37f, 89f, 30f)
+            cubicTo(88f, 45f, 80f, 56f, 68f, 60f); cubicTo(54f, 68f, 37f, 65f, 28f, 73f)
+            cubicTo(22f, 69f, 17f, 66f, 12f, 62f); close()
         }
-        c.restore()
-    }
-
-    private fun drawHeader(c: Canvas) {
-        gradient(c, 0f, 0f, viewW, 88f, Color.rgb(68, 53, 39), Color.rgb(20, 17, 15))
-        p.shader = texture
-        p.alpha = 120
-        c.drawRect(0f, 0f, viewW, 88f, p)
-        p.shader = null
-        p.alpha = 255
-        ornateBorder(c, 1f, 1f, viewW - 2, 86f)
-        label(c, "龍", 13f, 62f, 48f, paleGold, true)
-        label(c, "东夷蛮荒", 76f, 48f, 29f, gold, true)
-        label(c, "ANDROID 控制中心", 78f, 69f, 10.5f, ivory)
-        label(c, "v0.0.4", viewW - 62f, 69f, 10.5f, paleGold, true)
-    }
-
-    private fun drawTabs(c: Canvas) {
-        val y = 92f
-        val gap = 3f
-        val w = (viewW - 12f - gap * 2) / 3f
-        val names = listOf("⚙ 客户端设置", "⚔ M2设置", "▤ 服务管理")
-        for (i in 0..2) button(c, 6f + i * (w + gap), y, w, 40f, names[i], page == i)
-    }
-
-    private fun drawFooter(c: Canvas) {
-        val y = viewH - 70f
-        gradient(c, 0f, y, viewW, 70f, Color.rgb(61, 47, 35), Color.rgb(17, 15, 13))
-        ornateBorder(c, 1f, y + 1, viewW - 2, 68f)
-        label(c, "龍", 8f, y + 43f, 30f, gold, true)
-        label(c, "连接状态：未连接", 43f, y + 23f, 11.5f, green, true)
-        label(c, "游戏版本：0.0.4", 43f, y + 41f, 10.5f, ivory)
-        label(c, "资源目录：mir2", 43f, y + 58f, 10.5f, ivory)
-        button(c, viewW - 58f, y + 8f, 51f, 53f, "⌂", false)
-    }
-
-    private fun drawClient(c: Canvas) {
-        val x = 7f; val w = viewW - 14f
-        section(c, x, 0f, w, 151f, "客户端设置")
-        field(c, 16f, 48f, w - 18f, "服务器地址：", "127.0.0.1")
-        field(c, 16f, 84f, w - 18f, "服务器端口：", "7000")
-        field(c, 16f, 120f, w - 18f, "素材目录：", "mir2")
-        section(c, x, 160f, w, 105f, "画面设置")
-        label(c, "画面模式：", 16f, 213f, 12.5f, ivory, true)
-        label(c, "◉ 全屏模式", 104f, 213f, 12f, paleGold)
-        label(c, "○ 窗口模式", 223f, 213f, 12f, ivory)
-        label(c, "画面质量：", 16f, 246f, 12.5f, ivory, true)
-        label(c, "高画质     ▾", 104f, 246f, 12.5f, paleGold)
-        section(c, x, 274f, w, 104f, "音效设置")
-        check(c, 18f, 325f, "背景音乐", true)
-        check(c, 160f, 325f, "游戏音效", true)
-        label(c, "音效音量：", 18f, 365f, 12f, ivory, true)
-        gradient(c, 105f, 353f, w - 133f, 8f, Color.rgb(111, 62, 24), gold, 4f)
-        section(c, x, 387f, w, 121f, "其他设置")
-        check(c, 18f, 440f, "记住设置", true)
-        check(c, 160f, 440f, "自动登录", false)
-        button(c, 17f, 461f, (w - 43f) / 2f, 37f, "保存设置", true)
-        button(c, 26f + (w - 43f) / 2f, 461f, (w - 43f) / 2f, 37f, "恢复默认")
-    }
-
-    private fun drawM2(c: Canvas) {
-        val x = 7f; val w = viewW - 14f
-        section(c, x, 0f, w, 213f, "M2服务器设置")
-        label(c, "服务状态：", 16f, 54f, 12.5f, ivory, true)
-        label(c, "● 运行中", 105f, 54f, 12.5f, green, true)
-        button(c, w - 142f, 39f, 62f, 31f, "启动")
-        button(c, w - 75f, 39f, 62f, 31f, "停止", true)
-        button(c, w - 142f, 75f, 129f, 31f, "重启")
-        field(c, 16f, 124f, w - 18f, "监听地址：", "127.0.0.1")
-        field(c, 16f, 163f, w - 18f, "服务端口：", "7000")
-        section(c, x, 221f, w, 112f, "数据库设置")
-        field(c, 16f, 270f, w - 18f, "数据库路径：", "./DB")
-        label(c, "数据库类型：", 16f, 320f, 12.5f, ivory, true)
-        label(c, "SQLite      ▾", 108f, 320f, 12.5f, paleGold)
-        section(c, x, 341f, w, 177f, "游戏配置")
-        field(c, 16f, 390f, w - 18f, "游戏名称：", "东夷蛮荒")
-        field(c, 16f, 429f, w - 18f, "游戏端口：", "7100")
-        field(c, 16f, 468f, w - 18f, "地图路径：", "./mir2/map")
-        check(c, 18f, 489f, "自动启动", true)
-        button(c, 17f, 536f, (w - 43f) / 2f, 37f, "保存配置", true)
-        button(c, 26f + (w - 43f) / 2f, 536f, (w - 43f) / 2f, 37f, "恢复默认")
-        label(c, "以上仅为界面布局示例，未连接服务端。", 12f, 595f, 10.5f, ivory)
-    }
-
-    private fun drawService(c: Canvas) {
-        val x = 7f; val w = viewW - 14f
-        section(c, x, 0f, w, 285f, "服务运行状态")
-        val names = listOf("登录网关 (LoginGate)", "游戏网关 (GameGate)", "选服网关 (SelGate)",
-            "登录服务器 (LoginSvr)", "游戏服务器 (GameSvr)", "数据库服务器 (DBSvr)")
-        val ports = listOf("7000", "7200", "7100", "5500", "5000", "无")
-        for (i in names.indices) {
-            val yy = 51f + i * 35f
-            rect(c, 16f, yy - 10f, 9f, 9f, Color.rgb(46, 226, 50), 5f)
-            label(c, names[i], 32f, yy, 11.2f, ivory)
-            label(c, "端口：" + ports[i], w - 91f, yy, 10.5f, paleGold, true)
-            if (i < 5) rect(c, 15f, yy + 10f, w - 30f, .6f, Color.rgb(91, 72, 53))
-        }
-        section(c, x, 293f, w, 166f, "运行信息")
-        val info = listOf("在线人数：" to "3 人", "连接总数：" to "5 个", "运行时间：" to "0 天 00:03:27", "数据库状态：" to "正常")
-        for (i in info.indices) {
-            val yy = 348f + i * 27f
-            label(c, info[i].first, 17f, yy, 12f, ivory)
-            label(c, info[i].second, w - 116f, yy, 12f, if (i == 3) green else ivory, true)
-            rect(c, 15f, yy + 8f, w - 30f, .5f, Color.rgb(91, 72, 53))
-        }
-        section(c, x, 467f, w, 211f, "日志输出")
-        check(c, 17f, 516f, "自动滚动", true)
-        rect(c, 15f, 545f, w - 30f, 85f, Color.rgb(17, 15, 14), 2f)
-        stroke(c, 15f, 545f, w - 30f, 85f, Color.rgb(160, 119, 70), 1f, 2f)
-        label(c, "[09:20:31] 服务启动完成！", 22f, 566f, 10.5f, Color.rgb(123, 211, 236))
-        label(c, "[09:20:18] 正在启动游戏服务器...", 22f, 585f, 10.5f, Color.rgb(123, 211, 236))
-        label(c, "[09:20:17] 正在启动数据库服务器...", 22f, 604f, 10.5f, Color.rgb(123, 211, 236))
-        button(c, 16f, 638f, (w - 40f) / 2f, 32f, "放大日志 · 单页显示", true)
-        button(c, 24f + (w - 40f) / 2f, 638f, (w - 40f) / 2f, 32f, "导出日志")
-        logTapBounds.set(12f, 635f, viewW - 12f, 674f)
-    }
-
-    private fun drawLog(c: Canvas) {
-        gradient(c, 0f, 0f, viewW, 55f, Color.rgb(73, 55, 39), Color.rgb(20, 17, 15))
-        ornateBorder(c, 1f, 1f, viewW - 2, 53f)
-        label(c, "‹ 返回", 14f, 34f, 15f, gold, true)
-        center(c, "服务运行日志", viewW / 2, 34f, 19f, paleGold)
-        section(c, 7f, 62f, viewW - 14f, viewH - 137f, "日志详细输出")
-        val logs = listOf(
-            "[09:20:31] 服务启动完成！", "[09:20:18] 正在启动游戏服务器...",
-            "[09:20:17] 正在启动数据库服务器...", "[09:20:15] 服务初始化完成。",
-            "[09:20:12] 登录网关等待连接。", "[09:20:10] 游戏网关等待连接。",
-            "[09:20:08] 选服网关等待连接。", "[09:20:05] 登录服务器等待连接。",
-            "[09:20:02] 数据库服务等待连接。", "[09:19:58] UI 原型已加载。",
-            "[09:19:55] 当前内容为静态样例。"
+        paint.style = Paint.Style.FILL; paint.color = Color.argb(95, 0, 0, 0); canvas.drawPath(head, paint)
+        paint.style = Paint.Style.STROKE; paint.strokeJoin = Paint.Join.ROUND; paint.strokeWidth = 2.6f; paint.color = dark; canvas.drawPath(head, paint)
+        paint.strokeWidth = 1.35f; paint.color = gold; canvas.drawPath(head, paint)
+        val curves = listOf(
+            Path().apply { moveTo(43f, 24f); cubicTo(34f, 12f, 23f, 13f, 17f, 4f); cubicTo(35f, 7f, 43f, 12f, 48f, 22f) },
+            Path().apply { moveTo(60f, 28f); cubicTo(68f, 14f, 82f, 15f, 94f, 7f); cubicTo(87f, 23f, 77f, 28f, 63f, 34f) },
+            Path().apply { moveTo(16f, 60f); cubicTo(3f, 54f, 4f, 44f, 1f, 36f); cubicTo(13f, 41f, 19f, 48f, 24f, 54f) },
+            Path().apply { moveTo(31f, 70f); cubicTo(39f, 81f, 53f, 82f, 66f, 74f); cubicTo(75f, 68f, 84f, 70f, 94f, 80f) },
+            Path().apply { moveTo(50f, 48f); cubicTo(56f, 42f, 65f, 43f, 68f, 50f); cubicTo(64f, 58f, 55f, 58f, 50f, 52f) },
+            Path().apply { moveTo(26f, 55f); cubicTo(35f, 49f, 43f, 51f, 48f, 57f) }
         )
-        var yy = 116f
-        for (line in logs) {
-            label(c, line, 18f, yy, 13f, Color.rgb(127, 215, 238))
-            yy += 29f
-        }
-        label(c, "仅供 UI 布局验收，不采集真实日志。", 15f, viewH - 54f, 10.5f, ivory)
-    }
-
-    private fun contentHeight(): Float = when (page) {
-        0 -> 520f
-        1 -> 620f
-        2 -> 690f
-        else -> 0f
-    }
-
-    fun back(): Boolean {
-        if (page == 3) {
-            page = 2
-            scrollY = 0f
-            invalidate()
-            return true
-        }
-        return false
-    }
-
-    override fun onTouchEvent(event: MotionEvent): Boolean {
-        val x = event.x / density
-        val y = event.y / density
-        when (event.action) {
-            MotionEvent.ACTION_DOWN -> {
-                downX = x; downY = y; lastY = y; moved = false
-                return true
-            }
-            MotionEvent.ACTION_MOVE -> {
-                val dy = lastY - y
-                if (kotlin.math.abs(y - downY) > 5f) moved = true
-                if (page != 3 && downY > 133f && downY < viewH - 72f) {
-                    scrollY = (scrollY + dy).coerceIn(0f, max(0f, contentHeight() - (viewH - 205f)))
-                    invalidate()
-                }
-                lastY = y
-                return true
-            }
-            MotionEvent.ACTION_UP -> {
-                if (!moved) {
-                    if (page == 3) {
-                        if (y < 55f) back()
-                    } else if (y in 92f..132f) {
-                        val w = (viewW - 18f) / 3f
-                        page = ((x - 6f) / (w + 3f)).toInt().coerceIn(0, 2)
-                        scrollY = 0f
-                        invalidate()
-                    } else if (y >= viewH - 70f && x > viewW - 65f) {
-                        page = 0; scrollY = 0f; invalidate()
-                    } else if (page == 2 && logTapBounds.contains(x, y - 133f + scrollY)) {
-                        page = 3; scrollY = 0f; invalidate()
-                    }
-                }
-                return true
-            }
-        }
-        return true
+        curves.forEach { paint.strokeWidth = 1.5f; paint.color = gold; canvas.drawPath(it, paint) }
+        paint.style = Paint.Style.FILL; paint.color = Color.rgb(255, 221, 139); canvas.drawCircle(55f, 39f, 2.1f, paint)
+        paint.color = Color.rgb(45, 17, 9); canvas.drawCircle(55f, 39f, .9f, paint)
+        paint.style = Paint.Style.STROKE; paint.strokeWidth = 1f; paint.color = gold
+        canvas.drawArc(22f, 42f, 52f, 68f, 195f, 125f, false, paint)
+        canvas.restore()
     }
 }
