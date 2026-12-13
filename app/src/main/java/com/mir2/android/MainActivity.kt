@@ -10,145 +10,305 @@ import android.view.View
 import android.widget.*
 
 class MainActivity : Activity() {
-    private val bg = Color.rgb(28, 25, 22)
-    private val panel = Color.rgb(49, 43, 36)
-    private val gold = Color.rgb(211, 177, 112)
-    private val cream = Color.rgb(232, 220, 194)
-    private lateinit var body: LinearLayout
-    private lateinit var nav: LinearLayout
-    private var page = 0
+    private val stone = Color.rgb(31, 27, 23)
+    private val stone2 = Color.rgb(48, 41, 34)
+    private val stone3 = Color.rgb(24, 21, 18)
+    private val gold = Color.rgb(232, 190, 91)
+    private val cream = Color.rgb(241, 225, 190)
+    private val red = Color.rgb(126, 24, 18)
+    private val green = Color.rgb(53, 220, 68)
+    private lateinit var content: LinearLayout
+    private lateinit var tabs: LinearLayout
+    private var selected = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = Color.rgb(20, 18, 16)
-        window.navigationBarColor = Color.rgb(20, 18, 16)
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(bg) }
-        val header = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; setPadding(20, 16, 20, 12)
-            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.rgb(72,58,42), Color.rgb(37,32,27)))
+        window.statusBarColor = stone3
+        window.navigationBarColor = stone3
+        window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(stone3)
         }
-        header.addView(label("東夷蛮荒 · 控制中心", 21, gold, true))
-        header.addView(label("MIR2 MOBILE CONSOLE     ·     v0.0.1", 10, Color.LTGRAY))
-        root.addView(header)
-        body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(16, 14, 16, 18) }
-        val scroll = ScrollView(this).apply { isFillViewport = true; addView(body) }
+        root.addView(makeHeader())
+        tabs = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(7, 6, 7, 8)
+            setBackgroundColor(stone3)
+        }
+        root.addView(tabs)
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            overScrollMode = View.OVER_SCROLL_NEVER
+        }
+        content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(10, 3, 10, 10)
+            setBackgroundColor(stone3)
+        }
+        scroll.addView(content)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        nav = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; setPadding(6, 8, 6, 8)
-            setBackgroundColor(Color.rgb(20,18,16))
-        }
-        root.addView(nav)
+        root.addView(makeFooter())
         setContentView(root)
         showPage(0)
     }
 
-    private fun label(text: String, size: Int, color: Int = cream, bold: Boolean = false): TextView =
-        TextView(this).apply { this.text=text; textSize=size.toFloat(); setTextColor(color); if(bold) setTypeface(null, Typeface.BOLD) }
-
-    private fun card(title: String, subtitle: String? = null): LinearLayout {
+    private fun makeHeader(): View {
         val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; setPadding(14, 13, 14, 13)
-            background = GradientDrawable().apply { setColor(panel); cornerRadius=12f; setStroke(1, Color.rgb(105,87,62)) }
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(13, 8, 13, 8)
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.rgb(66, 55, 43), Color.rgb(24, 21, 19))
+            ).apply { setStroke(1, Color.rgb(126, 98, 59)) }
         }
-        box.addView(label(title, 15, gold, true))
-        if (subtitle != null) { val s=label(subtitle,11,Color.LTGRAY); s.setPadding(0,4,0,0); box.addView(s) }
-        val lp=LinearLayout.LayoutParams(-1,-2); lp.bottomMargin=10
-        body.addView(box,lp)
+        val emblem = TextView(this).apply {
+            text = "龍"
+            textSize = 42f
+            gravity = Gravity.CENTER
+            setTextColor(gold)
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        box.addView(emblem, LinearLayout.LayoutParams(58, 58))
+        val titles = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        titles.addView(text("东夷蛮荒", 27, gold, true))
+        titles.addView(text("ANDROID 控制中心     v0.0.1", 10, cream))
+        box.addView(titles, LinearLayout.LayoutParams(0, -2, 1f))
         return box
     }
 
-    private fun field(parent: LinearLayout, caption: String, value: String, hint: String = "") {
-        parent.addView(label(caption,12,cream,true).apply { setPadding(0,10,0,5) })
-        parent.addView(EditText(this).apply {
-            setSingleLine(true); setText(value); textSize=14f; setTextColor(Color.WHITE); setHintTextColor(Color.GRAY); this.hint=hint
-            setPadding(12,10,12,10)
-            background=GradientDrawable().apply { setColor(Color.rgb(32,29,26)); cornerRadius=8f; setStroke(1,Color.rgb(111,91,62)) }
-        }, LinearLayout.LayoutParams(-1,-2))
-    }
-
-    private fun action(parent: LinearLayout, text: String, onClick: (() -> Unit)? = null) {
-        val b=TextView(this).apply {
-            this.text=text; textSize=14f; gravity=Gravity.CENTER; setTextColor(Color.rgb(31,26,20))
-            setPadding(14,12,14,12); background=GradientDrawable().apply { setColor(gold); cornerRadius=8f }
-            setOnClickListener { onClick?.invoke() }
+    private fun makeFooter(): View {
+        val footer = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(12, 8, 12, 8)
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.rgb(53, 44, 35), Color.rgb(20, 18, 16))
+            ).apply { setStroke(1, Color.rgb(126, 98, 59)) }
         }
-        val lp=LinearLayout.LayoutParams(-1,-2); lp.topMargin=12; parent.addView(b,lp)
-    }
-
-    private fun row(parent: LinearLayout, name: String, desc: String, state: String = "待配置") {
-        val line=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(0,12,0,12) }
-        line.addView(label(name,14,cream,true))
-        line.addView(label("$desc    ·    $state",11,Color.LTGRAY))
-        parent.addView(line)
-        val divider=View(this).apply { setBackgroundColor(Color.rgb(83,73,60)) }
-        parent.addView(divider,LinearLayout.LayoutParams(-1,1))
-    }
-
-    private fun showPage(which: Int) {
-        page=which; body.removeAllViews(); nav.removeAllViews()
-        when(which) {
-            0 -> clientSettings()
-            1 -> serverSettings()
-            else -> management()
+        val status = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        status.addView(text("● 连接状态：未连接", 12, green, true))
+        status.addView(text("游戏版本：0.0.1", 11, cream))
+        status.addView(text("资源目录：mir2", 11, cream))
+        footer.addView(status, LinearLayout.LayoutParams(0, -2, 1f))
+        val home = TextView(this).apply {
+            text = "⌂\n返回首页"
+            gravity = Gravity.CENTER
+            textSize = 13f
+            setTextColor(gold)
+            setPadding(13, 5, 13, 5)
+            background = frame(Color.rgb(43, 35, 27), gold)
+            setOnClickListener { showPage(0) }
         }
-        val names=listOf("客户端设置","M2 服务端","服务管理")
-        names.forEachIndexed { i,n ->
-            val v=TextView(this).apply {
-                text=n; gravity=Gravity.CENTER; textSize=12f
-                setTextColor(if(i==page) gold else Color.LTGRAY)
-                setPadding(4,10,4,10)
+        footer.addView(home, LinearLayout.LayoutParams(82, 58))
+        return footer
+    }
+
+    private fun showPage(index: Int) {
+        selected = index
+        content.removeAllViews()
+        tabs.removeAllViews()
+        val names = listOf("⚙ 客户端设置", "⚔ M2设置", "▤ 服务管理")
+        names.forEachIndexed { i, name ->
+            val tab = TextView(this).apply {
+                text = name
+                gravity = Gravity.CENTER
+                textSize = 12f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(if (i == selected) gold else cream)
+                setPadding(4, 13, 4, 13)
+                background = frame(if (i == selected) red else stone2, if (i == selected) gold else Color.rgb(104, 83, 57))
                 setOnClickListener { showPage(i) }
             }
-            nav.addView(v,LinearLayout.LayoutParams(0,-2,1f))
+            val lp = LinearLayout.LayoutParams(0, -2, 1f)
+            lp.setMargins(2, 0, 2, 0)
+            tabs.addView(tab, lp)
+        }
+        when (index) {
+            0 -> clientPage()
+            1 -> m2Page()
+            else -> servicePage()
         }
     }
 
-    private fun clientSettings() {
-        card("连接设置","配置手机客户端连接的 PC 游戏服务端")
-        val c=body.getChildAt(0) as LinearLayout
-        field(c,"服务器地址","127.0.0.1","例如 192.168.1.100")
-        field(c,"服务端口","7000")
-        action(c,"保存连接配置") { Toast.makeText(this,"界面原型：配置保存功能待接入",Toast.LENGTH_SHORT).show() }
-        val a=card("游戏素材目录","默认读取设备存储根目录下的 mir2")
-        field(a,"素材根目录","/storage/emulated/0/mir2")
-        action(a,"选择素材目录") { Toast.makeText(this,"目录选择器待接入",Toast.LENGTH_SHORT).show() }
-        val b=card("客户端启动")
-        row(b,"资源检查","检查 WIL / WIX / MAP / WAV 文件","待接入")
-        row(b,"客户端版本","东夷蛮荒 Android","0.0.1")
-        action(b,"进入游戏客户端") { Toast.makeText(this,"客户端启动流程正在开发",Toast.LENGTH_SHORT).show() }
+    private fun text(value: String, size: Int, color: Int = cream, bold: Boolean = false): TextView =
+        TextView(this).apply {
+            text = value
+            textSize = size.toFloat()
+            setTextColor(color)
+            if (bold) typeface = Typeface.DEFAULT_BOLD
+        }
+
+    private fun frame(color: Int, stroke: Int): GradientDrawable =
+        GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = 5f
+            setStroke(2, stroke)
+        }
+
+    private fun section(title: String): LinearLayout {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(11, 9, 11, 11)
+            background = GradientDrawable().apply {
+                setColor(stone2)
+                cornerRadius = 5f
+                setStroke(1, Color.rgb(132, 103, 65))
+            }
+        }
+        val heading = TextView(this).apply {
+            text = "  $title"
+            textSize = 16f
+            gravity = Gravity.CENTER_VERTICAL
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(gold)
+            setPadding(8, 7, 8, 7)
+            background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(red, Color.rgb(54, 35, 28), stone2)
+            ).apply { setStroke(1, Color.rgb(133, 93, 54)) }
+        }
+        box.addView(heading)
+        val lp = LinearLayout.LayoutParams(-1, -2)
+        lp.bottomMargin = 9
+        content.addView(box, lp)
+        return box
     }
 
-    private fun serverSettings() {
-        card("M2 服务端配置","此处编辑 PC 服务端配置；服务程序运行在 PC，不运行于手机")
-        val items=listOf(
-            Triple("M2 主程序","游戏逻辑、角色与地图服务","未连接"),
-            Triple("DBServer","角色与数据库服务","未连接"),
-            Triple("LoginServer","账号登录服务","未连接"),
-            Triple("LoginGate","登录网关","未连接"),
-            Triple("SelGate","选人网关","未连接"),
-            Triple("GameGate","游戏网关","未连接"),
-            Triple("日志与路径","日志目录、数据目录、备份目录","未配置")
-        )
-        items.forEach { (n,d,s) ->
-            val c=card(n,d); row(c,"配置状态",d,s)
-            action(c,"编辑 $n 配置") { Toast.makeText(this,"$n 配置编辑界面待接入",Toast.LENGTH_SHORT).show() }
-        }
+    private fun caption(parent: LinearLayout, value: String) {
+        parent.addView(text(value, 13, cream, true).apply { setPadding(1, 9, 1, 4) })
     }
 
-    private fun management() {
-        card("服务管理","手机远程管理 PC 服务端 · 当前为 UI 原型")
-        val items=listOf(
-            Triple("服务总览","M2 与各子程序运行状态","未连接"),
-            Triple("启动 / 停止","按依赖顺序启动、停止服务组","未接入"),
-            Triple("实时日志","登录、网关、游戏服务日志","未接入"),
-            Triple("在线玩家","角色、地图、坐标与连接信息","未接入"),
-            Triple("GM 管理","账号权限、封禁、踢人、公告","未接入"),
-            Triple("数据库管理","备份、恢复、连接状态","未接入"),
-            Triple("地图 / 怪物 / 物品","服务端数据维护入口","未接入")
-        )
-        items.forEach { (n,d,s) ->
-            val c=card(n,d); row(c,"功能状态",d,s)
-            action(c,"打开 $n") { Toast.makeText(this,"$n 页面尚未连接 PC 服务端",Toast.LENGTH_SHORT).show() }
+    private fun editRow(parent: LinearLayout, name: String, value: String) {
+        caption(parent, name)
+        parent.addView(EditText(this).apply {
+            setText(value)
+            textSize = 14f
+            setSingleLine(true)
+            setTextColor(Color.WHITE)
+            setPadding(11, 8, 11, 8)
+            background = frame(stone3, Color.rgb(145, 112, 68))
+        }, LinearLayout.LayoutParams(-1, 43))
+    }
+
+    private fun choiceRow(parent: LinearLayout, name: String, options: String) {
+        caption(parent, name)
+        parent.addView(text(options, 13, cream).apply {
+            setPadding(11, 11, 11, 11)
+            background = frame(stone3, Color.rgb(145, 112, 68))
+        })
+    }
+
+    private fun checkRow(parent: LinearLayout, name: String, checked: Boolean) {
+        parent.addView(CheckBox(this).apply {
+            text = name
+            isChecked = checked
+            textSize = 13f
+            setTextColor(cream)
+            buttonTintList = android.content.res.ColorStateList.valueOf(gold)
+            isClickable = false
+            isFocusable = false
+        })
+    }
+
+    private fun actionRow(parent: LinearLayout, first: String, second: String? = null) {
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        fun button(label: String): TextView = TextView(this).apply {
+            text = label
+            gravity = Gravity.CENTER
+            textSize = 14f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(gold)
+            setPadding(8, 11, 8, 11)
+            background = frame(red, gold)
         }
+        row.addView(button(first), LinearLayout.LayoutParams(0, -2, 1f))
+        if (second != null) {
+            val spacer = View(this)
+            row.addView(spacer, LinearLayout.LayoutParams(8, 1))
+            row.addView(button(second), LinearLayout.LayoutParams(0, -2, 1f))
+        }
+        val lp = LinearLayout.LayoutParams(-1, -2)
+        lp.topMargin = 12
+        parent.addView(row, lp)
+    }
+
+    private fun infoRow(parent: LinearLayout, left: String, right: String, rightColor: Int = cream) {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(2, 7, 2, 7)
+        }
+        row.addView(text(left, 13, cream), LinearLayout.LayoutParams(0, -2, 1f))
+        row.addView(text(right, 13, rightColor, true))
+        parent.addView(row)
+        parent.addView(View(this).apply { setBackgroundColor(Color.rgb(91, 75, 57)) },
+            LinearLayout.LayoutParams(-1, 1))
+    }
+
+    private fun clientPage() {
+        var p = section("客户端设置")
+        editRow(p, "服务器地址", "127.0.0.1")
+        editRow(p, "服务器端口", "7000")
+        editRow(p, "素材目录", "mir2")
+        p = section("画面设置")
+        choiceRow(p, "画面模式", "◉ 全屏模式        ○ 窗口模式")
+        choiceRow(p, "画面质量", "高画质                         ▾")
+        p = section("音效设置")
+        checkRow(p, "背景音乐", true)
+        checkRow(p, "游戏音效", true)
+        caption(p, "音效音量：100%")
+        p = section("其他设置")
+        checkRow(p, "记住设置", true)
+        checkRow(p, "自动登录", false)
+        actionRow(p, "保存设置", "恢复默认")
+    }
+
+    private fun m2Page() {
+        var p = section("M2服务器设置")
+        infoRow(p, "服务状态", "● 未连接", Color.YELLOW)
+        actionRow(p, "启动", "停止")
+        actionRow(p, "重启")
+        editRow(p, "监听地址", "127.0.0.1")
+        editRow(p, "服务端口", "7000")
+        p = section("数据库设置")
+        editRow(p, "数据库路径", "./DB")
+        choiceRow(p, "数据库类型", "SQLite                         ▾")
+        p = section("游戏配置")
+        editRow(p, "游戏名称", "东夷蛮荒")
+        editRow(p, "游戏端口", "7100")
+        editRow(p, "地图路径", "./mir2/map")
+        checkRow(p, "自动启动", true)
+        actionRow(p, "保存配置", "恢复默认")
+        content.addView(text("以上均为静态界面示例，未连接任何服务端。", 11, Color.LTGRAY).apply {
+            setPadding(5, 3, 5, 10)
+        })
+    }
+
+    private fun servicePage() {
+        var p = section("服务运行状态")
+        listOf(
+            "登录网关 (LoginGate)" to "端口：7000",
+            "游戏网关 (GameGate)" to "端口：7200",
+            "选服网关 (SelGate)" to "端口：7100",
+            "登录服务器 (LoginSvr)" to "端口：5500",
+            "游戏服务器 (GameSvr)" to "端口：5000",
+            "数据库服务器 (DBSvr)" to "端口：无"
+        ).forEach { (name, port) -> infoRow(p, "●  $name", port, Color.LTGRAY) }
+        p = section("运行信息")
+        infoRow(p, "在线人数", "0 人")
+        infoRow(p, "连接总数", "0 个")
+        infoRow(p, "运行时间", "--")
+        infoRow(p, "数据库状态", "未连接", Color.YELLOW)
+        p = section("日志输出")
+        checkRow(p, "自动滚动", true)
+        p.addView(text("[--:--:--] UI 原型已加载\n[--:--:--] 尚未连接服务端\n[--:--:--] 此页面仅用于布局检查", 12, Color.rgb(120, 205, 230)).apply {
+            setPadding(8, 12, 8, 12)
+            background = frame(stone3, Color.rgb(113, 90, 63))
+        })
+        actionRow(p, "查看详细日志", "导出日志")
     }
 }
