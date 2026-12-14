@@ -47,4 +47,12 @@ for name, rect in [
         OUT / f"mir2_checkbox_{name}.png", optimize=True
     )
 
+# The slider thumb is isolated from its track so SeekBar remains interactive.
+thumb = im.crop((920, 800, 1000, 880)).convert("RGBA")
+from PIL import ImageDraw
+mask = Image.new("L", thumb.size, 0)
+ImageDraw.Draw(mask).ellipse((5, 5, 75, 75), fill=255)
+thumb.putalpha(mask)
+thumb.resize((84, 84), Image.Resampling.LANCZOS).save(OUT / "mir2_slider_thumb.png", optimize=True)
+
 print("Generated header, stone panel texture, and six exact tab states from 1536x1024 atlas.")
