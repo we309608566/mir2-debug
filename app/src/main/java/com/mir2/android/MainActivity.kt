@@ -60,6 +60,9 @@ class MainActivity : Activity() {
     private val skinHeaderBitmap by lazy { BitmapFactory.decodeResource(resources, R.drawable.mir2_skin_header) }
     private val tabNormalBitmaps by lazy { intArrayOf(R.drawable.mir2_tab_client, R.drawable.mir2_tab_m2, R.drawable.mir2_tab_service).map { BitmapFactory.decodeResource(resources, it) } }
     private val tabActiveBitmaps by lazy { intArrayOf(R.drawable.mir2_tab_client_active, R.drawable.mir2_tab_m2_active, R.drawable.mir2_tab_service_active).map { BitmapFactory.decodeResource(resources, it) } }
+    private val saveButtonBitmap by lazy { BitmapFactory.decodeResource(resources, R.drawable.mir2_action_save) }
+    private val saveButtonActiveBitmap by lazy { BitmapFactory.decodeResource(resources, R.drawable.mir2_action_save_active) }
+    private val resetButtonBitmap by lazy { BitmapFactory.decodeResource(resources, R.drawable.mir2_action_reset) }
     private fun panelBg(): android.graphics.drawable.Drawable {
         val texture = BitmapDrawable(resources, skinPanelBitmap).mutate()
         val frame = GradientDrawable().apply {
@@ -95,9 +98,21 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
         }
     private fun button(s: String, primary: Boolean = false, click: () -> Unit) = Button(this).apply {
-        text = s; textSize = 13f; isAllCaps = false
-        setTextColor(Color.rgb(255, 222, 151))
-        background = carvedFrame(primary)
+        textSize = 13f; isAllCaps = false
+        val atlasButton = when (s) {
+            "保存设置" -> if (primary) saveButtonActiveBitmap else saveButtonBitmap
+            "恢复默认" -> resetButtonBitmap
+            else -> null
+        }
+        if (atlasButton != null) {
+            text = ""
+            background = BitmapDrawable(resources, atlasButton).mutate()
+            setPadding(0, 0, 0, 0)
+        } else {
+            text = s
+            setTextColor(Color.rgb(255, 222, 151))
+            background = carvedFrame(primary)
+        }
         setOnClickListener { click() }
     }
     private fun card(title: String): LinearLayout {
@@ -288,7 +303,7 @@ class MainActivity : Activity() {
         val auto = check("启动时自动加载（本地模拟）", "m2_auto_start", false)
         db.addView(auto)
         val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        actions.addView(button("保存配置", true) {
+        actions.addView(button("保存设置", true) {
             save(listOf("m2_host", "m2_port", "db_path", "game_name", "game_port", "map_path"), listOf(auto), listOf(dbType))
         }, LinearLayout.LayoutParams(0, dp(44), 1f))
         actions.addView(button("恢复默认") {
