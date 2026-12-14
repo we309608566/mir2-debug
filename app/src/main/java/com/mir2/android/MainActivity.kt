@@ -4,6 +4,10 @@ import android.app.Activity
 import android.app.Dialog
 import android.content.Intent
 import android.os.Bundle
+import android.os.Environment
+import android.net.Uri
+import android.provider.Settings
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -485,6 +489,16 @@ class MainActivity : Activity() {
     }
 
     private fun startGameClient() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !Environment.isExternalStorageManager()) {
+            footer.text = "客户端状态：需要授予素材目录访问权限"
+            appendLog("首次启动需要允许访问 /storage/emulated/0/mir2。请在系统页面开启“允许访问所有文件”后返回，再点击启动游戏。")
+            try {
+                startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName")))
+            } catch (_: Exception) {
+                startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+            }
+            return
+        }
         val assetRoot = prefs.getString("asset_root", "/storage/emulated/0/mir2") ?: "/storage/emulated/0/mir2"
         val intent = Intent(this, NativeGameActivity::class.java).apply {
             putExtra("asset_root", assetRoot)
