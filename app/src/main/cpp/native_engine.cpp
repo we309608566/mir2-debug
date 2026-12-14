@@ -175,6 +175,7 @@ bool decodeWil(const std::string& requested,int index,int& width,int& height,std
     return true;
 }
 
+bool getMapTexture(int fileIndex,int imageIndex,MapTexture& out);
 bool loadBichMap(const std::string& root) {
     namespace fs=std::filesystem;
     mapWidth=mapHeight=0; mapCells.clear(); mapTiles.clear(); mapFileName.clear();
