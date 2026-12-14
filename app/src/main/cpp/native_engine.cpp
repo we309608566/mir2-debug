@@ -197,6 +197,20 @@ Java_com_mir2_android_NativeGameRenderer_nativeLoadWilFrame(JNIEnv* env,jobject,
     textureW[slot]=w;textureH[slot]=h;textureX[slot]=int(x);textureY[slot]=int(y);
     return glGetError()==GL_NO_ERROR?JNI_TRUE:JNI_FALSE;
 }
+extern "C" JNIEXPORT jint JNICALL
+Java_com_mir2_android_NativeGameRenderer_nativeHitTest(JNIEnv*,jobject,jfloat sx,jfloat sy) {
+    if(viewW<=0||viewH<=0)return 0;
+    const float x=(sx-viewX)*800.0f/viewW;
+    const float y=(sy-viewY)*600.0f/viewH;
+    if(x<0||x>=800||y<0||y>=600)return 0;
+    auto inside=[&](float l,float t,float w,float h){return x>=l&&x<l+w&&y>=t&&y<t+h;};
+    // Prguse[60] panel at (252,173), hit areas from mirgo's Delphi-aligned login layout.
+    if(inside(252+168,173+165,73,32))return 3; // submit
+    if(inside(252+131,173+204,117,32))return 5; // change password
+    if(inside(252+26,173+204,102,32))return 4; // register
+    if(inside(252+252,173+28,16,23))return 6; // close
+    return 0;
+}
 extern "C" JNIEXPORT void JNICALL
 Java_com_mir2_android_NativeGameRenderer_nativeRender(JNIEnv*,jobject) {
     glDisable(GL_SCISSOR_TEST);glViewport(0,0,screenW,screenH);
