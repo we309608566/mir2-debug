@@ -65,6 +65,7 @@ class MainActivity : Activity() {
     private val resetButtonBitmap by lazy { BitmapFactory.decodeResource(resources, R.drawable.mir2_action_reset) }
     private val checkboxCheckedBitmap by lazy { BitmapFactory.decodeResource(resources, R.drawable.mir2_checkbox_checked) }
     private val checkboxUncheckedBitmap by lazy { BitmapFactory.decodeResource(resources, R.drawable.mir2_checkbox_unchecked) }
+    private val sliderThumbBitmap by lazy { BitmapFactory.decodeResource(resources, R.drawable.mir2_slider_thumb) }
     private fun panelBg(): android.graphics.drawable.Drawable {
         val texture = BitmapDrawable(resources, skinPanelBitmap).mutate()
         val frame = GradientDrawable().apply {
@@ -92,7 +93,7 @@ class MainActivity : Activity() {
         }
         return android.graphics.drawable.LayerDrawable(arrayOf(outer, android.graphics.drawable.InsetDrawable(inner, dp(3))))
     }
-    private fun editBg() = carvedFrame(false, true)
+    private fun editBg() = panelBg()
     private fun label(s: String, size: Float = 13f, color: Int = Color.WHITE, bold: Boolean = false) =
         TextView(this).apply {
             text = s; textSize = size; setTextColor(color)
@@ -261,7 +262,9 @@ class MainActivity : Activity() {
         val volume = SeekBar(this).apply {
             max = 100; progress = prefs.getInt("volume", 75)
             progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(235, 190, 83))
-            thumbTintList = android.content.res.ColorStateList.valueOf(Color.rgb(255, 224, 145))
+            thumb = BitmapDrawable(resources, sliderThumbBitmap)
+            thumbOffset = dp(12)
+            splitTrack = false
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(s: SeekBar?, value: Int, fromUser: Boolean) { if (fromUser) prefs.edit().putInt("volume", value).apply() }
                 override fun onStartTrackingTouch(s: SeekBar?) {}
