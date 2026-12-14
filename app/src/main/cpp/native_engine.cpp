@@ -10,6 +10,7 @@
 #include <vector>
 #include <unordered_map>
 #include <limits>
+#include <iterator>
 
 namespace {
 int screenW=800, screenH=600, viewX=0, viewY=0, viewW=800, viewH=600;
@@ -32,6 +33,12 @@ const char* mapWilFiles[14]={
  "housesc.wil","cliffsc.wil","dungeonsc.wil","innersc.wil",
  "furnituresc.wil","wallsc.wil","smobjectsc.wil","animationsc.wil",
  "object1c.wil","object2c.wil"
+};
+const char* mapWilFallbacks[14]={
+ "tiles.wil","tiles30.wil","tiles5.wil","smtiles.wil",
+ "houses.wil","cliffs.wil","dungeons.wil","inners.wil",
+ "furnitures.wil","walls.wil","smobjects.wil","animations.wil",
+ "object1.wil","object2.wil"
 };
 void drawWorld();
 int textureW[4]={0,0,0,0}, textureH[4]={0,0,0,0}, textureX[4]={0,0,0,0}, textureY[4]={0,0,0,0};
@@ -192,11 +199,12 @@ bool loadBichMap(const std::string& root) {
     fs::path selected;
     std::vector<uint8_t> selectedBytes;
     for(const auto& path:candidates) {
-        if(!hasBich(path.filename().string())) continue;
         std::ifstream f(path,std::ios::binary);
         if(!f) continue;
         std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(f)),{});
         if(bytes.size()<28) continue;
+        const std::string headerDesc(reinterpret_cast<const char*>(bytes.data()),20);
+        if(!hasBich(path.filename().string())&&!hasBich(headerDesc)) continue;
         const int w=int16_t(uint16_t(bytes[22])|(uint16_t(bytes[23])<<8));
         const int h=int16_t(uint16_t(bytes[24])|(uint16_t(bytes[25])<<8));
         if(w<16||h<16||w>4096||h>4096) continue;
@@ -249,6 +257,21 @@ bool loadBichMap(const std::string& root) {
         mapCells.clear();mapTiles.clear();mapWidth=mapHeight=0;return false;
     }
     playerX=bestX*48.0f+24.0f; playerY=bestY*32.0f+16.0f;
+    // Do not enter a blank map: confirm at least one referenced ground tile can
+    // actually be decoded from the user's WIL/WIX resource set.
+    bool hasGroundTexture=false;
+    for(const auto& tile:mapTiles) {
+        MapTexture probe;
+        if(tile.fileIdx!=255&&tile.image!=65535&&getMapTexture(tile.fileIdx,tile.image,probe)) {
+            hasGroundTexture=true;break;
+        }
+    }
+    if(!hasGroundTexture) {
+        mapLoadError="已找到比奇城 MAP，但没有成功解码地面 WIL/WIX 素材。请检查 mir2/Data 中的 tiles*.wil/.wix 文件。";
+        for(auto& item:mapTextureCache) if(item.second.id) glDeleteTextures(1,&item.second.id);
+        mapTextureCache.clear();mapCells.clear();mapTiles.clear();mapWidth=mapHeight=0;
+        return false;
+    }
     mapLoadError.clear();
     return true;
 }
@@ -257,12 +280,16 @@ bool getMapTexture(int fileIndex,int imageIndex,MapTexture& out) {
     const uint64_t key=(uint64_t(uint32_t(fileIndex))<<32)|uint32_t(imageIndex);
     auto found=mapTextureCache.find(key);
     if(found!=mapTextureCache.end()){out=found->second;return out.id!=0;}
-    const std::string path=(std::filesystem::path(mapAssetRoot)/"Data"/mapWilFiles[fileIndex]).string();
     int w=0,h=0;std::vector<uint8_t> rgba;
-    if(!decodeWil(path,imageIndex,w,h,rgba)) {
-        const std::string fallback=(std::filesystem::path(mapAssetRoot)/mapWilFiles[fileIndex]).string();
-        if(!decodeWil(fallback,imageIndex,w,h,rgba)) return false;
+    const char* names[2]={mapWilFiles[fileIndex],mapWilFallbacks[fileIndex]};
+    bool decoded=false;
+    for(const char* name:names) {
+        const std::string path=(std::filesystem::path(mapAssetRoot)/"Data"/name).string();
+        if(decodeWil(path,imageIndex,w,h,rgba)){decoded=true;break;}
+        const std::string rootPath=(std::filesystem::path(mapAssetRoot)/name).string();
+        if(decodeWil(rootPath,imageIndex,w,h,rgba)){decoded=true;break;}
     }
+    if(!decoded)return false;
     ensureShader();
     if(!shaderProgram)return false;
     MapTexture tex;tex.width=w;tex.height=h;
