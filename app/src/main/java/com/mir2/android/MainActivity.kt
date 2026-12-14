@@ -124,13 +124,18 @@ class MainActivity : Activity() {
     private fun button(s: String, primary: Boolean = false, click: () -> Unit) = Button(this).apply {
         textSize = 13f; isAllCaps = false
         val atlasButton = when (s) {
-            "保存设置", "启动游戏" -> if (primary) saveButtonActiveBitmap else saveButtonBitmap
+            "保存设置", "启动游戏" -> saveButtonBitmap
             "恢复默认" -> resetButtonBitmap
             else -> null
         }
         if (atlasButton != null) {
             text = ""
-            background = fitted(atlasButton)
+            background = android.graphics.drawable.StateListDrawable().apply {
+                if (s == "保存设置" || s == "启动游戏") {
+                    addState(intArrayOf(android.R.attr.state_pressed), fitted(saveButtonActiveBitmap))
+                }
+                addState(intArrayOf(), fitted(atlasButton))
+            }
             setPadding(0, 0, 0, 0)
         } else {
             text = s
