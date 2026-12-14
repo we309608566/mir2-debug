@@ -27,4 +27,15 @@ for name, left, right in tabs:
     im.crop((left, 10, right, 84)).save(OUT / f"mir2_tab_{name}.png", optimize=True)
     im.crop((left, 102, right, 178)).save(OUT / f"mir2_tab_{name}_active.png", optimize=True)
 
+# Action buttons from the original atlas. Labels are baked into these crops,
+# so Android uses them without drawing duplicate text over the artwork.
+actions = [
+    ("save", 17, 188),
+    ("reset", 197, 367),
+    ("exit", 377, 547),
+]
+for name, left, right in actions:
+    im.crop((left, 559, right, 619)).save(OUT / f"mir2_action_{name}.png", optimize=True)
+    im.crop((left, 631, right, 691)).save(OUT / f"mir2_action_{name}_active.png", optimize=True)
+
 print("Generated header, stone panel texture, and six exact tab states from 1536x1024 atlas.")
