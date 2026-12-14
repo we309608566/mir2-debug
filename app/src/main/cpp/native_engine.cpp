@@ -14,6 +14,8 @@ int screenW=800, screenH=600, viewX=0, viewY=0, viewW=800, viewH=600;
 GLuint textureIds[4]={0,0,0,0}, shaderProgram=0;
 
 bool worldMode=false, collisionDebug=false, movementRun=false;
+void fallbackFill(float x,float y,float w,float h,float r,float g,float b);
+void fallbackFrame(float x,float y,float w,float h);
 float moveAxisX=0.0f, moveAxisY=0.0f, playerX=800.0f, playerY=600.0f;
 struct BlockRect { float x,y,w,h; };
 const BlockRect cityBlocks[] = {
