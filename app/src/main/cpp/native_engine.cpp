@@ -8,6 +8,8 @@
 #include <fstream>
 #include <string>
 #include <vector>
+#include <unordered_map>
+#include <limits>
 
 namespace {
 int screenW=800, screenH=600, viewX=0, viewY=0, viewW=800, viewH=600;
@@ -16,55 +18,22 @@ GLuint textureIds[4]={0,0,0,0}, shaderProgram=0;
 bool worldMode=false, collisionDebug=false, movementRun=false;
 void fallbackFill(float x,float y,float w,float h,float r,float g,float b);
 void fallbackFrame(float x,float y,float w,float h);
-float moveAxisX=0.0f, moveAxisY=0.0f, playerX=800.0f, playerY=600.0f;
-struct BlockRect { float x,y,w,h; };
-const BlockRect cityBlocks[] = {
- {420,330,210,150},{700,250,190,170},{1040,350,210,150},
- {360,760,230,180},{720,790,210,170},{1080,760,220,180},
- {40,40,250,190},{1310,40,250,190},{40,970,250,190},{1310,970,250,190}
+float moveAxisX=0.0f, moveAxisY=0.0f, playerX=0.0f, playerY=0.0f;
+struct MapCell { uint8_t flag=0, fileIdx=255; uint16_t obj1=65535, obj2=65535; };
+struct MapTile { uint8_t fileIdx=255; uint16_t image=65535; };
+struct MapTexture { GLuint id=0; int width=0,height=0; };
+int mapWidth=0,mapHeight=0;
+std::string mapAssetRoot,mapFileName,mapDescription,mapLoadError;
+std::vector<MapCell> mapCells;
+std::vector<MapTile> mapTiles;
+std::unordered_map<uint64_t,MapTexture> mapTextureCache;
+const char* mapWilFiles[14]={
+ "tilesc.wil","tiles30c.wil","Tiles5c.wil","smtilesc.wil",
+ "housesc.wil","cliffsc.wil","dungeonsc.wil","innersc.wil",
+ "furnituresc.wil","wallsc.wil","smobjectsc.wil","animationsc.wil",
+ "object1c.wil","object2c.wil"
 };
-bool collides(float x,float y) {
-    if(x<18||y<18||x>1582||y>1182) return true;
-    for(const auto& b:cityBlocks)
-        if(x+12>b.x&&x-12<b.x+b.w&&y+12>b.y&&y-12<b.y+b.h) return true;
-    return false;
-}
-void drawWorld() {
-    const float camX=std::clamp(playerX-400.0f,0.0f,800.0f);
-    const float camY=std::clamp(playerY-300.0f,0.0f,600.0f);
-    fallbackFill(0,0,800,600,.12f,.22f,.12f);
-    for(int y=0;y<1200;y+=64) for(int x=0;x<1600;x+=64) {
-        const float sx=x-camX, sy=y-camY;
-        if(sx>800||sy>600||sx+64<0||sy+64<0) continue;
-        const bool road=(x>560&&x<1040)||(y>500&&y<700);
-        const float v=((x/64+y/64)%2)?0.025f:0.0f;
-        if(road) fallbackFill(sx,sy,64,64,.38f+v,.31f+v,.21f+v);
-        else fallbackFill(sx,sy,64,64,.16f+v,.29f+v,.15f+v);
-    }
-    // Main-city paved cross and decorative plaza.
-    fallbackFill(0,276-camY,1600,150,.39f,.32f,.23f);
-    fallbackFill(326-camX,0,150,1200,.39f,.32f,.23f);
-    fallbackFill(590-camX,450-camY,420,300,.48f,.39f,.27f);
-    fallbackFrame(590-camX,450-camY,420,300);
-    for(const auto& b:cityBlocks) {
-        const float sx=b.x-camX, sy=b.y-camY;
-        fallbackFill(sx,sy,b.w,b.h,.22f,.13f,.085f);
-        fallbackFill(sx+8,sy+8,b.w-16,b.h-16,.42f,.29f,.17f);
-        fallbackFill(sx+18,sy+18,b.w-36,12,.58f,.43f,.25f);
-        fallbackFrame(sx,sy,b.w,b.h);
-        if(collisionDebug) fallbackFrame(sx-2,sy-2,b.w+4,b.h+4);
-    }
-    // Player avatar: shadow, body, head and facing marker.
-    const float px=playerX-camX, py=playerY-camY;
-    fallbackFill(px-15,py+8,30,8,.05f,.06f,.04f);
-    fallbackFill(px-9,py-7,18,24,.12f,.24f,.62f);
-    fallbackFill(px-7,py-21,14,14,.78f,.59f,.39f);
-    fallbackFill(px-10,py-24,20,6,.25f,.16f,.08f);
-    if(collisionDebug) {
-        fallbackFrame(px-12,py-12,24,24);
-        fallbackFrame(8,8,784,584);
-    }
-}
+void drawWorld();
 int textureW[4]={0,0,0,0}, textureH[4]={0,0,0,0}, textureX[4]={0,0,0,0}, textureY[4]={0,0,0,0};
 
 std::string lower(std::string s) {
@@ -198,6 +167,168 @@ bool decodeWil(const std::string& requested,int index,int& width,int& height,std
     }
     return true;
 }
+
+bool loadBichMap(const std::string& root) {
+    namespace fs=std::filesystem;
+    mapWidth=mapHeight=0; mapCells.clear(); mapTiles.clear(); mapFileName.clear();
+    mapDescription.clear(); mapAssetRoot=root;
+    for(auto& item:mapTextureCache) if(item.second.id) glDeleteTextures(1,&item.second.id);
+    mapTextureCache.clear();
+    std::error_code ec;
+    std::vector<fs::path> candidates;
+    for(const auto& base : {fs::path(root)/"Map",fs::path(root)/"map",fs::path(root)/"Data"/"Map",fs::path(root)/"data"/"map"}) {
+        if(!fs::is_directory(base,ec)) { ec.clear(); continue; }
+        for(fs::recursive_directory_iterator it(base,fs::directory_options::skip_permission_denied,ec),end;it!=end&&!ec;it.increment(ec)) {
+            if(it.depth()>2) { it.disable_recursion_pending(); continue; }
+            if(it->is_regular_file(ec) && lower(it->path().extension().string())==".map") candidates.push_back(it->path());
+        }
+        ec.clear();
+    }
+    auto hasBich=[](const std::string& value) {
+        const std::string v=lower(value);
+        return v.find("bich")!=std::string::npos || v.find("biqi")!=std::string::npos ||
+               v.find("bichon")!=std::string::npos || value.find("比奇")!=std::string::npos;
+    };
+    fs::path selected;
+    std::vector<uint8_t> selectedBytes;
+    for(const auto& path:candidates) {
+        if(!hasBich(path.filename().string())) continue;
+        std::ifstream f(path,std::ios::binary);
+        if(!f) continue;
+        std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(f)),{});
+        if(bytes.size()<28) continue;
+        const int w=int16_t(uint16_t(bytes[22])|(uint16_t(bytes[23])<<8));
+        const int h=int16_t(uint16_t(bytes[24])|(uint16_t(bytes[25])<<8));
+        if(w<16||h<16||w>4096||h>4096) continue;
+        const uint64_t required=28ULL+(uint64_t(w)*uint64_t(h)/4ULL)*4ULL+uint64_t(w)*uint64_t(h)*12ULL;
+        if(bytes.size()<required) continue;
+        selected=path; selectedBytes=std::move(bytes); break;
+    }
+    if(selected.empty()) {
+        mapLoadError="未找到可识别的比奇城地图（Map/*bich*.map）。请确认 mir2/Map 中包含比奇城地图文件。";
+        return false;
+    }
+    const auto& b=selectedBytes;
+    mapDescription.assign(reinterpret_cast<const char*>(b.data()),20);
+    while(!mapDescription.empty() && (mapDescription.back()=='\0'||mapDescription.back()==' ')) mapDescription.pop_back();
+    mapWidth=int16_t(uint16_t(b[22])|(uint16_t(b[23])<<8));
+    mapHeight=int16_t(uint16_t(b[24])|(uint16_t(b[25])<<8));
+    const size_t tileCount=size_t(mapWidth)*size_t(mapHeight)/4;
+    const size_t cellCount=size_t(mapWidth)*size_t(mapHeight);
+    mapTiles.resize(tileCount);
+    size_t offset=28;
+    for(size_t i=0;i<tileCount;++i) {
+        mapTiles[i].fileIdx=b[offset];
+        mapTiles[i].image=uint16_t(b[offset+2])|(uint16_t(b[offset+3])<<8);
+        offset+=4;
+    }
+    mapCells.resize(cellCount);
+    for(size_t i=0;i<cellCount;++i) {
+        mapCells[i].flag=b[offset];
+        mapCells[i].fileIdx=b[offset+3];
+        mapCells[i].obj1=uint16_t(b[offset+4])|(uint16_t(b[offset+5])<<8);
+        mapCells[i].obj2=uint16_t(b[offset+6])|(uint16_t(b[offset+7])<<8);
+        offset+=12;
+    }
+    mapFileName=selected.filename().string();
+    const int cx=mapWidth/2,cy=mapHeight/2;
+    int bestX=-1,bestY=-1,bestDistance=std::numeric_limits<int>::max();
+    for(int radius=0;radius<std::max(mapWidth,mapHeight);++radius) {
+        const int minX=std::max(0,cx-radius),maxX=std::min(mapWidth-1,cx+radius);
+        const int minY=std::max(0,cy-radius),maxY=std::min(mapHeight-1,cy+radius);
+        for(int x=minX;x<=maxX;++x) for(int y=minY;y<=maxY;++y) {
+            if(std::max(std::abs(x-cx),std::abs(y-cy))!=radius) continue;
+            if((mapCells[size_t(y)+size_t(x)*mapHeight].flag&0x01)==0) continue;
+            const int d=(x-cx)*(x-cx)+(y-cy)*(y-cy);
+            if(d<bestDistance){bestDistance=d;bestX=x;bestY=y;}
+        }
+        if(bestX>=0) break;
+    }
+    if(bestX<0) {
+        mapLoadError="比奇城地图已找到，但地图中没有可通行出生格，已停止进入。";
+        mapCells.clear();mapTiles.clear();mapWidth=mapHeight=0;return false;
+    }
+    playerX=bestX*48.0f+24.0f; playerY=bestY*32.0f+16.0f;
+    mapLoadError.clear();
+    return true;
+}
+bool getMapTexture(int fileIndex,int imageIndex,MapTexture& out) {
+    if(fileIndex<0||fileIndex>=14||imageIndex<0||imageIndex>65534) return false;
+    const uint64_t key=(uint64_t(uint32_t(fileIndex))<<32)|uint32_t(imageIndex);
+    auto found=mapTextureCache.find(key);
+    if(found!=mapTextureCache.end()){out=found->second;return out.id!=0;}
+    const std::string path=(std::filesystem::path(mapAssetRoot)/"Data"/mapWilFiles[fileIndex]).string();
+    int w=0,h=0;std::vector<uint8_t> rgba;
+    if(!decodeWil(path,imageIndex,w,h,rgba)) {
+        const std::string fallback=(std::filesystem::path(mapAssetRoot)/mapWilFiles[fileIndex]).string();
+        if(!decodeWil(fallback,imageIndex,w,h,rgba)) return false;
+    }
+    ensureShader();
+    if(!shaderProgram)return false;
+    MapTexture tex;tex.width=w;tex.height=h;
+    glGenTextures(1,&tex.id);glBindTexture(GL_TEXTURE_2D,tex.id);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+    glPixelStorei(GL_UNPACK_ALIGNMENT,1);
+    glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,w,h,0,GL_RGBA,GL_UNSIGNED_BYTE,rgba.data());
+    if(glGetError()!=GL_NO_ERROR){glDeleteTextures(1,&tex.id);return false;}
+    mapTextureCache.emplace(key,tex);out=tex;return true;
+}
+bool mapCellWalkable(float px,float py) {
+    if(mapWidth<=0||mapHeight<=0)return false;
+    const int x=int(std::floor(px/48.0f)),y=int(std::floor(py/32.0f));
+    if(x<0||y<0||x>=mapWidth||y>=mapHeight)return false;
+    return (mapCells[size_t(y)+size_t(x)*mapHeight].flag&0x01)!=0;
+}
+void drawWorld() {
+    if(mapWidth<=0||mapHeight<=0){fallbackFill(0,0,800,600,.025f,.018f,.015f);return;}
+    const float maxX=std::max(0.0f,mapWidth*48.0f-800.0f),maxY=std::max(0.0f,mapHeight*32.0f-600.0f);
+    const float camX=std::clamp(playerX-400.0f,0.0f,maxX),camY=std::clamp(playerY-300.0f,0.0f,maxY);
+    fallbackFill(0,0,800,600,.035f,.027f,.020f);
+    const int startX=std::max(0,int(camX/48.0f)-2),endX=std::min(mapWidth-1,int((camX+800)/48.0f)+2);
+    const int startY=std::max(0,int(camY/32.0f)-2),endY=std::min(mapHeight-1,int((camY+600)/32.0f)+2);
+    for(int x=(startX&~1);x<=endX;x+=2) for(int y=(startY&~1);y<=endY;y+=2) {
+        if(x+1>=mapWidth||y+1>=mapHeight)continue;
+        const size_t ti=size_t(y/2)+size_t(x/2)*size_t(mapHeight/2);
+        if(ti>=mapTiles.size())continue;
+        const auto& tile=mapTiles[ti];MapTexture tex;
+        if(tile.fileIdx!=255&&tile.image!=65535&&getMapTexture(tile.fileIdx,tile.image,tex))
+            drawMapTexture(tex,x*48.0f-camX,y*32.0f-camY);
+    }
+    for(int x=startX;x<=endX;++x) for(int y=startY;y<=endY;++y) {
+        const auto& cell=mapCells[size_t(y)+size_t(x)*mapHeight];
+        if(cell.fileIdx==255)continue;
+        const int files[2]={(cell.fileIdx&0xF0)>>4,cell.fileIdx&0x0F};
+        const uint16_t ids[2]={cell.obj1,cell.obj2};
+        for(int k=0;k<2;++k) {
+            if(ids[k]==65535||files[k]>=14)continue;
+            MapTexture tex;if(!getMapTexture(files[k],ids[k],tex))continue;
+            if(tex.width<=48&&tex.height<=32)
+                drawMapTexture(tex,x*48.0f-camX,y*32.0f+32.0f-tex.height-camY);
+        }
+    }
+    const float px=playerX-camX,py=playerY-camY;
+    fallbackFill(px-15,py+8,30,8,.05f,.06f,.04f);
+    fallbackFill(px-9,py-7,18,24,.12f,.24f,.62f);
+    fallbackFill(px-7,py-21,14,14,.78f,.59f,.39f);
+    fallbackFill(px-10,py-24,20,6,.25f,.16f,.08f);
+    if(collisionDebug)fallbackFrame(px-14,py-17,28,34);
+    for(int x=startX;x<=endX;++x) for(int y=startY;y<=endY;++y) {
+        const auto& cell=mapCells[size_t(y)+size_t(x)*mapHeight];
+        if(cell.fileIdx==255)continue;
+        const int files[2]={(cell.fileIdx&0xF0)>>4,cell.fileIdx&0x0F};
+        const uint16_t ids[2]={cell.obj1,cell.obj2};
+        for(int k=0;k<2;++k) {
+            if(ids[k]==65535||files[k]>=14)continue;
+            MapTexture tex;if(!getMapTexture(files[k],ids[k],tex))continue;
+            if(tex.width>48||tex.height>32)
+                drawMapTexture(tex,x*48.0f-camX,y*32.0f+32.0f-tex.height-camY);
+        }
+    }
+}
+
 void drawTexture(int slot) {
     if(slot<0||slot>=4||!textureIds[slot]||!shaderProgram)return;
     const float left=textureX[slot]/400.0f-1.0f;
@@ -267,9 +398,20 @@ Java_com_mir2_android_NativeGameRenderer_nativeHitTest(JNIEnv*,jobject,jfloat sx
     if(inside(252+252,173+28,16,23))return 6; // close
     return 0;
 }
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_mir2_android_NativeGameRenderer_nativeLoadBichMap(JNIEnv* env,jobject,jstring rootPath) {
+    const char* p=env->GetStringUTFChars(rootPath,nullptr);
+    if(!p)return env->NewStringUTF("无法读取资源目录");
+    const bool ok=loadBichMap(p);
+    env->ReleaseStringUTFChars(rootPath,p);
+    if(!ok)return env->NewStringUTF(mapLoadError.c_str());
+    const std::string message="OK:比奇城地图已读取 "+mapFileName+"（"+std::to_string(mapWidth)+"×"+std::to_string(mapHeight)+"）";
+    return env->NewStringUTF(message.c_str());
+}
 extern "C" JNIEXPORT void JNICALL
 Java_com_mir2_android_NativeGameRenderer_nativeEnterWorld(JNIEnv*,jobject) {
-    worldMode=true; playerX=800.0f; playerY=600.0f; moveAxisX=0.0f; moveAxisY=0.0f;
+    if(mapWidth<=0||mapHeight<=0)return;
+    worldMode=true; moveAxisX=0.0f; moveAxisY=0.0f;
 }
 extern "C" JNIEXPORT void JNICALL
 Java_com_mir2_android_NativeGameRenderer_nativeSetMovement(JNIEnv*,jobject,jfloat x,jfloat y,jboolean running) {
@@ -291,8 +433,8 @@ Java_com_mir2_android_NativeGameRenderer_nativeRender(JNIEnv*,jobject) {
         if(len>1.0f){dx/=len;dy/=len;}
         const float speed=movementRun?3.4f:1.65f;
         const float nx=playerX+dx*speed, ny=playerY+dy*speed;
-        if(!collides(nx,playerY)) playerX=nx;
-        if(!collides(playerX,ny)) playerY=ny;
+        if(mapCellWalkable(nx,playerY)) playerX=nx;
+        if(mapCellWalkable(playerX,ny)) playerY=ny;
         drawWorld();
         glDisable(GL_SCISSOR_TEST);
         return;

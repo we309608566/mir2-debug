@@ -40,6 +40,7 @@ class NativeGameRenderer(
     external fun nativeLoadWilFrame(path: String, frameIndex: Int, slot: Int, x: Int, y: Int): Boolean
     external fun nativeHitTest(screenX: Float, screenY: Float): Int
     external fun nativeRender()
+    external fun nativeLoadBichMap(rootPath: String): String
     external fun nativeEnterWorld()
     external fun nativeSetMovement(x: Float, y: Float, running: Boolean)
     external fun nativeSetCollisionDebug(enabled: Boolean)
@@ -401,17 +402,30 @@ class NativeGameActivity : Activity() {
         userInput.visibility = View.GONE
         passInput.visibility = View.GONE
         status.visibility = View.GONE
-        surface.queueEvent { renderer.nativeEnterWorld() }
-        if (movementOverlay == null) {
-            movementOverlay = MovementOverlayView(this) { x, y, running, debug ->
-                surface.queueEvent {
-                    renderer.nativeSetMovement(x, y, running)
-                    renderer.nativeSetCollisionDebug(debug)
+        surface.queueEvent {
+            val result = renderer.nativeLoadBichMap(assetRoot)
+            if (result.startsWith("OK:")) {
+                renderer.nativeEnterWorld()
+                runOnUiThread {
+                    if (movementOverlay == null) {
+                        movementOverlay = MovementOverlayView(this) { x, y, running, debug ->
+                            surface.queueEvent {
+                                renderer.nativeSetMovement(x, y, running)
+                                renderer.nativeSetCollisionDebug(debug)
+                            }
+                        }
+                        rootLayout.addView(movementOverlay, FrameLayout.LayoutParams(-1, -1))
+                    } else movementOverlay?.visibility = View.VISIBLE
+                    toast("$characterName · ${result.removePrefix("OK:")}")
+                }
+            } else {
+                runOnUiThread {
+                    toast(result)
+                    userInput.visibility = View.VISIBLE
+                    passInput.visibility = View.VISIBLE
                 }
             }
-            rootLayout.addView(movementOverlay, FrameLayout.LayoutParams(-1, -1))
-        } else movementOverlay?.visibility = View.VISIBLE
-        toast("欢迎 $characterName · 已进入主城测试场景")
+        }
     }
 
     override fun onPause() { if (::surface.isInitialized) surface.onPause(); super.onPause() }
