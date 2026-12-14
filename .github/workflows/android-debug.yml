@@ -26,7 +26,6 @@ jobs:
       - name: Generate launcher icons from original dragon image
         run: |
           python3 -m pip install --quiet pillow
-          python3 tools/inspect_skin_atlas.py
           python3 tools/generate_launcher_icons.py
           python3 tools/generate_skin_assets.py
       - name: Build debug APK
