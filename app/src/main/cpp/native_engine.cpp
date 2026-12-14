@@ -149,7 +149,8 @@ void drawTexture(int slot) {
     const float right=(textureX[slot]+textureW[slot])/400.0f-1.0f;
     const float top=1.0f-textureY[slot]/300.0f;
     const float bottom=1.0f-(textureY[slot]+textureH[slot])/300.0f;
-    const GLfloat v[]={left,bottom,0,0, right,bottom,1,0, left,top,0,1, right,top,1,1};
+    // Android canvas uses top-left origin; invert V here so WIL frames are upright on the GL surface.
+    const GLfloat v[]={left,bottom,0,1, right,bottom,1,1, left,top,0,0, right,top,1,0};
     glUseProgram(shaderProgram);glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,textureIds[slot]);
     glUniform1i(glGetUniformLocation(shaderProgram,"uTex"),0);
     glEnableVertexAttribArray(0);glEnableVertexAttribArray(1);
