@@ -12,6 +12,57 @@
 namespace {
 int screenW=800, screenH=600, viewX=0, viewY=0, viewW=800, viewH=600;
 GLuint textureIds[4]={0,0,0,0}, shaderProgram=0;
+
+bool worldMode=false, collisionDebug=false, movementRun=false;
+float moveAxisX=0.0f, moveAxisY=0.0f, playerX=800.0f, playerY=600.0f;
+struct BlockRect { float x,y,w,h; };
+const BlockRect cityBlocks[] = {
+ {420,330,210,150},{700,250,190,170},{1040,350,210,150},
+ {360,760,230,180},{720,790,210,170},{1080,760,220,180},
+ {40,40,250,190},{1310,40,250,190},{40,970,250,190},{1310,970,250,190}
+};
+bool collides(float x,float y) {
+    if(x<18||y<18||x>1582||y>1182) return true;
+    for(const auto& b:cityBlocks)
+        if(x+12>b.x&&x-12<b.x+b.w&&y+12>b.y&&y-12<b.y+b.h) return true;
+    return false;
+}
+void drawWorld() {
+    const float camX=std::clamp(playerX-400.0f,0.0f,800.0f);
+    const float camY=std::clamp(playerY-300.0f,0.0f,600.0f);
+    fallbackFill(0,0,800,600,.12f,.22f,.12f);
+    for(int y=0;y<1200;y+=64) for(int x=0;x<1600;x+=64) {
+        const float sx=x-camX, sy=y-camY;
+        if(sx>800||sy>600||sx+64<0||sy+64<0) continue;
+        const bool road=(x>560&&x<1040)||(y>500&&y<700);
+        const float v=((x/64+y/64)%2)?0.025f:0.0f;
+        if(road) fallbackFill(sx,sy,64,64,.38f+v,.31f+v,.21f+v);
+        else fallbackFill(sx,sy,64,64,.16f+v,.29f+v,.15f+v);
+    }
+    // Main-city paved cross and decorative plaza.
+    fallbackFill(0,276-camY,1600,150,.39f,.32f,.23f);
+    fallbackFill(326-camX,0,150,1200,.39f,.32f,.23f);
+    fallbackFill(590-camX,450-camY,420,300,.48f,.39f,.27f);
+    fallbackFrame(590-camX,450-camY,420,300);
+    for(const auto& b:cityBlocks) {
+        const float sx=b.x-camX, sy=b.y-camY;
+        fallbackFill(sx,sy,b.w,b.h,.22f,.13f,.085f);
+        fallbackFill(sx+8,sy+8,b.w-16,b.h-16,.42f,.29f,.17f);
+        fallbackFill(sx+18,sy+18,b.w-36,12,.58f,.43f,.25f);
+        fallbackFrame(sx,sy,b.w,b.h);
+        if(collisionDebug) fallbackFrame(sx-2,sy-2,b.w+4,b.h+4);
+    }
+    // Player avatar: shadow, body, head and facing marker.
+    const float px=playerX-camX, py=playerY-camY;
+    fallbackFill(px-15,py+8,30,8,.05f,.06f,.04f);
+    fallbackFill(px-9,py-7,18,24,.12f,.24f,.62f);
+    fallbackFill(px-7,py-21,14,14,.78f,.59f,.39f);
+    fallbackFill(px-10,py-24,20,6,.25f,.16f,.08f);
+    if(collisionDebug) {
+        fallbackFrame(px-12,py-12,24,24);
+        fallbackFrame(8,8,784,584);
+    }
+}
 int textureW[4]={0,0,0,0}, textureH[4]={0,0,0,0}, textureX[4]={0,0,0,0}, textureY[4]={0,0,0,0};
 
 std::string lower(std::string s) {
@@ -214,10 +265,35 @@ Java_com_mir2_android_NativeGameRenderer_nativeHitTest(JNIEnv*,jobject,jfloat sx
     return 0;
 }
 extern "C" JNIEXPORT void JNICALL
+Java_com_mir2_android_NativeGameRenderer_nativeEnterWorld(JNIEnv*,jobject) {
+    worldMode=true; playerX=800.0f; playerY=600.0f; moveAxisX=0.0f; moveAxisY=0.0f;
+}
+extern "C" JNIEXPORT void JNICALL
+Java_com_mir2_android_NativeGameRenderer_nativeSetMovement(JNIEnv*,jobject,jfloat x,jfloat y,jboolean running) {
+    moveAxisX=std::clamp(float(x),-1.0f,1.0f); moveAxisY=std::clamp(float(y),-1.0f,1.0f);
+    movementRun=running==JNI_TRUE;
+}
+extern "C" JNIEXPORT void JNICALL
+Java_com_mir2_android_NativeGameRenderer_nativeSetCollisionDebug(JNIEnv*,jobject,jboolean enabled) {
+    collisionDebug=enabled==JNI_TRUE;
+}
+extern "C" JNIEXPORT void JNICALL
 Java_com_mir2_android_NativeGameRenderer_nativeRender(JNIEnv*,jobject) {
     glDisable(GL_SCISSOR_TEST);glViewport(0,0,screenW,screenH);
     glClearColor(.025f,.018f,.015f,1);glClear(GL_COLOR_BUFFER_BIT);
     glViewport(viewX,viewY,viewW,viewH);
+    if(worldMode) {
+        float dx=moveAxisX, dy=moveAxisY;
+        const float len=std::sqrt(dx*dx+dy*dy);
+        if(len>1.0f){dx/=len;dy/=len;}
+        const float speed=movementRun?3.4f:1.65f;
+        const float nx=playerX+dx*speed, ny=playerY+dy*speed;
+        if(!collides(nx,playerY)) playerX=nx;
+        if(!collides(playerX,ny)) playerY=ny;
+        drawWorld();
+        glDisable(GL_SCISSOR_TEST);
+        return;
+    }
     if(textureIds[0]) {
         textureX[0]=0;textureY[0]=0;textureW[0]=800;textureH[0]=600;
         drawTexture(0);
