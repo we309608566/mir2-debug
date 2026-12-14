@@ -8,6 +8,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.graphics.*
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.BitmapFactory
 import android.widget.ImageView
 import android.view.*
@@ -55,7 +56,22 @@ class MainActivity : Activity() {
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
-    private fun panelBg(): android.graphics.drawable.Drawable = DragonStoneDrawable()
+    private val skinPanelBitmap by lazy { BitmapFactory.decodeResource(resources, R.drawable.mir2_skin_panel) }
+    private val skinButtonBitmap by lazy { BitmapFactory.decodeResource(resources, R.drawable.mir2_skin_button) }
+    private val skinButtonPressedBitmap by lazy { BitmapFactory.decodeResource(resources, R.drawable.mir2_skin_button_pressed) }
+    private fun panelBg(): android.graphics.drawable.Drawable {
+        val texture = BitmapDrawable(resources, skinPanelBitmap).mutate()
+        val frame = GradientDrawable().apply {
+            setColor(Color.TRANSPARENT)
+            cornerRadius = dp(5).toFloat()
+            setStroke(dp(2), Color.rgb(145, 104, 58))
+        }
+        return android.graphics.drawable.LayerDrawable(arrayOf(texture, frame))
+    }
+    private fun skinButton(primary: Boolean): android.graphics.drawable.Drawable {
+        val bitmap = if (primary) skinButtonPressedBitmap else skinButtonBitmap
+        return BitmapDrawable(resources, bitmap).mutate()
+    }
     private fun carvedFrame(primary: Boolean, field: Boolean = false): android.graphics.drawable.Drawable {
         val top = if (field) Color.rgb(12, 11, 10) else if (primary) Color.rgb(150, 31, 18) else Color.rgb(78, 58, 42)
         val bottom = if (field) Color.rgb(35, 27, 21) else if (primary) Color.rgb(62, 8, 7) else Color.rgb(24, 19, 16)
@@ -79,8 +95,8 @@ class MainActivity : Activity() {
         }
     private fun button(s: String, primary: Boolean = false, click: () -> Unit) = Button(this).apply {
         text = s; textSize = 13f; isAllCaps = false
-        setTextColor(Color.WHITE)
-        background = carvedFrame(primary)
+        setTextColor(Color.rgb(255, 222, 151))
+        background = skinButton(primary)
         setOnClickListener { click() }
     }
     private fun card(title: String): LinearLayout {
