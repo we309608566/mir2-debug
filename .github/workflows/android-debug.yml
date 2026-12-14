@@ -23,6 +23,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Set up Android NDK and CMake
+        run: sdkmanager "ndk;27.2.12479018" "cmake;3.22.1"
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -37,14 +39,14 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: dongyi-manhuang-ui-v0.0.14
+          name: dongyi-manhuang-engine-v0.0.15
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
       - name: Publish direct APK release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.0.14
-          name: 东夷蛮荒控制中心 v0.0.14
+          tag_name: v0.0.15
+          name: 东夷蛮荒客户端引擎 v0.0.15
           files: app/build/outputs/apk/debug/app-debug.apk
           fail_on_unmatched_files: true
           generate_release_notes: false
