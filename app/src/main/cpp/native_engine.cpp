@@ -11,7 +11,8 @@
 
 namespace {
 int screenW=800, screenH=600, viewX=0, viewY=0, viewW=800, viewH=600;
-GLuint textureId=0, shaderProgram=0;
+GLuint textureIds[4]={0,0,0,0}, shaderProgram=0;
+int textureW[4]={0,0,0,0}, textureH[4]={0,0,0,0}, textureX[4]={0,0,0,0}, textureY[4]={0,0,0,0};
 
 std::string lower(std::string s) {
     std::transform(s.begin(),s.end(),s.begin(),[](unsigned char c){return static_cast<char>(std::tolower(c));});
@@ -63,8 +64,25 @@ void ensureShader() {
     if(!ok){glDeleteProgram(shaderProgram);shaderProgram=0;}
 }
 
+std::string resolveWilPath(const std::string& requested) {
+    std::string found=resolveFile(requested);
+    if(!found.empty()) return found;
+    namespace fs=std::filesystem;
+    fs::path p(requested), root=p.parent_path();
+    std::error_code ec;
+    if(root.empty()) root=".";
+    if(!fs::is_directory(root,ec)) return {};
+    for(const auto& entry:fs::directory_iterator(root,ec)) {
+        if(ec) break;
+        if(entry.is_directory() && lower(entry.path().filename().string())=="data") {
+            found=resolveFile((entry.path()/p.filename()).string());
+            if(!found.empty()) return found;
+        }
+    }
+    return {};
+}
 bool decodeWil(const std::string& requested,int index,int& width,int& height,std::vector<uint8_t>& rgba) {
-    const std::string path=resolveFile(requested); if(path.empty()||index<0)return false;
+    const std::string path=resolveWilPath(requested); if(path.empty()||index<0)return false;
     std::ifstream wil(path,std::ios::binary); if(!wil)return false;
     char magic[5]{};if(!wil.read(magic,5))return false;
     const bool ilib=std::string(magic,5)=="#ILIB";
@@ -79,6 +97,7 @@ bool decodeWil(const std::string& requested,int index,int& width,int& height,std
         if(ver==0){bt=1;wil.seekg(-4,std::ios::cur);}else bt=0;
     }
     if(count==0||count>100000||static_cast<uint32_t>(index)>=count)return false;
+    (void)paletteSize;
     std::vector<uint8_t> palette(1024);
     if(!wil.read(reinterpret_cast<char*>(palette.data()),1024))return false;
 
@@ -92,6 +111,7 @@ bool decodeWil(const std::string& requested,int index,int& width,int& height,std
     else{
         wix.seekg(36,std::ios::cur);
         if(!u32(wix,indexCount)||!u32(wix,wixVer))return false;
+        (void)wixVer;
         if(bt==1)wix.seekg(-4,std::ios::cur);
     }
     if(indexCount!=count)return false;
@@ -100,6 +120,7 @@ bool decodeWil(const std::string& requested,int index,int& width,int& height,std
     wil.clear();wil.seekg(static_cast<std::streamoff>(offset),std::ios::beg);
     int16_t w=0,h=0,hotX=0,hotY=0;
     if(!i16(wil,w)||!i16(wil,h)||!i16(wil,hotX)||!i16(wil,hotY))return false;
+    (void)hotX; (void)hotY;
     if(bt==0)wil.seekg(4,std::ios::cur);
     width=w;height=h;if(width<=0||height<=0||width>4096||height>4096)return false;
     const bool rgb565=colors>256;const int stride=alignedRow(width,rgb565?16:8);
@@ -122,10 +143,14 @@ bool decodeWil(const std::string& requested,int index,int& width,int& height,std
     }
     return true;
 }
-void drawTexture(){
-    if(!textureId||!shaderProgram)return;
-    const GLfloat v[]={-1,-1,0,0, 1,-1,1,0, -1,1,0,1, 1,1,1,1};
-    glUseProgram(shaderProgram);glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,textureId);
+void drawTexture(int slot) {
+    if(slot<0||slot>=4||!textureIds[slot]||!shaderProgram)return;
+    const float left=textureX[slot]/400.0f-1.0f;
+    const float right=(textureX[slot]+textureW[slot])/400.0f-1.0f;
+    const float top=1.0f-textureY[slot]/300.0f;
+    const float bottom=1.0f-(textureY[slot]+textureH[slot])/300.0f;
+    const GLfloat v[]={left,bottom,0,0, right,bottom,1,0, left,top,0,1, right,top,1,1};
+    glUseProgram(shaderProgram);glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,textureIds[slot]);
     glUniform1i(glGetUniformLocation(shaderProgram,"uTex"),0);
     glEnableVertexAttribArray(0);glEnableVertexAttribArray(1);
     glVertexAttribPointer(0,2,GL_FLOAT,GL_FALSE,4*sizeof(GLfloat),v);
@@ -148,7 +173,7 @@ void fallbackFrame(float x,float y,float w,float h){
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_mir2_android_NativeGameRenderer_nativeInit(JNIEnv*,jobject,jint w,jint h){
-    screenW=std::max(1,int(w));screenH=std::max(1,int(h));textureId=0;shaderProgram=0;
+    screenW=std::max(1,int(w));screenH=std::max(1,int(h));for(int i=0;i<4;++i)textureIds[i]=0;shaderProgram=0;
 }
 extern "C" JNIEXPORT void JNICALL
 Java_com_mir2_android_NativeGameRenderer_nativeResize(JNIEnv*,jobject,jint w,jint h){
@@ -158,23 +183,33 @@ Java_com_mir2_android_NativeGameRenderer_nativeResize(JNIEnv*,jobject,jint w,jin
     viewX=(screenW-viewW)/2;viewY=(screenH-viewH)/2;glViewport(0,0,screenW,screenH);
 }
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_mir2_android_NativeGameRenderer_nativeLoadWilFrame(JNIEnv* env,jobject,jstring filePath,jint frameIndex){
+Java_com_mir2_android_NativeGameRenderer_nativeLoadWilFrame(JNIEnv* env,jobject,jstring filePath,jint frameIndex,jint slot,jint x,jint y) {
+    if(slot<0||slot>=4)return JNI_FALSE;
     const char* p=env->GetStringUTFChars(filePath,nullptr);if(!p)return JNI_FALSE;
     int w=0,h=0;std::vector<uint8_t> pixels;bool ok=decodeWil(p,int(frameIndex),w,h,pixels);
     env->ReleaseStringUTFChars(filePath,p);if(!ok)return JNI_FALSE;
     ensureShader();if(!shaderProgram)return JNI_FALSE;
-    if(textureId)glDeleteTextures(1,&textureId);
-    glGenTextures(1,&textureId);glBindTexture(GL_TEXTURE_2D,textureId);
+    if(textureIds[slot])glDeleteTextures(1,&textureIds[slot]);
+    glGenTextures(1,&textureIds[slot]);glBindTexture(GL_TEXTURE_2D,textureIds[slot]);
     glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
     glPixelStorei(GL_UNPACK_ALIGNMENT,1);glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,w,h,0,GL_RGBA,GL_UNSIGNED_BYTE,pixels.data());
+    textureW[slot]=w;textureH[slot]=h;textureX[slot]=int(x);textureY[slot]=int(y);
     return glGetError()==GL_NO_ERROR?JNI_TRUE:JNI_FALSE;
 }
 extern "C" JNIEXPORT void JNICALL
-Java_com_mir2_android_NativeGameRenderer_nativeRender(JNIEnv*,jobject){
+Java_com_mir2_android_NativeGameRenderer_nativeRender(JNIEnv*,jobject) {
     glDisable(GL_SCISSOR_TEST);glViewport(0,0,screenW,screenH);
     glClearColor(.025f,.018f,.015f,1);glClear(GL_COLOR_BUFFER_BIT);
-    if(textureId&&shaderProgram){glViewport(viewX,viewY,viewW,viewH);drawTexture();glViewport(0,0,screenW,screenH);return;}
+    glViewport(viewX,viewY,viewW,viewH);
+    if(textureIds[0]) {
+        textureX[0]=0;textureY[0]=0;textureW[0]=800;textureH[0]=600;
+        drawTexture(0);
+        if(textureIds[1])drawTexture(1);
+        glViewport(0,0,screenW,screenH);
+        return;
+    }
+    glViewport(0,0,screenW,screenH);
     fallbackFill(0,0,800,600,.105f,.070f,.047f);fallbackFill(8,8,784,584,.20f,.13f,.075f);fallbackFrame(8,8,784,584);
     fallbackFill(46,40,112,520,.30f,.24f,.17f);fallbackFill(54,48,96,504,.39f,.31f,.22f);fallbackFrame(46,40,112,520);
     fallbackFill(642,40,112,520,.30f,.24f,.17f);fallbackFill(650,48,96,504,.39f,.31f,.22f);fallbackFrame(642,40,112,520);
