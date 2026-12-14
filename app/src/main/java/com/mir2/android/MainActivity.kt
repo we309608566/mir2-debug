@@ -43,6 +43,10 @@ class MainActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
     private val logs = mutableListOf<String>()
     private val fields = mutableMapOf<String, EditText>()
+    private val checkFields = mutableMapOf<String, CheckBox>()
+    private val spinnerFields = mutableMapOf<String, Spinner>()
+    private val radioSettings = mutableMapOf<String, () -> Boolean>()
+    private val seekFields = mutableMapOf<String, SeekBar>()
     private lateinit var root: LinearLayout
     private lateinit var content: FrameLayout
     private lateinit var footer: TextView
@@ -75,7 +79,9 @@ class MainActivity : Activity() {
         showPage(0)
     }
 
-    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+    // Compact all layout dimensions uniformly; image drawables retain their intrinsic aspect ratio.
+    private fun dp(v: Int) = (v * resources.displayMetrics.density * 0.82f).toInt()
+    private fun font(v: Float) = v * 0.90f
     private val skinPanelBitmap by lazy { BitmapFactory.decodeResource(resources, R.drawable.mir2_skin_panel) }
     private val skinHeaderBitmap by lazy { BitmapFactory.decodeResource(resources, R.drawable.mir2_skin_header) }
     private val tabNormalBitmaps by lazy { intArrayOf(R.drawable.mir2_tab_client, R.drawable.mir2_tab_m2, R.drawable.mir2_tab_service).map { BitmapFactory.decodeResource(resources, it) } }
@@ -117,12 +123,12 @@ class MainActivity : Activity() {
     private fun editBg() = panelBg()
     private fun label(s: String, size: Float = 13f, color: Int = Color.WHITE, bold: Boolean = false) =
         TextView(this).apply {
-            text = s; textSize = size; setTextColor(color)
+            text = s; textSize = font(size); setTextColor(color)
             typeface = if (bold) Typeface.create("serif", Typeface.BOLD) else Typeface.DEFAULT
             gravity = Gravity.CENTER_VERTICAL
         }
     private fun button(s: String, primary: Boolean = false, click: () -> Unit) = Button(this).apply {
-        textSize = 13f; isAllCaps = false
+        textSize = font(13f); isAllCaps = false
         val atlasButton = when (s) {
             "保存设置", "启动游戏" -> saveButtonBitmap
             "恢复默认" -> resetButtonBitmap
@@ -174,62 +180,71 @@ class MainActivity : Activity() {
         line.addView(label(caption, 12f, Color.WHITE, true),
             LinearLayout.LayoutParams(dp(94), dp(44)))
         val input = EditText(this).apply {
-            setSingleLine(true); textSize = 13f; setTextColor(Color.WHITE)
+            setSingleLine(true); textSize = font(13f); setTextColor(Color.WHITE)
             setHintTextColor(Color.GRAY); background = editBg()
             setPadding(dp(9), 0, dp(8), 0)
             setText(prefs.getString(key, default)); imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
         }
         fields[key] = input
-        input.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                prefs.edit().putString(key, s?.toString() ?: "").apply()
-            }
-            override fun afterTextChanged(s: Editable?) {}
-        })
+        // Persist the completed value when focus leaves; no disk write for every keystroke.
+        input.onFocusChangeListener = View.OnFocusChangeListener { _, hasFocus ->
+            if (!hasFocus) saveAllSettings()
+        }
         line.addView(input, LinearLayout.LayoutParams(0, dp(42), 1f))
         line.setPadding(0, dp(3), 0, dp(3))
         return line
     }
-    private fun check(caption: String, key: String, default: Boolean) = CheckBox(this).apply {
-        text = caption; textSize = 12f; setTextColor(Color.WHITE)
+    private fun check(caption: String, key: String, default: Boolean): CheckBox {
+        val control = CheckBox(this).apply {
+        text = caption; textSize = font(12f); setTextColor(Color.WHITE)
         buttonDrawable = android.graphics.drawable.StateListDrawable().apply {
             addState(intArrayOf(android.R.attr.state_checked), BitmapDrawable(resources, checkboxCheckedBitmap))
             addState(intArrayOf(), BitmapDrawable(resources, checkboxUncheckedBitmap))
         }
         isChecked = prefs.getBoolean(key, default); tag = key
-        setOnCheckedChangeListener { _, checked -> prefs.edit().putBoolean(key, checked).apply() }
+        setOnCheckedChangeListener { _, _ -> saveAllSettings() }
+        }
+        checkFields[key] = control
+        return control
     }
     private fun spinner(values: List<String>, key: String, default: Int): Spinner {
         val sp = Spinner(this)
         sp.adapter = object : ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, values) {
             override fun getView(position: Int, convertView: View?, parent: android.view.ViewGroup): View =
                 (super.getView(position, convertView, parent) as TextView).apply {
-                    setTextColor(Color.WHITE); textSize = 13f; setPadding(dp(9), dp(7), dp(9), dp(7))
+                    setTextColor(Color.WHITE); textSize = font(13f); setPadding(dp(9), dp(7), dp(9), dp(7))
                     setBackgroundColor(Color.rgb(31, 24, 19))
                 }
             override fun getDropDownView(position: Int, convertView: View?, parent: android.view.ViewGroup): View =
                 (super.getDropDownView(position, convertView, parent) as TextView).apply {
-                    setTextColor(Color.WHITE); textSize = 14f; setPadding(dp(12), dp(11), dp(12), dp(11))
+                    setTextColor(Color.WHITE); textSize = font(14f); setPadding(dp(12), dp(11), dp(12), dp(11))
                     setBackgroundColor(Color.rgb(31, 24, 19))
                 }
         }
         sp.setSelection(prefs.getInt(key, default).coerceIn(0, values.size - 1))
         sp.background = editBg(); sp.tag = key
+        spinnerFields[key] = sp
         sp.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onNothingSelected(parent: AdapterView<*>?) {}
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                prefs.edit().putInt(key, position).apply()
+                saveAllSettings()
             }
         }
         return sp
     }
-    private fun save(keys: List<String>, checks: List<CheckBox>, spinners: List<Spinner>) {
+    private fun saveAllSettings() {
         val e = prefs.edit()
-        keys.forEach { e.putString(it, fields[it]?.text?.toString()?.trim() ?: "") }
-        checks.forEach { e.putBoolean(it.tag as String, it.isChecked) }
-        spinners.forEach { e.putInt(it.tag as String, it.selectedItemPosition) }
+        fields.forEach { (key, input) -> e.putString(key, input.text?.toString()?.trim() ?: "") }
+        checkFields.forEach { (key, control) -> e.putBoolean(key, control.isChecked) }
+        spinnerFields.forEach { (key, control) -> e.putInt(key, control.selectedItemPosition) }
+        radioSettings.forEach { (key, selected) -> e.putBoolean(key, selected()) }
+        seekFields.forEach { (key, control) -> e.putInt(key, control.progress) }
         e.apply()
+        if (::footer.isInitialized) footer.text = "配置状态：已保存    ·    " + clock()
+    }
+
+    private fun save(keys: List<String>, checks: List<CheckBox>, spinners: List<Spinner>) {
+        saveAllSettings()
         appendLog("配置已保存。")
         footer.text = "配置状态：已保存    ·    " + clock()
         Toast.makeText(this, "配置已保存", Toast.LENGTH_SHORT).show()
@@ -288,7 +303,8 @@ class MainActivity : Activity() {
         val windowed = RadioButton(this).apply { text = "窗口模式"; textSize = 12f; setTextColor(Color.WHITE); id = View.generateViewId() }
         radios.addView(full); radios.addView(windowed)
         radios.check(if (prefs.getBoolean("fullscreen", true)) full.id else windowed.id)
-        radios.setOnCheckedChangeListener { _, id -> prefs.edit().putBoolean("fullscreen", id == full.id).apply() }
+        radioSettings["fullscreen"] = { radios.checkedRadioButtonId == full.id }
+        radios.setOnCheckedChangeListener { _, _ -> saveAllSettings() }
         display.addView(radios)
         display.addView(label("画面质量", 12f, Color.rgb(239, 222, 187), true))
         val quality = spinner(listOf("低画质", "标准画质", "高画质", "极高画质"), "quality", 2)
@@ -306,11 +322,12 @@ class MainActivity : Activity() {
             thumbOffset = dp(12)
             splitTrack = false
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(s: SeekBar?, value: Int, fromUser: Boolean) { if (fromUser) prefs.edit().putInt("volume", value).apply() }
+                override fun onProgressChanged(s: SeekBar?, value: Int, fromUser: Boolean) { if (fromUser) saveAllSettings() }
                 override fun onStartTrackingTouch(s: SeekBar?) {}
                 override fun onStopTrackingTouch(s: SeekBar?) {}
             })
         }
+        seekFields["volume"] = volume
         audio.addView(volume); body.addView(audio)
         val other = card("启动与保存选项")
         val remember = check("记住设置", "remember_settings", true)
@@ -318,10 +335,7 @@ class MainActivity : Activity() {
         other.addView(remember); other.addView(autoLogin)
         val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         actions.addView(button("启动游戏", true) {
-            prefs.edit()
-                .putBoolean("fullscreen", radios.checkedRadioButtonId == full.id)
-                .putInt("volume", volume.progress)
-                .apply()
+            saveAllSettings()
             appendLog("客户端启动请求：当前页面配置已实时保存。")
             startLocalServices()
         }, LinearLayout.LayoutParams(0, dp(52), 1f))
@@ -330,6 +344,7 @@ class MainActivity : Activity() {
             fields["asset_root"]?.setText("/storage/emulated/0/mir2")
             full.isChecked = true; quality.setSelection(2); volume.progress = 75
             music.isChecked = true; sound.isChecked = true; remember.isChecked = true; autoLogin.isChecked = false
+            saveAllSettings()
         }, LinearLayout.LayoutParams(0, dp(52), 1f).apply { leftMargin = dp(7) })
         other.addView(actions); body.addView(other)
         scroll.addView(body); return scroll
@@ -415,7 +430,7 @@ class MainActivity : Activity() {
         logCard.addView(logScroll, LinearLayout.LayoutParams(-1, dp(235)))
         val auto = check("日志自动滚动", "log_auto_scroll", true)
         autoScroll = prefs.getBoolean("log_auto_scroll", true); auto.isChecked = autoScroll
-        auto.setOnCheckedChangeListener { _, checked -> autoScroll = checked; prefs.edit().putBoolean("log_auto_scroll", checked).apply() }
+        auto.setOnCheckedChangeListener { _, checked -> autoScroll = checked; saveAllSettings() }
         logCard.addView(auto); body.addView(logCard)
         val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         actions.addView(button("启动服务", true) { startLocalServices() }, LinearLayout.LayoutParams(0, dp(44), 1f))
