@@ -310,6 +310,26 @@ bool mapCellWalkable(float px,float py) {
     if(x<0||y<0||x>=mapWidth||y>=mapHeight)return false;
     return (mapCells[size_t(y)+size_t(x)*mapHeight].flag&0x01)!=0;
 }
+void drawMapTexture(const MapTexture& tex,float x,float y) {
+    if(!tex.id||tex.width<=0||tex.height<=0||!shaderProgram)return;
+    const float left=x/400.0f-1.0f,right=(x+tex.width)/400.0f-1.0f;
+    const float top=1.0f-y/300.0f,bottom=1.0f-(y+tex.height)/300.0f;
+    const GLfloat vertices[]={left,bottom,0,1,right,bottom,1,1,left,top,0,0,right,top,1,0};
+    glUseProgram(shaderProgram);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D,tex.id);
+    glUniform1i(glGetUniformLocation(shaderProgram,"uTex"),0);
+    glEnableVertexAttribArray(0);
+    glEnableVertexAttribArray(1);
+    glVertexAttribPointer(0,2,GL_FLOAT,GL_FALSE,4*sizeof(GLfloat),vertices);
+    glVertexAttribPointer(1,2,GL_FLOAT,GL_FALSE,4*sizeof(GLfloat),vertices+2);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
+    glDrawArrays(GL_TRIANGLE_STRIP,0,4);
+    glDisable(GL_BLEND);
+    glDisableVertexAttribArray(0);
+    glDisableVertexAttribArray(1);
+}
 void drawWorld() {
     if(mapWidth<=0||mapHeight<=0){fallbackFill(0,0,800,600,.025f,.018f,.015f);return;}
     const float maxX=std::max(0.0f,mapWidth*48.0f-800.0f),maxY=std::max(0.0f,mapHeight*32.0f-600.0f);
