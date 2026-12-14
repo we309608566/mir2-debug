@@ -130,14 +130,14 @@ class MainActivity : Activity() {
     private fun button(s: String, primary: Boolean = false, click: () -> Unit) = Button(this).apply {
         textSize = font(13f); isAllCaps = false
         val atlasButton = when (s) {
-            "保存设置", "启动游戏" -> saveButtonBitmap
+            "保存设置" -> saveButtonBitmap
             "恢复默认" -> resetButtonBitmap
             else -> null
         }
         if (atlasButton != null) {
             text = ""
             background = android.graphics.drawable.StateListDrawable().apply {
-                if (s == "保存设置" || s == "启动游戏") {
+                if (s == "保存设置") {
                     addState(intArrayOf(android.R.attr.state_pressed), fitted(saveButtonActiveBitmap))
                 }
                 addState(intArrayOf(), fitted(atlasButton))
@@ -148,7 +148,7 @@ class MainActivity : Activity() {
             setTextColor(Color.rgb(255, 222, 151))
             background = carvedFrame(primary)
         }
-        setOnClickListener { click() }
+        setOnClickListener { saveAllSettings(); click() }
     }
     private fun card(title: String): LinearLayout {
         val box = LinearLayout(this).apply {
@@ -270,7 +270,7 @@ class MainActivity : Activity() {
                 minHeight = 0; minWidth = 0
                 setPadding(0, 0, 0, 0)
                 background = skinTab(i, i == page)
-                setOnClickListener { showPage(i) }
+                setOnClickListener { saveAllSettings(); showPage(i) }
             }
             tabButtons.add(tab)
             tabs.addView(tab, LinearLayout.LayoutParams(0, dp(40), 1f).apply {
