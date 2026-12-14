@@ -19,13 +19,16 @@ class NativeGameRenderer(
 ) : GLSurfaceView.Renderer {
     external fun nativeInit(width: Int, height: Int)
     external fun nativeResize(width: Int, height: Int)
-    external fun nativeLoadWilFrame(path: String, frameIndex: Int): Boolean
+    external fun nativeLoadWilFrame(path: String, frameIndex: Int, slot: Int, x: Int, y: Int): Boolean
     external fun nativeRender()
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         nativeInit(800, 600)
-        val wilPath = File(assetRoot, "ChrSel.wil").absolutePath
-        onAssetStatus(nativeLoadWilFrame(wilPath, 0))
+        val bgPath = File(assetRoot, "ChrSel.wil").absolutePath
+        val uiPath = File(assetRoot, "Prguse.wil").absolutePath
+        val backgroundLoaded = nativeLoadWilFrame(bgPath, 22, 0, 0, 0)
+        val panelLoaded = nativeLoadWilFrame(uiPath, 60, 1, 252, 173)
+        onAssetStatus(backgroundLoaded && panelLoaded)
     }
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
@@ -62,8 +65,8 @@ class NativeGameActivity : Activity() {
             setEGLContextClientVersion(2)
             setRenderer(NativeGameRenderer(assetRoot) { loaded ->
                 runOnUiThread {
-                    status.text = if (loaded) "ChrSel.wil · frame 0 已加载"
-                    else "未读取到 ChrSel.wil，请检查素材目录与 WIX 索引"
+                    status.text = if (loaded) "ChrSel[22] 登录背景 + Prguse[60] 登录面板已加载"
+                    else "登录素材加载失败：请检查 data 目录内 ChrSel.wil/wix、Prguse.wil/wix"
                 }
             })
             renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
