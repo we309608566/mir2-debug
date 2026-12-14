@@ -2,6 +2,7 @@ package com.mir2.android
 
 import android.app.Activity
 import android.app.Dialog
+import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -336,8 +337,8 @@ class MainActivity : Activity() {
         val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         actions.addView(button("启动游戏", true) {
             saveAllSettings(updateStatus = false)
-            appendLog("客户端启动请求：当前页面配置已实时保存。")
-            startLocalServices()
+            appendLog("客户端启动请求：配置已保存，正在进入原生游戏引擎。")
+            startGameClient()
         }, LinearLayout.LayoutParams(0, dp(52), 1f))
         actions.addView(button("恢复默认") {
             fields["client_host"]?.setText("127.0.0.1"); fields["client_port"]?.setText("7000")
@@ -481,6 +482,18 @@ class MainActivity : Activity() {
         dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
         dialog.window?.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
         full.post { sc.fullScroll(View.FOCUS_DOWN) }
+    }
+
+    private fun startGameClient() {
+        val assetRoot = prefs.getString("asset_root", "/storage/emulated/0/mir2") ?: "/storage/emulated/0/mir2"
+        val intent = Intent(this, NativeGameActivity::class.java).apply {
+            putExtra("asset_root", assetRoot)
+            putExtra("client_host", prefs.getString("client_host", "127.0.0.1"))
+            putExtra("client_port", prefs.getString("client_port", "7000"))
+        }
+        footer.text = "客户端状态：正在启动原生游戏引擎"
+        appendLog("进入原生 C++ / OpenGL ES 游戏画布。素材目录：" + assetRoot)
+        startActivity(intent)
     }
 
     private fun startLocalServices() {
