@@ -127,10 +127,11 @@ bool decodeWil(const std::string& requested,int index,int& width,int& height,std
     std::vector<uint8_t> raw(static_cast<size_t>(stride)*height);
     if(!wil.read(reinterpret_cast<char*>(raw.data()),static_cast<std::streamsize>(raw.size())))return false;
     rgba.assign(static_cast<size_t>(width)*height*4,0);
+    // Keep decoded pixels in source top-to-bottom row order. OpenGL's V mapping
+    // is handled once in drawTexture(); flipping rows here as well would invert twice.
     for(int y=0;y<height;++y){
-        const int dy=height-1-y;
         for(int x=0;x<width;++x){
-            const size_t dst=(static_cast<size_t>(dy)*width+x)*4;
+            const size_t dst=(static_cast<size_t>(y)*width+x)*4;
             if(rgb565){
                 const size_t src=static_cast<size_t>(y)*stride+x*2;
                 const uint16_t px=uint16_t(raw[src])|(uint16_t(raw[src+1])<<8);
