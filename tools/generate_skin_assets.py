@@ -15,7 +15,7 @@ im.crop((0, 0, 542, 82)).save(OUT / "mir2_skin_header.png", optimize=True)
 
 # Clean stone interior from the large framed panel; the frame itself remains
 # drawn by Android so the texture can resize without stretching ornamental edges.
-im.crop((568, 242, 936, 526)).save(OUT / "mir2_skin_panel.png", optimize=True)
+im.crop((580, 260, 918, 505)).save(OUT / "mir2_skin_panel.png", optimize=True)
 
 # Top navigation tabs: original normal row and red selected row.
 tabs = [
