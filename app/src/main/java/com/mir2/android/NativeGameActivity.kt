@@ -9,16 +9,23 @@ import android.widget.FrameLayout
 import android.widget.TextView
 import android.graphics.Color
 import android.view.Gravity
+import java.io.File
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 
-class NativeGameRenderer : GLSurfaceView.Renderer {
+class NativeGameRenderer(
+    private val assetRoot: String,
+    private val onAssetStatus: (Boolean) -> Unit
+) : GLSurfaceView.Renderer {
     external fun nativeInit(width: Int, height: Int)
     external fun nativeResize(width: Int, height: Int)
+    external fun nativeLoadWilFrame(path: String, frameIndex: Int): Boolean
     external fun nativeRender()
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         nativeInit(800, 600)
+        val wilPath = File(assetRoot, "ChrSel.wil").absolutePath
+        onAssetStatus(nativeLoadWilFrame(wilPath, 0))
     }
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
@@ -30,14 +37,13 @@ class NativeGameRenderer : GLSurfaceView.Renderer {
     }
 
     companion object {
-        init {
-            System.loadLibrary("mir2engine")
-        }
+        init { System.loadLibrary("mir2engine") }
     }
 }
 
 class NativeGameActivity : Activity() {
     private lateinit var surface: GLSurfaceView
+    private lateinit var status: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -51,22 +57,28 @@ class NativeGameActivity : Activity() {
                 or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
+        val assetRoot = intent.getStringExtra("asset_root") ?: "/storage/emulated/0/mir2"
         surface = GLSurfaceView(this).apply {
             setEGLContextClientVersion(2)
-            setRenderer(NativeGameRenderer())
+            setRenderer(NativeGameRenderer(assetRoot) { loaded ->
+                runOnUiThread {
+                    status.text = if (loaded) "ChrSel.wil · frame 0 已加载"
+                    else "未读取到 ChrSel.wil，请检查素材目录与 WIX 索引"
+                }
+            })
             renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
         }
         val root = FrameLayout(this)
         root.addView(surface, FrameLayout.LayoutParams(-1, -1))
-        val label = TextView(this).apply {
-            text = "东夷蛮荒  ·  原生 C++ 游戏画布"
+        status = TextView(this).apply {
+            text = "正在读取十周年客户端登录素材…"
             textSize = 12f
             setTextColor(Color.rgb(245, 210, 145))
             setShadowLayer(4f, 1f, 1f, Color.BLACK)
             setPadding(18, 12, 18, 12)
             gravity = Gravity.TOP or Gravity.START
         }
-        root.addView(label, FrameLayout.LayoutParams(-1, -2, Gravity.TOP or Gravity.START))
+        root.addView(status, FrameLayout.LayoutParams(-1, -2, Gravity.TOP or Gravity.START))
         setContentView(root)
     }
 
