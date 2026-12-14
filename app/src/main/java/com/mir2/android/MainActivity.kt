@@ -63,6 +63,8 @@ class MainActivity : Activity() {
     private val saveButtonBitmap by lazy { BitmapFactory.decodeResource(resources, R.drawable.mir2_action_save) }
     private val saveButtonActiveBitmap by lazy { BitmapFactory.decodeResource(resources, R.drawable.mir2_action_save_active) }
     private val resetButtonBitmap by lazy { BitmapFactory.decodeResource(resources, R.drawable.mir2_action_reset) }
+    private val checkboxCheckedBitmap by lazy { BitmapFactory.decodeResource(resources, R.drawable.mir2_checkbox_checked) }
+    private val checkboxUncheckedBitmap by lazy { BitmapFactory.decodeResource(resources, R.drawable.mir2_checkbox_unchecked) }
     private fun panelBg(): android.graphics.drawable.Drawable {
         val texture = BitmapDrawable(resources, skinPanelBitmap).mutate()
         val frame = GradientDrawable().apply {
@@ -157,7 +159,10 @@ class MainActivity : Activity() {
     }
     private fun check(caption: String, key: String, default: Boolean) = CheckBox(this).apply {
         text = caption; textSize = 12f; setTextColor(Color.WHITE)
-        buttonTintList = android.content.res.ColorStateList.valueOf(Color.rgb(225, 178, 88))
+        buttonDrawable = android.graphics.drawable.StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_checked), BitmapDrawable(resources, checkboxCheckedBitmap))
+            addState(intArrayOf(), BitmapDrawable(resources, checkboxUncheckedBitmap))
+        }
         isChecked = prefs.getBoolean(key, default); tag = key
     }
     private fun spinner(values: List<String>, key: String, default: Int): Spinner {
