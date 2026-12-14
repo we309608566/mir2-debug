@@ -40,6 +40,9 @@ class NativeGameRenderer(
     external fun nativeLoadWilFrame(path: String, frameIndex: Int, slot: Int, x: Int, y: Int): Boolean
     external fun nativeHitTest(screenX: Float, screenY: Float): Int
     external fun nativeRender()
+    external fun nativeEnterWorld()
+    external fun nativeSetMovement(x: Float, y: Float, running: Boolean)
+    external fun nativeSetCollisionDebug(enabled: Boolean)
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         nativeInit(800, 600)
@@ -60,6 +63,8 @@ class NativeGameActivity : Activity() {
     private lateinit var userInput: EditText
     private lateinit var passInput: EditText
     private lateinit var renderer: NativeGameRenderer
+    private lateinit var rootLayout: FrameLayout
+    private var movementOverlay: MovementOverlayView? = null
     private val localData by lazy { getSharedPreferences("mir2_single_player", MODE_PRIVATE) }
     private var activeAccount: String = ""
 
@@ -83,6 +88,7 @@ class NativeGameActivity : Activity() {
             renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
         }
         val root = FrameLayout(this)
+        rootLayout = root
         root.addView(surface, FrameLayout.LayoutParams(-1, -1))
         userInput = makeInput(false).apply {
             imeOptions = EditorInfo.IME_ACTION_NEXT
@@ -387,14 +393,134 @@ class NativeGameActivity : Activity() {
             .setCancelable(false)
             .setNegativeButton("返回选人") { _, _ -> showCharacterSelection() }
             .setPositiveButton("确认进入") { _, _ ->
-                status.text = "角色 $characterName 已确认 · 预备进入游戏场景"
-                AlertDialog.Builder(this).setTitle("前置流程完成")
-                    .setMessage("登录、选服、选人、创建/删除人物及公告确认流程已完成。下一阶段接入地图场景与角色移动。")
-                    .setPositiveButton("返回角色选择") { _, _ -> showCharacterSelection() }
-                    .setNeutralButton("结束测试") { _, _ -> finish() }.show()
+                enterMainCity(characterName)
             }.show()
+    }
+
+    private fun enterMainCity(characterName: String) {
+        userInput.visibility = View.GONE
+        passInput.visibility = View.GONE
+        status.visibility = View.GONE
+        surface.queueEvent { renderer.nativeEnterWorld() }
+        if (movementOverlay == null) {
+            movementOverlay = MovementOverlayView(this) { x, y, running, debug ->
+                surface.queueEvent {
+                    renderer.nativeSetMovement(x, y, running)
+                    renderer.nativeSetCollisionDebug(debug)
+                }
+            }
+            rootLayout.addView(movementOverlay, FrameLayout.LayoutParams(-1, -1))
+        } else movementOverlay?.visibility = View.VISIBLE
+        toast("欢迎 $characterName · 已进入主城测试场景")
     }
 
     override fun onPause() { if (::surface.isInitialized) surface.onPause(); super.onPause() }
     override fun onResume() { super.onResume(); if (::surface.isInitialized) surface.onResume() }
+}
+
+
+private class MovementOverlayView(
+    context: Context,
+    private val onControl: (Float, Float, Boolean, Boolean) -> Unit
+) : View(context) {
+    private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    private var axisX = 0f
+    private var axisY = 0f
+    private var running = false
+    private var collisionDebug = false
+    private var joystickPointer = -1
+    private var joystickX = 0f
+    private var joystickY = 0f
+    private var radius = 0f
+    private var knobX = 0f
+    private var knobY = 0f
+
+    private fun notifyControl() = onControl(axisX, axisY, running, collisionDebug)
+
+    override fun onDraw(canvas: android.graphics.Canvas) {
+        super.onDraw(canvas)
+        val unit = resources.displayMetrics.density
+        radius = 58f * unit
+        joystickX = 92f * unit
+        joystickY = height - 92f * unit
+        val buttonX = width - 92f * unit
+        val buttonY = height - 94f * unit
+        paint.style = android.graphics.Paint.Style.FILL
+        paint.color = 0x55333333
+        canvas.drawCircle(joystickX, joystickY, radius, paint)
+        paint.color = 0x887A684E.toInt()
+        paint.style = android.graphics.Paint.Style.STROKE
+        paint.strokeWidth = 2f * unit
+        canvas.drawCircle(joystickX, joystickY, radius, paint)
+        paint.style = android.graphics.Paint.Style.FILL
+        paint.color = 0xCCB9A17B.toInt()
+        canvas.drawCircle(knobX.takeIf { joystickPointer >= 0 } ?: joystickX,
+            knobY.takeIf { joystickPointer >= 0 } ?: joystickY, 22f * unit, paint)
+
+        paint.color = if (running) 0xDD4F8A42.toInt() else 0xBB554638.toInt()
+        canvas.drawCircle(buttonX, buttonY, 34f * unit, paint)
+        paint.color = 0xFFF4E4C6.toInt()
+        paint.textAlign = android.graphics.Paint.Align.CENTER
+        paint.textSize = 13f * unit
+        canvas.drawText(if (running) "跑步" else "走路", buttonX, buttonY + 5f * unit, paint)
+
+        paint.color = if (collisionDebug) 0xDD9A573A.toInt() else 0xBB554638.toInt()
+        canvas.drawCircle(buttonX, buttonY - 82f * unit, 27f * unit, paint)
+        paint.color = 0xFFF4E4C6.toInt()
+        paint.textSize = 11f * unit
+        canvas.drawText(if (collisionDebug) "碰撞开" else "碰撞", buttonX, buttonY - 78f * unit, paint)
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        val unit = resources.displayMetrics.density
+        val jx = 92f * unit
+        val jy = height - 92f * unit
+        val r = 66f * unit
+        val bx = width - 92f * unit
+        val by = height - 94f * unit
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                val dx = event.x - jx
+                val dy = event.y - jy
+                if (dx * dx + dy * dy <= r * r) {
+                    joystickPointer = event.getPointerId(0)
+                    updateStick(event.x, event.y, jx, jy, r)
+                } else if (kotlin.math.hypot(event.x - bx, event.y - by) <= 42f * unit) {
+                    running = !running
+                    notifyControl()
+                    invalidate()
+                } else if (kotlin.math.hypot(event.x - bx, event.y - (by - 82f * unit)) <= 34f * unit) {
+                    collisionDebug = !collisionDebug
+                    notifyControl()
+                    invalidate()
+                }
+                return true
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val index = (0 until event.pointerCount).firstOrNull { event.getPointerId(it) == joystickPointer }
+                if (index != null) updateStick(event.getX(index), event.getY(index), jx, jy, r)
+                return true
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_UP -> {
+                if (event.getPointerId(event.actionIndex) == joystickPointer) {
+                    joystickPointer = -1
+                    axisX = 0f; axisY = 0f
+                    notifyControl(); invalidate()
+                }
+                return true
+            }
+        }
+        return true
+    }
+
+    private fun updateStick(x: Float, y: Float, cx: Float, cy: Float, limit: Float) {
+        var dx = x - cx
+        var dy = y - cy
+        val length = kotlin.math.hypot(dx, dy)
+        if (length > limit) { dx *= limit / length; dy *= limit / length }
+        knobX = cx + dx; knobY = cy + dy
+        axisX = (dx / limit).coerceIn(-1f, 1f)
+        axisY = (dy / limit).coerceIn(-1f, 1f)
+        notifyControl(); invalidate()
+    }
 }
