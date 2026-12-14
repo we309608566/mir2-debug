@@ -51,14 +51,15 @@ class MainActivity : Activity() {
         appendLog("控制中心已启动。")
         appendLog("配置存储：本地 SharedPreferences。")
         appendLog("龍图标资源：已从原始素材加载。")
-        appendLog("UI 皮肤图集：原始图集已随应用打包，控件切图映射仍需按原图坐标校准。")
+        appendLog("UI 皮肤已加载：原始标题横幅、三页导航按钮和石纹面板纹理。")
         showPage(0)
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
     private val skinPanelBitmap by lazy { BitmapFactory.decodeResource(resources, R.drawable.mir2_skin_panel) }
-    private val skinButtonBitmap by lazy { BitmapFactory.decodeResource(resources, R.drawable.mir2_skin_button) }
-    private val skinButtonPressedBitmap by lazy { BitmapFactory.decodeResource(resources, R.drawable.mir2_skin_button_pressed) }
+    private val skinHeaderBitmap by lazy { BitmapFactory.decodeResource(resources, R.drawable.mir2_skin_header) }
+    private val tabNormalBitmaps by lazy { intArrayOf(R.drawable.mir2_tab_client, R.drawable.mir2_tab_m2, R.drawable.mir2_tab_service).map { BitmapFactory.decodeResource(resources, it) } }
+    private val tabActiveBitmaps by lazy { intArrayOf(R.drawable.mir2_tab_client_active, R.drawable.mir2_tab_m2_active, R.drawable.mir2_tab_service_active).map { BitmapFactory.decodeResource(resources, it) } }
     private fun panelBg(): android.graphics.drawable.Drawable {
         val texture = BitmapDrawable(resources, skinPanelBitmap).mutate()
         val frame = GradientDrawable().apply {
@@ -68,8 +69,8 @@ class MainActivity : Activity() {
         }
         return android.graphics.drawable.LayerDrawable(arrayOf(texture, frame))
     }
-    private fun skinButton(primary: Boolean): android.graphics.drawable.Drawable {
-        val bitmap = if (primary) skinButtonPressedBitmap else skinButtonBitmap
+    private fun skinTab(index: Int, active: Boolean): android.graphics.drawable.Drawable {
+        val bitmap = if (active) tabActiveBitmaps[index] else tabNormalBitmaps[index]
         return BitmapDrawable(resources, bitmap).mutate()
     }
     private fun carvedFrame(primary: Boolean, field: Boolean = false): android.graphics.drawable.Drawable {
@@ -96,7 +97,7 @@ class MainActivity : Activity() {
     private fun button(s: String, primary: Boolean = false, click: () -> Unit) = Button(this).apply {
         text = s; textSize = 13f; isAllCaps = false
         setTextColor(Color.rgb(255, 222, 151))
-        background = skinButton(primary)
+        background = carvedFrame(primary)
         setOnClickListener { click() }
     }
     private fun card(title: String): LinearLayout {
@@ -178,27 +179,30 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.rgb(22, 18, 16))
             setPadding(dp(7), dp(7), dp(7), dp(5))
         }
-        val header = FrameLayout(this).apply { background = panelBg() }
-        val dragonIcon = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            setPadding(dp(9), dp(7), dp(9), dp(7))
-            setImageBitmap(assets.open("mir2-skin/source/mir2-ico.png").use { BitmapFactory.decodeStream(it) })
+        val header = FrameLayout(this).apply {
+            background = BitmapDrawable(resources, skinHeaderBitmap)
         }
-        header.addView(dragonIcon, FrameLayout.LayoutParams(dp(100), -1, Gravity.LEFT))
-        val title = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
-        title.addView(label("东夷蛮荒", 25f, Color.rgb(235, 190, 83), true))
-        title.addView(label("ANDROID 控制中心  ·  v0.0.9", 10f, Color.WHITE))
-        header.addView(title, FrameLayout.LayoutParams(-1, -1).apply { leftMargin = dp(94) })
-        root.addView(header, LinearLayout.LayoutParams(-1, dp(88)))
-        val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(5), 0, dp(5)) }
+        root.addView(header, LinearLayout.LayoutParams(-1, dp(70)))
+        val tabs = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(4), 0, dp(4))
+        }
         tabButtons.clear()
-        listOf("⚙  客户端设置", "⚔  M2设置", "▤  服务管理").forEachIndexed { i, name ->
-            val tab = button(name, i == page) { showPage(i) }
+        repeat(3) { i ->
+            val tab = Button(this).apply {
+                text = ""
+                minHeight = 0; minWidth = 0
+                setPadding(0, 0, 0, 0)
+                background = skinTab(i, i == page)
+                setOnClickListener { showPage(i) }
+            }
             tabButtons.add(tab)
-            tabs.addView(tab, LinearLayout.LayoutParams(0, dp(48), 1f).apply { if (i > 0) leftMargin = dp(3) })
+            tabs.addView(tab, LinearLayout.LayoutParams(0, dp(38), 1f).apply {
+                if (i > 0) leftMargin = dp(4)
+            })
         }
         root.addView(tabs)
-        content = FrameLayout(this)
+        content = FrameLayout(this).apply { background = panelBg() }
         root.addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
         footer = label("连接状态：未启动    ·    配置保存在本机", 10.5f, Color.rgb(255, 213, 132))
         footer.setPadding(dp(8), dp(7), dp(8), dp(7)); footer.background = panelBg()
@@ -356,14 +360,7 @@ class MainActivity : Activity() {
     private fun showPage(index: Int) {
         page = index
         tabButtons.forEachIndexed { i, tab ->
-            val selectedTab = i == index
-            tab.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                if (selectedTab) intArrayOf(Color.rgb(165, 35, 22), Color.rgb(69, 8, 8))
-                else intArrayOf(Color.rgb(75, 59, 44), Color.rgb(25, 20, 17))).apply {
-                cornerRadius = dp(4).toFloat()
-                setStroke(dp(1), if (selectedTab) Color.rgb(255, 203, 103) else Color.rgb(161, 119, 65))
-            }
-            tab.setTextColor(Color.WHITE)
+            tab.background = skinTab(i, i == index)
         }
         content.removeAllViews()
         val selected = when (index) { 0 -> clientPage; 1 -> m2Page; else -> servicePage }
