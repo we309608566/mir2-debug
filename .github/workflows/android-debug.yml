@@ -27,6 +27,7 @@ jobs:
         run: |
           python3 -m pip install --quiet pillow
           python3 tools/generate_launcher_icons.py
+          python3 tools/generate_skin_assets.py
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
       - name: Upload APK artifact
