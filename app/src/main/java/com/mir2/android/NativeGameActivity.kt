@@ -369,7 +369,7 @@ class NativeGameActivity : Activity() {
         val name = list.optJSONObject(index)?.optString("name") ?: "该人物"
         AlertDialog.Builder(this).setTitle("删除人物")
             .setMessage("确定删除「$name」吗？此操作会从本地角色列表移除。")
-            .setNegativeButton("取消", null)
+            .setNegativeButton("取消") { _, _ -> onDone() }
             .setPositiveButton("确认删除") { _, _ ->
                 val latest = characters()
                 if (index in 0 until latest.length()) {
