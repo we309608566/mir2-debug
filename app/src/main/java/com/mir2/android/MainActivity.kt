@@ -11,12 +11,32 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.BitmapFactory
 import android.widget.ImageView
+import android.text.TextWatcher
+import android.text.Editable
 import android.view.*
 import android.widget.*
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+private class FitCenterBitmapDrawable(private val bitmap: Bitmap) : android.graphics.drawable.Drawable() {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    override fun draw(canvas: Canvas) {
+        val b = bounds
+        if (b.width() <= 0 || b.height() <= 0 || bitmap.isRecycled) return
+        val scale = minOf(b.width().toFloat() / bitmap.width, b.height().toFloat() / bitmap.height)
+        val w = bitmap.width * scale
+        val h = bitmap.height * scale
+        val left = b.left + (b.width() - w) / 2f
+        val top = b.top + (b.height() - h) / 2f
+        canvas.drawBitmap(bitmap, null, RectF(left, top, left + w, top + h), paint)
+    }
+    override fun setAlpha(alpha: Int) { paint.alpha = alpha; invalidateSelf() }
+    override fun setColorFilter(colorFilter: ColorFilter?) { paint.colorFilter = colorFilter; invalidateSelf() }
+    @Suppress("DEPRECATION")
+    override fun getOpacity(): Int = android.graphics.PixelFormat.TRANSLUCENT
+}
 
 class MainActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("mir2_control", MODE_PRIVATE) }
@@ -66,6 +86,7 @@ class MainActivity : Activity() {
     private val checkboxCheckedBitmap by lazy { BitmapFactory.decodeResource(resources, R.drawable.mir2_checkbox_checked) }
     private val checkboxUncheckedBitmap by lazy { BitmapFactory.decodeResource(resources, R.drawable.mir2_checkbox_unchecked) }
     private val sliderThumbBitmap by lazy { BitmapFactory.decodeResource(resources, R.drawable.mir2_slider_thumb) }
+    private fun fitted(bitmap: Bitmap): android.graphics.drawable.Drawable = FitCenterBitmapDrawable(bitmap)
     private fun panelBg(): android.graphics.drawable.Drawable {
         val texture = BitmapDrawable(resources, skinPanelBitmap).mutate()
         val frame = GradientDrawable().apply {
@@ -77,7 +98,7 @@ class MainActivity : Activity() {
     }
     private fun skinTab(index: Int, active: Boolean): android.graphics.drawable.Drawable {
         val bitmap = if (active) tabActiveBitmaps[index] else tabNormalBitmaps[index]
-        return BitmapDrawable(resources, bitmap).mutate()
+        return fitted(bitmap)
     }
     private fun carvedFrame(primary: Boolean, field: Boolean = false): android.graphics.drawable.Drawable {
         val top = if (field) Color.rgb(12, 11, 10) else if (primary) Color.rgb(150, 31, 18) else Color.rgb(78, 58, 42)
@@ -103,13 +124,13 @@ class MainActivity : Activity() {
     private fun button(s: String, primary: Boolean = false, click: () -> Unit) = Button(this).apply {
         textSize = 13f; isAllCaps = false
         val atlasButton = when (s) {
-            "保存设置" -> if (primary) saveButtonActiveBitmap else saveButtonBitmap
+            "保存设置", "启动游戏" -> if (primary) saveButtonActiveBitmap else saveButtonBitmap
             "恢复默认" -> resetButtonBitmap
             else -> null
         }
         if (atlasButton != null) {
             text = ""
-            background = BitmapDrawable(resources, atlasButton).mutate()
+            background = fitted(atlasButton)
             setPadding(0, 0, 0, 0)
         } else {
             text = s
@@ -154,6 +175,13 @@ class MainActivity : Activity() {
             setText(prefs.getString(key, default)); imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
         }
         fields[key] = input
+        input.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                prefs.edit().putString(key, s?.toString() ?: "").apply()
+            }
+            override fun afterTextChanged(s: Editable?) {}
+        })
         line.addView(input, LinearLayout.LayoutParams(0, dp(42), 1f))
         line.setPadding(0, dp(3), 0, dp(3))
         return line
@@ -165,6 +193,7 @@ class MainActivity : Activity() {
             addState(intArrayOf(), BitmapDrawable(resources, checkboxUncheckedBitmap))
         }
         isChecked = prefs.getBoolean(key, default); tag = key
+        setOnCheckedChangeListener { _, checked -> prefs.edit().putBoolean(key, checked).apply() }
     }
     private fun spinner(values: List<String>, key: String, default: Int): Spinner {
         val sp = Spinner(this)
@@ -182,6 +211,12 @@ class MainActivity : Activity() {
         }
         sp.setSelection(prefs.getInt(key, default).coerceIn(0, values.size - 1))
         sp.background = editBg(); sp.tag = key
+        sp.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                prefs.edit().putInt(key, position).apply()
+            }
+        }
         return sp
     }
     private fun save(keys: List<String>, checks: List<CheckBox>, spinners: List<Spinner>) {
@@ -201,7 +236,7 @@ class MainActivity : Activity() {
             setPadding(dp(7), dp(7), dp(7), dp(5))
         }
         val header = FrameLayout(this).apply {
-            background = BitmapDrawable(resources, skinHeaderBitmap)
+            background = fitted(skinHeaderBitmap)
         }
         root.addView(header, LinearLayout.LayoutParams(-1, dp(54)))
         val tabs = LinearLayout(this).apply {
@@ -218,7 +253,7 @@ class MainActivity : Activity() {
                 setOnClickListener { showPage(i) }
             }
             tabButtons.add(tab)
-            tabs.addView(tab, LinearLayout.LayoutParams(0, dp(38), 1f).apply {
+            tabs.addView(tab, LinearLayout.LayoutParams(0, dp(40), 1f).apply {
                 if (i > 0) leftMargin = dp(4)
             })
         }
@@ -277,16 +312,20 @@ class MainActivity : Activity() {
         val autoLogin = check("启动时自动连接", "auto_login", false)
         other.addView(remember); other.addView(autoLogin)
         val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        actions.addView(button("保存设置", true) {
-            save(listOf("client_host", "client_port", "asset_root"), listOf(music, sound, remember, autoLogin), listOf(quality))
-            prefs.edit().putBoolean("fullscreen", radios.checkedRadioButtonId == full.id).putInt("volume", volume.progress).apply()
-        }, LinearLayout.LayoutParams(0, dp(44), 1f))
+        actions.addView(button("启动游戏", true) {
+            prefs.edit()
+                .putBoolean("fullscreen", radios.checkedRadioButtonId == full.id)
+                .putInt("volume", volume.progress)
+                .apply()
+            appendLog("客户端启动请求：当前页面配置已实时保存。")
+            startLocalServices()
+        }, LinearLayout.LayoutParams(0, dp(52), 1f))
         actions.addView(button("恢复默认") {
             fields["client_host"]?.setText("127.0.0.1"); fields["client_port"]?.setText("7000")
             fields["asset_root"]?.setText("/storage/emulated/0/mir2")
             full.isChecked = true; quality.setSelection(2); volume.progress = 75
             music.isChecked = true; sound.isChecked = true; remember.isChecked = true; autoLogin.isChecked = false
-        }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { leftMargin = dp(7) })
+        }, LinearLayout.LayoutParams(0, dp(52), 1f).apply { leftMargin = dp(7) })
         other.addView(actions); body.addView(other)
         scroll.addView(body); return scroll
     }
