@@ -15,9 +15,17 @@ import android.widget.FrameLayout
 import android.widget.TextView
 import android.widget.EditText
 import android.widget.Toast
+import android.widget.LinearLayout
+import android.widget.Spinner
+import android.widget.ArrayAdapter
+import android.widget.ListView
+import android.widget.Button
 import android.graphics.Color
 import android.text.InputType
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
+import java.security.MessageDigest
 import kotlin.math.min
 import kotlin.math.roundToInt
 import javax.microedition.khronos.egl.EGLConfig
@@ -41,18 +49,9 @@ class NativeGameRenderer(
         val panelLoaded = nativeLoadWilFrame(uiPath, 60, 1, 252, 173)
         onAssetStatus(backgroundLoaded && panelLoaded)
     }
-
-    override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
-        nativeResize(width, height)
-    }
-
-    override fun onDrawFrame(gl: GL10?) {
-        nativeRender()
-    }
-
-    companion object {
-        init { System.loadLibrary("mir2engine") }
-    }
+    override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) { nativeResize(width, height) }
+    override fun onDrawFrame(gl: GL10?) { nativeRender() }
+    companion object { init { System.loadLibrary("mir2engine") } }
 }
 
 class NativeGameActivity : Activity() {
@@ -61,19 +60,17 @@ class NativeGameActivity : Activity() {
     private lateinit var userInput: EditText
     private lateinit var passInput: EditText
     private lateinit var renderer: NativeGameRenderer
+    private val localData by lazy { getSharedPreferences("mir2_single_player", MODE_PRIVATE) }
+    private var activeAccount: String = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
         window.decorView.systemUiVisibility =
-            (View.SYSTEM_UI_FLAG_FULLSCREEN
-                or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION)
+            (View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-
         val assetRoot = intent.getStringExtra("asset_root") ?: "/storage/emulated/0/mir2"
         renderer = NativeGameRenderer(assetRoot) { loaded ->
             runOnUiThread {
@@ -82,11 +79,9 @@ class NativeGameActivity : Activity() {
             }
         }
         surface = GLSurfaceView(this).apply {
-            setEGLContextClientVersion(2)
-            setRenderer(renderer)
+            setEGLContextClientVersion(2); setRenderer(renderer)
             renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
         }
-
         val root = FrameLayout(this)
         root.addView(surface, FrameLayout.LayoutParams(-1, -1))
         userInput = makeInput(false).apply {
@@ -101,27 +96,19 @@ class NativeGameActivity : Activity() {
                 if (action == EditorInfo.IME_ACTION_DONE) { submitLogin(); true } else false
             }
         }
-        root.addView(userInput)
-        root.addView(passInput)
-
+        root.addView(userInput); root.addView(passInput)
         status = TextView(this).apply {
-            text = "正在读取十周年客户端登录素材…"
-            textSize = 12f
-            setTextColor(Color.rgb(245, 210, 145))
-            setShadowLayer(4f, 1f, 1f, Color.BLACK)
-            setPadding(18, 12, 18, 12)
-            gravity = Gravity.TOP or Gravity.START
+            text = "正在读取十周年客户端登录素材…"; textSize = 12f
+            setTextColor(Color.rgb(245, 210, 145)); setShadowLayer(4f, 1f, 1f, Color.BLACK)
+            setPadding(18, 12, 18, 12); gravity = Gravity.TOP or Gravity.START
         }
         root.addView(status, FrameLayout.LayoutParams(-1, -2, Gravity.TOP or Gravity.START))
-
         surface.setOnTouchListener { _, event ->
-            if (event.action == MotionEvent.ACTION_UP) {
-                when (renderer.nativeHitTest(event.x, event.y)) {
-                    3 -> submitLogin()
-                    4 -> Toast.makeText(this, "注册界面正在接入原版控件", Toast.LENGTH_SHORT).show()
-                    5 -> Toast.makeText(this, "修改密码界面正在接入原版控件", Toast.LENGTH_SHORT).show()
-                    6 -> finish()
-                }
+            if (event.action == MotionEvent.ACTION_UP) when (renderer.nativeHitTest(event.x, event.y)) {
+                3 -> submitLogin()
+                4 -> showRegisterDialog()
+                5 -> showChangePasswordDialog()
+                6 -> finish()
             }
             true
         }
@@ -129,15 +116,11 @@ class NativeGameActivity : Activity() {
         surface.post { positionLoginInputs() }
     }
 
-    private fun makeInput(password: Boolean): EditText = EditText(this).apply {
-        setSingleLine(true)
-        textSize = 10f
-        setTextColor(Color.rgb(242, 222, 178))
-        setHintTextColor(Color.TRANSPARENT)
-        setBackgroundColor(Color.TRANSPARENT)
-        setPadding(2, 0, 2, 0)
-        includeFontPadding = false
-        gravity = Gravity.CENTER_VERTICAL or Gravity.START
+    private fun makeInput(password: Boolean) = EditText(this).apply {
+        setSingleLine(true); textSize = 10f
+        setTextColor(Color.rgb(242, 222, 178)); setHintTextColor(Color.TRANSPARENT)
+        setBackgroundColor(Color.TRANSPARENT); setPadding(2, 0, 2, 0)
+        includeFontPadding = false; gravity = Gravity.CENTER_VERTICAL or Gravity.START
         inputType = if (password) InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
                     else InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
     }
@@ -154,36 +137,264 @@ class NativeGameActivity : Activity() {
             params.topMargin = (offsetY + y * scale).roundToInt()
             view.layoutParams = params
         }
-        // Prguse[60] is 296x254 at (252,173); fields use Delphi-relative hit areas.
         place(userInput, 252 + 96, 173 + 85, 140, 17)
         place(passInput, 252 + 96, 173 + 117, 141, 17)
+    }
+
+    private fun hideKeyboard() {
+        val target = currentFocus ?: passInput
+        (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
+            .hideSoftInputFromWindow(target.windowToken, 0)
+    }
+    private fun digest(value: String): String {
+        val bytes = MessageDigest.getInstance("SHA-256").digest(value.toByteArray(Charsets.UTF_8))
+        return bytes.joinToString("") { "%02x".format(it) }
+    }
+    private fun accounts() = try {
+        JSONObject(localData.getString("accounts", "{}") ?: "{}")
+    } catch (_: Exception) { JSONObject() }
+    private fun saveAccounts(data: JSONObject) {
+        localData.edit().putString("accounts", data.toString()).apply()
+    }
+    private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).roundToInt()
+
+    private fun showRegisterDialog() {
+        val account = EditText(this).apply { hint = "新账号"; setSingleLine(true) }
+        val password = EditText(this).apply {
+            hint = "设置密码"; setSingleLine(true)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        val confirm = EditText(this).apply {
+            hint = "确认密码"; setSingleLine(true)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        val dialog = AlertDialog.Builder(this).setTitle("注册本地单机账号")
+            .setView(formPanel(account, password, confirm)).setNegativeButton("取消", null)
+            .setPositiveButton("注册", null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val name = account.text.toString().trim()
+                val pass = password.text.toString()
+                val all = accounts()
+                when {
+                    name.length !in 3..20 -> toast("账号长度需为 3–20 位")
+                    pass.length < 6 -> toast("密码至少需要 6 位")
+                    pass != confirm.text.toString() -> toast("两次输入的密码不一致")
+                    all.has(name) -> toast("该账号已经注册")
+                    else -> {
+                        all.put(name, digest(pass)); saveAccounts(all)
+                        userInput.setText(name); passInput.setText("")
+                        dialog.dismiss(); toast("注册成功，请使用新账号登录")
+                    }
+                }
+            }
+        }
+        dialog.show()
+    }
+
+    private fun showChangePasswordDialog() {
+        val account = EditText(this).apply { hint = "账号"; setSingleLine(true); setText(userInput.text.toString().trim()) }
+        val oldPass = EditText(this).apply {
+            hint = "原密码"; setSingleLine(true)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        val newPass = EditText(this).apply {
+            hint = "新密码（至少 6 位）"; setSingleLine(true)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        val dialog = AlertDialog.Builder(this).setTitle("修改本地账号密码")
+            .setView(formPanel(account, oldPass, newPass)).setNegativeButton("取消", null)
+            .setPositiveButton("确认修改", null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val name = account.text.toString().trim()
+                val old = oldPass.text.toString()
+                val fresh = newPass.text.toString()
+                val all = accounts()
+                when {
+                    !all.has(name) -> toast("该账号尚未注册，请先注册")
+                    all.optString(name) != digest(old) -> toast("原密码不正确")
+                    fresh.length < 6 -> toast("新密码至少需要 6 位")
+                    else -> {
+                        all.put(name, digest(fresh)); saveAccounts(all)
+                        if (userInput.text.toString().trim() == name) passInput.setText("")
+                        dialog.dismiss(); toast("密码修改成功")
+                    }
+                }
+            }
+        }
+        dialog.show()
+    }
+
+    private fun formPanel(vararg fields: EditText) = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL; setPadding(28, 12, 28, 4)
+        fields.forEach { addView(it, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(7) }) }
     }
 
     private fun submitLogin() {
         val account = userInput.text.toString().trim()
         val password = passInput.text.toString()
         if (account.isEmpty() || password.isEmpty()) {
-            Toast.makeText(this, "请输入账号和密码", Toast.LENGTH_SHORT).show()
+            toast("请输入账号和密码")
             if (account.isEmpty()) userInput.requestFocus() else passInput.requestFocus()
             return
         }
-        (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
-            .hideSoftInputFromWindow(passInput.windowToken, 0)
-        status.text = "本地 Mock 登录请求已提交 · 真实网关协议尚未接入"
-        AlertDialog.Builder(this)
-            .setTitle("单机登录")
-            .setMessage("账号输入已接收。当前版本只完成登录界面与本地输入验证，下一步接入模拟鉴权、选服和角色选择。")
-            .setPositiveButton("知道了", null)
-            .show()
+        val known = accounts()
+        if (known.has(account) && known.optString(account) != digest(password)) {
+            toast("账号或密码不正确"); passInput.requestFocus(); return
+        }
+        activeAccount = account
+        hideKeyboard()
+        status.text = "本地模拟登录成功 · 正在连接单机服务器"
+        showServerSelection()
     }
 
-    override fun onPause() {
-        if (::surface.isInitialized) surface.onPause()
-        super.onPause()
+    private fun showServerSelection() {
+        val servers = arrayOf("单机体验服  ·  本地模拟服务器", "本地测试服  ·  离线数据")
+        AlertDialog.Builder(this).setTitle("选择服务器")
+            .setSingleChoiceItems(servers, localData.getInt("last_server", 0)) { dialog, which ->
+                localData.edit().putInt("last_server", which).apply()
+                dialog.dismiss(); showCharacterSelection()
+            }
+            .setNegativeButton("返回登录", null).setCancelable(false).show()
     }
 
-    override fun onResume() {
-        super.onResume()
-        if (::surface.isInitialized) surface.onResume()
+    private fun characterKey() = "characters_" + digest(activeAccount).take(20)
+    private fun characters() = try {
+        JSONArray(localData.getString(characterKey(), "[]") ?: "[]")
+    } catch (_: Exception) { JSONArray() }
+    private fun saveCharacters(list: JSONArray) {
+        localData.edit().putString(characterKey(), list.toString()).apply()
     }
+
+    private fun showCharacterSelection() {
+        val list = characters()
+        val names = ArrayList<String>()
+        for (i in 0 until list.length()) {
+            val c = list.optJSONObject(i) ?: JSONObject()
+            names.add("${c.optString("name")}    ${c.optString("job")} / ${c.optString("gender")}")
+        }
+        val selected = intArrayOf(if (names.isNotEmpty()) 0 else -1)
+        val listView = ListView(this).apply {
+            choiceMode = ListView.CHOICE_MODE_SINGLE
+            adapter = ArrayAdapter(this@NativeGameActivity, android.R.layout.simple_list_item_single_choice, names)
+            if (selected[0] >= 0) setItemChecked(selected[0], true)
+            setOnItemClickListener { _, _, position, _ -> selected[0] = position }
+        }
+        val createButton = Button(this).apply { text = "创建人物"; isAllCaps = false }
+        val deleteButton = Button(this).apply { text = "删除选中人物"; isAllCaps = false }
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(createButton, LinearLayout.LayoutParams(0, dp(48), 1f))
+            addView(deleteButton, LinearLayout.LayoutParams(0, dp(48), 1f))
+        }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(listView, LinearLayout.LayoutParams(-1, dp(205)))
+            addView(actions, LinearLayout.LayoutParams(-1, dp(52)))
+        }
+        val dialog = AlertDialog.Builder(this).setTitle("选择角色  ·  ${names.size}/3")
+            .setView(content).setNegativeButton("返回选服", null)
+            .setPositiveButton("进入游戏", null).setCancelable(false).create()
+        dialog.setOnShowListener {
+            createButton.setOnClickListener {
+                if (characters().length() >= 3) { toast("每个账号最多创建 3 个角色"); return@setOnClickListener }
+                dialog.dismiss(); showCreateCharacter()
+            }
+            deleteButton.setOnClickListener {
+                val index = selected[0]
+                if (index !in 0 until characters().length()) {
+                    toast("请先选择要删除的人物")
+                } else {
+                    dialog.dismiss(); confirmDeleteCharacter(index) { showCharacterSelection() }
+                }
+            }
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val current = characters()
+                val index = selected[0]
+                if (index !in 0 until current.length()) { toast("请先选择一个人物"); return@setOnClickListener }
+                val character = current.optJSONObject(index) ?: JSONObject()
+                dialog.dismiss(); showAnnouncement(character.optString("name"))
+            }
+            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener {
+                dialog.dismiss(); showServerSelection()
+            }
+        }
+        dialog.show()
+    }
+
+    private fun showCreateCharacter() {
+        val name = EditText(this).apply { hint = "人物名称（2–12 个字符）"; setSingleLine(true) }
+        val jobs = Spinner(this).apply {
+            adapter = ArrayAdapter(this@NativeGameActivity, android.R.layout.simple_spinner_dropdown_item,
+                listOf("战士", "法师", "道士"))
+        }
+        val genders = Spinner(this).apply {
+            adapter = ArrayAdapter(this@NativeGameActivity, android.R.layout.simple_spinner_dropdown_item, listOf("男", "女"))
+        }
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(24), dp(8), dp(24), dp(4))
+            addView(name, LinearLayout.LayoutParams(-1, dp(48)))
+            addView(TextView(this@NativeGameActivity).apply { text = "职业" })
+            addView(jobs, LinearLayout.LayoutParams(-1, dp(48)))
+            addView(TextView(this@NativeGameActivity).apply { text = "性别" })
+            addView(genders, LinearLayout.LayoutParams(-1, dp(48)))
+        }
+        val dialog = AlertDialog.Builder(this).setTitle("创建人物").setView(panel)
+            .setNegativeButton("取消", null).setPositiveButton("创建", null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val characterName = name.text.toString().trim()
+                val chars = characters()
+                when {
+                    characterName.length !in 2..12 -> toast("人物名称长度需为 2–12 个字符")
+                    chars.length() >= 3 -> toast("每个账号最多创建 3 个角色")
+                    (0 until chars.length()).any { chars.optJSONObject(it)?.optString("name") == characterName } ->
+                        toast("该人物名称已存在")
+                    else -> {
+                        chars.put(JSONObject().put("name", characterName).put("job", jobs.selectedItem.toString())
+                            .put("gender", genders.selectedItem.toString()).put("level", 1))
+                        saveCharacters(chars); dialog.dismiss(); showCharacterSelection()
+                    }
+                }
+            }
+        }
+        dialog.show()
+    }
+
+    private fun confirmDeleteCharacter(index: Int, onDone: () -> Unit) {
+        val list = characters()
+        if (index !in 0 until list.length()) { toast("人物不存在"); onDone(); return }
+        val name = list.optJSONObject(index)?.optString("name") ?: "该人物"
+        AlertDialog.Builder(this).setTitle("删除人物")
+            .setMessage("确定删除「$name」吗？此操作会从本地角色列表移除。")
+            .setNegativeButton("取消") { _, _ -> onDone() }
+            .setPositiveButton("确认删除") { _, _ ->
+                val latest = characters()
+                if (index in 0 until latest.length()) {
+                    val updated = JSONArray()
+                    for (i in 0 until latest.length()) if (i != index) updated.put(latest.get(i))
+                    saveCharacters(updated)
+                }
+                onDone()
+            }.show()
+    }
+
+    private fun showAnnouncement(characterName: String) {
+        AlertDialog.Builder(this).setTitle("游戏公告")
+            .setMessage("欢迎进入东夷蛮荒！\n\n当前为本地单机模拟流程。角色：$characterName\n\n地图、战斗和真实服务器通信将在后续引擎阶段接入。")
+            .setCancelable(false)
+            .setNegativeButton("返回选人") { _, _ -> showCharacterSelection() }
+            .setPositiveButton("确认进入") { _, _ ->
+                status.text = "角色 $characterName 已确认 · 预备进入游戏场景"
+                AlertDialog.Builder(this).setTitle("前置流程完成")
+                    .setMessage("登录、选服、选人、创建/删除人物及公告确认流程已完成。下一阶段接入地图场景与角色移动。")
+                    .setPositiveButton("返回角色选择") { _, _ -> showCharacterSelection() }
+                    .setNeutralButton("结束测试") { _, _ -> finish() }.show()
+            }.show()
+    }
+
+    override fun onPause() { if (::surface.isInitialized) surface.onPause(); super.onPause() }
+    override fun onResume() { super.onResume(); if (::surface.isInitialized) surface.onResume() }
 }
