@@ -13,32 +13,22 @@ panel = im.crop((807, 389, 1102, 601))
 panel.save(OUT / "mir2_skin_panel.png", optimize=True)
 
 def erase_gold_caption(crop):
-    px = crop.load()
-    w, h = crop.size
-    mask = []
-    for y in range(h):
-        row=[]
-        for x in range(w):
-            r,g,b=px[x,y]
-            row.append(r > 155 and g > 105 and r > g * 1.12 and g > b * 1.28)
-        mask.append(row)
-    # Replace glyph pixels from nearby unmasked stone texture; iterative
-    # neighbor propagation preserves the original carved button body.
-    for _ in range(7):
-        changes=[]
-        for y in range(1,h-1):
-            for x in range(1,w-1):
-                if mask[y][x]:
-                    vals=[]
-                    for yy,xx in ((y-1,x),(y+1,x),(y,x-1),(y,x+1),(y-1,x-1),(y+1,x+1)):
-                        if not mask[yy][xx]:
-                            vals.append(px[xx,yy])
-                    if vals:
-                        changes.append((x,y,tuple(sum(v[i] for v in vals)//len(vals) for i in range(3))))
-        for x,y,c in changes:
-            px[x,y]=c
-            mask[y][x]=False
-    return crop
+    # The original atlas buttons contain captions. Rebuild only the caption
+    # field from the surrounding dark stone pixels, keeping the carved frame.
+    import numpy as np
+    arr = np.array(crop).copy()
+    h, w, _ = arr.shape
+    for y in range(12, min(66, h)):
+        band = arr[y, 18:w-18]
+        bright = (band[:,0] > 135) & (band[:,1] > 85) & (band[:,0] > band[:,2] * 1.35)
+        samples = band[~bright]
+        if len(samples):
+            color = np.median(samples, axis=0).astype(np.uint8)
+            for x in range(65, min(170, w)):
+                # A subtle deterministic grain keeps the center from looking flat.
+                delta = ((x * 17 + y * 13) % 7) - 3
+                arr[y, x] = np.clip(color.astype(int) + delta, 0, 255)
+    return Image.fromarray(arr)
 
 normal = erase_gold_caption(im.crop((790, 20, 1017, 97)))
 pressed = erase_gold_caption(im.crop((1040, 20, 1261, 97)))
