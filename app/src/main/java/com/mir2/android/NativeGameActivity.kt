@@ -19,6 +19,7 @@ import android.widget.LinearLayout
 import android.widget.Spinner
 import android.widget.ArrayAdapter
 import android.widget.ListView
+import android.widget.Button
 import android.graphics.Color
 import android.text.InputType
 import org.json.JSONArray
@@ -281,14 +282,33 @@ class NativeGameActivity : Activity() {
             if (selected[0] >= 0) setItemChecked(selected[0], true)
             setOnItemClickListener { _, _, position, _ -> selected[0] = position }
         }
+        val createButton = Button(this).apply { text = "创建人物"; isAllCaps = false }
+        val deleteButton = Button(this).apply { text = "删除选中人物"; isAllCaps = false }
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(createButton, LinearLayout.LayoutParams(0, dp(48), 1f))
+            addView(deleteButton, LinearLayout.LayoutParams(0, dp(48), 1f))
+        }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(listView, LinearLayout.LayoutParams(-1, dp(205)))
+            addView(actions, LinearLayout.LayoutParams(-1, dp(52)))
+        }
         val dialog = AlertDialog.Builder(this).setTitle("选择角色  ·  ${names.size}/3")
-            .setView(listView).setNegativeButton("返回选服", null)
-            .setNeutralButton("创建人物", null).setPositiveButton("进入游戏", null)
-            .setCancelable(false).create()
+            .setView(content).setNegativeButton("返回选服", null)
+            .setPositiveButton("进入游戏", null).setCancelable(false).create()
         dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+            createButton.setOnClickListener {
                 if (characters().length() >= 3) { toast("每个账号最多创建 3 个角色"); return@setOnClickListener }
                 dialog.dismiss(); showCreateCharacter()
+            }
+            deleteButton.setOnClickListener {
+                val index = selected[0]
+                if (index !in 0 until characters().length()) {
+                    toast("请先选择要删除的人物")
+                } else {
+                    dialog.dismiss(); confirmDeleteCharacter(index) { showCharacterSelection() }
+                }
             }
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val current = characters()
@@ -302,9 +322,6 @@ class NativeGameActivity : Activity() {
             }
         }
         dialog.show()
-        listView.setOnItemLongClickListener { _, _, position, _ ->
-            dialog.dismiss(); confirmDeleteCharacter(position) { showCharacterSelection() }; true
-        }
     }
 
     private fun showCreateCharacter() {
