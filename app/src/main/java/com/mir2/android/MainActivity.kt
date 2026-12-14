@@ -148,7 +148,7 @@ class MainActivity : Activity() {
             setTextColor(Color.rgb(255, 222, 151))
             background = carvedFrame(primary)
         }
-        setOnClickListener { saveAllSettings(); click() }
+        setOnClickListener { saveAllSettings(updateStatus = s != "启动游戏"); click() }
     }
     private fun card(title: String): LinearLayout {
         val box = LinearLayout(this).apply {
@@ -232,7 +232,7 @@ class MainActivity : Activity() {
         }
         return sp
     }
-    private fun saveAllSettings() {
+    private fun saveAllSettings(updateStatus: Boolean = true) {
         val e = prefs.edit()
         fields.forEach { (key, input) -> e.putString(key, input.text?.toString()?.trim() ?: "") }
         checkFields.forEach { (key, control) -> e.putBoolean(key, control.isChecked) }
@@ -240,7 +240,7 @@ class MainActivity : Activity() {
         radioSettings.forEach { (key, selected) -> e.putBoolean(key, selected()) }
         seekFields.forEach { (key, control) -> e.putInt(key, control.progress) }
         e.apply()
-        if (::footer.isInitialized) footer.text = "配置状态：已保存    ·    " + clock()
+        if (updateStatus && ::footer.isInitialized) footer.text = "配置状态：已保存    ·    " + clock()
     }
 
     private fun save(keys: List<String>, checks: List<CheckBox>, spinners: List<Spinner>) {
@@ -335,7 +335,7 @@ class MainActivity : Activity() {
         other.addView(remember); other.addView(autoLogin)
         val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         actions.addView(button("启动游戏", true) {
-            saveAllSettings()
+            saveAllSettings(updateStatus = false)
             appendLog("客户端启动请求：当前页面配置已实时保存。")
             startLocalServices()
         }, LinearLayout.LayoutParams(0, dp(52), 1f))
