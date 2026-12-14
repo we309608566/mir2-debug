@@ -41,6 +41,7 @@ class NativeGameRenderer(
     external fun nativeHitTest(screenX: Float, screenY: Float): Int
     external fun nativeRender()
     external fun nativeLoadBichMap(rootPath: String): String
+    fun loadBichMap(): String = nativeLoadBichMap(assetRoot)
     external fun nativeEnterWorld()
     external fun nativeSetMovement(x: Float, y: Float, running: Boolean)
     external fun nativeSetCollisionDebug(enabled: Boolean)
@@ -403,7 +404,7 @@ class NativeGameActivity : Activity() {
         passInput.visibility = View.GONE
         status.visibility = View.GONE
         surface.queueEvent {
-            val result = renderer.nativeLoadBichMap(assetRoot)
+            val result = renderer.loadBichMap()
             if (result.startsWith("OK:")) {
                 renderer.nativeEnterWorld()
                 runOnUiThread {
