@@ -9,19 +9,37 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Create small atlas preview for coordinate inspection
+      - name: Create contact sheet of proposed UI crops
         run: |
           python3 -m pip install --quiet pillow
           python3 - <<'PY'
           from pathlib import Path
-          from PIL import Image
+          from PIL import Image, ImageDraw
           from io import BytesIO
           import base64
-          p=Path("app/src/main/assets/mir2-skin/source/mir2-ui.png")
-          im=Image.open(p).convert("RGB")
+          im=Image.open("app/src/main/assets/mir2-skin/source/mir2-ui.png").convert("RGB")
           print(f"ATLAS_SIZE={im.width}x{im.height}")
-          im.thumbnail((640,480))
-          buf=BytesIO()
-          im.save(buf,format="JPEG",quality=55,optimize=True)
-          print("ATLAS_PREVIEW_B64="+base64.b64encode(buf.getvalue()).decode("ascii"))
+          crops=[
+            ("header", im.crop((0,0,542,82))),
+            ("panel", im.crop((568,242,936,526))),
+            ("client tab", im.crop((802,10,1032,84))),
+            ("client active", im.crop((802,102,1032,178))),
+            ("M2 tab", im.crop((1044,10,1265,84))),
+            ("M2 active", im.crop((1044,102,1265,178))),
+            ("service tab", im.crop((1279,10,1512,84))),
+            ("service active", im.crop((1279,102,1512,178))),
+          ]
+          sheet=Image.new("RGB",(900,640),(20,18,16))
+          d=ImageDraw.Draw(sheet)
+          x=y=10
+          for label,c in crops:
+            c.thumbnail((420,130))
+            if x+c.width>890:
+              x=10; y+=160
+            d.text((x,y),label,fill=(255,225,150))
+            sheet.paste(c,(x,y+18))
+            x+=c.width+20
+          sheet.thumbnail((800,570))
+          buf=BytesIO(); sheet.save(buf,format="JPEG",quality=60,optimize=True)
+          print("CROPS_PREVIEW_B64="+base64.b64encode(buf.getvalue()).decode("ascii"))
           PY
