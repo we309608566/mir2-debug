@@ -38,4 +38,13 @@ for name, left, right in actions:
     im.crop((left, 559, right, 619)).save(OUT / f"mir2_action_{name}.png", optimize=True)
     im.crop((left, 631, right, 691)).save(OUT / f"mir2_action_{name}_active.png", optimize=True)
 
+# Native CheckBox widgets use the atlas checkbox states as their button drawables.
+for name, rect in [
+    ("checked", (617, 582, 666, 630)),
+    ("unchecked", (695, 582, 744, 630)),
+]:
+    im.crop(rect).resize((72, 72), Image.Resampling.LANCZOS).save(
+        OUT / f"mir2_checkbox_{name}.png", optimize=True
+    )
+
 print("Generated header, stone panel texture, and six exact tab states from 1536x1024 atlas.")
