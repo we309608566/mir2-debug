@@ -182,7 +182,7 @@ class MainActivity : Activity() {
         val header = FrameLayout(this).apply {
             background = BitmapDrawable(resources, skinHeaderBitmap)
         }
-        root.addView(header, LinearLayout.LayoutParams(-1, dp(70)))
+        root.addView(header, LinearLayout.LayoutParams(-1, dp(54)))
         val tabs = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(0, dp(4), 0, dp(4))
