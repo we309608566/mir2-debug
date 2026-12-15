@@ -530,7 +530,7 @@ class NativeGameActivity : Activity() {
     }
 
     private fun showServerSelection() {
-        surface.queueEvent { renderer.loadServerSelectionUi() }
+        surface.queueEvent { renderer.loadServerSelectionUi(); runOnUiThread { flowOverlay?.invalidate() } }
         showFlowScreen("server", "选择服务器",
             listOf("请选择一个本地单机服务器", "无需连接互联网，角色数据保存在本机。"),
             mapOf("server_primary" to "单机体验服", "server_secondary" to "本地测试服", "back_login" to "返回登录"))
