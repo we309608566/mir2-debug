@@ -121,11 +121,10 @@ class Mir2FlowOverlayView(
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (event.actionMasked != MotionEvent.ACTION_UP) return true
         if (scale <= 0f) return true
-        val x = (event.x - offsetX) / scale
-        val y = (event.y - offsetY) / scale
-        // Post-login controls are hit-tested against the exact decoded WIL frame
-        // bounds in native_engine.cpp, which are also the bounds used for drawing.
-        val nativeAction = onHitTest(screen, x, y)
+        // nativeHitTest() converts surface-pixel coordinates into the 800x600
+        // virtual canvas using the GL viewport. Do not pass the already-normalized
+        // canvas coordinates here: that would apply the aspect-ratio transform twice.
+        val nativeAction = onHitTest(screen, event.x, event.y)
         if (nativeAction != null && actions.containsKey(nativeAction)) {
             onAction(nativeAction)
             return true
