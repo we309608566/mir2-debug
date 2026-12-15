@@ -140,9 +140,9 @@ class NativeGameRenderer(
         val jobLefts = intArrayOf(47, 92, 137)
         val genderLefts = intArrayOf(92, 137)
         val frames = listOf(
-            // Slot 1 is reused after login so the creation panel is composited
-            // over the existing character-selection scene instead of replacing it.
-            nativeLoadWilFrame(path, 73, 1, panelX, panelY),
+            // Slot 19 is reserved for the create dialog. Keep slot 1 (login Prguse[60])
+            // intact so returning to login never inherits the create-panel texture.
+            nativeLoadWilFrame(path, 73, 19, panelX, panelY),
             nativeLoadWilFrame(path, 74, 9, panelX + 47, panelY + 156),
             nativeLoadWilFrame(path, 75, 10, panelX + 92, panelY + 156),
             nativeLoadWilFrame(path, 76, 11, panelX + 137, panelY + 156),
