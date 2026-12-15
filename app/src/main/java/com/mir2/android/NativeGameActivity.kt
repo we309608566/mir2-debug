@@ -474,11 +474,11 @@ class NativeGameActivity : Activity() {
             action == "back_server" -> showServerSelection()
             action.startsWith("job_") -> {
                 selectedJobIndex = (action.substringAfter("_").toIntOrNull() ?: 0).coerceIn(0, 2)
-                showCreateCharacter()
+                showCreateCharacter(preserveInput = true)
             }
             action.startsWith("gender_") -> {
                 selectedGenderIndex = (action.substringAfter("_").toIntOrNull() ?: 0).coerceIn(0, 1)
-                showCreateCharacter()
+                showCreateCharacter(preserveInput = true)
             }
             action == "create_confirm" -> {
                 val characterName = characterNameInput?.text?.toString()?.trim().orEmpty()
@@ -541,13 +541,17 @@ class NativeGameActivity : Activity() {
             listOf("选择已有角色，或创建一个新角色。", "当前选中：$selectedName"), actions)
     }
 
-    private fun showCreateCharacter() {
+    private fun showCreateCharacter(preserveInput: Boolean = false) {
         val current = characters()
         if (current.length() >= 2) { toast("每个账号最多创建 2 个角色"); return }
         pendingCreateSlot = if (current.length() == 0) 0 else 1
         selectedCharacterIndex = pendingCreateSlot
         createPanelX = if (pendingCreateSlot == 0) 469 else 87
-        characterNameInput?.setText("")
+        if (!preserveInput) {
+            selectedJobIndex = 0
+            selectedGenderIndex = 0
+            characterNameInput?.setText("")
+        }
         surface.queueEvent { renderer.loadCharacterCreationUi(pendingCreateSlot, selectedJobIndex, selectedGenderIndex) }
         val jobs = listOf("战士", "法师", "道士")
         val genders = listOf("男", "女")
