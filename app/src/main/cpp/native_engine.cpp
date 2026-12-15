@@ -34,6 +34,10 @@ CharacterSlot characterSlots[2];
 int mapWidth=0,mapHeight=0;
 int playerDirection=0;
 int64_t lastWorldTickMs=0;
+uint64_t worldFrameCounter=0;
+float cameraX=0.0f,cameraY=0.0f;
+bool cameraInitialized=false;
+std::unordered_map<uint64_t,uint64_t> mapTextureLastUse;
 std::string mapAssetRoot,mapFileName,mapDescription,mapLoadError;
 std::vector<MapCell> mapCells;
 std::vector<MapTile> mapTiles;
@@ -194,6 +198,7 @@ bool loadBichMap(const std::string& root) {
     namespace fs=std::filesystem;
     mapWidth=mapHeight=0; mapCells.clear(); mapTiles.clear(); mapFileName.clear();
     mapDescription.clear(); mapAssetRoot=root;
+    worldFrameCounter=0; cameraInitialized=false; mapTextureLastUse.clear();
     for(auto& item:mapTextureCache) if(item.second.id) glDeleteTextures(1,&item.second.id);
     mapTextureCache.clear();
     for(auto& item:playerTextureCache) if(item.second.id) glDeleteTextures(1,&item.second.id);
@@ -297,7 +302,10 @@ bool getMapTexture(int fileIndex,int imageIndex,MapTexture& out) {
     if(fileIndex<0||fileIndex>=14||imageIndex<0||imageIndex>65534) return false;
     const uint64_t key=(uint64_t(uint32_t(fileIndex))<<32)|uint32_t(imageIndex);
     auto found=mapTextureCache.find(key);
-    if(found!=mapTextureCache.end()){out=found->second;return out.id!=0;}
+    if(found!=mapTextureCache.end()){
+        mapTextureLastUse[key]=worldFrameCounter;
+        out=found->second;return out.id!=0;
+    }
     int w=0,h=0;std::vector<uint8_t> rgba;
     const char* names[2]={mapWilFiles[fileIndex],mapWilFallbacks[fileIndex]};
     bool decoded=false;
@@ -319,7 +327,9 @@ bool getMapTexture(int fileIndex,int imageIndex,MapTexture& out) {
     glPixelStorei(GL_UNPACK_ALIGNMENT,1);
     glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,w,h,0,GL_RGBA,GL_UNSIGNED_BYTE,rgba.data());
     if(glGetError()!=GL_NO_ERROR){glDeleteTextures(1,&tex.id);return false;}
-    mapTextureCache.emplace(key,tex);out=tex;return true;
+    mapTextureCache.emplace(key,tex);
+    mapTextureLastUse[key]=worldFrameCounter;
+    out=tex;return true;
 }
 bool getPlayerTexture(int frame,PlayerTexture& out) {
     auto cached=playerTextureCache.find(frame);
@@ -426,8 +436,22 @@ void drawCharacterSlots() {
 }
 void drawWorld() {
     if(mapWidth<=0||mapHeight<=0){fallbackFill(0,0,800,600,.025f,.018f,.015f);return;}
+    ++worldFrameCounter;
+    // Keep only recently visible map textures; the MAP grid stays available,
+    // while distant WIL frames are released after they leave the active view.
+    if(worldFrameCounter%120==0) {
+        for(auto it=mapTextureCache.begin();it!=mapTextureCache.end();) {
+            const auto used=mapTextureLastUse.find(it->first);
+            if(used==mapTextureLastUse.end() || worldFrameCounter-used->second>180) {
+                if(it->second.id) glDeleteTextures(1,&it->second.id);
+                mapTextureLastUse.erase(it->first);
+                it=mapTextureCache.erase(it);
+            } else ++it;
+        }
+    }
     const float maxX=std::max(0.0f,mapWidth*48.0f-800.0f),maxY=std::max(0.0f,mapHeight*32.0f-600.0f);
-    const float camX=std::clamp(playerX-400.0f,0.0f,maxX),camY=std::clamp(playerY-300.0f,0.0f,maxY);
+    const float camX=std::clamp(cameraInitialized?cameraX:playerX-400.0f,0.0f,maxX);
+    const float camY=std::clamp(cameraInitialized?cameraY:playerY-300.0f,0.0f,maxY);
     fallbackFill(0,0,800,600,.035f,.027f,.020f);
     const int startX=std::max(0,int(camX/48.0f)-2),endX=std::min(mapWidth-1,int((camX+800)/48.0f)+2);
     const int startY=std::max(0,int(camY/32.0f)-2),endY=std::min(mapHeight-1,int((camY+600)/32.0f)+2);
@@ -675,6 +699,9 @@ extern "C" JNIEXPORT void JNICALL
 Java_com_mir2_android_NativeGameRenderer_nativeEnterWorld(JNIEnv*,jobject) {
     if(mapWidth<=0||mapHeight<=0)return;
     worldMode=true; moveAxisX=0.0f; moveAxisY=0.0f;
+    cameraX=std::clamp(playerX-400.0f,0.0f,std::max(0.0f,mapWidth*48.0f-800.0f));
+    cameraY=std::clamp(playerY-300.0f,0.0f,std::max(0.0f,mapHeight*32.0f-600.0f));
+    cameraInitialized=true;
 }
 extern "C" JNIEXPORT void JNICALL
 Java_com_mir2_android_NativeGameRenderer_nativeSetMovement(JNIEnv*,jobject,jfloat x,jfloat y,jboolean running) {
@@ -703,6 +730,11 @@ Java_com_mir2_android_NativeGameRenderer_nativeRender(JNIEnv*,jobject) {
         const float nx=playerX+dx*speed*dt, ny=playerY+dy*speed*dt;
         if(mapCellWalkable(nx,playerY)) playerX=nx;
         if(mapCellWalkable(playerX,ny)) playerY=ny;
+        const float targetX=std::clamp(playerX-400.0f,0.0f,std::max(0.0f,mapWidth*48.0f-800.0f));
+        const float targetY=std::clamp(playerY-300.0f,0.0f,std::max(0.0f,mapHeight*32.0f-600.0f));
+        const float follow=1.0f-std::exp(-8.0f*dt);
+        cameraX+=(targetX-cameraX)*follow;
+        cameraY+=(targetY-cameraY)*follow;
         (void)playerFrameIndex(dx,dy,moving,movementRun,nowMs);
         drawWorld();
         glDisable(GL_SCISSOR_TEST);
