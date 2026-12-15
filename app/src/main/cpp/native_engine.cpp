@@ -521,10 +521,12 @@ Java_com_mir2_android_NativeGameRenderer_nativeRender(JNIEnv*,jobject) {
         }
     } else if(uiScreen==3) {
         // Server-select panel first, then its slab overlay and idle button art.
-        for(int slot : {19,16,17}) if(textureIds[slot]) { drawTexture(slot); drewUi=true; }
+        const int serverSlots[3]={19,16,17};
+        for(int slot : serverSlots) if(textureIds[slot]) { drawTexture(slot); drewUi=true; }
     } else if(uiScreen==4) {
         // Skip slot 22 (pressed OK art) until a pressed-state is actually active.
-        for(int slot : {20,21,23}) if(textureIds[slot]) { drawTexture(slot); drewUi=true; }
+        const int announcementSlots[3]={20,21,23};
+        for(int slot : announcementSlots) if(textureIds[slot]) { drawTexture(slot); drewUi=true; }
     } else if(textureIds[1]) {
         drawTexture(1); drewUi=true;
     }
