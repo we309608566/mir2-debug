@@ -109,14 +109,13 @@ class NativeGameRenderer(
         // background, then controls at their actual Left/Top values.
         val frames = listOf(
             nativeLoadWilFrame(path, 65, 2, -1, -1),
-            // mirgo ten-year adapter: background #65 already contains idle buttons;
-            // these six images are drawn only while their matching hit zone is pressed.
-            nativeLoadWilFrame(path, 66, 3, 134, 454),
-            nativeLoadWilFrame(path, 67, 4, 685, 454),
-            nativeLoadWilFrame(path, 68, 5, 385, 456),
-            nativeLoadWilFrame(path, 69, 6, 348, 486),
-            nativeLoadWilFrame(path, 70, 7, 347, 506),
-            nativeLoadWilFrame(path, 72, 8, 379, 547)
+            // Ten-year Delphi FState.pas:900-925: exact control origins in 800x600.
+            nativeLoadWilFrame(path, 66, 3, 134, 424),
+            nativeLoadWilFrame(path, 67, 4, 602, 424),
+            nativeLoadWilFrame(path, 68, 5, 374, 427),
+            nativeLoadWilFrame(path, 69, 6, 349, 467),
+            nativeLoadWilFrame(path, 70, 7, 349, 505),
+            nativeLoadWilFrame(path, 72, 8, 349, 543)
         )
         val loaded = frames.all { it }
         for (slot in 0 until 2) {
@@ -131,32 +130,30 @@ class NativeGameRenderer(
 
     fun loadCharacterCreationUi(createIndex: Int, jobIndex: Int, genderIndex: Int): Boolean {
         val path = File(assetRoot, "Prguse.wil").absolutePath
-        // IntroScn chooses the panel side by empty slot; ten-year mirgo layout
-        // supplies the measured child positions for the 300x417 Prguse[73] panel.
+        // Delphi IntroScn.pas:1273-1284 chooses the panel side; FState.pas:933-965
+        // defines child controls in panel-local coordinates. Add the parent origin once.
         val panelX = if (createIndex == 0) 469 else 87
         val panelY = 63
-        // Coordinates measured against the ten-year Prguse[73] 300x417 panel
-        // in the mirgo adapter; children remain panel-local and are offset once.
-        val jobLefts = intArrayOf(47, 92, 137)
-        val genderLefts = intArrayOf(92, 137)
+        val jobLefts = intArrayOf(36, 103, 168)
+        val genderLefts = intArrayOf(70, 137)
+        val job = jobIndex.coerceIn(0, 2)
+        val gender = genderIndex.coerceIn(0, 1)
         val frames = listOf(
-            // Slot 19 is reserved for the create dialog. Keep slot 1 (login Prguse[60])
-            // intact so returning to login never inherits the create-panel texture.
+            // Keep the login panel in slot 1 untouched; create dialog owns slot 19.
             nativeLoadWilFrame(path, 73, 19, panelX, panelY),
-            nativeLoadWilFrame(path, 74, 9, panelX + 47, panelY + 156),
-            nativeLoadWilFrame(path, 75, 10, panelX + 92, panelY + 156),
-            nativeLoadWilFrame(path, 76, 11, panelX + 137, panelY + 156),
-            nativeLoadWilFrame(path, 77, 12, panelX + 92, panelY + 230),
-            nativeLoadWilFrame(path, 78, 13, panelX + 137, panelY + 230),
-            // The ten-year panel bakes the confirm/close artwork; only hit zones are needed.
-            // Delphi DccCloseDirectPaint uses highlight frames 55..59 only for the
-            // selected class/sex; default icons are already baked into frame 73.
-            nativeLoadWilFrame(path, 55 + jobIndex.coerceIn(0, 2), 16,
-                panelX + jobLefts[jobIndex.coerceIn(0, 2)], panelY + 156),
-            nativeLoadWilFrame(path, 58 + genderIndex.coerceIn(0, 1), 17,
-                panelX + genderLefts[genderIndex.coerceIn(0, 1)], panelY + 230)
+            // These frames provide exact hit rectangles; their icon art is baked into #73.
+            nativeLoadWilFrame(path, 74, 9, panelX + 36, panelY + 139),
+            nativeLoadWilFrame(path, 75, 10, panelX + 103, panelY + 139),
+            nativeLoadWilFrame(path, 76, 11, panelX + 168, panelY + 139),
+            nativeLoadWilFrame(path, 77, 12, panelX + 70, panelY + 211),
+            nativeLoadWilFrame(path, 78, 13, panelX + 137, panelY + 211),
+            nativeLoadWilFrame(path, 51, 14, panelX + 46, panelY + 273),
+            nativeLoadWilFrame(path, 52, 15, panelX + 138, panelY + 273),
+            // Selection highlight overlays use the original Delphi highlight frames.
+            nativeLoadWilFrame(path, 55 + job, 16, panelX + jobLefts[job], panelY + 139),
+            nativeLoadWilFrame(path, 58 + gender, 17, panelX + genderLefts[gender], panelY + 211)
         )
-        nativeSetCharacterSlot(createIndex.coerceIn(0, 1), true, jobIndex, genderIndex, true)
+        nativeSetCharacterSlot(createIndex.coerceIn(0, 1), true, job, gender, true)
         nativeSetUiScreen(2)
         return frames.all { it }
     }
