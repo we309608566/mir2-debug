@@ -380,6 +380,36 @@ class NativeGameActivity : Activity() {
         field.layoutParams = p
     }
 
+    private fun flowActionForHit(screenName: String, hit: Int): String? = when (screenName) {
+        "server" -> when (hit) {
+            30 -> "server_primary"
+            31 -> "server_secondary"
+            32 -> "back_login"
+            else -> null
+        }
+        "characters" -> when (hit) {
+            1 -> "character_0"
+            2 -> "character_1"
+            3 -> "enter_world"
+            4 -> "create_character"
+            5 -> "delete_character"
+            6 -> "exit_character_selection"
+            else -> null
+        }
+        "create" -> when (hit) {
+            10 -> "job_0"
+            11 -> "job_1"
+            12 -> "job_2"
+            13 -> "gender_0"
+            14 -> "gender_1"
+            15 -> "create_confirm"
+            16 -> "create_cancel"
+            else -> null
+        }
+        "announcement" -> if (hit == 40) "announcement_enter" else null
+        else -> null
+    }
+
     private fun handleFlowAction(action: String) {
         when {
             action == "server_primary" || action == "server_secondary" -> {
@@ -497,7 +527,7 @@ class NativeGameActivity : Activity() {
         actions["create_character"] = "创建人物"
         actions["enter_world"] = "进入游戏"
         actions["delete_character"] = "删除人物"
-        actions["back_server"] = "返回选服"
+        actions["exit_character_selection"] = "退出游戏"
         val selectedName = if (selectedCharacterIndex >= 0) list.optJSONObject(selectedCharacterIndex)?.optString("name") else "无"
         showFlowScreen("characters", "选择角色  ${list.length()}/3",
             listOf("选择已有角色，或创建一个新角色。", "当前选中：$selectedName"), actions)
