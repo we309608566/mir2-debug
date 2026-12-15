@@ -46,13 +46,19 @@ class Mir2FlowOverlayView(
         paint.color = 0xFFFFE4BD.toInt()
         paint.setShadowLayer(3f, 1f, 2f, 0xFF120B06.toInt())
         when (screen) {
-            "server", "delete" -> {
+            "server" -> {
                 paint.textAlign = Paint.Align.CENTER
                 paint.textSize = 21f
                 canvas.drawText(title, 400f, titleY(), paint)
                 paint.textAlign = Paint.Align.LEFT
                 paint.textSize = 15f
                 lines.forEachIndexed { index, line -> canvas.drawText(line, 275f, contentY(index), paint) }
+            }
+            "delete" -> {
+                // Delphi DMessageDlg size=1: text origin is modal-local (39,38).
+                paint.textAlign = Paint.Align.LEFT
+                paint.textSize = 14f
+                lines.forEachIndexed { index, line -> canvas.drawText(line, 249f, 248f + index * 16f, paint) }
             }
             "announcement" -> {
                 // Delphi FState.pas:2033-2038 places the notice text at modal-local (23,20).
@@ -106,24 +112,6 @@ class Mir2FlowOverlayView(
         if (nativeAction != null && actions.containsKey(nativeAction)) {
             onAction(nativeAction)
             return true
-        }
-        // The delete-confirm prompt is a temporary local-only dialog, not a Delphi
-        // post-login screen, so it retains its isolated overlay hit zones.
-        if (screen == "delete") {
-            val zones = hitZones.optJSONArray("buttons") ?: return true
-            for (i in 0 until zones.length()) {
-                val z = zones.optJSONObject(i) ?: continue
-                val id = z.optString("id")
-                if (!actions.containsKey(id)) continue
-                val left = z.optDouble("x", 0.0).toFloat()
-                val top = z.optDouble("y", 0.0).toFloat()
-                val right = left + z.optDouble("w", 0.0).toFloat()
-                val bottom = top + z.optDouble("h", 0.0).toFloat()
-                if (x >= left && x <= right && y >= top && y <= bottom) {
-                    onAction(id)
-                    return true
-                }
-            }
         }
         return true
     }
