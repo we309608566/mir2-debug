@@ -215,7 +215,18 @@ class NativeGameActivity : Activity() {
         root.addView(status, FrameLayout.LayoutParams(-1, -2, Gravity.TOP or Gravity.START))
         val flowConfig = assets.open("ui/post-login-flow.json").bufferedReader().use { JSONObject(it.readText()) }
         flowOverlay = Mir2FlowOverlayView(this, flowConfig,
-            { screenName, x, y -> flowActionForHit(screenName, renderer.nativeHitTest(x, y)) },
+            { screenName, x, y ->
+                // Overlay and GL surface are siblings, but Android may apply different
+                // insets/layout offsets. Convert overlay-local touch coordinates to
+                // GLSurfaceView-local pixels before the native viewport transform.
+                val overlayLocation = IntArray(2)
+                val surfaceLocation = IntArray(2)
+                flowOverlay?.getLocationOnScreen(overlayLocation)
+                surface.getLocationOnScreen(surfaceLocation)
+                val sx = x + overlayLocation[0] - surfaceLocation[0]
+                val sy = y + overlayLocation[1] - surfaceLocation[1]
+                flowActionForHit(screenName, renderer.nativeHitTest(sx, sy))
+            },
             { slot -> renderer.nativeGetTextureRect(slot) }
         ) { action -> handleFlowAction(action) }.apply {
             visibility = View.GONE
