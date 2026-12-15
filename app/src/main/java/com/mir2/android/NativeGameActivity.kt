@@ -471,7 +471,7 @@ class NativeGameActivity : Activity() {
                     toast("请先选择要删除的人物")
                 } else {
                     val name = characters().optJSONObject(selectedCharacterIndex)?.optString("name") ?: "该人物"
-                    surface.queueEvent { renderer.loadDeleteConfirmationUi() }
+                    surface.queueEvent { renderer.loadDeleteConfirmationUi(); runOnUiThread { flowOverlay?.invalidate() } }
                     showFlowScreen("delete", "", listOf("确定删除角色「$name」？"),
                         mapOf("confirm_delete" to "确认删除", "cancel_delete" to "取消"))
                 }
@@ -590,7 +590,7 @@ class NativeGameActivity : Activity() {
     }
 
     private fun showAnnouncement(characterName: String) {
-        surface.queueEvent { renderer.loadAnnouncementUi() }
+        surface.queueEvent { renderer.loadAnnouncementUi(); runOnUiThread { flowOverlay?.invalidate() } }
         showFlowScreen("announcement", "游戏公告",
             listOf("欢迎进入东夷蛮荒！", "当前为本地单机体验。", "角色：$characterName", "确认后加载本地比奇城地图并生成角色。"),
             mapOf("announcement_back" to "返回选人", "announcement_enter" to "确认进入"))
