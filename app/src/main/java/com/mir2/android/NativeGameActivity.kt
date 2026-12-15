@@ -105,12 +105,14 @@ class NativeGameRenderer(
         // background, then controls at their actual Left/Top values.
         val frames = listOf(
             nativeLoadWilFrame(path, 65, 2, -1, -1),
-            nativeLoadWilFrame(path, 66, 3, 134, 424),
-            nativeLoadWilFrame(path, 67, 4, 602, 424),
-            nativeLoadWilFrame(path, 68, 5, 374, 427),
-            nativeLoadWilFrame(path, 69, 6, 349, 467),
-            nativeLoadWilFrame(path, 70, 7, 349, 505),
-            nativeLoadWilFrame(path, 72, 8, 349, 543)
+            // mirgo ten-year adapter: background #65 already contains idle buttons;
+            // these six images are drawn only while their matching hit zone is pressed.
+            nativeLoadWilFrame(path, 66, 3, 134, 454),
+            nativeLoadWilFrame(path, 67, 4, 685, 454),
+            nativeLoadWilFrame(path, 68, 5, 385, 456),
+            nativeLoadWilFrame(path, 69, 6, 348, 486),
+            nativeLoadWilFrame(path, 70, 7, 347, 506),
+            nativeLoadWilFrame(path, 72, 8, 379, 547)
         )
         val loaded = frames.all { it }
         for (slot in 0 until 2) {
@@ -129,25 +131,27 @@ class NativeGameRenderer(
         // FState.pas:933-965 defines the child controls in panel-local coordinates.
         val panelX = if (createIndex == 0) 469 else 87
         val panelY = 63
-        val jobLefts = intArrayOf(36, 103, 168)
-        val genderLefts = intArrayOf(70, 137)
+        // Coordinates measured against the ten-year Prguse[73] 300x417 panel
+        // in the mirgo adapter; children remain panel-local and are offset once.
+        val jobLefts = intArrayOf(47, 92, 137)
+        val genderLefts = intArrayOf(92, 137)
         val frames = listOf(
             // Slot 1 is reused after login so the creation panel is composited
             // over the existing character-selection scene instead of replacing it.
             nativeLoadWilFrame(path, 73, 1, panelX, panelY),
-            nativeLoadWilFrame(path, 74, 9, panelX + 36, panelY + 139),
-            nativeLoadWilFrame(path, 75, 10, panelX + 103, panelY + 139),
-            nativeLoadWilFrame(path, 76, 11, panelX + 168, panelY + 139),
-            nativeLoadWilFrame(path, 77, 12, panelX + 70, panelY + 211),
-            nativeLoadWilFrame(path, 78, 13, panelX + 137, panelY + 211),
-            nativeLoadWilFrame(path, 51, 14, panelX + 46, panelY + 273),
-            nativeLoadWilFrame(path, 52, 15, panelX + 138, panelY + 273),
+            nativeLoadWilFrame(path, 74, 9, panelX + 47, panelY + 156),
+            nativeLoadWilFrame(path, 75, 10, panelX + 92, panelY + 156),
+            nativeLoadWilFrame(path, 76, 11, panelX + 137, panelY + 156),
+            nativeLoadWilFrame(path, 77, 12, panelX + 92, panelY + 230),
+            nativeLoadWilFrame(path, 78, 13, panelX + 137, panelY + 230),
+            nativeLoadWilFrame(path, 51, 14, panelX + 95, panelY + 359),
+            nativeLoadWilFrame(path, 52, 15, panelX + 246, panelY + 30),
             // Delphi DccCloseDirectPaint uses highlight frames 55..59 only for the
             // selected class/sex; default icons are already baked into frame 73.
             nativeLoadWilFrame(path, 55 + jobIndex.coerceIn(0, 2), 16,
-                panelX + jobLefts[jobIndex.coerceIn(0, 2)], panelY + 139),
+                panelX + jobLefts[jobIndex.coerceIn(0, 2)], panelY + 156),
             nativeLoadWilFrame(path, 58 + genderIndex.coerceIn(0, 1), 17,
-                panelX + genderLefts[genderIndex.coerceIn(0, 1)], panelY + 211)
+                panelX + genderLefts[genderIndex.coerceIn(0, 1)], panelY + 230)
         )
         nativeSetCharacterSlot(createIndex.coerceIn(0, 1), true, jobIndex, genderIndex, true)
         nativeSetUiScreen(2)
@@ -436,10 +440,10 @@ class NativeGameActivity : Activity() {
         val ox = (surface.width - 800f * scale) / 2f
         val oy = (surface.height - 600f * scale) / 2f
         val p = FrameLayout.LayoutParams((220 * scale).roundToInt(), (30 * scale).roundToInt())
-        p.leftMargin = (ox + (createPanelX + 63) * scale).roundToInt()
-        p.topMargin = (oy + (createPanelY + 79) * scale).roundToInt()
-        p.width = (129 * scale).roundToInt()
-        p.height = (21 * scale).roundToInt()
+        p.leftMargin = (ox + (createPanelX + 62) * scale).roundToInt()
+        p.topMargin = (oy + (createPanelY + 104) * scale).roundToInt()
+        p.width = (128 * scale).roundToInt()
+        p.height = (20 * scale).roundToInt()
         field.layoutParams = p
     }
 
