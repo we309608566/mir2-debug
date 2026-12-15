@@ -53,14 +53,14 @@ class NativeGameRenderer(
 
     fun loadServerSelectionUi(): Boolean {
         val slab = File(assetRoot, "Prguse2.wil").absolutePath
-        val ui3 = File(assetRoot, "ui3.wil").absolutePath
+        // Ten-year client mapping: Prguse2[256] is the server slab.
+        // ui3[0] is an alternate slab, not a second overlay to stack on top.
         val panelLoaded = nativeLoadWilFrame(slab, 256, 16, -1, -1)
         val panel = nativeGetTextureRect(16)
         val px = panel.getOrElse(0) { 250 }
         val py = panel.getOrElse(1) { 75 }
         val frames = listOf(
             panelLoaded,
-            nativeLoadWilFrame(ui3, 0, 19, -1, -1),
             nativeLoadWilFrame(slab, 286, 17, px + 65, py + 100),
             nativeLoadWilFrame(slab, 286, 18, px + 65, py + 145),
             // Pressed-state art uses the same Delphi button origin and its own frame bounds.
