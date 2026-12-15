@@ -189,7 +189,7 @@ class NativeGameRenderer(
     companion object { init { System.loadLibrary("mir2engine") } }
 }
 
-class NativeGameActivity : Activity() {
+class NativeGameActivity : Activity() {\n    private val sceneManager = SceneManager()
     private lateinit var surface: GLSurfaceView
     private lateinit var status: TextView
     private lateinit var userInput: EditText
@@ -211,7 +211,7 @@ class NativeGameActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        sceneManager.activate(SceneId.LOGIN)\n        requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
         window.decorView.systemUiVisibility =
             (View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
                 or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
@@ -439,7 +439,7 @@ class NativeGameActivity : Activity() {
         showServerSelection()
     }
 
-    private fun showFlowScreen(screen: String, title: String, lines: List<String>, actions: Map<String, String>) {
+    private fun showFlowScreen(screen: String, title: String, lines: List<String>, actions: Map<String, String>) {\n        sceneManager.activate(when (screen) {\n            "server" -> SceneId.SERVER_SELECTION\n            "characters" -> SceneId.CHARACTER_SELECTION\n            "create" -> SceneId.CHARACTER_CREATION\n            "delete" -> SceneId.DELETE_CONFIRMATION\n            "announcement" -> SceneId.ANNOUNCEMENT\n            else -> SceneId.LOGIN\n        })
         userInput.visibility = View.GONE
         passInput.visibility = View.GONE
         status.visibility = View.GONE
