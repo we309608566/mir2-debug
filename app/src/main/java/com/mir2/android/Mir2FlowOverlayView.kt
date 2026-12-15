@@ -48,12 +48,17 @@ class Mir2FlowOverlayView(
         paint.setShadowLayer(3f, 1f, 2f, 0xFF120B06.toInt())
         when (screen) {
             "server" -> {
+                // Keep the heading and helper copy above the two server buttons.
+                // The previous 220/245/270 baselines overlapped the button artwork
+                // loaded from Prguse2[286], making its labels appear displaced.
                 paint.textAlign = Paint.Align.CENTER
-                paint.textSize = 21f
-                canvas.drawText(title, 400f, titleY(), paint)
-                paint.textAlign = Paint.Align.LEFT
-                paint.textSize = 15f
-                lines.forEachIndexed { index, line -> canvas.drawText(line, 275f, contentY(index), paint) }
+                paint.textSize = 19f
+                canvas.drawText(title, 400f, 132f, paint)
+                paint.textAlign = Paint.Align.CENTER
+                paint.textSize = 12f
+                lines.take(2).forEachIndexed { index, line ->
+                    canvas.drawText(line, 400f, 153f + index * 16f, paint)
+                }
             }
             "delete" -> {
                 // Delphi DMessageDlg size=1: text origin is modal-local (39,38).
