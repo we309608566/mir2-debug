@@ -14,7 +14,7 @@
 
 namespace {
 int screenW=800, screenH=600, viewX=0, viewY=0, viewW=800, viewH=600;
-GLuint textureIds[16]={0}, shaderProgram=0;
+GLuint textureIds[24]={0}, shaderProgram=0;
 int uiScreen=0;
 
 bool worldMode=false, collisionDebug=false, movementRun=false;
@@ -42,7 +42,7 @@ const char* mapWilFallbacks[14]={
  "object1.wil","object2.wil"
 };
 void drawWorld();
-int textureW[16]={0}, textureH[16]={0}, textureX[16]={0}, textureY[16]={0};
+int textureW[24]={0}, textureH[24]={0}, textureX[24]={0}, textureY[24]={0};
 
 std::string lower(std::string s) {
     std::transform(s.begin(),s.end(),s.begin(),[](unsigned char c){return static_cast<char>(std::tolower(c));});
@@ -379,7 +379,7 @@ void drawWorld() {
 }
 
 void drawTexture(int slot) {
-    if(slot<0||slot>=16||!textureIds[slot]||!shaderProgram)return;
+    if(slot<0||slot>=24||!textureIds[slot]||!shaderProgram)return;
     const float left=textureX[slot]/400.0f-1.0f;
     const float right=(textureX[slot]+textureW[slot])/400.0f-1.0f;
     const float top=1.0f-textureY[slot]/300.0f;
@@ -409,7 +409,7 @@ void fallbackFrame(float x,float y,float w,float h){
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_mir2_android_NativeGameRenderer_nativeInit(JNIEnv*,jobject,jint w,jint h){
-    screenW=std::max(1,int(w));screenH=std::max(1,int(h));for(int i=0;i<16;++i)textureIds[i]=0;shaderProgram=0;uiScreen=0;
+    screenW=std::max(1,int(w));screenH=std::max(1,int(h));for(int i=0;i<24;++i)textureIds[i]=0;shaderProgram=0;uiScreen=0;
 }
 extern "C" JNIEXPORT void JNICALL
 Java_com_mir2_android_NativeGameRenderer_nativeResize(JNIEnv*,jobject,jint w,jint h){
@@ -420,7 +420,7 @@ Java_com_mir2_android_NativeGameRenderer_nativeResize(JNIEnv*,jobject,jint w,jin
 }
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_mir2_android_NativeGameRenderer_nativeLoadWilFrame(JNIEnv* env,jobject,jstring filePath,jint frameIndex,jint slot,jint x,jint y) {
-    if(slot<0||slot>=16)return JNI_FALSE;
+    if(slot<0||slot>=24)return JNI_FALSE;
     const char* p=env->GetStringUTFChars(filePath,nullptr);if(!p)return JNI_FALSE;
     int w=0,h=0;std::vector<uint8_t> pixels;bool ok=decodeWil(p,int(frameIndex),w,h,pixels);
     env->ReleaseStringUTFChars(filePath,p);if(!ok)return JNI_FALSE;
@@ -478,7 +478,7 @@ Java_com_mir2_android_NativeGameRenderer_nativeLoadBichMap(JNIEnv* env,jobject,j
 }
 extern "C" JNIEXPORT void JNICALL
 Java_com_mir2_android_NativeGameRenderer_nativeSetUiScreen(JNIEnv*,jobject,jint mode) {
-    uiScreen=std::clamp(int(mode),0,2);
+    uiScreen=std::clamp(int(mode),0,4);
 }
 extern "C" JNIEXPORT void JNICALL
 Java_com_mir2_android_NativeGameRenderer_nativeEnterWorld(JNIEnv*,jobject) {
@@ -512,8 +512,12 @@ Java_com_mir2_android_NativeGameRenderer_nativeRender(JNIEnv*,jobject) {
         return;
     }
     bool drewUi=false;
-    const int firstSlot=uiScreen==0?0:(uiScreen==1?2:8);
-    const int lastSlot=uiScreen==0?1:(uiScreen==1?7:15);
+    if(textureIds[0]) { drawTexture(0); drewUi=true; }
+    int firstSlot=1,lastSlot=1;
+    if(uiScreen==1){firstSlot=2;lastSlot=7;}
+    else if(uiScreen==2){firstSlot=8;lastSlot=15;}
+    else if(uiScreen==3){firstSlot=16;lastSlot=19;}
+    else if(uiScreen==4){firstSlot=20;lastSlot=23;}
     for(int slot=firstSlot;slot<=lastSlot;++slot) {
         if(textureIds[slot]) { drawTexture(slot); drewUi=true; }
     }
