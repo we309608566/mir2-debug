@@ -478,7 +478,7 @@ class NativeGameActivity : Activity() {
 
 private class MovementOverlayView(
     context: Context,
-    private val onControl: (Float, Float, Boolean, Boolean) -> Unit
+    private val onControl: (Float, Float, Boolean) -> Unit
 ) : View(context) {
     private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
     private var axisX = 0f
