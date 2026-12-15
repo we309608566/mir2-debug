@@ -439,6 +439,18 @@ void drawWorld() {
         if(tile.fileIdx!=255&&tile.image!=65535&&getMapTexture(tile.fileIdx,tile.image,tex))
             drawMapTexture(tex,x*48.0f-camX,y*32.0f-camY);
     }
+    struct WorldDrawItem {
+        float sortY;
+        int tieX;
+        bool player;
+        MapTexture texture;
+        float x;
+        float y;
+    };
+    std::vector<WorldDrawItem> drawQueue;
+    drawQueue.reserve(static_cast<size_t>(endX-startX+1)*static_cast<size_t>(endY-startY+1)*2+1);
+    // All MAP cell objects enter one painter-order queue. Do not split by
+    // bitmap dimensions: image size is unrelated to front/back occlusion.
     for(int x=startX;x<=endX;++x) for(int y=startY;y<=endY;++y) {
         const auto& cell=mapCells[size_t(y)+size_t(x)*mapHeight];
         if(cell.fileIdx==255)continue;
@@ -446,40 +458,47 @@ void drawWorld() {
         const uint16_t ids[2]={cell.obj1,cell.obj2};
         for(int k=0;k<2;++k) {
             if(ids[k]==65535||files[k]>=14)continue;
-            MapTexture tex;if(!getMapTexture(files[k],ids[k],tex))continue;
-            if(tex.width<=48&&tex.height<=32)
-                drawMapTexture(tex,x*48.0f-camX,y*32.0f+32.0f-tex.height-camY);
+            MapTexture tex;
+            if(!getMapTexture(files[k],ids[k],tex))continue;
+            const float drawX=x*48.0f-camX;
+            const float drawY=y*32.0f+32.0f-tex.height-camY;
+            drawQueue.push_back({y*32.0f+32.0f,x*2+k,false,tex,drawX,drawY});
         }
     }
     const float px=playerX-camX,py=playerY-camY;
-    fallbackFill(px-15,py+8,30,8,.05f,.06f,.04f);
     const int64_t nowMs=std::chrono::duration_cast<std::chrono::milliseconds>(
         std::chrono::steady_clock::now().time_since_epoch()).count();
     const bool moving=std::sqrt(moveAxisX*moveAxisX+moveAxisY*moveAxisY)>0.08f;
     const int frame=playerFrameIndex(moveAxisX,moveAxisY,moving,movementRun,nowMs);
     PlayerTexture actor;
+    MapTexture actorTexture{};
+    float actorX=px-9.0f,actorY=py-24.0f;
     if(getPlayerTexture(frame,actor)) {
-        drawMapTexture(MapTexture{actor.id,actor.width,actor.height},
-            px+actor.hotX,py+actor.hotY);
-    } else {
-        // Keep a visible fallback only when the ten-year client Hum.wil is unavailable.
-        fallbackFill(px-9,py-7,18,24,.12f,.24f,.62f);
-        fallbackFill(px-7,py-21,14,14,.78f,.59f,.39f);
-        fallbackFill(px-10,py-24,20,6,.25f,.16f,.08f);
+        actorTexture=MapTexture{actor.id,actor.width,actor.height};
+        actorX=px+actor.hotX;
+        actorY=py+actor.hotY;
     }
-    if(collisionDebug)fallbackFrame(px-14,py-17,28,34);
-    for(int x=startX;x<=endX;++x) for(int y=startY;y<=endY;++y) {
-        const auto& cell=mapCells[size_t(y)+size_t(x)*mapHeight];
-        if(cell.fileIdx==255)continue;
-        const int files[2]={(cell.fileIdx&0xF0)>>4,cell.fileIdx&0x0F};
-        const uint16_t ids[2]={cell.obj1,cell.obj2};
-        for(int k=0;k<2;++k) {
-            if(ids[k]==65535||files[k]>=14)continue;
-            MapTexture tex;if(!getMapTexture(files[k],ids[k],tex))continue;
-            if(tex.width>48||tex.height>32)
-                drawMapTexture(tex,x*48.0f-camX,y*32.0f+32.0f-tex.height-camY);
+    // Player and map objects share the same Y-sorted painter queue. The
+    // player's world Y is its foot/ground anchor, not the sprite's top edge.
+    drawQueue.push_back({playerY,std::numeric_limits<int>::max(),true,actorTexture,actorX,actorY});
+    std::stable_sort(drawQueue.begin(),drawQueue.end(),[](const WorldDrawItem& a,const WorldDrawItem& b) {
+        if(a.sortY!=b.sortY)return a.sortY<b.sortY;
+        return a.tieX<b.tieX;
+    });
+    for(const auto& item:drawQueue) {
+        if(item.player) {
+            if(item.texture.id) drawMapTexture(item.texture,item.x,item.y);
+            else {
+                // Keep a visible fallback only when the ten-year client Hum.wil is unavailable.
+                fallbackFill(px-9,py-7,18,24,.12f,.24f,.62f);
+                fallbackFill(px-7,py-21,14,14,.78f,.59f,.39f);
+                fallbackFill(px-10,py-24,20,6,.25f,.16f,.08f);
+            }
+        } else {
+            drawMapTexture(item.texture,item.x,item.y);
         }
     }
+    if(collisionDebug)fallbackFrame(px-14,py-17,28,34);
 }
 
 void drawTexture(int slot) {
