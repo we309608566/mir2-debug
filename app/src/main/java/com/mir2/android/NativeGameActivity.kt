@@ -70,11 +70,11 @@ class NativeGameRenderer(
         val panel = nativeGetTextureRect(16)
         val px = panel.getOrElse(0) { 250 }
         val py = panel.getOrElse(1) { 75 }
-        val panelWidth = panel.getOrElse(2) { 300 }
-        // Two local servers: use the ten-year mirgo panel-relative row layout.
-        val buttonX = px + (panelWidth - 180) / 2
-        val firstY = py + 180
-        val secondY = py + 222
+        // Delphi FState.pas:812-831: server buttons are panel-local (65,100)/(65,145).
+        // Only frame IDs are adapted to the ten-year Prguse2 mapping.
+        val buttonX = px + 65
+        val firstY = py + 100
+        val secondY = py + 145
         val frames = listOf(
             panelLoaded,
             nativeLoadWilFrame(slab, 286, 17, buttonX, firstY),
