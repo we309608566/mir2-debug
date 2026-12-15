@@ -189,7 +189,8 @@ class NativeGameRenderer(
     companion object { init { System.loadLibrary("mir2engine") } }
 }
 
-class NativeGameActivity : Activity() {\n    private val sceneManager = SceneManager()
+class NativeGameActivity : Activity() {
+    private val sceneManager = SceneManager()
     private lateinit var surface: GLSurfaceView
     private lateinit var status: TextView
     private lateinit var userInput: EditText
@@ -211,7 +212,8 @@ class NativeGameActivity : Activity() {\n    private val sceneManager = SceneMan
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        sceneManager.activate(SceneId.LOGIN)\n        requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        sceneManager.activate(SceneId.LOGIN)
+        requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
         window.decorView.systemUiVisibility =
             (View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
                 or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
@@ -439,7 +441,15 @@ class NativeGameActivity : Activity() {\n    private val sceneManager = SceneMan
         showServerSelection()
     }
 
-    private fun showFlowScreen(screen: String, title: String, lines: List<String>, actions: Map<String, String>) {\n        sceneManager.activate(when (screen) {\n            "server" -> SceneId.SERVER_SELECTION\n            "characters" -> SceneId.CHARACTER_SELECTION\n            "create" -> SceneId.CHARACTER_CREATION\n            "delete" -> SceneId.DELETE_CONFIRMATION\n            "announcement" -> SceneId.ANNOUNCEMENT\n            else -> SceneId.LOGIN\n        })
+    private fun showFlowScreen(screen: String, title: String, lines: List<String>, actions: Map<String, String>) {
+        sceneManager.activate(when (screen) {
+            "server" -> SceneId.SERVER_SELECTION
+            "characters" -> SceneId.CHARACTER_SELECTION
+            "create" -> SceneId.CHARACTER_CREATION
+            "delete" -> SceneId.DELETE_CONFIRMATION
+            "announcement" -> SceneId.ANNOUNCEMENT
+            else -> SceneId.LOGIN
+        })
         userInput.visibility = View.GONE
         passInput.visibility = View.GONE
         status.visibility = View.GONE
@@ -666,6 +676,8 @@ class NativeGameActivity : Activity() {\n    private val sceneManager = SceneMan
             if (result.startsWith("OK:")) {
                 renderer.nativeEnterWorld()
                 runOnUiThread {
+                    // The world is a first-class scene, not an implicit renderer mode.
+                    sceneManager.activate(SceneId.WORLD)
                     if (movementOverlay == null) {
                         movementOverlay = MovementOverlayView(this) { x, y, running ->
                             surface.queueEvent {
@@ -686,8 +698,22 @@ class NativeGameActivity : Activity() {\n    private val sceneManager = SceneMan
         }
     }
 
-    override fun onPause() { if (::surface.isInitialized) surface.onPause(); super.onPause() }
-    override fun onResume() { super.onResume(); if (::surface.isInitialized) surface.onResume() }
+    override fun onPause() {
+        sceneManager.pause()
+        if (::surface.isInitialized) surface.onPause()
+        super.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::surface.isInitialized) surface.onResume()
+        sceneManager.resume()
+    }
+
+    override fun onDestroy() {
+        sceneManager.release()
+        super.onDestroy()
+    }
 }
 
 
