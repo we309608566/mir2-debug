@@ -531,20 +531,39 @@ Java_com_mir2_android_NativeGameRenderer_nativeResize(JNIEnv*,jobject,jint w,jin
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_mir2_android_NativeGameRenderer_nativeLoadWilFrame(JNIEnv* env,jobject,jstring filePath,jint frameIndex,jint slot,jint x,jint y) {
     if(slot<0||slot>=24)return JNI_FALSE;
-    const char* p=env->GetStringUTFChars(filePath,nullptr);if(!p)return JNI_FALSE;
-    int w=0,h=0,hotX=0,hotY=0;std::vector<uint8_t> pixels;bool ok=decodeWil(p,int(frameIndex),w,h,pixels,&hotX,&hotY);
-    env->ReleaseStringUTFChars(filePath,p);if(!ok)return JNI_FALSE;
-    ensureShader();if(!shaderProgram)return JNI_FALSE;
+    auto clearSlot=[&](){
+        if(textureIds[slot])glDeleteTextures(1,&textureIds[slot]);
+        textureIds[slot]=0;
+        textureW[slot]=textureH[slot]=textureX[slot]=textureY[slot]=0;
+        textureHotX[slot]=textureHotY[slot]=0;
+    };
+    const char* p=env->GetStringUTFChars(filePath,nullptr);
+    if(!p){clearSlot();return JNI_FALSE;}
+    int w=0,h=0,hotX=0,hotY=0;std::vector<uint8_t> pixels;
+    const bool ok=decodeWil(p,int(frameIndex),w,h,pixels,&hotX,&hotY);
+    env->ReleaseStringUTFChars(filePath,p);
+    if(!ok){clearSlot();return JNI_FALSE;}
+    ensureShader();
+    if(!shaderProgram){clearSlot();return JNI_FALSE;}
+    while(glGetError()!=GL_NO_ERROR) {}
+    GLuint texture=0;
+    glGenTextures(1,&texture);
+    if(!texture){clearSlot();return JNI_FALSE;}
+    glBindTexture(GL_TEXTURE_2D,texture);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+    glPixelStorei(GL_UNPACK_ALIGNMENT,1);
+    glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,w,h,0,GL_RGBA,GL_UNSIGNED_BYTE,pixels.data());
+    if(glGetError()!=GL_NO_ERROR){glDeleteTextures(1,&texture);clearSlot();return JNI_FALSE;}
     if(textureIds[slot])glDeleteTextures(1,&textureIds[slot]);
-    glGenTextures(1,&textureIds[slot]);glBindTexture(GL_TEXTURE_2D,textureIds[slot]);
-    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
-    glPixelStorei(GL_UNPACK_ALIGNMENT,1);glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,w,h,0,GL_RGBA,GL_UNSIGNED_BYTE,pixels.data());
+    textureIds[slot]=texture;
     textureW[slot]=w;textureH[slot]=h;
     if(x==-1&&y==-1){textureX[slot]=(800-w)/2;textureY[slot]=(600-h)/2;}
     else {textureX[slot]=int(x);textureY[slot]=int(y);}
     textureHotX[slot]=hotX;textureHotY[slot]=hotY;
-    return glGetError()==GL_NO_ERROR?JNI_TRUE:JNI_FALSE;
+    return JNI_TRUE;
 }
 extern "C" JNIEXPORT void JNICALL
 Java_com_mir2_android_NativeGameRenderer_nativeSetCharacterAssetPath(JNIEnv* env,jobject,jstring path) {
@@ -675,9 +694,8 @@ Java_com_mir2_android_NativeGameRenderer_nativeRender(JNIEnv*,jobject) {
         if(textureIds[0]) { drawTexture(0); drewUi=true; }
         if(textureIds[1]) { drawTexture(1); drewUi=true; }
     } else if(uiScreen==1) {
-        // The original Delphi selection scene owns seven independent controls
-        // (frames 66..70 and 72). They are not assumed to be baked into frame 65:
-        // draw every successfully decoded control at the same origin used by hit-test.
+        // Character selection is a complete UI scene. Mark it as drawn so the
+        // generic fallback panel below cannot paint over the WIL textures.
         if(textureIds[2]) { drawTexture(2); drewUi=true; }
         for(int slot=3;slot<=8;++slot) {
             if(textureIds[slot]) { drawTexture(slot); drewUi=true; }
