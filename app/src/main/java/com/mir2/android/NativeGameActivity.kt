@@ -389,6 +389,10 @@ class NativeGameActivity : Activity() {
         val dialog = AlertDialog.Builder(this).setTitle("创建人物").setView(panel)
             .setNegativeButton("取消", null).setPositiveButton("创建", null).create()
         dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener {
+                dialog.dismiss()
+                showCharacterSelection()
+            }
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val characterName = name.text.toString().trim()
                 val chars = characters()
@@ -447,10 +451,10 @@ class NativeGameActivity : Activity() {
                 renderer.nativeEnterWorld()
                 runOnUiThread {
                     if (movementOverlay == null) {
-                        movementOverlay = MovementOverlayView(this) { x, y, running, debug ->
+                        movementOverlay = MovementOverlayView(this) { x, y, running ->
                             surface.queueEvent {
                                 renderer.nativeSetMovement(x, y, running)
-                                renderer.nativeSetCollisionDebug(debug)
+                                renderer.nativeSetCollisionDebug(false)
                             }
                         }
                         rootLayout.addView(movementOverlay, FrameLayout.LayoutParams(-1, -1))
@@ -480,7 +484,6 @@ private class MovementOverlayView(
     private var axisX = 0f
     private var axisY = 0f
     private var running = false
-    private var collisionDebug = false
     private var joystickPointer = -1
     private var joystickX = 0f
     private var joystickY = 0f
@@ -488,7 +491,7 @@ private class MovementOverlayView(
     private var knobX = 0f
     private var knobY = 0f
 
-    private fun notifyControl() = onControl(axisX, axisY, running, collisionDebug)
+    private fun notifyControl() = onControl(axisX, axisY, running)
 
     override fun onDraw(canvas: android.graphics.Canvas) {
         super.onDraw(canvas)
@@ -517,11 +520,6 @@ private class MovementOverlayView(
         paint.textSize = 13f * unit
         canvas.drawText(if (running) "跑步" else "走路", buttonX, buttonY + 5f * unit, paint)
 
-        paint.color = if (collisionDebug) 0xDD9A573A.toInt() else 0xBB554638.toInt()
-        canvas.drawCircle(buttonX, buttonY - 82f * unit, 27f * unit, paint)
-        paint.color = 0xFFF4E4C6.toInt()
-        paint.textSize = 11f * unit
-        canvas.drawText(if (collisionDebug) "碰撞开" else "碰撞", buttonX, buttonY - 78f * unit, paint)
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
@@ -542,8 +540,13 @@ private class MovementOverlayView(
                     running = !running
                     notifyControl()
                     invalidate()
-                } else if (kotlin.math.hypot(event.x - bx, event.y - (by - 82f * unit)) <= 34f * unit) {
-                    collisionDebug = !collisionDebug
+                }
+                return true
+            }
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                val index = event.actionIndex
+                if (kotlin.math.hypot(event.getX(index) - bx, event.getY(index) - by) <= 46f * unit) {
+                    running = !running
                     notifyControl()
                     invalidate()
                 }
