@@ -694,17 +694,14 @@ Java_com_mir2_android_NativeGameRenderer_nativeRender(JNIEnv*,jobject) {
         if(textureIds[0]) { drawTexture(0); drewUi=true; }
         if(textureIds[1]) { drawTexture(1); drewUi=true; }
     } else if(uiScreen==1) {
-        // Character selection is a complete UI scene. Mark it as drawn so the
-        // generic fallback panel below cannot paint over the WIL textures.
+        // Character-selection controls follow Delphi TDControl painting:
+        // FaceIndex art (Prguse 66..72) is drawn only while Downed. Their
+        // decoded frame rectangles remain loaded for hit testing at all times.
         if(textureIds[2]) { drawTexture(2); drewUi=true; }
-        for(int slot=3;slot<=8;++slot) {
-            if(textureIds[slot]) { drawTexture(slot); drewUi=true; }
-        }
         drawCharacterSlots();
-        // Keep the active control visually refreshed while it is being pressed.
         if(pressedHit>=1&&pressedHit<=6) {
             const int slot=pressedHit+2;
-            if(textureIds[slot]) drawTexture(slot);
+            if(textureIds[slot]) { drawTexture(slot); drewUi=true; }
         }
     } else if(uiScreen==2) {
         // Main selection buttons are hidden while the child create window is active.
