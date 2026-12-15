@@ -132,8 +132,36 @@ class Mir2FlowOverlayView(
         val nativeAction = onHitTest(screen, event.x, event.y)
         if (nativeAction != null && actions.containsKey(nativeAction)) {
             onAction(nativeAction)
+            performClick()
             return true
         }
+
+        // Configured Delphi-layout zones are a fallback when a WIL child frame
+        // failed to decode or its texture bounds are not yet available. This keeps
+        // the server and character-slot controls usable without inventing new UI.
+        val drawScale = min(width / 800f, height / 600f)
+        if (drawScale > 0f) {
+            val ox = (width - 800f * drawScale) / 2f
+            val oy = (height - 600f * drawScale) / 2f
+            val vx = (event.x - ox) / drawScale
+            val vy = (event.y - oy) / drawScale
+            val zones = hitZones.optJSONArray("buttons")
+            if (zones != null) for (i in 0 until zones.length()) {
+                val zone = zones.optJSONObject(i) ?: continue
+                val id = zone.optString("id")
+                if (!actions.containsKey(id)) continue
+                val left = zone.optDouble("x", 0.0).toFloat()
+                val top = zone.optDouble("y", 0.0).toFloat()
+                val right = left + zone.optDouble("w", 0.0).toFloat()
+                val bottom = top + zone.optDouble("h", 0.0).toFloat()
+                if (vx >= left && vx < right && vy >= top && vy < bottom) {
+                    onAction(id)
+                    performClick()
+                    return true
+                }
+            }
+        }
+        performClick()
         return true
     }
 }
