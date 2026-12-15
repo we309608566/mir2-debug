@@ -49,26 +49,32 @@ class NativeGameRenderer(
 
     fun loadCharacterSelectionUi(): Boolean {
         val path = File(assetRoot, "Prguse.wil").absolutePath
-        val loaded = nativeLoadWilFrame(path, 65, 2, 230, 125) &&
-            nativeLoadWilFrame(path, 66, 3, 275, 380) &&
-            nativeLoadWilFrame(path, 67, 4, 465, 380) &&
-            nativeLoadWilFrame(path, 68, 5, 350, 448) &&
-            nativeLoadWilFrame(path, 69, 6, 245, 448) &&
+        val frames = listOf(
+            nativeLoadWilFrame(path, 65, 2, 230, 125),
+            nativeLoadWilFrame(path, 66, 3, 275, 380),
+            nativeLoadWilFrame(path, 67, 4, 465, 380),
+            nativeLoadWilFrame(path, 68, 5, 350, 448),
+            nativeLoadWilFrame(path, 69, 6, 245, 448),
             nativeLoadWilFrame(path, 70, 7, 455, 448)
+        )
+        val loaded = frames.all { it }
         nativeSetUiScreen(1)
         return loaded
     }
 
     fun loadCharacterCreationUi(): Boolean {
         val path = File(assetRoot, "Prguse.wil").absolutePath
-        val loaded = nativeLoadWilFrame(path, 73, 8, 230, 135) &&
-            nativeLoadWilFrame(path, 74, 9, 270, 285) &&
-            nativeLoadWilFrame(path, 75, 10, 358, 285) &&
-            nativeLoadWilFrame(path, 76, 11, 446, 285) &&
-            nativeLoadWilFrame(path, 77, 12, 330, 375) &&
-            nativeLoadWilFrame(path, 78, 13, 410, 375) &&
-            nativeLoadWilFrame(path, 68, 14, 350, 455) &&
+        val frames = listOf(
+            nativeLoadWilFrame(path, 73, 8, 230, 135),
+            nativeLoadWilFrame(path, 74, 9, 270, 285),
+            nativeLoadWilFrame(path, 75, 10, 358, 285),
+            nativeLoadWilFrame(path, 76, 11, 446, 285),
+            nativeLoadWilFrame(path, 77, 12, 330, 375),
+            nativeLoadWilFrame(path, 78, 13, 410, 375),
+            nativeLoadWilFrame(path, 68, 14, 350, 455),
             nativeLoadWilFrame(path, 64, 15, 500, 150)
+        )
+        val loaded = frames.all { it }
         nativeSetUiScreen(2)
         return loaded
     }
