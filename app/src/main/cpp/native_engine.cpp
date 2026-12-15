@@ -14,7 +14,8 @@
 
 namespace {
 int screenW=800, screenH=600, viewX=0, viewY=0, viewW=800, viewH=600;
-GLuint textureIds[4]={0,0,0,0}, shaderProgram=0;
+GLuint textureIds[16]={0}, shaderProgram=0;
+int uiScreen=0;
 
 bool worldMode=false, collisionDebug=false, movementRun=false;
 void fallbackFill(float x,float y,float w,float h,float r,float g,float b);
@@ -41,7 +42,7 @@ const char* mapWilFallbacks[14]={
  "object1.wil","object2.wil"
 };
 void drawWorld();
-int textureW[4]={0,0,0,0}, textureH[4]={0,0,0,0}, textureX[4]={0,0,0,0}, textureY[4]={0,0,0,0};
+int textureW[16]={0}, textureH[16]={0}, textureX[16]={0}, textureY[16]={0};
 
 std::string lower(std::string s) {
     std::transform(s.begin(),s.end(),s.begin(),[](unsigned char c){return static_cast<char>(std::tolower(c));});
@@ -378,7 +379,7 @@ void drawWorld() {
 }
 
 void drawTexture(int slot) {
-    if(slot<0||slot>=4||!textureIds[slot]||!shaderProgram)return;
+    if(slot<0||slot>=16||!textureIds[slot]||!shaderProgram)return;
     const float left=textureX[slot]/400.0f-1.0f;
     const float right=(textureX[slot]+textureW[slot])/400.0f-1.0f;
     const float top=1.0f-textureY[slot]/300.0f;
@@ -408,7 +409,7 @@ void fallbackFrame(float x,float y,float w,float h){
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_mir2_android_NativeGameRenderer_nativeInit(JNIEnv*,jobject,jint w,jint h){
-    screenW=std::max(1,int(w));screenH=std::max(1,int(h));for(int i=0;i<4;++i)textureIds[i]=0;shaderProgram=0;
+    screenW=std::max(1,int(w));screenH=std::max(1,int(h));for(int i=0;i<16;++i)textureIds[i]=0;shaderProgram=0;uiScreen=0;
 }
 extern "C" JNIEXPORT void JNICALL
 Java_com_mir2_android_NativeGameRenderer_nativeResize(JNIEnv*,jobject,jint w,jint h){
@@ -419,7 +420,7 @@ Java_com_mir2_android_NativeGameRenderer_nativeResize(JNIEnv*,jobject,jint w,jin
 }
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_mir2_android_NativeGameRenderer_nativeLoadWilFrame(JNIEnv* env,jobject,jstring filePath,jint frameIndex,jint slot,jint x,jint y) {
-    if(slot<0||slot>=4)return JNI_FALSE;
+    if(slot<0||slot>=16)return JNI_FALSE;
     const char* p=env->GetStringUTFChars(filePath,nullptr);if(!p)return JNI_FALSE;
     int w=0,h=0;std::vector<uint8_t> pixels;bool ok=decodeWil(p,int(frameIndex),w,h,pixels);
     env->ReleaseStringUTFChars(filePath,p);if(!ok)return JNI_FALSE;
@@ -439,11 +440,30 @@ Java_com_mir2_android_NativeGameRenderer_nativeHitTest(JNIEnv*,jobject,jfloat sx
     const float y=(sy-viewY)*600.0f/viewH;
     if(x<0||x>=800||y<0||y>=600)return 0;
     auto inside=[&](float l,float t,float w,float h){return x>=l&&x<l+w&&y>=t&&y<t+h;};
-    // Prguse[60] panel at (252,173), hit areas from mirgo's Delphi-aligned login layout.
-    if(inside(252+168,173+165,73,32))return 3; // submit
-    if(inside(252+131,173+204,117,32))return 5; // change password
-    if(inside(252+26,173+204,102,32))return 4; // register
-    if(inside(252+252,173+28,16,23))return 6; // close
+    if(uiScreen==1) {
+        // Character-selection controls use the same 800x600 virtual canvas as the WIL layers.
+        if(inside(245,448,105,48))return 8;  // create character
+        if(inside(350,448,105,48))return 7;  // enter world
+        if(inside(455,448,105,48))return 9;  // delete character
+        if(inside(275,380,58,58))return 1;   // previous character
+        if(inside(465,380,58,58))return 2;   // next character
+        return 0;
+    }
+    if(uiScreen==2) {
+        if(inside(270,285,82,70))return 10;  // warrior
+        if(inside(358,285,82,70))return 11;  // mage
+        if(inside(446,285,82,70))return 12;  // taoist
+        if(inside(330,375,72,54))return 13;  // male
+        if(inside(410,375,72,54))return 14;  // female
+        if(inside(350,455,110,48))return 15; // confirm create
+        if(inside(500,150,40,40))return 16;  // close
+        return 0;
+    }
+    // Login page: Prguse[60] panel at (252,173).
+    if(inside(252+168,173+165,73,32))return 3;
+    if(inside(252+131,173+204,117,32))return 5;
+    if(inside(252+26,173+204,102,32))return 4;
+    if(inside(252+252,173+28,16,23))return 6;
     return 0;
 }
 extern "C" JNIEXPORT jstring JNICALL
@@ -455,6 +475,10 @@ Java_com_mir2_android_NativeGameRenderer_nativeLoadBichMap(JNIEnv* env,jobject,j
     if(!ok)return env->NewStringUTF(mapLoadError.c_str());
     const std::string message="OK:比奇城地图已读取 "+mapFileName+"（"+std::to_string(mapWidth)+"×"+std::to_string(mapHeight)+"）";
     return env->NewStringUTF(message.c_str());
+}
+extern "C" JNIEXPORT void JNICALL
+Java_com_mir2_android_NativeGameRenderer_nativeSetUiScreen(JNIEnv*,jobject,jint mode) {
+    uiScreen=std::clamp(int(mode),0,2);
 }
 extern "C" JNIEXPORT void JNICALL
 Java_com_mir2_android_NativeGameRenderer_nativeEnterWorld(JNIEnv*,jobject) {
@@ -487,10 +511,13 @@ Java_com_mir2_android_NativeGameRenderer_nativeRender(JNIEnv*,jobject) {
         glDisable(GL_SCISSOR_TEST);
         return;
     }
-    if(textureIds[0]) {
-        textureX[0]=0;textureY[0]=0;textureW[0]=800;textureH[0]=600;
-        drawTexture(0);
-        if(textureIds[1])drawTexture(1);
+    bool drewUi=false;
+    const int firstSlot=uiScreen==0?0:(uiScreen==1?2:8);
+    const int lastSlot=uiScreen==0?1:(uiScreen==1?7:15);
+    for(int slot=firstSlot;slot<=lastSlot;++slot) {
+        if(textureIds[slot]) { drawTexture(slot); drewUi=true; }
+    }
+    if(drewUi) {
         glViewport(0,0,screenW,screenH);
         return;
     }
