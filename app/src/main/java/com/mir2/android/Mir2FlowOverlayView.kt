@@ -12,6 +12,7 @@ class Mir2FlowOverlayView(
     context: Context,
     private val config: JSONObject,
     private val onHitTest: (String, Float, Float) -> String?,
+    private val onPointer: (String, Float, Float, Boolean) -> Unit,
     private val onTextureRect: (Int) -> IntArray,
     private val onAction: (String) -> Unit
 ) : View(context) {
@@ -124,7 +125,13 @@ class Mir2FlowOverlayView(
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (event.actionMasked != MotionEvent.ACTION_UP) return true
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> { onPointer(screen, event.x, event.y, true); return true }
+            MotionEvent.ACTION_MOVE -> { onPointer(screen, event.x, event.y, true); return true }
+            MotionEvent.ACTION_CANCEL -> { onPointer(screen, event.x, event.y, false); return true }
+            MotionEvent.ACTION_UP -> onPointer(screen, event.x, event.y, false)
+            else -> return true
+        }
         if (scale <= 0f) return true
         // nativeHitTest() converts surface-pixel coordinates into the 800x600
         // virtual canvas using the GL viewport. Do not pass the already-normalized
