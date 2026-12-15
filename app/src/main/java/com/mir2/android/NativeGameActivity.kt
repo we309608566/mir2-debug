@@ -76,6 +76,23 @@ class NativeGameRenderer(
         return panelLoaded && okLoaded
     }
 
+    fun loadDeleteConfirmationUi(): Boolean {
+        val path = File(assetRoot, "Prguse.wil").absolutePath
+        // Delphi FState.pas:1940, 2000-2078: DMessageDlg (size 1),
+        // XBase=324; [Yes,No,Cancel] resolve to local X=104,214,324 at Y=126.
+        val panelLoaded = nativeLoadWilFrame(path, 360, 20, -1, -1)
+        val panel = nativeGetTextureRect(20)
+        val px = panel.getOrElse(0) { 210 }
+        val py = panel.getOrElse(1) { 210 }
+        val buttons = listOf(
+            nativeLoadWilFrame(path, 363, 21, px + 104, py + 126),
+            nativeLoadWilFrame(path, 367, 22, px + 214, py + 126),
+            nativeLoadWilFrame(path, 365, 23, px + 324, py + 126)
+        )
+        nativeSetUiScreen(5)
+        return panelLoaded && buttons.all { it }
+    }
+
     fun loadCharacterSelectionUi(): Boolean {
         val path = File(assetRoot, "Prguse.wil").absolutePath
         // Delphi FState.pas:900-925: full-screen selection root, centered 800x600
@@ -415,6 +432,11 @@ class NativeGameActivity : Activity() {
             else -> null
         }
         "announcement" -> if (hit == 40) "announcement_enter" else null
+        "delete" -> when (hit) {
+            50 -> "confirm_delete"
+            51, 52 -> "cancel_delete"
+            else -> null
+        }
         else -> null
     }
 
@@ -448,7 +470,8 @@ class NativeGameActivity : Activity() {
                     toast("请先选择要删除的人物")
                 } else {
                     val name = characters().optJSONObject(selectedCharacterIndex)?.optString("name") ?: "该人物"
-                    showFlowScreen("delete", "删除人物", listOf("确定删除「$name」吗？", "此操作会从本地角色列表移除。"),
+                    surface.queueEvent { renderer.loadDeleteConfirmationUi() }
+                    showFlowScreen("delete", "", listOf("确定删除角色「$name」？"),
                         mapOf("confirm_delete" to "确认删除", "cancel_delete" to "取消"))
                 }
             }
