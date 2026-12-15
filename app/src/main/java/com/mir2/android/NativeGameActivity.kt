@@ -47,6 +47,31 @@ class NativeGameRenderer(
     external fun nativeSetCollisionDebug(enabled: Boolean)
     external fun nativeSetUiScreen(mode: Int)
 
+    fun loadServerSelectionUi(): Boolean {
+        val slab = File(assetRoot, "Prguse2.wil").absolutePath
+        val ui3 = File(assetRoot, "ui3.wil").absolutePath
+        val frames = listOf(
+            nativeLoadWilFrame(slab, 256, 16, 220, 150),
+            nativeLoadWilFrame(slab, 286, 17, 286, 265),
+            nativeLoadWilFrame(slab, 287, 18, 286, 335),
+            nativeLoadWilFrame(ui3, 0, 19, 220, 150)
+        )
+        nativeSetUiScreen(3)
+        return frames.any { it }
+    }
+
+    fun loadAnnouncementUi(): Boolean {
+        val path = File(assetRoot, "Prguse.wil").absolutePath
+        val frames = listOf(
+            nativeLoadWilFrame(path, 380, 20, 230, 145),
+            nativeLoadWilFrame(path, 361, 21, 350, 440),
+            nativeLoadWilFrame(path, 362, 22, 350, 440),
+            nativeLoadWilFrame(path, 64, 23, 500, 150)
+        )
+        nativeSetUiScreen(4)
+        return frames.any { it }
+    }
+
     fun loadCharacterSelectionUi(): Boolean {
         val path = File(assetRoot, "Prguse.wil").absolutePath
         val frames = listOf(
@@ -100,6 +125,12 @@ class NativeGameActivity : Activity() {
     private lateinit var renderer: NativeGameRenderer
     private lateinit var rootLayout: FrameLayout
     private var movementOverlay: MovementOverlayView? = null
+    private var flowOverlay: Mir2FlowOverlayView? = null
+    private var characterNameInput: EditText? = null
+    private var selectedCharacterIndex = -1
+    private var selectedJobIndex = 0
+    private var selectedGenderIndex = 0
+    private var pendingCharacterName: String = ""
     private val localData by lazy { getSharedPreferences("mir2_single_player", MODE_PRIVATE) }
     private var activeAccount: String = ""
 
@@ -144,6 +175,23 @@ class NativeGameActivity : Activity() {
             setPadding(18, 12, 18, 12); gravity = Gravity.TOP or Gravity.START
         }
         root.addView(status, FrameLayout.LayoutParams(-1, -2, Gravity.TOP or Gravity.START))
+        val flowConfig = assets.open("ui/post-login-flow.json").bufferedReader().use { JSONObject(it.readText()) }
+        flowOverlay = Mir2FlowOverlayView(this, flowConfig) { action -> handleFlowAction(action) }.apply {
+            visibility = View.GONE
+        }
+        root.addView(flowOverlay, FrameLayout.LayoutParams(-1, -1))
+        characterNameInput = makeInput(false).apply {
+            hint = "输入人物名称"
+            setTextColor(Color.rgb(245, 220, 175))
+            setHintTextColor(Color.rgb(180, 150, 115))
+            setBackgroundColor(Color.argb(150, 24, 17, 12))
+            visibility = View.GONE
+            imeOptions = EditorInfo.IME_ACTION_DONE
+            setOnEditorActionListener { _, action, _ ->
+                if (action == EditorInfo.IME_ACTION_DONE) { hideKeyboard(); true } else false
+            }
+        }
+        root.addView(characterNameInput)
         surface.setOnTouchListener { _, event ->
             if (event.action == MotionEvent.ACTION_UP) when (renderer.nativeHitTest(event.x, event.y)) {
                 3 -> submitLogin()
@@ -156,7 +204,7 @@ class NativeGameActivity : Activity() {
             true
         }
         setContentView(root)
-        surface.post { positionLoginInputs() }
+        surface.post { positionLoginInputs(); positionCharacterNameInput() }
     }
 
     private fun makeInput(password: Boolean) = EditText(this).apply {
@@ -293,14 +341,119 @@ class NativeGameActivity : Activity() {
         showServerSelection()
     }
 
-    private fun showServerSelection() {
-        val servers = arrayOf("单机体验服  ·  本地模拟服务器", "本地测试服  ·  离线数据")
-        AlertDialog.Builder(this).setTitle("选择服务器")
-            .setSingleChoiceItems(servers, localData.getInt("last_server", 0)) { dialog, which ->
-                localData.edit().putInt("last_server", which).apply()
-                dialog.dismiss(); showCharacterSelection()
+    private fun showFlowScreen(screen: String, title: String, lines: List<String>, actions: Map<String, String>) {
+        userInput.visibility = View.GONE
+        passInput.visibility = View.GONE
+        status.visibility = View.GONE
+        characterNameInput?.visibility = if (screen == "create") View.VISIBLE else View.GONE
+        flowOverlay?.visibility = View.VISIBLE
+        flowOverlay?.show(screen, title, lines, actions)
+        if (screen == "create") positionCharacterNameInput()
+    }
+
+    private fun positionCharacterNameInput() {
+        val field = characterNameInput ?: return
+        if (surface.width <= 0 || surface.height <= 0) return
+        val scale = min(surface.width / 800f, surface.height / 600f)
+        val ox = (surface.width - 800f * scale) / 2f
+        val oy = (surface.height - 600f * scale) / 2f
+        val p = FrameLayout.LayoutParams((220 * scale).roundToInt(), (30 * scale).roundToInt())
+        p.leftMargin = (ox + 285 * scale).roundToInt()
+        p.topMargin = (oy + 222 * scale).roundToInt()
+        field.layoutParams = p
+    }
+
+    private fun handleFlowAction(action: String) {
+        when {
+            action == "server_primary" || action == "server_secondary" -> {
+                localData.edit().putInt("last_server", if (action == "server_primary") 0 else 1).apply()
+                showCharacterSelection()
             }
-            .setNegativeButton("返回登录", null).setCancelable(false).show()
+            action == "back_login" -> {
+                flowOverlay?.visibility = View.GONE
+                characterNameInput?.visibility = View.GONE
+                userInput.visibility = View.VISIBLE
+                passInput.visibility = View.VISIBLE
+                status.visibility = View.VISIBLE
+                surface.queueEvent { renderer.nativeSetUiScreen(0) }
+            }
+            action == "name_field" -> {
+                characterNameInput?.requestFocus()
+                (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
+                    .showSoftInput(characterNameInput, InputMethodManager.SHOW_IMPLICIT)
+            }
+            action == "create_character" -> showCreateCharacter()
+            action.startsWith("character_") -> {
+                selectedCharacterIndex = action.substringAfter("_").toIntOrNull() ?: -1
+                showCharacterSelection()
+            }
+            action == "delete_character" -> {
+                if (selectedCharacterIndex !in 0 until characters().length()) {
+                    toast("请先选择要删除的人物")
+                } else {
+                    val name = characters().optJSONObject(selectedCharacterIndex)?.optString("name") ?: "该人物"
+                    showFlowScreen("delete", "删除人物", listOf("确定删除「$name」吗？", "此操作会从本地角色列表移除。"),
+                        mapOf("confirm_delete" to "确认删除", "cancel_delete" to "取消"))
+                }
+            }
+            action == "confirm_delete" -> {
+                val current = characters()
+                if (selectedCharacterIndex in 0 until current.length()) {
+                    val updated = JSONArray()
+                    for (i in 0 until current.length()) if (i != selectedCharacterIndex) updated.put(current.get(i))
+                    saveCharacters(updated)
+                }
+                selectedCharacterIndex = -1
+                showCharacterSelection()
+            }
+            action == "cancel_delete" -> showCharacterSelection()
+            action == "enter_world" -> {
+                if (selectedCharacterIndex !in 0 until characters().length()) toast("请先选择一个人物")
+                else {
+                    val character = characters().optJSONObject(selectedCharacterIndex) ?: JSONObject()
+                    pendingCharacterName = character.optString("name")
+                    showAnnouncement(pendingCharacterName)
+                }
+            }
+            action == "back_server" -> showServerSelection()
+            action.startsWith("job_") -> {
+                selectedJobIndex = (action.substringAfter("_").toIntOrNull() ?: 0).coerceIn(0, 2)
+                showCreateCharacter()
+            }
+            action.startsWith("gender_") -> {
+                selectedGenderIndex = (action.substringAfter("_").toIntOrNull() ?: 0).coerceIn(0, 1)
+                showCreateCharacter()
+            }
+            action == "create_confirm" -> {
+                val characterName = characterNameInput?.text?.toString()?.trim().orEmpty()
+                val chars = characters()
+                when {
+                    characterName.length !in 2..12 -> toast("人物名称长度需为 2–12 个字符")
+                    chars.length() >= 3 -> toast("每个账号最多创建 3 个角色")
+                    (0 until chars.length()).any { chars.optJSONObject(it)?.optString("name") == characterName } ->
+                        toast("该人物名称已存在")
+                    else -> {
+                        val jobs = listOf("战士", "法师", "道士")
+                        val genders = listOf("男", "女")
+                        chars.put(JSONObject().put("name", characterName).put("job", jobs[selectedJobIndex])
+                            .put("gender", genders[selectedGenderIndex]).put("level", 1))
+                        saveCharacters(chars)
+                        selectedCharacterIndex = chars.length() - 1
+                        showCharacterSelection()
+                    }
+                }
+            }
+            action == "create_cancel" -> showCharacterSelection()
+            action == "announcement_back" -> showCharacterSelection()
+            action == "announcement_enter" -> enterMainCity(pendingCharacterName)
+        }
+    }
+
+    private fun showServerSelection() {
+        surface.queueEvent { renderer.loadServerSelectionUi() }
+        showFlowScreen("server", "选择服务器",
+            listOf("请选择一个本地单机服务器", "无需连接互联网，角色数据保存在本机。"),
+            mapOf("server_primary" to "单机体验服", "server_secondary" to "本地测试服", "back_login" to "返回登录"))
     }
 
     private fun characterKey() = "characters_" + digest(activeAccount).take(20)
@@ -312,141 +465,50 @@ class NativeGameActivity : Activity() {
     }
 
     private fun showCharacterSelection() {
-        surface.queueEvent {
-            val loaded = renderer.loadCharacterSelectionUi()
-            runOnUiThread { status.text = if (loaded) "角色选择界面 WIL 素材已加载（65–70）" else "角色选择界面素材不完整：请检查 Prguse.wil/wix" }
-        }
+        surface.queueEvent { renderer.loadCharacterSelectionUi() }
         val list = characters()
-        val names = ArrayList<String>()
-        for (i in 0 until list.length()) {
-            val c = list.optJSONObject(i) ?: JSONObject()
-            names.add("${c.optString("name")}    ${c.optString("job")} / ${c.optString("gender")}")
+        if (selectedCharacterIndex !in 0 until list.length()) selectedCharacterIndex = if (list.length() > 0) 0 else -1
+        val actions = linkedMapOf<String, String>()
+        for (i in 0 until 3) {
+            val name = if (i < list.length()) list.optJSONObject(i)?.optString("name").orEmpty() else "空角色位"
+            actions["character_$i"] = if (i < list.length()) {
+                val c = list.optJSONObject(i) ?: JSONObject()
+                "$name  ${c.optString("job")}·${c.optString("gender")}"
+            } else name
         }
-        val selected = intArrayOf(if (names.isNotEmpty()) 0 else -1)
-        val listView = ListView(this).apply {
-            choiceMode = ListView.CHOICE_MODE_SINGLE
-            adapter = ArrayAdapter(this@NativeGameActivity, android.R.layout.simple_list_item_single_choice, names)
-            if (selected[0] >= 0) setItemChecked(selected[0], true)
-            setOnItemClickListener { _, _, position, _ -> selected[0] = position }
-        }
-        val createButton = Button(this).apply { text = "创建人物"; isAllCaps = false }
-        val deleteButton = Button(this).apply { text = "删除选中人物"; isAllCaps = false }
-        val actions = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            addView(createButton, LinearLayout.LayoutParams(0, dp(48), 1f))
-            addView(deleteButton, LinearLayout.LayoutParams(0, dp(48), 1f))
-        }
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(listView, LinearLayout.LayoutParams(-1, dp(205)))
-            addView(actions, LinearLayout.LayoutParams(-1, dp(52)))
-        }
-        val dialog = AlertDialog.Builder(this).setTitle("选择角色  ·  ${names.size}/3")
-            .setView(content).setNegativeButton("返回选服", null)
-            .setPositiveButton("进入游戏", null).setCancelable(false).create()
-        dialog.setOnShowListener {
-            createButton.setOnClickListener {
-                if (characters().length() >= 3) { toast("每个账号最多创建 3 个角色"); return@setOnClickListener }
-                dialog.dismiss(); showCreateCharacter()
-            }
-            deleteButton.setOnClickListener {
-                val index = selected[0]
-                if (index !in 0 until characters().length()) {
-                    toast("请先选择要删除的人物")
-                } else {
-                    dialog.dismiss(); confirmDeleteCharacter(index) { showCharacterSelection() }
-                }
-            }
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val current = characters()
-                val index = selected[0]
-                if (index !in 0 until current.length()) { toast("请先选择一个人物"); return@setOnClickListener }
-                val character = current.optJSONObject(index) ?: JSONObject()
-                dialog.dismiss(); showAnnouncement(character.optString("name"))
-            }
-            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener {
-                dialog.dismiss(); showServerSelection()
-            }
-        }
-        dialog.show()
+        actions["create_character"] = "创建人物"
+        actions["enter_world"] = "进入游戏"
+        actions["delete_character"] = "删除人物"
+        actions["back_server"] = "返回选服"
+        val selectedName = if (selectedCharacterIndex >= 0) list.optJSONObject(selectedCharacterIndex)?.optString("name") else "无"
+        showFlowScreen("characters", "选择角色  ${list.length()}/3",
+            listOf("选择已有角色，或创建一个新角色。", "当前选中：$selectedName"), actions)
     }
 
     private fun showCreateCharacter() {
-        surface.queueEvent {
-            val loaded = renderer.loadCharacterCreationUi()
-            runOnUiThread { status.text = if (loaded) "创建人物界面 WIL 素材已加载（64、68、73–78）" else "创建人物界面素材加载不完整：请检查 Prguse.wil/wix" }
-        }
-        val name = EditText(this).apply { hint = "人物名称（2–12 个字符）"; setSingleLine(true) }
-        val jobs = Spinner(this).apply {
-            adapter = ArrayAdapter(this@NativeGameActivity, android.R.layout.simple_spinner_dropdown_item,
-                listOf("战士", "法师", "道士"))
-        }
-        val genders = Spinner(this).apply {
-            adapter = ArrayAdapter(this@NativeGameActivity, android.R.layout.simple_spinner_dropdown_item, listOf("男", "女"))
-        }
-        val panel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; setPadding(dp(24), dp(8), dp(24), dp(4))
-            addView(name, LinearLayout.LayoutParams(-1, dp(48)))
-            addView(TextView(this@NativeGameActivity).apply { text = "职业" })
-            addView(jobs, LinearLayout.LayoutParams(-1, dp(48)))
-            addView(TextView(this@NativeGameActivity).apply { text = "性别" })
-            addView(genders, LinearLayout.LayoutParams(-1, dp(48)))
-        }
-        val dialog = AlertDialog.Builder(this).setTitle("创建人物").setView(panel)
-            .setNegativeButton("取消", null).setPositiveButton("创建", null).create()
-        dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener {
-                dialog.dismiss()
-                showCharacterSelection()
-            }
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val characterName = name.text.toString().trim()
-                val chars = characters()
-                when {
-                    characterName.length !in 2..12 -> toast("人物名称长度需为 2–12 个字符")
-                    chars.length() >= 3 -> toast("每个账号最多创建 3 个角色")
-                    (0 until chars.length()).any { chars.optJSONObject(it)?.optString("name") == characterName } ->
-                        toast("该人物名称已存在")
-                    else -> {
-                        chars.put(JSONObject().put("name", characterName).put("job", jobs.selectedItem.toString())
-                            .put("gender", genders.selectedItem.toString()).put("level", 1))
-                        saveCharacters(chars); dialog.dismiss(); showCharacterSelection()
-                    }
-                }
-            }
-        }
-        dialog.show()
-    }
-
-    private fun confirmDeleteCharacter(index: Int, onDone: () -> Unit) {
-        val list = characters()
-        if (index !in 0 until list.length()) { toast("人物不存在"); onDone(); return }
-        val name = list.optJSONObject(index)?.optString("name") ?: "该人物"
-        AlertDialog.Builder(this).setTitle("删除人物")
-            .setMessage("确定删除「$name」吗？此操作会从本地角色列表移除。")
-            .setNegativeButton("取消") { _, _ -> onDone() }
-            .setPositiveButton("确认删除") { _, _ ->
-                val latest = characters()
-                if (index in 0 until latest.length()) {
-                    val updated = JSONArray()
-                    for (i in 0 until latest.length()) if (i != index) updated.put(latest.get(i))
-                    saveCharacters(updated)
-                }
-                onDone()
-            }.show()
+        surface.queueEvent { renderer.loadCharacterCreationUi() }
+        val jobs = listOf("战士", "法师", "道士")
+        val genders = listOf("男", "女")
+        showFlowScreen("create", "创建人物",
+            listOf("人物名称：点击输入框填写", "职业：${jobs[selectedJobIndex]}    性别：${genders[selectedGenderIndex]}"),
+            mapOf(
+                "name_field" to "人物名称",
+                "job_0" to "战士", "job_1" to "法师", "job_2" to "道士",
+                "gender_0" to "男", "gender_1" to "女",
+                "create_confirm" to "确认创建", "create_cancel" to "返回选人"
+            ))
     }
 
     private fun showAnnouncement(characterName: String) {
-        AlertDialog.Builder(this).setTitle("游戏公告")
-            .setMessage("欢迎进入东夷蛮荒！\n\n当前为本地单机模拟流程。角色：$characterName\n\n地图、战斗和真实服务器通信将在后续引擎阶段接入。")
-            .setCancelable(false)
-            .setNegativeButton("返回选人") { _, _ -> showCharacterSelection() }
-            .setPositiveButton("确认进入") { _, _ ->
-                enterMainCity(characterName)
-            }.show()
+        surface.queueEvent { renderer.loadAnnouncementUi() }
+        showFlowScreen("announcement", "游戏公告",
+            listOf("欢迎进入东夷蛮荒！", "当前为本地单机体验。", "角色：$characterName", "确认后加载本地比奇城地图并生成角色。"),
+            mapOf("announcement_back" to "返回选人", "announcement_enter" to "确认进入"))
     }
 
     private fun enterMainCity(characterName: String) {
+        flowOverlay?.visibility = View.GONE
+        characterNameInput?.visibility = View.GONE
         surface.queueEvent { renderer.nativeSetUiScreen(0) }
         userInput.visibility = View.GONE
         passInput.visibility = View.GONE
@@ -470,8 +532,7 @@ class NativeGameActivity : Activity() {
             } else {
                 runOnUiThread {
                     toast(result)
-                    userInput.visibility = View.VISIBLE
-                    passInput.visibility = View.VISIBLE
+                    showCharacterSelection()
                 }
             }
         }
