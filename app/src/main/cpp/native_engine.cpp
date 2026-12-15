@@ -11,6 +11,7 @@
 #include <unordered_map>
 #include <limits>
 #include <iterator>
+#include <chrono>
 
 namespace {
 int screenW=800, screenH=600, viewX=0, viewY=0, viewW=800, viewH=600;
@@ -24,7 +25,11 @@ float moveAxisX=0.0f, moveAxisY=0.0f, playerX=0.0f, playerY=0.0f;
 struct MapCell { uint8_t flag=0, fileIdx=255; uint16_t obj1=65535, obj2=65535; };
 struct MapTile { uint8_t fileIdx=255; uint16_t image=65535; };
 struct MapTexture { GLuint id=0; int width=0,height=0; };
+struct PlayerTexture { GLuint id=0; int width=0,height=0,hotX=0,hotY=0; };
+std::unordered_map<int,PlayerTexture> playerTextureCache;
 int mapWidth=0,mapHeight=0;
+int playerDirection=0;
+int64_t lastWorldTickMs=0;
 std::string mapAssetRoot,mapFileName,mapDescription,mapLoadError;
 std::vector<MapCell> mapCells;
 std::vector<MapTile> mapTiles;
@@ -187,6 +192,9 @@ bool loadBichMap(const std::string& root) {
     mapDescription.clear(); mapAssetRoot=root;
     for(auto& item:mapTextureCache) if(item.second.id) glDeleteTextures(1,&item.second.id);
     mapTextureCache.clear();
+    for(auto& item:playerTextureCache) if(item.second.id) glDeleteTextures(1,&item.second.id);
+    playerTextureCache.clear();
+    lastWorldTickMs=0;
     std::error_code ec;
     std::vector<fs::path> candidates;
     for(const auto& base : {fs::path(root)/"Map",fs::path(root)/"map",fs::path(root)/"Data"/"Map",fs::path(root)/"data"/"map"}) {
@@ -309,6 +317,39 @@ bool getMapTexture(int fileIndex,int imageIndex,MapTexture& out) {
     if(glGetError()!=GL_NO_ERROR){glDeleteTextures(1,&tex.id);return false;}
     mapTextureCache.emplace(key,tex);out=tex;return true;
 }
+bool getPlayerTexture(int frame,PlayerTexture& out) {
+    auto cached=playerTextureCache.find(frame);
+    if(cached!=playerTextureCache.end()){out=cached->second;return out.id!=0;}
+    const std::string dataPath=(std::filesystem::path(mapAssetRoot)/"Data"/"Hum.wil").string();
+    const std::string rootPath=(std::filesystem::path(mapAssetRoot)/"Hum.wil").string();
+    int w=0,h=0,hotX=0,hotY=0;std::vector<uint8_t> rgba;
+    bool decoded=decodeWil(dataPath,frame,w,h,rgba,&hotX,&hotY);
+    if(!decoded) decoded=decodeWil(rootPath,frame,w,h,rgba,&hotX,&hotY);
+    if(!decoded)return false;
+    ensureShader();if(!shaderProgram)return false;
+    PlayerTexture tex;tex.width=w;tex.height=h;tex.hotX=hotX;tex.hotY=hotY;
+    glGenTextures(1,&tex.id);glBindTexture(GL_TEXTURE_2D,tex.id);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+    glPixelStorei(GL_UNPACK_ALIGNMENT,1);
+    glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,w,h,0,GL_RGBA,GL_UNSIGNED_BYTE,rgba.data());
+    if(glGetError()!=GL_NO_ERROR){glDeleteTextures(1,&tex.id);return false;}
+    playerTextureCache.emplace(frame,tex);out=tex;return true;
+}
+int playerFrameIndex(float dx,float dy,int moving,bool running,int64_t nowMs) {
+    if(moving) {
+        if(dy<0) playerDirection=dx<0?7:(dx>0?1:0);
+        else if(dy>0) playerDirection=dx<0?5:(dx>0?3:4);
+        else if(dx<0) playerDirection=6;
+        else if(dx>0) playerDirection=2;
+    }
+    const int directionBase=playerDirection*8;
+    if(!moving) return directionBase+int((nowMs/200)%4);
+    if(running) return 128+directionBase+int((nowMs/120)%6);
+    return 64+directionBase+int((nowMs/90)%6);
+}
 bool mapCellWalkable(float px,float py) {
     if(mapWidth<=0||mapHeight<=0)return false;
     const int x=int(std::floor(px/48.0f)),y=int(std::floor(py/32.0f));
@@ -364,9 +405,20 @@ void drawWorld() {
     }
     const float px=playerX-camX,py=playerY-camY;
     fallbackFill(px-15,py+8,30,8,.05f,.06f,.04f);
-    fallbackFill(px-9,py-7,18,24,.12f,.24f,.62f);
-    fallbackFill(px-7,py-21,14,14,.78f,.59f,.39f);
-    fallbackFill(px-10,py-24,20,6,.25f,.16f,.08f);
+    const int64_t nowMs=std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now().time_since_epoch()).count();
+    const bool moving=std::sqrt(moveAxisX*moveAxisX+moveAxisY*moveAxisY)>0.08f;
+    const int frame=playerFrameIndex(moveAxisX,moveAxisY,moving,movementRun,nowMs);
+    PlayerTexture actor;
+    if(getPlayerTexture(frame,actor)) {
+        drawMapTexture(MapTexture{actor.id,actor.width,actor.height},
+            px+actor.hotX,py+actor.hotY);
+    } else {
+        // Keep a visible fallback only when the ten-year client Hum.wil is unavailable.
+        fallbackFill(px-9,py-7,18,24,.12f,.24f,.62f);
+        fallbackFill(px-7,py-21,14,14,.78f,.59f,.39f);
+        fallbackFill(px-10,py-24,20,6,.25f,.16f,.08f);
+    }
     if(collisionDebug)fallbackFrame(px-14,py-17,28,34);
     for(int x=startX;x<=endX;++x) for(int y=startY;y<=endY;++y) {
         const auto& cell=mapCells[size_t(y)+size_t(x)*mapHeight];
@@ -532,10 +584,16 @@ Java_com_mir2_android_NativeGameRenderer_nativeRender(JNIEnv*,jobject) {
         float dx=moveAxisX, dy=moveAxisY;
         const float len=std::sqrt(dx*dx+dy*dy);
         if(len>1.0f){dx/=len;dy/=len;}
-        const float speed=movementRun?3.4f:1.65f;
-        const float nx=playerX+dx*speed, ny=playerY+dy*speed;
+        const int64_t nowMs=std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now().time_since_epoch()).count();
+        const float dt=lastWorldTickMs==0?0.0f:std::clamp((nowMs-lastWorldTickMs)/1000.0f,0.0f,0.05f);
+        lastWorldTickMs=nowMs;
+        const bool moving=len>0.08f;
+        const float speed=movementRun?205.0f:100.0f;
+        const float nx=playerX+dx*speed*dt, ny=playerY+dy*speed*dt;
         if(mapCellWalkable(nx,playerY)) playerX=nx;
         if(mapCellWalkable(playerX,ny)) playerY=ny;
+        (void)playerFrameIndex(dx,dy,moving,movementRun,nowMs);
         drawWorld();
         glDisable(GL_SCISSOR_TEST);
         return;
