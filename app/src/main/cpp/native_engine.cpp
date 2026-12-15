@@ -603,11 +603,15 @@ Java_com_mir2_android_NativeGameRenderer_nativeRender(JNIEnv*,jobject) {
         if(textureIds[0]) { drawTexture(0); drewUi=true; }
         if(textureIds[1]) { drawTexture(1); drewUi=true; }
     } else if(uiScreen==1) {
+        // ChrSel[22] is the shared stone-gate scene background. It must remain
+        // behind Prguse[65] and the character-selection controls after login.
+        if(textureIds[0]) { drawTexture(0); drewUi=true; }
         for(int slot=2;slot<=8;++slot) if(textureIds[slot]) { drawTexture(slot); drewUi=true; }
     } else if(uiScreen==2) {
-        // The creation dialog is a child window of character selection in the
-        // Delphi client. Keep the selection scene (stone gate/background and
-        // its controls) visible, then composite frame 73 over it.
+        // The creation dialog is a child window of the character-selection
+        // scene: preserve its ChrSel[22] background and controls, then overlay
+        // Prguse[73] at the Delphi IntroScn.MakeNewChar coordinates.
+        if(textureIds[0]) { drawTexture(0); drewUi=true; }
         for(int slot=2;slot<=8;++slot) if(textureIds[slot]) { drawTexture(slot); drewUi=true; }
         if(textureIds[1]) { drawTexture(1); drewUi=true; }
         // Frames 74..78 describe the clickable class/sex controls and are kept
@@ -618,7 +622,9 @@ Java_com_mir2_android_NativeGameRenderer_nativeRender(JNIEnv*,jobject) {
         if(textureIds[16]) { drawTexture(16); drewUi=true; }
         if(textureIds[17]) { drawTexture(17); drewUi=true; }
     } else if(uiScreen==3) {
-        // The UI3 stone overlay sits over the Prguse2 dialog; two idle server buttons sit above both.
+        // Server selection is also a modal over the shared stone-gate scene.
+        // Draw the base scene first, then the Prguse2 slab, UI3 overlay and buttons.
+        if(textureIds[0]) { drawTexture(0); drewUi=true; }
         const int serverSlots[4]={16,19,17,18};
         for(int slot : serverSlots) if(textureIds[slot]) { drawTexture(slot); drewUi=true; }
     } else if(uiScreen==4) {
