@@ -51,6 +51,17 @@ class NativeGameRenderer(
     external fun nativeSetCharacterAssetPath(path: String)
     external fun nativeSetCharacterSlot(slot: Int, valid: Boolean, job: Int, gender: Int, selected: Boolean)
 
+    fun restoreLoginUi(): Boolean {
+        val background = File(assetRoot, "ChrSel.wil").absolutePath
+        val ui = File(assetRoot, "Prguse.wil").absolutePath
+        // Restore the known-good login pair without touching the independent post-login slots.
+        nativeSetCharacterAssetPath(background)
+        val backgroundLoaded = nativeLoadWilFrame(background, 22, 0, 0, 0)
+        val panelLoaded = nativeLoadWilFrame(ui, 60, 1, 252, 173)
+        nativeSetUiScreen(0)
+        return backgroundLoaded && panelLoaded
+    }
+
     fun loadServerSelectionUi(): Boolean {
         val slab = File(assetRoot, "Prguse2.wil").absolutePath
         // Ten-year client mapping: Prguse2[256] is the server slab.
@@ -494,7 +505,8 @@ class NativeGameActivity : Activity() {
                 userInput.visibility = View.VISIBLE
                 passInput.visibility = View.VISIBLE
                 status.visibility = View.VISIBLE
-                surface.queueEvent { renderer.nativeSetUiScreen(0) }
+                surface.queueEvent { renderer.restoreLoginUi() }
+                surface.post { positionLoginInputs() }
             }
             action == "name_field" -> {
                 characterNameInput?.requestFocus()
