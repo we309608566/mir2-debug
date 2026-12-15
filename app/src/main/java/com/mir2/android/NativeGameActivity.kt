@@ -131,8 +131,8 @@ class NativeGameRenderer(
 
     fun loadCharacterCreationUi(createIndex: Int, jobIndex: Int, genderIndex: Int): Boolean {
         val path = File(assetRoot, "Prguse.wil").absolutePath
-        // Delphi IntroScn.pas:1273-1284 chooses the panel side by empty slot;
-        // FState.pas:933-965 defines the child controls in panel-local coordinates.
+        // IntroScn chooses the panel side by empty slot; ten-year mirgo layout
+        // supplies the measured child positions for the 300x417 Prguse[73] panel.
         val panelX = if (createIndex == 0) 469 else 87
         val panelY = 63
         // Coordinates measured against the ten-year Prguse[73] 300x417 panel
