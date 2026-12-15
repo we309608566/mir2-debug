@@ -700,6 +700,7 @@ private class MovementOverlayView(
     private var axisY = 0f
     private var running = false
     private var joystickPointer = -1
+    private var runPointer = -1
     private var joystickX = 0f
     private var joystickY = 0f
     private var radius = 0f
@@ -751,37 +752,62 @@ private class MovementOverlayView(
                 if (dx * dx + dy * dy <= r * r) {
                     joystickPointer = event.getPointerId(0)
                     updateStick(event.x, event.y, jx, jy, r)
-                } else if (kotlin.math.hypot(event.x - bx, event.y - by) <= 42f * unit) {
+                    return true
+                }
+                if (kotlin.math.hypot(event.x - bx, event.y - by) <= 46f * unit) {
+                    runPointer = event.getPointerId(0)
                     running = !running
                     notifyControl()
                     invalidate()
+                    return true
                 }
-                return true
+                return false
             }
             MotionEvent.ACTION_POINTER_DOWN -> {
                 val index = event.actionIndex
                 if (kotlin.math.hypot(event.getX(index) - bx, event.getY(index) - by) <= 46f * unit) {
+                    runPointer = event.getPointerId(index)
                     running = !running
                     notifyControl()
                     invalidate()
+                    return true
                 }
-                return true
+                return joystickPointer >= 0 || runPointer >= 0
             }
             MotionEvent.ACTION_MOVE -> {
-                val index = (0 until event.pointerCount).firstOrNull { event.getPointerId(it) == joystickPointer }
-                if (index != null) updateStick(event.getX(index), event.getY(index), jx, jy, r)
-                return true
-            }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_UP -> {
-                if (event.getPointerId(event.actionIndex) == joystickPointer) {
-                    joystickPointer = -1
-                    axisX = 0f; axisY = 0f
-                    notifyControl(); invalidate()
+                val index = (0 until event.pointerCount).firstOrNull {
+                    event.getPointerId(it) == joystickPointer
                 }
+                if (index != null) {
+                    updateStick(event.getX(index), event.getY(index), jx, jy, r)
+                    return true
+                }
+                return runPointer >= 0
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
+                val pointerId = event.getPointerId(event.actionIndex)
+                val wasCaptured = pointerId == joystickPointer || pointerId == runPointer
+                if (pointerId == joystickPointer) {
+                    joystickPointer = -1
+                    axisX = 0f
+                    axisY = 0f
+                    notifyControl()
+                    invalidate()
+                }
+                if (pointerId == runPointer) runPointer = -1
+                return wasCaptured || joystickPointer >= 0 || runPointer >= 0
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                joystickPointer = -1
+                runPointer = -1
+                axisX = 0f
+                axisY = 0f
+                notifyControl()
+                invalidate()
                 return true
             }
         }
-        return true
+        return joystickPointer >= 0 || runPointer >= 0
     }
 
     private fun updateStick(x: Float, y: Float, cx: Float, cy: Float, limit: Float) {
