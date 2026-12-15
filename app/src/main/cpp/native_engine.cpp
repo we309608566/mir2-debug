@@ -585,8 +585,11 @@ Java_com_mir2_android_NativeGameRenderer_nativeHitTest(JNIEnv*,jobject,jfloat sx
         return 0;
     }
     if(uiScreen==2) {
-        // Delphi FState.pas:946-965. Each hit rectangle is the SetImgIndex frame size.
-        for(int slot=9;slot<=15;++slot) if(insideTexture(slot)) return slot+1;
+        // Ten-year mirgo geometry: job/sex controls use their decoded WIL bounds.
+        for(int slot=9;slot<=13;++slot) if(insideTexture(slot)) return slot+1;
+        // Confirm/close artwork is baked into Prguse[73]; these are invisible hit controls.
+        if(textureIds[1]&&inside(textureX[1]+95,textureY[1]+359,90,29))return 15;
+        if(textureIds[1]&&inside(textureX[1]+246,textureY[1]+30,18,20))return 16;
         return 0;
     }
     if(uiScreen==3) {
@@ -688,8 +691,6 @@ Java_com_mir2_android_NativeGameRenderer_nativeRender(JNIEnv*,jobject) {
         // Frames 74..78 describe the clickable class/sex controls and are kept
         // loaded for hit testing; their artwork is already present in frame 73.
         // Drawing them independently duplicates/misplaces the icons.
-        if(textureIds[14]) { drawTexture(14); drewUi=true; }
-        if(textureIds[15]) { drawTexture(15); drewUi=true; }
         if(textureIds[16]) { drawTexture(16); drewUi=true; }
         if(textureIds[17]) { drawTexture(17); drewUi=true; }
         // Delphi DccCloseDirectPaint draws the base control frame only while pressed.
