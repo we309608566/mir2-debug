@@ -1,11 +1,7 @@
 name: Android Debug APK
 
 on:
-  push:
-    branches: [ main ]
-  pull_request:
-    branches: [ main ]
-    types: [ opened, synchronize, reopened, ready_for_review ]
+  # Builds/releases are started manually after a complete repair milestone.
   workflow_dispatch:
 
 permissions:
