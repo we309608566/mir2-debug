@@ -1,7 +1,9 @@
 name: Android Debug APK
 
 on:
-  # Builds/releases are started manually after a complete repair milestone.
+  # Build and publish the explicitly versioned main-branch milestone.
+  push:
+    branches: [ main ]
   workflow_dispatch:
 
 permissions:
@@ -52,8 +54,8 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
       - name: Publish direct APK release
-        # Release only on an explicit manual workflow_dispatch; pushes are validation-only.
-        if: github.event_name == 'workflow_dispatch'
+        # Publish the APK for the main-branch milestone or a manual dispatch.
+        if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.VERSION_NAME }}
