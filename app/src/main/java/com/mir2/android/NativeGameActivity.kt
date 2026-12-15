@@ -47,6 +47,7 @@ class NativeGameRenderer(
     external fun nativeSetMovement(x: Float, y: Float, running: Boolean)
     external fun nativeSetCollisionDebug(enabled: Boolean)
     external fun nativeSetUiScreen(mode: Int)
+    external fun nativeSetPressedHit(hit: Int)
 
     fun loadServerSelectionUi(): Boolean {
         val slab = File(assetRoot, "Prguse2.wil").absolutePath
@@ -59,7 +60,10 @@ class NativeGameRenderer(
             panelLoaded,
             nativeLoadWilFrame(ui3, 0, 19, -1, -1),
             nativeLoadWilFrame(slab, 286, 17, px + 65, py + 100),
-            nativeLoadWilFrame(slab, 286, 18, px + 65, py + 145)
+            nativeLoadWilFrame(slab, 286, 18, px + 65, py + 145),
+            // Pressed-state art uses the same Delphi button origin and its own frame bounds.
+            nativeLoadWilFrame(slab, 287, 20, px + 65, py + 100),
+            nativeLoadWilFrame(slab, 287, 21, px + 65, py + 145)
         )
         nativeSetUiScreen(3)
         return frames.all { it }
@@ -228,6 +232,16 @@ class NativeGameActivity : Activity() {
                 val sx = x + overlayLocation[0] - surfaceLocation[0]
                 val sy = y + overlayLocation[1] - surfaceLocation[1]
                 flowActionForHit(screenName, renderer.nativeHitTest(sx, sy))
+            },
+            { screenName, x, y, down ->
+                val overlayLocation = IntArray(2)
+                val surfaceLocation = IntArray(2)
+                flowOverlay?.getLocationOnScreen(overlayLocation)
+                surface.getLocationOnScreen(surfaceLocation)
+                val sx = x + overlayLocation[0] - surfaceLocation[0]
+                val sy = y + overlayLocation[1] - surfaceLocation[1]
+                val hit = renderer.nativeHitTest(sx, sy)
+                renderer.nativeSetPressedHit(if (down) hit else 0)
             },
             { slot -> renderer.nativeGetTextureRect(slot) }
         ) { action -> handleFlowAction(action) }.apply {
