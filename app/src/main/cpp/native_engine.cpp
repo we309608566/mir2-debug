@@ -689,7 +689,7 @@ Java_com_mir2_android_NativeGameRenderer_nativeRender(JNIEnv*,jobject) {
         // Server selection is also a modal over the shared stone-gate scene.
         // Draw the base scene first, then the Prguse2 slab, UI3 overlay and buttons.
         if(textureIds[0]) { drawTexture(0); drewUi=true; }
-        const int serverSlots[4]={16,19,17,18};
+        const int serverSlots[3]={16,17,18};
         for(int slot : serverSlots) if(textureIds[slot]) { drawTexture(slot); drewUi=true; }
         // Keep the pressed image at exactly the idle button's Delphi origin.
         if(pressedHit==30&&textureIds[20]) drawTexture(20);
