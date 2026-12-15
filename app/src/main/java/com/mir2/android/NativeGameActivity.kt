@@ -439,11 +439,10 @@ class NativeGameActivity : Activity() {
         val scale = min(surface.width / 800f, surface.height / 600f)
         val ox = (surface.width - 800f * scale) / 2f
         val oy = (surface.height - 600f * scale) / 2f
-        val p = FrameLayout.LayoutParams((220 * scale).roundToInt(), (30 * scale).roundToInt())
-        p.leftMargin = (ox + (createPanelX + 62) * scale).roundToInt()
-        p.topMargin = (oy + (createPanelY + 104) * scale).roundToInt()
-        p.width = (128 * scale).roundToInt()
-        p.height = (20 * scale).roundToInt()
+        // Delphi IntroScn.pas:1285-1288: name edit is panel-local (63,79), 129x21.
+        val p = FrameLayout.LayoutParams((129 * scale).roundToInt(), (21 * scale).roundToInt())
+        p.leftMargin = (ox + (createPanelX + 63) * scale).roundToInt()
+        p.topMargin = (oy + (createPanelY + 79) * scale).roundToInt()
         field.layoutParams = p
     }
 
