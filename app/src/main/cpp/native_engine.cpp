@@ -519,6 +519,9 @@ Java_com_mir2_android_NativeGameRenderer_nativeRender(JNIEnv*,jobject) {
     else if(uiScreen==3){firstSlot=16;lastSlot=19;}
     else if(uiScreen==4){firstSlot=20;lastSlot=23;}
     for(int slot=firstSlot;slot<=lastSlot;++slot) {
+        // Keep the pressed variants loaded for touch-state feedback, but do not
+        // paint them over the normal button frame in the idle state.
+        if((uiScreen==3&&slot==18)||(uiScreen==4&&slot==22)) continue;
         if(textureIds[slot]) { drawTexture(slot); drewUi=true; }
     }
     if(drewUi) {
