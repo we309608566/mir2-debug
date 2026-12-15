@@ -48,6 +48,8 @@ class NativeGameRenderer(
     external fun nativeSetCollisionDebug(enabled: Boolean)
     external fun nativeSetUiScreen(mode: Int)
     external fun nativeSetPressedHit(hit: Int)
+    external fun nativeSetCharacterAssetPath(path: String)
+    external fun nativeSetCharacterSlot(slot: Int, valid: Boolean, job: Int, gender: Int, selected: Boolean)
 
     fun loadServerSelectionUi(): Boolean {
         val slab = File(assetRoot, "Prguse2.wil").absolutePath
@@ -97,7 +99,7 @@ class NativeGameRenderer(
         return panelLoaded && buttons.all { it }
     }
 
-    fun loadCharacterSelectionUi(): Boolean {
+    fun loadCharacterSelectionUi(characters: JSONArray, selectedIndex: Int): Boolean {
         val path = File(assetRoot, "Prguse.wil").absolutePath
         // Delphi FState.pas:900-925: full-screen selection root, centered 800x600
         // background, then controls at their actual Left/Top values.
@@ -111,6 +113,12 @@ class NativeGameRenderer(
             nativeLoadWilFrame(path, 72, 8, 349, 543)
         )
         val loaded = frames.all { it }
+        for (slot in 0 until 2) {
+            val character = characters.optJSONObject(slot)
+            val job = when (character?.optString("job")) { "法师" -> 1; "道士" -> 2; else -> 0 }
+            val gender = if (character?.optString("gender") == "女") 1 else 0
+            nativeSetCharacterSlot(slot, character != null, job, gender, slot == selectedIndex)
+        }
         nativeSetUiScreen(1)
         return loaded
     }
@@ -141,6 +149,7 @@ class NativeGameRenderer(
             nativeLoadWilFrame(path, 58 + genderIndex.coerceIn(0, 1), 17,
                 panelX + genderLefts[genderIndex.coerceIn(0, 1)], panelY + 211)
         )
+        nativeSetCharacterSlot(createIndex.coerceIn(0, 1), true, jobIndex, genderIndex, true)
         nativeSetUiScreen(2)
         return frames.all { it }
     }
@@ -149,6 +158,7 @@ class NativeGameRenderer(
         nativeInit(800, 600)
         val bgPath = File(assetRoot, "ChrSel.wil").absolutePath
         val uiPath = File(assetRoot, "Prguse.wil").absolutePath
+        nativeSetCharacterAssetPath(bgPath)
         val backgroundLoaded = nativeLoadWilFrame(bgPath, 22, 0, 0, 0)
         val panelLoaded = nativeLoadWilFrame(uiPath, 60, 1, 252, 173)
         onAssetStatus(backgroundLoaded && panelLoaded)
@@ -572,9 +582,9 @@ class NativeGameActivity : Activity() {
     }
 
     private fun showCharacterSelection() {
-        surface.queueEvent { renderer.loadCharacterSelectionUi() }
         val list = characters()
         if (selectedCharacterIndex !in 0 until list.length()) selectedCharacterIndex = if (list.length() > 0) 0 else -1
+        surface.queueEvent { renderer.loadCharacterSelectionUi(list, selectedCharacterIndex) }
         val actions = linkedMapOf<String, String>()
         for (i in 0 until 2) {
             val name = if (i < list.length()) list.optJSONObject(i)?.optString("name").orEmpty() else "空角色位"
