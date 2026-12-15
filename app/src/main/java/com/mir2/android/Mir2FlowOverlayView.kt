@@ -11,6 +11,8 @@ import kotlin.math.min
 class Mir2FlowOverlayView(
     context: Context,
     private val config: JSONObject,
+    private val onHitTest: (String, Float, Float) -> String?,
+    private val onTextureRect: (Int) -> IntArray,
     private val onAction: (String) -> Unit
 ) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -43,25 +45,57 @@ class Mir2FlowOverlayView(
         canvas.translate(offsetX, offsetY)
         canvas.scale(scale, scale)
         paint.color = 0xFFFFE4BD.toInt()
-        paint.textAlign = Paint.Align.CENTER
-        paint.textSize = 21f
         paint.setShadowLayer(3f, 1f, 2f, 0xFF120B06.toInt())
-        canvas.drawText(title, 400f, titleY(), paint)
-        paint.textAlign = Paint.Align.LEFT
-        paint.textSize = 15f
-        lines.forEachIndexed { index, line -> canvas.drawText(line, 275f, contentY(index), paint) }
+        when (screen) {
+            "server" -> {
+                paint.textAlign = Paint.Align.CENTER
+                paint.textSize = 21f
+                canvas.drawText(title, 400f, titleY(), paint)
+                paint.textAlign = Paint.Align.LEFT
+                paint.textSize = 15f
+                lines.forEachIndexed { index, line -> canvas.drawText(line, 275f, contentY(index), paint) }
+            }
+            "delete" -> {
+                // Delphi DMessageDlg size=1: text origin is modal-local (39,38).
+                val rect = onTextureRect(20)
+                val x = rect.getOrElse(0) { 210 } + 39f
+                val y = rect.getOrElse(1) { 210 } + 38f
+                paint.textAlign = Paint.Align.LEFT
+                paint.textSize = 14f
+                lines.forEachIndexed { index, line -> canvas.drawText(line, x, y + index * 16f, paint) }
+            }
+            "announcement" -> {
+                // Delphi FState.pas:2033-2038 places the notice text at modal-local (23,20).
+                val rect = onTextureRect(20)
+                val x = rect.getOrElse(0) { 250 } + 23f
+                val y = rect.getOrElse(1) { 130 } + 20f
+                paint.textAlign = Paint.Align.LEFT
+                paint.textSize = 13f
+                lines.forEachIndexed { index, line -> canvas.drawText(line, x, y + index * 14f, paint) }
+            }
+            // Character names are positioned by the source-derived labelX/labelY entries below.
+            // The create panel's captions/icons are baked into Prguse[73].
+        }
         val zones = hitZones.optJSONArray("buttons")
         if (zones != null) for (i in 0 until zones.length()) {
             val zone = zones.optJSONObject(i) ?: continue
             val id = zone.optString("id")
             val label = actions[id] ?: continue
-            paint.textAlign = Paint.Align.CENTER
+            paint.textAlign = if (zone.optString("labelAlign") == "left") Paint.Align.LEFT else Paint.Align.CENTER
             paint.textSize = if (id.startsWith("character_")) 14f else 16f
-            val x = zone.optDouble("x", 0.0).toFloat()
-            val y = zone.optDouble("y", 0.0).toFloat()
-            val w = zone.optDouble("w", 0.0).toFloat()
-            val h = zone.optDouble("h", 0.0).toFloat()
-            canvas.drawText(label, x + w / 2f, y + h / 2f + 5f, paint)
+            val serverSlot = if (screen == "server") when (id) {
+                "server_primary" -> 17
+                "server_secondary" -> 18
+                else -> -1
+            } else -1
+            val buttonRect = if (serverSlot >= 0) onTextureRect(serverSlot) else intArrayOf()
+            val x = if (serverSlot >= 0) {
+                buttonRect.getOrElse(0) { 0 } + buttonRect.getOrElse(2) { 0 } / 2f
+            } else zone.optDouble("labelX", zone.optDouble("x", 0.0) + zone.optDouble("w", 0.0) / 2.0).toFloat()
+            val y = if (serverSlot >= 0) {
+                buttonRect.getOrElse(1) { 0 } + buttonRect.getOrElse(3) { 0 } / 2f + 5f
+            } else zone.optDouble("labelY", zone.optDouble("y", 0.0) + zone.optDouble("h", 0.0) / 2.0 + 5.0).toFloat()
+            canvas.drawText(label, x, y, paint)
         }
         paint.clearShadowLayer()
         canvas.restoreToCount(save)
@@ -89,19 +123,12 @@ class Mir2FlowOverlayView(
         if (scale <= 0f) return true
         val x = (event.x - offsetX) / scale
         val y = (event.y - offsetY) / scale
-        val zones = hitZones.optJSONArray("buttons") ?: return true
-        for (i in 0 until zones.length()) {
-            val z = zones.optJSONObject(i) ?: continue
-            val id = z.optString("id")
-            if (!actions.containsKey(id)) continue
-            val left = z.optDouble("x", 0.0).toFloat()
-            val top = z.optDouble("y", 0.0).toFloat()
-            val right = left + z.optDouble("w", 0.0).toFloat()
-            val bottom = top + z.optDouble("h", 0.0).toFloat()
-            if (x >= left && x <= right && y >= top && y <= bottom) {
-                onAction(id)
-                return true
-            }
+        // Post-login controls are hit-tested against the exact decoded WIL frame
+        // bounds in native_engine.cpp, which are also the bounds used for drawing.
+        val nativeAction = onHitTest(screen, x, y)
+        if (nativeAction != null && actions.containsKey(nativeAction)) {
+            onAction(nativeAction)
+            return true
         }
         return true
     }
