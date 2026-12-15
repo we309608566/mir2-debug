@@ -45,6 +45,33 @@ class NativeGameRenderer(
     external fun nativeEnterWorld()
     external fun nativeSetMovement(x: Float, y: Float, running: Boolean)
     external fun nativeSetCollisionDebug(enabled: Boolean)
+    external fun nativeSetUiScreen(mode: Int)
+
+    fun loadCharacterSelectionUi(): Boolean {
+        val path = File(assetRoot, "Prguse.wil").absolutePath
+        val loaded = nativeLoadWilFrame(path, 65, 2, 230, 125) &&
+            nativeLoadWilFrame(path, 66, 3, 275, 380) &&
+            nativeLoadWilFrame(path, 67, 4, 465, 380) &&
+            nativeLoadWilFrame(path, 68, 5, 350, 448) &&
+            nativeLoadWilFrame(path, 69, 6, 245, 448) &&
+            nativeLoadWilFrame(path, 70, 7, 455, 448)
+        nativeSetUiScreen(1)
+        return loaded
+    }
+
+    fun loadCharacterCreationUi(): Boolean {
+        val path = File(assetRoot, "Prguse.wil").absolutePath
+        val loaded = nativeLoadWilFrame(path, 73, 8, 230, 135) &&
+            nativeLoadWilFrame(path, 74, 9, 270, 285) &&
+            nativeLoadWilFrame(path, 75, 10, 358, 285) &&
+            nativeLoadWilFrame(path, 76, 11, 446, 285) &&
+            nativeLoadWilFrame(path, 77, 12, 330, 375) &&
+            nativeLoadWilFrame(path, 78, 13, 410, 375) &&
+            nativeLoadWilFrame(path, 68, 14, 350, 455) &&
+            nativeLoadWilFrame(path, 64, 15, 500, 150)
+        nativeSetUiScreen(2)
+        return loaded
+    }
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         nativeInit(800, 600)
@@ -117,6 +144,8 @@ class NativeGameActivity : Activity() {
                 4 -> showRegisterDialog()
                 5 -> showChangePasswordDialog()
                 6 -> finish()
+                8 -> showCreateCharacter()
+                16 -> showCharacterSelection()
             }
             true
         }
@@ -277,6 +306,10 @@ class NativeGameActivity : Activity() {
     }
 
     private fun showCharacterSelection() {
+        surface.queueEvent {
+            val loaded = renderer.loadCharacterSelectionUi()
+            runOnUiThread { status.text = if (loaded) "角色选择界面 WIL 素材已加载（65–70）" else "角色选择界面素材不完整：请检查 Prguse.wil/wix" }
+        }
         val list = characters()
         val names = ArrayList<String>()
         for (i in 0 until list.length()) {
@@ -333,6 +366,10 @@ class NativeGameActivity : Activity() {
     }
 
     private fun showCreateCharacter() {
+        surface.queueEvent {
+            val loaded = renderer.loadCharacterCreationUi()
+            runOnUiThread { status.text = if (loaded) "创建人物界面 WIL 素材已加载（64、68、73–78）" else "创建人物界面素材加载不完整：请检查 Prguse.wil/wix" }
+        }
         val name = EditText(this).apply { hint = "人物名称（2–12 个字符）"; setSingleLine(true) }
         val jobs = Spinner(this).apply {
             adapter = ArrayAdapter(this@NativeGameActivity, android.R.layout.simple_spinner_dropdown_item,
@@ -400,6 +437,7 @@ class NativeGameActivity : Activity() {
     }
 
     private fun enterMainCity(characterName: String) {
+        surface.queueEvent { renderer.nativeSetUiScreen(0) }
         userInput.visibility = View.GONE
         passInput.visibility = View.GONE
         status.visibility = View.GONE
