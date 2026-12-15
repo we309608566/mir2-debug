@@ -605,10 +605,16 @@ Java_com_mir2_android_NativeGameRenderer_nativeRender(JNIEnv*,jobject) {
     } else if(uiScreen==1) {
         for(int slot=2;slot<=8;++slot) if(textureIds[slot]) { drawTexture(slot); drewUi=true; }
     } else if(uiScreen==2) {
-        // Draw the creation panel first, then its actual Delphi child controls
-        // (job, gender, confirm, close), and finally the selected-state overlays.
-        // These child frames are also the source of the matching hit-test bounds.
-        for(int slot=8;slot<=15;++slot) if(textureIds[slot]) { drawTexture(slot); drewUi=true; }
+        // The creation dialog is a child window of character selection in the
+        // Delphi client. Keep the selection scene (stone gate/background and
+        // its controls) visible, then composite frame 73 over it.
+        for(int slot=2;slot<=8;++slot) if(textureIds[slot]) { drawTexture(slot); drewUi=true; }
+        if(textureIds[1]) { drawTexture(1); drewUi=true; }
+        // Frames 74..78 describe the clickable class/sex controls and are kept
+        // loaded for hit testing; their artwork is already present in frame 73.
+        // Drawing them independently duplicates/misplaces the icons.
+        if(textureIds[14]) { drawTexture(14); drewUi=true; }
+        if(textureIds[15]) { drawTexture(15); drewUi=true; }
         if(textureIds[16]) { drawTexture(16); drewUi=true; }
         if(textureIds[17]) { drawTexture(17); drewUi=true; }
     } else if(uiScreen==3) {
