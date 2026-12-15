@@ -11,6 +11,7 @@ import kotlin.math.min
 class Mir2FlowOverlayView(
     context: Context,
     private val config: JSONObject,
+    private val onHitTest: (String, Float, Float) -> String?,
     private val onAction: (String) -> Unit
 ) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -55,13 +56,11 @@ class Mir2FlowOverlayView(
             val zone = zones.optJSONObject(i) ?: continue
             val id = zone.optString("id")
             val label = actions[id] ?: continue
-            paint.textAlign = Paint.Align.CENTER
+            paint.textAlign = if (zone.optString("labelAlign") == "left") Paint.Align.LEFT else Paint.Align.CENTER
             paint.textSize = if (id.startsWith("character_")) 14f else 16f
-            val x = zone.optDouble("x", 0.0).toFloat()
-            val y = zone.optDouble("y", 0.0).toFloat()
-            val w = zone.optDouble("w", 0.0).toFloat()
-            val h = zone.optDouble("h", 0.0).toFloat()
-            canvas.drawText(label, x + w / 2f, y + h / 2f + 5f, paint)
+            val x = zone.optDouble("labelX", zone.optDouble("x", 0.0) + zone.optDouble("w", 0.0) / 2.0).toFloat()
+            val y = zone.optDouble("labelY", zone.optDouble("y", 0.0) + zone.optDouble("h", 0.0) / 2.0 + 5.0).toFloat()
+            canvas.drawText(label, x, y, paint)
         }
         paint.clearShadowLayer()
         canvas.restoreToCount(save)
@@ -89,18 +88,29 @@ class Mir2FlowOverlayView(
         if (scale <= 0f) return true
         val x = (event.x - offsetX) / scale
         val y = (event.y - offsetY) / scale
-        val zones = hitZones.optJSONArray("buttons") ?: return true
-        for (i in 0 until zones.length()) {
-            val z = zones.optJSONObject(i) ?: continue
-            val id = z.optString("id")
-            if (!actions.containsKey(id)) continue
-            val left = z.optDouble("x", 0.0).toFloat()
-            val top = z.optDouble("y", 0.0).toFloat()
-            val right = left + z.optDouble("w", 0.0).toFloat()
-            val bottom = top + z.optDouble("h", 0.0).toFloat()
-            if (x >= left && x <= right && y >= top && y <= bottom) {
-                onAction(id)
-                return true
+        // Post-login controls are hit-tested against the exact decoded WIL frame
+        // bounds in native_engine.cpp, which are also the bounds used for drawing.
+        val nativeAction = onHitTest(screen, x, y)
+        if (nativeAction != null && actions.containsKey(nativeAction)) {
+            onAction(nativeAction)
+            return true
+        }
+        // The delete-confirm prompt is a temporary local-only dialog, not a Delphi
+        // post-login screen, so it retains its isolated overlay hit zones.
+        if (screen == "delete") {
+            val zones = hitZones.optJSONArray("buttons") ?: return true
+            for (i in 0 until zones.length()) {
+                val z = zones.optJSONObject(i) ?: continue
+                val id = z.optString("id")
+                if (!actions.containsKey(id)) continue
+                val left = z.optDouble("x", 0.0).toFloat()
+                val top = z.optDouble("y", 0.0).toFloat()
+                val right = left + z.optDouble("w", 0.0).toFloat()
+                val bottom = top + z.optDouble("h", 0.0).toFloat()
+                if (x >= left && x <= right && y >= top && y <= bottom) {
+                    onAction(id)
+                    return true
+                }
             }
         }
         return true
