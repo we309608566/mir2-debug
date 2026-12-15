@@ -413,7 +413,9 @@ void fallbackFrame(float x,float y,float w,float h){
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_mir2_android_NativeGameRenderer_nativeInit(JNIEnv*,jobject,jint w,jint h){
-    screenW=std::max(1,int(w));screenH=std::max(1,int(h));for(int i=0;i<24;++i)textureIds[i]=0;shaderProgram=0;uiScreen=0;
+    screenW=std::max(1,int(w));screenH=std::max(1,int(h));
+    for(int i=0;i<24;++i){textureIds[i]=0;textureW[i]=textureH[i]=textureX[i]=textureY[i]=textureHotX[i]=textureHotY[i]=0;}
+    shaderProgram=0;uiScreen=0;
 }
 extern "C" JNIEXPORT void JNICALL
 Java_com_mir2_android_NativeGameRenderer_nativeResize(JNIEnv*,jobject,jint w,jint h){
@@ -539,7 +541,10 @@ Java_com_mir2_android_NativeGameRenderer_nativeRender(JNIEnv*,jobject) {
     } else if(uiScreen==1) {
         for(int slot=2;slot<=8;++slot) if(textureIds[slot]) { drawTexture(slot); drewUi=true; }
     } else if(uiScreen==2) {
-        for(int slot=8;slot<=15;++slot) if(textureIds[slot]) { drawTexture(slot); drewUi=true; }
+        // Delphi DCreateChr background contains the normal job/sex/OK/close art;
+        // only the selected job and sex highlight overlays are drawn above it.
+        const int createSlots[3]={8,16,17};
+        for(int slot : createSlots) if(textureIds[slot]) { drawTexture(slot); drewUi=true; }
     } else if(uiScreen==3) {
         // The UI3 stone overlay sits over the Prguse2 dialog; two idle server buttons sit above both.
         const int serverSlots[4]={16,19,17,18};
