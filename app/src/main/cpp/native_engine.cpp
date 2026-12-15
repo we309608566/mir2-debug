@@ -672,15 +672,18 @@ Java_com_mir2_android_NativeGameRenderer_nativeRender(JNIEnv*,jobject) {
         if(textureIds[0]) { drawTexture(0); drewUi=true; }
         if(textureIds[1]) { drawTexture(1); drewUi=true; }
     } else if(uiScreen==1) {
-        // Original IntroScn.PlayScene uses Prguse[65] as the character-select background.
+        // Prguse[65] bakes the idle selection buttons into the background;
+        // overlay the individual button frame only while its hit zone is pressed.
         if(textureIds[2]) { drawTexture(2); drewUi=true; }
         drawCharacterSlots();
-        for(int slot=3;slot<=8;++slot) if(textureIds[slot]) { drawTexture(slot); drewUi=true; }
+        if(pressedHit>=1&&pressedHit<=6) {
+            const int slot=pressedHit+2;
+            if(textureIds[slot]) { drawTexture(slot); drewUi=true; }
+        }
     } else if(uiScreen==2) {
-        // Keep the original character-selection scene beneath the child creation window.
+        // Main selection buttons are hidden while the child create window is active.
         if(textureIds[2]) { drawTexture(2); drewUi=true; }
         drawCharacterSlots();
-        for(int slot=3;slot<=8;++slot) if(textureIds[slot]) { drawTexture(slot); drewUi=true; }
         if(textureIds[1]) { drawTexture(1); drewUi=true; }
         // Frames 74..78 describe the clickable class/sex controls and are kept
         // loaded for hit testing; their artwork is already present in frame 73.
