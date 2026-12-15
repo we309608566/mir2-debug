@@ -9,8 +9,8 @@ android {
         applicationId = "com.mir2.android"
         minSdk = 26
         targetSdk = 35
-        versionCode = 30
-        versionName = "0.0.30"
+        versionCode = 31
+        versionName = "0.0.31"
     }
     ndkVersion = "27.2.12479018"
     externalNativeBuild {
