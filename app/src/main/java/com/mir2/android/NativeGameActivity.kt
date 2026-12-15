@@ -144,8 +144,7 @@ class NativeGameRenderer(
             nativeLoadWilFrame(path, 76, 11, panelX + 137, panelY + 156),
             nativeLoadWilFrame(path, 77, 12, panelX + 92, panelY + 230),
             nativeLoadWilFrame(path, 78, 13, panelX + 137, panelY + 230),
-            nativeLoadWilFrame(path, 51, 14, panelX + 95, panelY + 359),
-            nativeLoadWilFrame(path, 52, 15, panelX + 246, panelY + 30),
+            // The ten-year panel bakes the confirm/close artwork; only hit zones are needed.
             // Delphi DccCloseDirectPaint uses highlight frames 55..59 only for the
             // selected class/sex; default icons are already baked into frame 73.
             nativeLoadWilFrame(path, 55 + jobIndex.coerceIn(0, 2), 16,
