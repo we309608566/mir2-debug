@@ -83,8 +83,18 @@ class Mir2FlowOverlayView(
             val label = actions[id] ?: continue
             paint.textAlign = if (zone.optString("labelAlign") == "left") Paint.Align.LEFT else Paint.Align.CENTER
             paint.textSize = if (id.startsWith("character_")) 14f else 16f
-            val x = zone.optDouble("labelX", zone.optDouble("x", 0.0) + zone.optDouble("w", 0.0) / 2.0).toFloat()
-            val y = zone.optDouble("labelY", zone.optDouble("y", 0.0) + zone.optDouble("h", 0.0) / 2.0 + 5.0).toFloat()
+            val serverSlot = if (screen == "server") when (id) {
+                "server_primary" -> 17
+                "server_secondary" -> 18
+                else -> -1
+            } else -1
+            val buttonRect = if (serverSlot >= 0) onTextureRect(serverSlot) else intArrayOf()
+            val x = if (serverSlot >= 0) {
+                buttonRect.getOrElse(0) { 0 } + buttonRect.getOrElse(2) { 0 } / 2f
+            } else zone.optDouble("labelX", zone.optDouble("x", 0.0) + zone.optDouble("w", 0.0) / 2.0).toFloat()
+            val y = if (serverSlot >= 0) {
+                buttonRect.getOrElse(1) { 0 } + buttonRect.getOrElse(3) { 0 } / 2f + 5f
+            } else zone.optDouble("labelY", zone.optDouble("y", 0.0) + zone.optDouble("h", 0.0) / 2.0 + 5.0).toFloat()
             canvas.drawText(label, x, y, paint)
         }
         paint.clearShadowLayer()
