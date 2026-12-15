@@ -94,12 +94,14 @@ class NativeGameRenderer(
         return loaded
     }
 
-    fun loadCharacterCreationUi(createIndex: Int): Boolean {
+    fun loadCharacterCreationUi(createIndex: Int, jobIndex: Int, genderIndex: Int): Boolean {
         val path = File(assetRoot, "Prguse.wil").absolutePath
         // Delphi IntroScn.pas:1273-1284 chooses the panel side by empty slot;
         // FState.pas:933-965 defines the child controls in panel-local coordinates.
         val panelX = if (createIndex == 0) 469 else 87
         val panelY = 63
+        val jobLefts = intArrayOf(36, 103, 168)
+        val genderLefts = intArrayOf(70, 137)
         val frames = listOf(
             nativeLoadWilFrame(path, 73, 8, panelX, panelY),
             nativeLoadWilFrame(path, 74, 9, panelX + 36, panelY + 139),
@@ -108,7 +110,13 @@ class NativeGameRenderer(
             nativeLoadWilFrame(path, 77, 12, panelX + 70, panelY + 211),
             nativeLoadWilFrame(path, 78, 13, panelX + 137, panelY + 211),
             nativeLoadWilFrame(path, 51, 14, panelX + 46, panelY + 273),
-            nativeLoadWilFrame(path, 52, 15, panelX + 138, panelY + 273)
+            nativeLoadWilFrame(path, 52, 15, panelX + 138, panelY + 273),
+            // Delphi DccCloseDirectPaint uses highlight frames 55..59 only for the
+            // selected class/sex; default icons are already baked into frame 73.
+            nativeLoadWilFrame(path, 55 + jobIndex.coerceIn(0, 2), 16,
+                panelX + jobLefts[jobIndex.coerceIn(0, 2)], panelY + 139),
+            nativeLoadWilFrame(path, 58 + genderIndex.coerceIn(0, 1), 17,
+                panelX + genderLefts[genderIndex.coerceIn(0, 1)], panelY + 211)
         )
         nativeSetUiScreen(2)
         return frames.all { it }
@@ -539,7 +547,8 @@ class NativeGameActivity : Activity() {
         pendingCreateSlot = if (current.length() == 0) 0 else 1
         selectedCharacterIndex = pendingCreateSlot
         createPanelX = if (pendingCreateSlot == 0) 469 else 87
-        surface.queueEvent { renderer.loadCharacterCreationUi(pendingCreateSlot) }
+        characterNameInput?.setText("")
+        surface.queueEvent { renderer.loadCharacterCreationUi(pendingCreateSlot, selectedJobIndex, selectedGenderIndex) }
         val jobs = listOf("战士", "法师", "道士")
         val genders = listOf("男", "女")
         showFlowScreen("create", "创建人物",
