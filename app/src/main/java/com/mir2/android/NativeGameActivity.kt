@@ -473,7 +473,7 @@ class NativeGameActivity : Activity() {
             val name = if (i < list.length()) list.optJSONObject(i)?.optString("name").orEmpty() else "空角色位"
             actions["character_$i"] = if (i < list.length()) {
                 val c = list.optJSONObject(i) ?: JSONObject()
-                "$name  \${c.optString("job")}·\${c.optString("gender")}"
+                "$name  ${c.optString("job")}·${c.optString("gender")}"
             } else name
         }
         actions["create_character"] = "创建人物"
@@ -481,7 +481,7 @@ class NativeGameActivity : Activity() {
         actions["delete_character"] = "删除人物"
         actions["back_server"] = "返回选服"
         val selectedName = if (selectedCharacterIndex >= 0) list.optJSONObject(selectedCharacterIndex)?.optString("name") else "无"
-        showFlowScreen("characters", "选择角色  \${list.length()}/3",
+        showFlowScreen("characters", "选择角色  ${list.length()}/3",
             listOf("选择已有角色，或创建一个新角色。", "当前选中：$selectedName"), actions)
     }
 
@@ -490,7 +490,7 @@ class NativeGameActivity : Activity() {
         val jobs = listOf("战士", "法师", "道士")
         val genders = listOf("男", "女")
         showFlowScreen("create", "创建人物",
-            listOf("人物名称：点击输入框填写", "职业：\${jobs[selectedJobIndex]}    性别：\${genders[selectedGenderIndex]}"),
+            listOf("人物名称：点击输入框填写", "职业：${jobs[selectedJobIndex]}    性别：${genders[selectedGenderIndex]}"),
             mapOf(
                 "name_field" to "人物名称",
                 "job_0" to "战士", "job_1" to "法师", "job_2" to "道士",
