@@ -43,6 +43,9 @@ const char* mapWilFallbacks[14]={
 };
 void drawWorld();
 int textureW[24]={0}, textureH[24]={0}, textureX[24]={0}, textureY[24]={0};
+// Keep WIL frame pivots for sprite/actor consumers. Delphi TDControl UI painting uses
+// the control's Left/Top directly, so UI frames intentionally remain top-left anchored.
+int textureHotX[24]={0}, textureHotY[24]={0};
 
 std::string lower(std::string s) {
     std::transform(s.begin(),s.end(),s.begin(),[](unsigned char c){return static_cast<char>(std::tolower(c));});
@@ -111,7 +114,7 @@ std::string resolveWilPath(const std::string& requested) {
     }
     return {};
 }
-bool decodeWil(const std::string& requested,int index,int& width,int& height,std::vector<uint8_t>& rgba) {
+bool decodeWil(const std::string& requested,int index,int& width,int& height,std::vector<uint8_t>& rgba,int* outHotX=nullptr,int* outHotY=nullptr) {
     const std::string path=resolveWilPath(requested); if(path.empty()||index<0)return false;
     std::ifstream wil(path,std::ios::binary); if(!wil)return false;
     char magic[5]{};if(!wil.read(magic,5))return false;
@@ -150,7 +153,8 @@ bool decodeWil(const std::string& requested,int index,int& width,int& height,std
     wil.clear();wil.seekg(static_cast<std::streamoff>(offset),std::ios::beg);
     int16_t w=0,h=0,hotX=0,hotY=0;
     if(!i16(wil,w)||!i16(wil,h)||!i16(wil,hotX)||!i16(wil,hotY))return false;
-    (void)hotX; (void)hotY;
+    if(outHotX) *outHotX=static_cast<int>(hotX);
+    if(outHotY) *outHotY=static_cast<int>(hotY);
     if(bt==0)wil.seekg(4,std::ios::cur);
     width=w;height=h;if(width<=0||height<=0||width>4096||height>4096)return false;
     const bool rgb565=colors>256;const int stride=alignedRow(width,rgb565?16:8);
@@ -422,7 +426,7 @@ extern "C" JNIEXPORT jboolean JNICALL
 Java_com_mir2_android_NativeGameRenderer_nativeLoadWilFrame(JNIEnv* env,jobject,jstring filePath,jint frameIndex,jint slot,jint x,jint y) {
     if(slot<0||slot>=24)return JNI_FALSE;
     const char* p=env->GetStringUTFChars(filePath,nullptr);if(!p)return JNI_FALSE;
-    int w=0,h=0;std::vector<uint8_t> pixels;bool ok=decodeWil(p,int(frameIndex),w,h,pixels);
+    int w=0,h=0,hotX=0,hotY=0;std::vector<uint8_t> pixels;bool ok=decodeWil(p,int(frameIndex),w,h,pixels,&hotX,&hotY);
     env->ReleaseStringUTFChars(filePath,p);if(!ok)return JNI_FALSE;
     ensureShader();if(!shaderProgram)return JNI_FALSE;
     if(textureIds[slot])glDeleteTextures(1,&textureIds[slot]);
@@ -430,8 +434,17 @@ Java_com_mir2_android_NativeGameRenderer_nativeLoadWilFrame(JNIEnv* env,jobject,
     glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
     glPixelStorei(GL_UNPACK_ALIGNMENT,1);glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,w,h,0,GL_RGBA,GL_UNSIGNED_BYTE,pixels.data());
-    textureW[slot]=w;textureH[slot]=h;textureX[slot]=int(x);textureY[slot]=int(y);
+    textureW[slot]=w;textureH[slot]=h;
+    if(x==-1&&y==-1){textureX[slot]=(800-w)/2;textureY[slot]=(600-h)/2;}
+    else {textureX[slot]=int(x);textureY[slot]=int(y);}
+    textureHotX[slot]=hotX;textureHotY[slot]=hotY;
     return glGetError()==GL_NO_ERROR?JNI_TRUE:JNI_FALSE;
+}
+extern "C" JNIEXPORT jintArray JNICALL
+Java_com_mir2_android_NativeGameRenderer_nativeGetTextureRect(JNIEnv* env,jobject,jint slot) {
+    jint values[4]={0,0,0,0};
+    if(slot>=0&&slot<24){values[0]=textureX[slot];values[1]=textureY[slot];values[2]=textureW[slot];values[3]=textureH[slot];}
+    jintArray result=env->NewIntArray(4);if(result)env->SetIntArrayRegion(result,0,4,values);return result;
 }
 extern "C" JNIEXPORT jint JNICALL
 Java_com_mir2_android_NativeGameRenderer_nativeHitTest(JNIEnv*,jobject,jfloat sx,jfloat sy) {
@@ -440,23 +453,31 @@ Java_com_mir2_android_NativeGameRenderer_nativeHitTest(JNIEnv*,jobject,jfloat sx
     const float y=(sy-viewY)*600.0f/viewH;
     if(x<0||x>=800||y<0||y>=600)return 0;
     auto inside=[&](float l,float t,float w,float h){return x>=l&&x<l+w&&y>=t&&y<t+h;};
+    auto insideTexture=[&](int slot){return slot>=0&&slot<24&&textureIds[slot]&&inside(textureX[slot],textureY[slot],textureW[slot],textureH[slot]);};
     if(uiScreen==1) {
-        // Character-selection controls use the same 800x600 virtual canvas as the WIL layers.
-        if(inside(245,448,105,48))return 8;  // create character
-        if(inside(350,448,105,48))return 7;  // enter world
-        if(inside(455,448,105,48))return 9;  // delete character
-        if(inside(275,380,58,58))return 1;   // previous character
-        if(inside(465,380,58,58))return 2;   // next character
+        // Delphi FState.pas:912-925. Hit boxes are the exact WIL image bounds
+        // populated by nativeLoadWilFrame, not separately guessed rectangles.
+        if(insideTexture(3))return 1; // DscSelect1 -> character slot 0
+        if(insideTexture(4))return 2; // DscSelect2 -> character slot 1
+        if(insideTexture(5))return 3; // DscStart
+        if(insideTexture(6))return 4; // DscNewChr
+        if(insideTexture(7))return 5; // DscEraseChr
+        if(insideTexture(8))return 6; // DscExit
         return 0;
     }
     if(uiScreen==2) {
-        if(inside(270,285,82,70))return 10;  // warrior
-        if(inside(358,285,82,70))return 11;  // mage
-        if(inside(446,285,82,70))return 12;  // taoist
-        if(inside(330,375,72,54))return 13;  // male
-        if(inside(410,375,72,54))return 14;  // female
-        if(inside(350,455,110,48))return 15; // confirm create
-        if(inside(500,150,40,40))return 16;  // close
+        // Delphi FState.pas:946-965. Each hit rectangle is the SetImgIndex frame size.
+        for(int slot=9;slot<=15;++slot) if(insideTexture(slot)) return slot+1;
+        return 0;
+    }
+    if(uiScreen==3) {
+        if(insideTexture(17))return 30; // local server 1
+        if(insideTexture(18))return 31; // local server 2
+        if(textureIds[16]&&inside(textureX[16]+245,textureY[16]+31,24,24))return 32; // DSSrvClose
+        return 0;
+    }
+    if(uiScreen==4) {
+        if(insideTexture(21))return 40; // DMsgDlgOk
         return 0;
     }
     // Login page: Prguse[60] panel at (252,173).
@@ -512,23 +533,20 @@ Java_com_mir2_android_NativeGameRenderer_nativeRender(JNIEnv*,jobject) {
         return;
     }
     bool drewUi=false;
-    if(textureIds[0]) { drawTexture(0); drewUi=true; }
-    if(uiScreen==1||uiScreen==2) {
-        const int firstSlot=uiScreen==1?2:8;
-        const int lastSlot=uiScreen==1?7:15;
-        for(int slot=firstSlot;slot<=lastSlot;++slot) {
-            if(textureIds[slot]) { drawTexture(slot); drewUi=true; }
-        }
+    if(uiScreen==0) {
+        if(textureIds[0]) { drawTexture(0); drewUi=true; }
+        if(textureIds[1]) { drawTexture(1); drewUi=true; }
+    } else if(uiScreen==1) {
+        for(int slot=2;slot<=8;++slot) if(textureIds[slot]) { drawTexture(slot); drewUi=true; }
+    } else if(uiScreen==2) {
+        for(int slot=8;slot<=15;++slot) if(textureIds[slot]) { drawTexture(slot); drewUi=true; }
     } else if(uiScreen==3) {
-        // Server-select panel first, then its slab overlay and idle button art.
-        const int serverSlots[3]={19,16,17};
+        // The UI3 stone overlay sits over the Prguse2 dialog; two idle server buttons sit above both.
+        const int serverSlots[4]={16,19,17,18};
         for(int slot : serverSlots) if(textureIds[slot]) { drawTexture(slot); drewUi=true; }
     } else if(uiScreen==4) {
-        // Skip slot 22 (pressed OK art) until a pressed-state is actually active.
-        const int announcementSlots[3]={20,21,23};
-        for(int slot : announcementSlots) if(textureIds[slot]) { drawTexture(slot); drewUi=true; }
-    } else if(textureIds[1]) {
-        drawTexture(1); drewUi=true;
+        if(textureIds[20]) { drawTexture(20); drewUi=true; }
+        if(textureIds[21]) { drawTexture(21); drewUi=true; }
     }
     if(drewUi) {
         glViewport(0,0,screenW,screenH);
