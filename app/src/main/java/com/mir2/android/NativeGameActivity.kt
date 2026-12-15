@@ -75,12 +75,18 @@ class NativeGameRenderer(
         val buttonX = px + 65
         val firstY = py + 100
         val secondY = py + 145
+        // Use the confirmed close-button frame as a separate decoded texture.
+        // Its actual WIL dimensions become the shared draw and hit-test bounds.
+        val closeLoaded = nativeLoadWilFrame(
+            File(assetRoot, "Prguse.wil").absolutePath, 64, 22, px + 245, py + 31
+        )
         val frames = listOf(
             panelLoaded,
             nativeLoadWilFrame(slab, 286, 17, buttonX, firstY),
             nativeLoadWilFrame(slab, 286, 18, buttonX, secondY),
             nativeLoadWilFrame(slab, 287, 20, buttonX, firstY),
-            nativeLoadWilFrame(slab, 287, 21, buttonX, secondY)
+            nativeLoadWilFrame(slab, 287, 21, buttonX, secondY),
+            closeLoaded
         )
         nativeSetUiScreen(3)
         return frames.all { it }
