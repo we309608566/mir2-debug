@@ -5,6 +5,7 @@
     {"id":"back_login","x":335,"y":445,"w":130,"h":42}
   ]},
   "characters":{"buttons":[
+    {"id":"name_field","x":285,"y":222,"w":220,"h":30},
     {"id":"character_0","x":260,"y":255,"w":280,"h":42},
     {"id":"character_1","x":260,"y":305,"w":280,"h":42},
     {"id":"character_2","x":260,"y":355,"w":280,"h":42},
