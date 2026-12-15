@@ -38,6 +38,7 @@ class NativeGameRenderer(
     external fun nativeInit(width: Int, height: Int)
     external fun nativeResize(width: Int, height: Int)
     external fun nativeLoadWilFrame(path: String, frameIndex: Int, slot: Int, x: Int, y: Int): Boolean
+    external fun nativeGetTextureRect(slot: Int): IntArray
     external fun nativeHitTest(screenX: Float, screenY: Float): Int
     external fun nativeRender()
     external fun nativeLoadBichMap(rootPath: String): String
@@ -50,58 +51,67 @@ class NativeGameRenderer(
     fun loadServerSelectionUi(): Boolean {
         val slab = File(assetRoot, "Prguse2.wil").absolutePath
         val ui3 = File(assetRoot, "ui3.wil").absolutePath
+        val panelLoaded = nativeLoadWilFrame(slab, 256, 16, -1, -1)
+        val panel = nativeGetTextureRect(16)
+        val px = panel.getOrElse(0) { 250 }
+        val py = panel.getOrElse(1) { 75 }
         val frames = listOf(
-            nativeLoadWilFrame(slab, 256, 16, 220, 150),
-            nativeLoadWilFrame(slab, 286, 17, 286, 265),
-            nativeLoadWilFrame(slab, 287, 18, 286, 335),
-            nativeLoadWilFrame(ui3, 0, 19, 220, 150)
+            panelLoaded,
+            nativeLoadWilFrame(ui3, 0, 19, -1, -1),
+            nativeLoadWilFrame(slab, 286, 17, px + 65, py + 100),
+            nativeLoadWilFrame(slab, 286, 18, px + 65, py + 145)
         )
         nativeSetUiScreen(3)
-        return frames.any { it }
+        return frames.all { it }
     }
 
     fun loadAnnouncementUi(): Boolean {
         val path = File(assetRoot, "Prguse.wil").absolutePath
-        val frames = listOf(
-            nativeLoadWilFrame(path, 380, 20, 230, 145),
-            nativeLoadWilFrame(path, 361, 21, 350, 440),
-            nativeLoadWilFrame(path, 362, 22, 350, 440),
-            nativeLoadWilFrame(path, 64, 23, 500, 150)
-        )
+        val panelLoaded = nativeLoadWilFrame(path, 380, 20, -1, -1)
+        val panel = nativeGetTextureRect(20)
+        val px = panel.getOrElse(0) { 250 }
+        val py = panel.getOrElse(1) { 130 }
+        val okLoaded = nativeLoadWilFrame(path, 361, 21, px + 105, py + 305)
         nativeSetUiScreen(4)
-        return frames.any { it }
+        return panelLoaded && okLoaded
     }
 
     fun loadCharacterSelectionUi(): Boolean {
         val path = File(assetRoot, "Prguse.wil").absolutePath
+        // Delphi FState.pas:900-925: full-screen selection root, centered 800x600
+        // background, then controls at their actual Left/Top values.
         val frames = listOf(
-            nativeLoadWilFrame(path, 65, 2, 230, 125),
-            nativeLoadWilFrame(path, 66, 3, 275, 380),
-            nativeLoadWilFrame(path, 67, 4, 465, 380),
-            nativeLoadWilFrame(path, 68, 5, 350, 448),
-            nativeLoadWilFrame(path, 69, 6, 245, 448),
-            nativeLoadWilFrame(path, 70, 7, 455, 448)
+            nativeLoadWilFrame(path, 65, 2, -1, -1),
+            nativeLoadWilFrame(path, 66, 3, 134, 424),
+            nativeLoadWilFrame(path, 67, 4, 602, 424),
+            nativeLoadWilFrame(path, 68, 5, 374, 427),
+            nativeLoadWilFrame(path, 69, 6, 349, 467),
+            nativeLoadWilFrame(path, 70, 7, 349, 505),
+            nativeLoadWilFrame(path, 72, 8, 349, 543)
         )
         val loaded = frames.all { it }
         nativeSetUiScreen(1)
         return loaded
     }
 
-    fun loadCharacterCreationUi(): Boolean {
+    fun loadCharacterCreationUi(createIndex: Int): Boolean {
         val path = File(assetRoot, "Prguse.wil").absolutePath
+        // Delphi IntroScn.pas:1273-1284 chooses the panel side by empty slot;
+        // FState.pas:933-965 defines the child controls in panel-local coordinates.
+        val panelX = if (createIndex == 0) 469 else 87
+        val panelY = 63
         val frames = listOf(
-            nativeLoadWilFrame(path, 73, 8, 230, 135),
-            nativeLoadWilFrame(path, 74, 9, 270, 285),
-            nativeLoadWilFrame(path, 75, 10, 358, 285),
-            nativeLoadWilFrame(path, 76, 11, 446, 285),
-            nativeLoadWilFrame(path, 77, 12, 330, 375),
-            nativeLoadWilFrame(path, 78, 13, 410, 375),
-            nativeLoadWilFrame(path, 68, 14, 350, 455),
-            nativeLoadWilFrame(path, 64, 15, 500, 150)
+            nativeLoadWilFrame(path, 73, 8, panelX, panelY),
+            nativeLoadWilFrame(path, 74, 9, panelX + 36, panelY + 139),
+            nativeLoadWilFrame(path, 75, 10, panelX + 103, panelY + 139),
+            nativeLoadWilFrame(path, 76, 11, panelX + 168, panelY + 139),
+            nativeLoadWilFrame(path, 77, 12, panelX + 70, panelY + 211),
+            nativeLoadWilFrame(path, 78, 13, panelX + 137, panelY + 211),
+            nativeLoadWilFrame(path, 51, 14, panelX + 46, panelY + 273),
+            nativeLoadWilFrame(path, 52, 15, panelX + 138, panelY + 273)
         )
-        val loaded = frames.all { it }
         nativeSetUiScreen(2)
-        return loaded
+        return frames.all { it }
     }
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
@@ -130,6 +140,9 @@ class NativeGameActivity : Activity() {
     private var selectedCharacterIndex = -1
     private var selectedJobIndex = 0
     private var selectedGenderIndex = 0
+    private var pendingCreateSlot = 0
+    private var createPanelX = 469
+    private val createPanelY = 63
     private var pendingCharacterName: String = ""
     private val localData by lazy { getSharedPreferences("mir2_single_player", MODE_PRIVATE) }
     private var activeAccount: String = ""
@@ -176,7 +189,9 @@ class NativeGameActivity : Activity() {
         }
         root.addView(status, FrameLayout.LayoutParams(-1, -2, Gravity.TOP or Gravity.START))
         val flowConfig = assets.open("ui/post-login-flow.json").bufferedReader().use { JSONObject(it.readText()) }
-        flowOverlay = Mir2FlowOverlayView(this, flowConfig) { action -> handleFlowAction(action) }.apply {
+        flowOverlay = Mir2FlowOverlayView(this, flowConfig,
+            { screenName, x, y -> flowActionForHit(screenName, renderer.nativeHitTest(x, y)) }
+        ) { action -> handleFlowAction(action) }.apply {
             visibility = View.GONE
         }
         root.addView(flowOverlay, FrameLayout.LayoutParams(-1, -1))
@@ -358,8 +373,10 @@ class NativeGameActivity : Activity() {
         val ox = (surface.width - 800f * scale) / 2f
         val oy = (surface.height - 600f * scale) / 2f
         val p = FrameLayout.LayoutParams((220 * scale).roundToInt(), (30 * scale).roundToInt())
-        p.leftMargin = (ox + 285 * scale).roundToInt()
-        p.topMargin = (oy + 222 * scale).roundToInt()
+        p.leftMargin = (ox + (createPanelX + 63) * scale).roundToInt()
+        p.topMargin = (oy + (createPanelY + 79) * scale).roundToInt()
+        p.width = (129 * scale).roundToInt()
+        p.height = (21 * scale).roundToInt()
         field.layoutParams = p
     }
 
@@ -369,6 +386,7 @@ class NativeGameActivity : Activity() {
                 localData.edit().putInt("last_server", if (action == "server_primary") 0 else 1).apply()
                 showCharacterSelection()
             }
+            action == "exit_character_selection" -> finish()
             action == "back_login" -> {
                 flowOverlay?.visibility = View.GONE
                 characterNameInput?.visibility = View.GONE
@@ -428,8 +446,8 @@ class NativeGameActivity : Activity() {
                 val characterName = characterNameInput?.text?.toString()?.trim().orEmpty()
                 val chars = characters()
                 when {
-                    characterName.length !in 2..12 -> toast("人物名称长度需为 2–12 个字符")
-                    chars.length() >= 3 -> toast("每个账号最多创建 3 个角色")
+                    characterName.length !in 1..14 -> toast("人物名称长度需为 1–14 个字符")
+                    chars.length() >= 2 -> toast("每个账号最多创建 2 个角色")
                     (0 until chars.length()).any { chars.optJSONObject(it)?.optString("name") == characterName } ->
                         toast("该人物名称已存在")
                     else -> {
@@ -469,7 +487,7 @@ class NativeGameActivity : Activity() {
         val list = characters()
         if (selectedCharacterIndex !in 0 until list.length()) selectedCharacterIndex = if (list.length() > 0) 0 else -1
         val actions = linkedMapOf<String, String>()
-        for (i in 0 until 3) {
+        for (i in 0 until 2) {
             val name = if (i < list.length()) list.optJSONObject(i)?.optString("name").orEmpty() else "空角色位"
             actions["character_$i"] = if (i < list.length()) {
                 val c = list.optJSONObject(i) ?: JSONObject()
@@ -486,7 +504,12 @@ class NativeGameActivity : Activity() {
     }
 
     private fun showCreateCharacter() {
-        surface.queueEvent { renderer.loadCharacterCreationUi() }
+        val current = characters()
+        if (current.length() >= 2) { toast("每个账号最多创建 2 个角色"); return }
+        pendingCreateSlot = if (current.length() == 0) 0 else 1
+        selectedCharacterIndex = pendingCreateSlot
+        createPanelX = if (pendingCreateSlot == 0) 469 else 87
+        surface.queueEvent { renderer.loadCharacterCreationUi(pendingCreateSlot) }
         val jobs = listOf("战士", "法师", "道士")
         val genders = listOf("男", "女")
         showFlowScreen("create", "创建人物",
