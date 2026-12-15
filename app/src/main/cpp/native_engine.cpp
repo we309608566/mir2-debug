@@ -16,7 +16,7 @@
 namespace {
 int screenW=800, screenH=600, viewX=0, viewY=0, viewW=800, viewH=600;
 GLuint textureIds[24]={0}, shaderProgram=0;
-int uiScreen=0;
+int uiScreen=0, pressedHit=0;
 
 bool worldMode=false, collisionDebug=false, movementRun=false;
 void fallbackFill(float x,float y,float w,float h,float r,float g,float b);
@@ -559,7 +559,11 @@ Java_com_mir2_android_NativeGameRenderer_nativeLoadBichMap(JNIEnv* env,jobject,j
 }
 extern "C" JNIEXPORT void JNICALL
 Java_com_mir2_android_NativeGameRenderer_nativeSetUiScreen(JNIEnv*,jobject,jint mode) {
-    uiScreen=std::clamp(int(mode),0,5);
+    uiScreen=std::clamp(int(mode),0,5); pressedHit=0;
+}
+extern "C" JNIEXPORT void JNICALL
+Java_com_mir2_android_NativeGameRenderer_nativeSetPressedHit(JNIEnv*,jobject,jint hit) {
+    pressedHit=std::clamp(int(hit),0,64);
 }
 extern "C" JNIEXPORT void JNICALL
 Java_com_mir2_android_NativeGameRenderer_nativeEnterWorld(JNIEnv*,jobject) {
@@ -621,12 +625,20 @@ Java_com_mir2_android_NativeGameRenderer_nativeRender(JNIEnv*,jobject) {
         if(textureIds[15]) { drawTexture(15); drewUi=true; }
         if(textureIds[16]) { drawTexture(16); drewUi=true; }
         if(textureIds[17]) { drawTexture(17); drewUi=true; }
+        // Delphi DccCloseDirectPaint draws the base control frame only while pressed.
+        if(pressedHit>=10&&pressedHit<=14) {
+            const int slot=pressedHit-1;
+            if(textureIds[slot]) drawTexture(slot);
+        }
     } else if(uiScreen==3) {
         // Server selection is also a modal over the shared stone-gate scene.
         // Draw the base scene first, then the Prguse2 slab, UI3 overlay and buttons.
         if(textureIds[0]) { drawTexture(0); drewUi=true; }
         const int serverSlots[4]={16,19,17,18};
         for(int slot : serverSlots) if(textureIds[slot]) { drawTexture(slot); drewUi=true; }
+        // Keep the pressed image at exactly the idle button's Delphi origin.
+        if(pressedHit==30&&textureIds[20]) drawTexture(20);
+        if(pressedHit==31&&textureIds[21]) drawTexture(21);
     } else if(uiScreen==4) {
         if(textureIds[20]) { drawTexture(20); drewUi=true; }
         if(textureIds[21]) { drawTexture(21); drewUi=true; }
