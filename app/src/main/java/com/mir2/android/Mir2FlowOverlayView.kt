@@ -49,16 +49,24 @@ class Mir2FlowOverlayView(
         paint.setShadowLayer(3f, 1f, 2f, 0xFF120B06.toInt())
         when (screen) {
             "server" -> {
-                // Keep the heading and helper copy above the two server buttons.
-                // The previous 220/245/270 baselines overlapped the button artwork
-                // loaded from Prguse2[286], making its labels appear displaced.
                 paint.textAlign = Paint.Align.CENTER
                 paint.textSize = 19f
                 canvas.drawText(title, 400f, 132f, paint)
-                paint.textAlign = Paint.Align.CENTER
                 paint.textSize = 12f
                 lines.take(2).forEachIndexed { index, line ->
                     canvas.drawText(line, 400f, 153f + index * 16f, paint)
+                }
+                // Labels follow the decoded button rectangles, not a separate guessed layout.
+                paint.textSize = 14f
+                listOf("server_primary", "server_secondary").forEachIndexed { index, id ->
+                    val rect = onTextureRect(17 + index)
+                    if (rect.size >= 4 && rect[2] > 0 && rect[3] > 0) {
+                        val label = actions[id].orEmpty()
+                        if (label.isNotEmpty()) {
+                            canvas.drawText(label, rect[0] + rect[2] / 2f,
+                                rect[1] + rect[3] / 2f + 5f, paint)
+                        }
+                    }
                 }
             }
             "delete" -> {
