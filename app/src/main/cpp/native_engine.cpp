@@ -482,6 +482,12 @@ Java_com_mir2_android_NativeGameRenderer_nativeHitTest(JNIEnv*,jobject,jfloat sx
         if(insideTexture(21))return 40; // DMsgDlgOk
         return 0;
     }
+    if(uiScreen==5) {
+        if(insideTexture(21))return 50; // DMsgDlgYes
+        if(insideTexture(22))return 51; // DMsgDlgNo
+        if(insideTexture(23))return 52; // DMsgDlgCancel
+        return 0;
+    }
     // Login page: Prguse[60] panel at (252,173).
     if(inside(252+168,173+165,73,32))return 3;
     if(inside(252+131,173+204,117,32))return 5;
@@ -501,7 +507,7 @@ Java_com_mir2_android_NativeGameRenderer_nativeLoadBichMap(JNIEnv* env,jobject,j
 }
 extern "C" JNIEXPORT void JNICALL
 Java_com_mir2_android_NativeGameRenderer_nativeSetUiScreen(JNIEnv*,jobject,jint mode) {
-    uiScreen=std::clamp(int(mode),0,4);
+    uiScreen=std::clamp(int(mode),0,5);
 }
 extern "C" JNIEXPORT void JNICALL
 Java_com_mir2_android_NativeGameRenderer_nativeEnterWorld(JNIEnv*,jobject) {
@@ -552,6 +558,8 @@ Java_com_mir2_android_NativeGameRenderer_nativeRender(JNIEnv*,jobject) {
     } else if(uiScreen==4) {
         if(textureIds[20]) { drawTexture(20); drewUi=true; }
         if(textureIds[21]) { drawTexture(21); drewUi=true; }
+    } else if(uiScreen==5) {
+        for(int slot=20;slot<=23;++slot) if(textureIds[slot]) { drawTexture(slot); drewUi=true; }
     }
     if(drewUi) {
         glViewport(0,0,screenW,screenH);
