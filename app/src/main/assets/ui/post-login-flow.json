@@ -22,46 +22,10 @@
     "coordinateRule": "Use active Delphi assignments; values inside brace comments are legacy alternatives. Control hit size is the loaded WIL frame width/height."
   },
   "server": {
-    "buttons": [
-      {
-        "id": "server_primary",
-        "x": 315,
-        "y": 175,
-        "w": 180,
-        "h": 35
-      },
-      {
-        "id": "server_secondary",
-        "x": 315,
-        "y": 220,
-        "w": 180,
-        "h": 35
-      }
-    ]
+    "buttons": []
   },
   "characters": {
-    "buttons": [
-      {
-        "id": "character_0",
-        "x": 134,
-        "y": 424,
-        "w": 76,
-        "h": 33,
-        "labelX": 136,
-        "labelY": 476,
-        "labelAlign": "left"
-      },
-      {
-        "id": "character_1",
-        "x": 602,
-        "y": 424,
-        "w": 76,
-        "h": 33,
-        "labelX": 586,
-        "labelY": 476,
-        "labelAlign": "left"
-      }
-    ]
+    "buttons": []
   },
   "create": {
     "buttons": []
