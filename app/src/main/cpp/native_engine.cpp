@@ -513,16 +513,20 @@ Java_com_mir2_android_NativeGameRenderer_nativeRender(JNIEnv*,jobject) {
     }
     bool drewUi=false;
     if(textureIds[0]) { drawTexture(0); drewUi=true; }
-    int firstSlot=1,lastSlot=1;
-    if(uiScreen==1){firstSlot=2;lastSlot=7;}
-    else if(uiScreen==2){firstSlot=8;lastSlot=15;}
-    else if(uiScreen==3){firstSlot=16;lastSlot=19;}
-    else if(uiScreen==4){firstSlot=20;lastSlot=23;}
-    for(int slot=firstSlot;slot<=lastSlot;++slot) {
-        // Keep the pressed variants loaded for touch-state feedback, but do not
-        // paint them over the normal button frame in the idle state.
-        if((uiScreen==3&&slot==18)||(uiScreen==4&&slot==22)) continue;
-        if(textureIds[slot]) { drawTexture(slot); drewUi=true; }
+    if(uiScreen==1||uiScreen==2) {
+        const int firstSlot=uiScreen==1?2:8;
+        const int lastSlot=uiScreen==1?7:15;
+        for(int slot=firstSlot;slot<=lastSlot;++slot) {
+            if(textureIds[slot]) { drawTexture(slot); drewUi=true; }
+        }
+    } else if(uiScreen==3) {
+        // Server-select panel first, then its slab overlay and idle button art.
+        for(int slot : {19,16,17}) if(textureIds[slot]) { drawTexture(slot); drewUi=true; }
+    } else if(uiScreen==4) {
+        // Skip slot 22 (pressed OK art) until a pressed-state is actually active.
+        for(int slot : {20,21,23}) if(textureIds[slot]) { drawTexture(slot); drewUi=true; }
+    } else if(textureIds[1]) {
+        drawTexture(1); drewUi=true;
     }
     if(drewUi) {
         glViewport(0,0,screenW,screenH);
