@@ -585,11 +585,11 @@ Java_com_mir2_android_NativeGameRenderer_nativeHitTest(JNIEnv*,jobject,jfloat sx
         return 0;
     }
     if(uiScreen==2) {
-        // Ten-year mirgo geometry: job/sex controls use their decoded WIL bounds.
+        // Delphi child controls: class/sex hit zones use frames 74..78 bounds;
+        // confirm and close use their own frames 51/52, positioned panel-locally.
         for(int slot=9;slot<=13;++slot) if(insideTexture(slot)) return slot+1;
-        // Confirm/close artwork is baked into Prguse[73]; these are invisible hit controls.
-        if(textureIds[19]&&inside(textureX[19]+95,textureY[19]+359,90,29))return 15;
-        if(textureIds[19]&&inside(textureX[19]+246,textureY[19]+30,18,20))return 16;
+        if(insideTexture(14))return 15; // DccCreateChrOk
+        if(insideTexture(15))return 16; // DccCreateChrClose
         return 0;
     }
     if(uiScreen==3) {
@@ -693,11 +693,13 @@ Java_com_mir2_android_NativeGameRenderer_nativeRender(JNIEnv*,jobject) {
         // Drawing them independently duplicates/misplaces the icons.
         if(textureIds[16]) { drawTexture(16); drewUi=true; }
         if(textureIds[17]) { drawTexture(17); drewUi=true; }
-        // Delphi DccCloseDirectPaint draws the base control frame only while pressed.
+        // Draw the pressed control state at its exact decoded Delphi origin.
         if(pressedHit>=10&&pressedHit<=14) {
             const int slot=pressedHit-1;
             if(textureIds[slot]) drawTexture(slot);
         }
+        if(pressedHit==15&&textureIds[14]) drawTexture(14);
+        if(pressedHit==16&&textureIds[15]) drawTexture(15);
     } else if(uiScreen==3) {
         // Server selection is also a modal over the shared stone-gate scene.
         // Draw the base scene first, then the single authoritative Prguse2 slab and buttons.
