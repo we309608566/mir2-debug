@@ -675,13 +675,18 @@ Java_com_mir2_android_NativeGameRenderer_nativeRender(JNIEnv*,jobject) {
         if(textureIds[0]) { drawTexture(0); drewUi=true; }
         if(textureIds[1]) { drawTexture(1); drewUi=true; }
     } else if(uiScreen==1) {
-        // Prguse[65] bakes the idle selection buttons into the background;
-        // overlay the individual button frame only while its hit zone is pressed.
+        // The original Delphi selection scene owns seven independent controls
+        // (frames 66..70 and 72). They are not assumed to be baked into frame 65:
+        // draw every successfully decoded control at the same origin used by hit-test.
         if(textureIds[2]) { drawTexture(2); drewUi=true; }
+        for(int slot=3;slot<=8;++slot) {
+            if(textureIds[slot]) { drawTexture(slot); drewUi=true; }
+        }
         drawCharacterSlots();
+        // Keep the active control visually refreshed while it is being pressed.
         if(pressedHit>=1&&pressedHit<=6) {
             const int slot=pressedHit+2;
-            if(textureIds[slot]) { drawTexture(slot); drewUi=true; }
+            if(textureIds[slot]) drawTexture(slot);
         }
     } else if(uiScreen==2) {
         // Main selection buttons are hidden while the child create window is active.
