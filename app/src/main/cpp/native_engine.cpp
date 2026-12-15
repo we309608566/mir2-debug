@@ -27,6 +27,10 @@ struct MapTile { uint8_t fileIdx=255; uint16_t image=65535; };
 struct MapTexture { GLuint id=0; int width=0,height=0; };
 struct PlayerTexture { GLuint id=0; int width=0,height=0,hotX=0,hotY=0; };
 std::unordered_map<int,PlayerTexture> playerTextureCache;
+std::unordered_map<int,MapTexture> characterTextureCache;
+std::string characterAssetPath;
+struct CharacterSlot { bool valid=false; int job=0; int gender=0; bool selected=false; };
+CharacterSlot characterSlots[2];
 int mapWidth=0,mapHeight=0;
 int playerDirection=0;
 int64_t lastWorldTickMs=0;
@@ -376,6 +380,41 @@ void drawMapTexture(const MapTexture& tex,float x,float y) {
     glDisableVertexAttribArray(0);
     glDisableVertexAttribArray(1);
 }
+bool getCharacterTexture(int frame,MapTexture& out) {
+    auto it=characterTextureCache.find(frame);
+    if(it!=characterTextureCache.end()){out=it->second;return out.id!=0;}
+    if(characterAssetPath.empty()) return false;
+    int w=0,h=0;std::vector<uint8_t> rgba;
+    if(!decodeWil(characterAssetPath,frame,w,h,rgba)) return false;
+    ensureShader();if(!shaderProgram)return false;
+    MapTexture tex;tex.width=w;tex.height=h;
+    glGenTextures(1,&tex.id);glBindTexture(GL_TEXTURE_2D,tex.id);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+    glPixelStorei(GL_UNPACK_ALIGNMENT,1);
+    glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,w,h,0,GL_RGBA,GL_UNSIGNED_BYTE,rgba.data());
+    if(glGetError()!=GL_NO_ERROR){glDeleteTextures(1,&tex.id);return false;}
+    characterTextureCache.emplace(frame,tex);out=tex;return true;
+}
+void drawCharacterSlots() {
+    for(int i=0;i<2;++i) {
+        const auto& c=characterSlots[i]; if(!c.valid) continue;
+        const int job=std::clamp(c.job,0,2), gender=std::clamp(c.gender,0,1);
+        // Delphi IntroScn.PlayScene: character-select pose frames in ChrSel.wil.
+        const int frame=60+job*40+gender*120;
+        MapTexture actor; if(!getCharacterTexture(frame,actor)) continue;
+        float x=71.0f,y=52.0f;
+        if(job==0&&gender==1){x=65.0f;y=55.0f;}
+        else if(job==1&&gender==0){x=77.0f;y=46.0f;}
+        else if(job==1&&gender==1){x=171.0f;y=97.0f;}
+        else if(job==2&&gender==0){x=85.0f;y=63.0f;}
+        else if(job==2&&gender==1){x=164.0f;y=103.0f;}
+        if(i==1){x+=340.0f;y+=2.0f;}
+        drawMapTexture(actor,x,y);
+    }
+}
 void drawWorld() {
     if(mapWidth<=0||mapHeight<=0){fallbackFill(0,0,800,600,.025f,.018f,.015f);return;}
     const float maxX=std::max(0.0f,mapWidth*48.0f-800.0f),maxY=std::max(0.0f,mapHeight*32.0f-600.0f);
@@ -468,6 +507,10 @@ Java_com_mir2_android_NativeGameRenderer_nativeInit(JNIEnv*,jobject,jint w,jint 
     screenW=std::max(1,int(w));screenH=std::max(1,int(h));
     for(int i=0;i<24;++i){textureIds[i]=0;textureW[i]=textureH[i]=textureX[i]=textureY[i]=textureHotX[i]=textureHotY[i]=0;}
     shaderProgram=0;uiScreen=0;
+    for(auto& item:characterTextureCache) if(item.second.id) glDeleteTextures(1,&item.second.id);
+    characterTextureCache.clear();
+    characterAssetPath.clear();
+    characterSlots[0]=CharacterSlot{};characterSlots[1]=CharacterSlot{};
 }
 extern "C" JNIEXPORT void JNICALL
 Java_com_mir2_android_NativeGameRenderer_nativeResize(JNIEnv*,jobject,jint w,jint h){
@@ -493,6 +536,19 @@ Java_com_mir2_android_NativeGameRenderer_nativeLoadWilFrame(JNIEnv* env,jobject,
     else {textureX[slot]=int(x);textureY[slot]=int(y);}
     textureHotX[slot]=hotX;textureHotY[slot]=hotY;
     return glGetError()==GL_NO_ERROR?JNI_TRUE:JNI_FALSE;
+}
+extern "C" JNIEXPORT void JNICALL
+Java_com_mir2_android_NativeGameRenderer_nativeSetCharacterAssetPath(JNIEnv* env,jobject,jstring path) {
+    const char* p=env->GetStringUTFChars(path,nullptr);if(!p)return;
+    characterAssetPath=p;env->ReleaseStringUTFChars(path,p);
+}
+extern "C" JNIEXPORT void JNICALL
+Java_com_mir2_android_NativeGameRenderer_nativeSetCharacterSlot(JNIEnv*,jobject,jint slot,jboolean valid,jint job,jint gender,jboolean selected) {
+    if(slot<0||slot>=2)return;
+    characterSlots[slot].valid=valid==JNI_TRUE;
+    characterSlots[slot].job=std::clamp(int(job),0,2);
+    characterSlots[slot].gender=std::clamp(int(gender),0,1);
+    characterSlots[slot].selected=selected==JNI_TRUE;
 }
 extern "C" JNIEXPORT jintArray JNICALL
 Java_com_mir2_android_NativeGameRenderer_nativeGetTextureRect(JNIEnv* env,jobject,jint slot) {
@@ -607,16 +663,15 @@ Java_com_mir2_android_NativeGameRenderer_nativeRender(JNIEnv*,jobject) {
         if(textureIds[0]) { drawTexture(0); drewUi=true; }
         if(textureIds[1]) { drawTexture(1); drewUi=true; }
     } else if(uiScreen==1) {
-        // ChrSel[22] is the shared stone-gate scene background. It must remain
-        // behind Prguse[65] and the character-selection controls after login.
-        if(textureIds[0]) { drawTexture(0); drewUi=true; }
-        for(int slot=2;slot<=8;++slot) if(textureIds[slot]) { drawTexture(slot); drewUi=true; }
+        // Original IntroScn.PlayScene uses Prguse[65] as the character-select background.
+        if(textureIds[2]) { drawTexture(2); drewUi=true; }
+        drawCharacterSlots();
+        for(int slot=3;slot<=8;++slot) if(textureIds[slot]) { drawTexture(slot); drewUi=true; }
     } else if(uiScreen==2) {
-        // The creation dialog is a child window of the character-selection
-        // scene: preserve its ChrSel[22] background and controls, then overlay
-        // Prguse[73] at the Delphi IntroScn.MakeNewChar coordinates.
-        if(textureIds[0]) { drawTexture(0); drewUi=true; }
-        for(int slot=2;slot<=8;++slot) if(textureIds[slot]) { drawTexture(slot); drewUi=true; }
+        // Keep the original character-selection scene beneath the child creation window.
+        if(textureIds[2]) { drawTexture(2); drewUi=true; }
+        drawCharacterSlots();
+        for(int slot=3;slot<=8;++slot) if(textureIds[slot]) { drawTexture(slot); drewUi=true; }
         if(textureIds[1]) { drawTexture(1); drewUi=true; }
         // Frames 74..78 describe the clickable class/sex controls and are kept
         // loaded for hit testing; their artwork is already present in frame 73.
