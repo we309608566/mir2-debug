@@ -215,7 +215,8 @@ class NativeGameActivity : Activity() {
         root.addView(status, FrameLayout.LayoutParams(-1, -2, Gravity.TOP or Gravity.START))
         val flowConfig = assets.open("ui/post-login-flow.json").bufferedReader().use { JSONObject(it.readText()) }
         flowOverlay = Mir2FlowOverlayView(this, flowConfig,
-            { screenName, x, y -> flowActionForHit(screenName, renderer.nativeHitTest(x, y)) }
+            { screenName, x, y -> flowActionForHit(screenName, renderer.nativeHitTest(x, y)) },
+            { slot -> renderer.nativeGetTextureRect(slot) }
         ) { action -> handleFlowAction(action) }.apply {
             visibility = View.GONE
         }
