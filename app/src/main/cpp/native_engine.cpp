@@ -595,7 +595,7 @@ Java_com_mir2_android_NativeGameRenderer_nativeHitTest(JNIEnv*,jobject,jfloat sx
     if(uiScreen==3) {
         if(insideTexture(17))return 30; // local server 1
         if(insideTexture(18))return 31; // local server 2
-        if(textureIds[16]&&inside(textureX[16]+245,textureY[16]+31,24,24))return 32; // DSSrvClose
+        if(textureIds[16]&&inside(textureX[16]+244,textureY[16]+26,24,24))return 32; // DSSrvClose
         return 0;
     }
     if(uiScreen==4) {
