@@ -12,6 +12,7 @@ class Mir2FlowOverlayView(
     context: Context,
     private val config: JSONObject,
     private val onHitTest: (String, Float, Float) -> String?,
+    private val onTextureRect: (Int) -> IntArray,
     private val onAction: (String) -> Unit
 ) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -56,15 +57,21 @@ class Mir2FlowOverlayView(
             }
             "delete" -> {
                 // Delphi DMessageDlg size=1: text origin is modal-local (39,38).
+                val rect = onTextureRect(20)
+                val x = rect.getOrElse(0) { 210 } + 39f
+                val y = rect.getOrElse(1) { 210 } + 38f
                 paint.textAlign = Paint.Align.LEFT
                 paint.textSize = 14f
-                lines.forEachIndexed { index, line -> canvas.drawText(line, 249f, 248f + index * 16f, paint) }
+                lines.forEachIndexed { index, line -> canvas.drawText(line, x, y + index * 16f, paint) }
             }
             "announcement" -> {
                 // Delphi FState.pas:2033-2038 places the notice text at modal-local (23,20).
+                val rect = onTextureRect(20)
+                val x = rect.getOrElse(0) { 250 } + 23f
+                val y = rect.getOrElse(1) { 130 } + 20f
                 paint.textAlign = Paint.Align.LEFT
                 paint.textSize = 13f
-                lines.forEachIndexed { index, line -> canvas.drawText(line, 273f, 150f + index * 14f, paint) }
+                lines.forEachIndexed { index, line -> canvas.drawText(line, x, y + index * 14f, paint) }
             }
             // Character names are positioned by the source-derived labelX/labelY entries below.
             // The create panel's captions/icons are baked into Prguse[73].
