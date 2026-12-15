@@ -399,18 +399,27 @@ bool getCharacterTexture(int frame,MapTexture& out) {
     characterTextureCache.emplace(frame,tex);out=tex;return true;
 }
 void drawCharacterSlots() {
+    const int64_t nowMs=std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now().time_since_epoch()).count();
     for(int i=0;i<2;++i) {
         const auto& c=characterSlots[i]; if(!c.valid) continue;
         const int job=std::clamp(c.job,0,2), gender=std::clamp(c.gender,0,1);
-        // Delphi IntroScn.PlayScene: character-select pose frames in ChrSel.wil.
-        const int frame=60+job*40+gender*120;
+        // mirgo/Delphi IntroScn: selected standing animation uses frames 40..55;
+        // the idle/frozen pose uses frame 60, with +40 per job and +120 per sex.
+        const bool standing=c.selected;
+        const int frame=standing
+            ? 40+job*40+gender*120+int((nowMs/300)%16)
+            : 60+job*40+gender*120;
         MapTexture actor; if(!getCharacterTexture(frame,actor)) continue;
-        float x=71.0f,y=52.0f;
-        if(job==0&&gender==1){x=65.0f;y=55.0f;}
-        else if(job==1&&gender==0){x=77.0f;y=46.0f;}
-        else if(job==1&&gender==1){x=171.0f;y=97.0f;}
-        else if(job==2&&gender==0){x=85.0f;y=63.0f;}
-        else if(job==2&&gender==1){x=164.0f;y=103.0f;}
+        const float positions[3][2][2]={
+            {{71.0f,52.0f},{65.0f,55.0f}},
+            {{77.0f,46.0f},{171.0f,97.0f}},
+            {{85.0f,63.0f},{164.0f,103.0f}}
+        };
+        float x=positions[job][gender][0],y=positions[job][gender][1];
+        // Standing frames for female mage/taoist use the source's adjusted origin.
+        if(standing&&job==1&&gender==1){x-=30.0f;y-=14.0f;}
+        if(standing&&job==2&&gender==1){x-=23.0f;y-=20.0f;}
         if(i==1){x+=340.0f;y+=2.0f;}
         drawMapTexture(actor,x,y);
     }
