@@ -547,10 +547,12 @@ Java_com_mir2_android_NativeGameRenderer_nativeRender(JNIEnv*,jobject) {
     } else if(uiScreen==1) {
         for(int slot=2;slot<=8;++slot) if(textureIds[slot]) { drawTexture(slot); drewUi=true; }
     } else if(uiScreen==2) {
-        // Delphi DCreateChr background contains the normal job/sex/OK/close art;
-        // only the selected job and sex highlight overlays are drawn above it.
-        const int createSlots[3]={8,16,17};
-        for(int slot : createSlots) if(textureIds[slot]) { drawTexture(slot); drewUi=true; }
+        // Draw the creation panel first, then its actual Delphi child controls
+        // (job, gender, confirm, close), and finally the selected-state overlays.
+        // These child frames are also the source of the matching hit-test bounds.
+        for(int slot=8;slot<=15;++slot) if(textureIds[slot]) { drawTexture(slot); drewUi=true; }
+        if(textureIds[16]) { drawTexture(16); drewUi=true; }
+        if(textureIds[17]) { drawTexture(17); drewUi=true; }
     } else if(uiScreen==3) {
         // The UI3 stone overlay sits over the Prguse2 dialog; two idle server buttons sit above both.
         const int serverSlots[4]={19,16,17,18};
