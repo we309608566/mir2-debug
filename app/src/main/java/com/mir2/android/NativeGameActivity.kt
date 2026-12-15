@@ -45,6 +45,39 @@ class NativeGameRenderer(
     external fun nativeEnterWorld()
     external fun nativeSetMovement(x: Float, y: Float, running: Boolean)
     external fun nativeSetCollisionDebug(enabled: Boolean)
+    external fun nativeSetUiScreen(mode: Int)
+
+    fun loadCharacterSelectionUi(): Boolean {
+        val path = File(assetRoot, "Prguse.wil").absolutePath
+        val frames = listOf(
+            nativeLoadWilFrame(path, 65, 2, 230, 125),
+            nativeLoadWilFrame(path, 66, 3, 275, 380),
+            nativeLoadWilFrame(path, 67, 4, 465, 380),
+            nativeLoadWilFrame(path, 68, 5, 350, 448),
+            nativeLoadWilFrame(path, 69, 6, 245, 448),
+            nativeLoadWilFrame(path, 70, 7, 455, 448)
+        )
+        val loaded = frames.all { it }
+        nativeSetUiScreen(1)
+        return loaded
+    }
+
+    fun loadCharacterCreationUi(): Boolean {
+        val path = File(assetRoot, "Prguse.wil").absolutePath
+        val frames = listOf(
+            nativeLoadWilFrame(path, 73, 8, 230, 135),
+            nativeLoadWilFrame(path, 74, 9, 270, 285),
+            nativeLoadWilFrame(path, 75, 10, 358, 285),
+            nativeLoadWilFrame(path, 76, 11, 446, 285),
+            nativeLoadWilFrame(path, 77, 12, 330, 375),
+            nativeLoadWilFrame(path, 78, 13, 410, 375),
+            nativeLoadWilFrame(path, 68, 14, 350, 455),
+            nativeLoadWilFrame(path, 64, 15, 500, 150)
+        )
+        val loaded = frames.all { it }
+        nativeSetUiScreen(2)
+        return loaded
+    }
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         nativeInit(800, 600)
@@ -117,6 +150,8 @@ class NativeGameActivity : Activity() {
                 4 -> showRegisterDialog()
                 5 -> showChangePasswordDialog()
                 6 -> finish()
+                8 -> showCreateCharacter()
+                16 -> showCharacterSelection()
             }
             true
         }
@@ -277,6 +312,10 @@ class NativeGameActivity : Activity() {
     }
 
     private fun showCharacterSelection() {
+        surface.queueEvent {
+            val loaded = renderer.loadCharacterSelectionUi()
+            runOnUiThread { status.text = if (loaded) "角色选择界面 WIL 素材已加载（65–70）" else "角色选择界面素材不完整：请检查 Prguse.wil/wix" }
+        }
         val list = characters()
         val names = ArrayList<String>()
         for (i in 0 until list.length()) {
@@ -333,6 +372,10 @@ class NativeGameActivity : Activity() {
     }
 
     private fun showCreateCharacter() {
+        surface.queueEvent {
+            val loaded = renderer.loadCharacterCreationUi()
+            runOnUiThread { status.text = if (loaded) "创建人物界面 WIL 素材已加载（64、68、73–78）" else "创建人物界面素材加载不完整：请检查 Prguse.wil/wix" }
+        }
         val name = EditText(this).apply { hint = "人物名称（2–12 个字符）"; setSingleLine(true) }
         val jobs = Spinner(this).apply {
             adapter = ArrayAdapter(this@NativeGameActivity, android.R.layout.simple_spinner_dropdown_item,
@@ -352,6 +395,10 @@ class NativeGameActivity : Activity() {
         val dialog = AlertDialog.Builder(this).setTitle("创建人物").setView(panel)
             .setNegativeButton("取消", null).setPositiveButton("创建", null).create()
         dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener {
+                dialog.dismiss()
+                showCharacterSelection()
+            }
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val characterName = name.text.toString().trim()
                 val chars = characters()
@@ -400,6 +447,7 @@ class NativeGameActivity : Activity() {
     }
 
     private fun enterMainCity(characterName: String) {
+        surface.queueEvent { renderer.nativeSetUiScreen(0) }
         userInput.visibility = View.GONE
         passInput.visibility = View.GONE
         status.visibility = View.GONE
@@ -409,10 +457,10 @@ class NativeGameActivity : Activity() {
                 renderer.nativeEnterWorld()
                 runOnUiThread {
                     if (movementOverlay == null) {
-                        movementOverlay = MovementOverlayView(this) { x, y, running, debug ->
+                        movementOverlay = MovementOverlayView(this) { x, y, running ->
                             surface.queueEvent {
                                 renderer.nativeSetMovement(x, y, running)
-                                renderer.nativeSetCollisionDebug(debug)
+                                renderer.nativeSetCollisionDebug(false)
                             }
                         }
                         rootLayout.addView(movementOverlay, FrameLayout.LayoutParams(-1, -1))
@@ -436,13 +484,12 @@ class NativeGameActivity : Activity() {
 
 private class MovementOverlayView(
     context: Context,
-    private val onControl: (Float, Float, Boolean, Boolean) -> Unit
+    private val onControl: (Float, Float, Boolean) -> Unit
 ) : View(context) {
     private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
     private var axisX = 0f
     private var axisY = 0f
     private var running = false
-    private var collisionDebug = false
     private var joystickPointer = -1
     private var joystickX = 0f
     private var joystickY = 0f
@@ -450,7 +497,7 @@ private class MovementOverlayView(
     private var knobX = 0f
     private var knobY = 0f
 
-    private fun notifyControl() = onControl(axisX, axisY, running, collisionDebug)
+    private fun notifyControl() = onControl(axisX, axisY, running)
 
     override fun onDraw(canvas: android.graphics.Canvas) {
         super.onDraw(canvas)
@@ -479,11 +526,6 @@ private class MovementOverlayView(
         paint.textSize = 13f * unit
         canvas.drawText(if (running) "跑步" else "走路", buttonX, buttonY + 5f * unit, paint)
 
-        paint.color = if (collisionDebug) 0xDD9A573A.toInt() else 0xBB554638.toInt()
-        canvas.drawCircle(buttonX, buttonY - 82f * unit, 27f * unit, paint)
-        paint.color = 0xFFF4E4C6.toInt()
-        paint.textSize = 11f * unit
-        canvas.drawText(if (collisionDebug) "碰撞开" else "碰撞", buttonX, buttonY - 78f * unit, paint)
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
@@ -504,8 +546,13 @@ private class MovementOverlayView(
                     running = !running
                     notifyControl()
                     invalidate()
-                } else if (kotlin.math.hypot(event.x - bx, event.y - (by - 82f * unit)) <= 34f * unit) {
-                    collisionDebug = !collisionDebug
+                }
+                return true
+            }
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                val index = event.actionIndex
+                if (kotlin.math.hypot(event.getX(index) - bx, event.getY(index) - by) <= 46f * unit) {
+                    running = !running
                     notifyControl()
                     invalidate()
                 }
