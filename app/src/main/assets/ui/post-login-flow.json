@@ -9,22 +9,53 @@
   },
   "server": {
     "buttons": [
-      {"id":"server_primary","x":315,"y":175,"w":180,"h":35},
-      {"id":"server_secondary","x":315,"y":220,"w":180,"h":35}
+      {
+        "id": "server_primary",
+        "x": 315,
+        "y": 175,
+        "w": 180,
+        "h": 35
+      },
+      {
+        "id": "server_secondary",
+        "x": 315,
+        "y": 220,
+        "w": 180,
+        "h": 35
+      }
     ]
   },
   "characters": {
     "buttons": [
-      {"id":"character_0","x":134,"y":424,"w":76,"h":33,"labelX":136,"labelY":476,"labelAlign":"left"},
-      {"id":"character_1","x":602,"y":424,"w":76,"h":33,"labelX":586,"labelY":476,"labelAlign":"left"}
+      {
+        "id": "character_0",
+        "x": 134,
+        "y": 424,
+        "w": 76,
+        "h": 33,
+        "labelX": 136,
+        "labelY": 476,
+        "labelAlign": "left"
+      },
+      {
+        "id": "character_1",
+        "x": 602,
+        "y": 424,
+        "w": 76,
+        "h": 33,
+        "labelX": 586,
+        "labelY": 476,
+        "labelAlign": "left"
+      }
     ]
   },
-  "create": {"buttons":[]},
-  "announcement": {"buttons":[]},
+  "create": {
+    "buttons": []
+  },
+  "announcement": {
+    "buttons": []
+  },
   "delete": {
-    "buttons": [
-      {"id":"confirm_delete","x":300,"y":390,"w":100,"h":48},
-      {"id":"cancel_delete","x":410,"y":390,"w":100,"h":48}
-    ]
+    "buttons": []
   }
 }
