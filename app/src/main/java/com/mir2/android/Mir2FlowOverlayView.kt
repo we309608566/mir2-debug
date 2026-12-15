@@ -44,13 +44,25 @@ class Mir2FlowOverlayView(
         canvas.translate(offsetX, offsetY)
         canvas.scale(scale, scale)
         paint.color = 0xFFFFE4BD.toInt()
-        paint.textAlign = Paint.Align.CENTER
-        paint.textSize = 21f
         paint.setShadowLayer(3f, 1f, 2f, 0xFF120B06.toInt())
-        canvas.drawText(title, 400f, titleY(), paint)
-        paint.textAlign = Paint.Align.LEFT
-        paint.textSize = 15f
-        lines.forEachIndexed { index, line -> canvas.drawText(line, 275f, contentY(index), paint) }
+        when (screen) {
+            "server", "delete" -> {
+                paint.textAlign = Paint.Align.CENTER
+                paint.textSize = 21f
+                canvas.drawText(title, 400f, titleY(), paint)
+                paint.textAlign = Paint.Align.LEFT
+                paint.textSize = 15f
+                lines.forEachIndexed { index, line -> canvas.drawText(line, 275f, contentY(index), paint) }
+            }
+            "announcement" -> {
+                // Delphi FState.pas:2033-2038 places the notice text at modal-local (23,20).
+                paint.textAlign = Paint.Align.LEFT
+                paint.textSize = 13f
+                lines.forEachIndexed { index, line -> canvas.drawText(line, 273f, 150f + index * 14f, paint) }
+            }
+            // Character names are positioned by the source-derived labelX/labelY entries below.
+            // The create panel's captions/icons are baked into Prguse[73].
+        }
         val zones = hitZones.optJSONArray("buttons")
         if (zones != null) for (i in 0 until zones.length()) {
             val zone = zones.optJSONObject(i) ?: continue
