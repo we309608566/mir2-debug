@@ -537,7 +537,7 @@ class NativeGameActivity : Activity() {
         actions["delete_character"] = "删除人物"
         actions["exit_character_selection"] = "退出游戏"
         val selectedName = if (selectedCharacterIndex >= 0) list.optJSONObject(selectedCharacterIndex)?.optString("name") else "无"
-        showFlowScreen("characters", "选择角色  ${list.length()}/3",
+        showFlowScreen("characters", "选择角色  ${min(list.length(), 2)}/2",
             listOf("选择已有角色，或创建一个新角色。", "当前选中：$selectedName"), actions)
     }
 
