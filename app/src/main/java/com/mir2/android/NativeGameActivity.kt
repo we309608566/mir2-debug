@@ -59,13 +59,17 @@ class NativeGameRenderer(
         val panel = nativeGetTextureRect(16)
         val px = panel.getOrElse(0) { 250 }
         val py = panel.getOrElse(1) { 75 }
+        val panelWidth = panel.getOrElse(2) { 300 }
+        // Two local servers: use the ten-year mirgo panel-relative row layout.
+        val buttonX = px + (panelWidth - 180) / 2
+        val firstY = py + 180
+        val secondY = py + 222
         val frames = listOf(
             panelLoaded,
-            nativeLoadWilFrame(slab, 286, 17, px + 65, py + 100),
-            nativeLoadWilFrame(slab, 286, 18, px + 65, py + 145),
-            // Pressed-state art uses the same Delphi button origin and its own frame bounds.
-            nativeLoadWilFrame(slab, 287, 20, px + 65, py + 100),
-            nativeLoadWilFrame(slab, 287, 21, px + 65, py + 145)
+            nativeLoadWilFrame(slab, 286, 17, buttonX, firstY),
+            nativeLoadWilFrame(slab, 286, 18, buttonX, secondY),
+            nativeLoadWilFrame(slab, 287, 20, buttonX, firstY),
+            nativeLoadWilFrame(slab, 287, 21, buttonX, secondY)
         )
         nativeSetUiScreen(3)
         return frames.all { it }
