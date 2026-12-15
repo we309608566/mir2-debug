@@ -547,7 +547,7 @@ Java_com_mir2_android_NativeGameRenderer_nativeRender(JNIEnv*,jobject) {
         for(int slot : createSlots) if(textureIds[slot]) { drawTexture(slot); drewUi=true; }
     } else if(uiScreen==3) {
         // The UI3 stone overlay sits over the Prguse2 dialog; two idle server buttons sit above both.
-        const int serverSlots[4]={16,19,17,18};
+        const int serverSlots[4]={19,16,17,18};
         for(int slot : serverSlots) if(textureIds[slot]) { drawTexture(slot); drewUi=true; }
     } else if(uiScreen==4) {
         if(textureIds[20]) { drawTexture(20); drewUi=true; }
