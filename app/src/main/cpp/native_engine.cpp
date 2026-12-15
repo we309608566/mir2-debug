@@ -588,8 +588,8 @@ Java_com_mir2_android_NativeGameRenderer_nativeHitTest(JNIEnv*,jobject,jfloat sx
         // Ten-year mirgo geometry: job/sex controls use their decoded WIL bounds.
         for(int slot=9;slot<=13;++slot) if(insideTexture(slot)) return slot+1;
         // Confirm/close artwork is baked into Prguse[73]; these are invisible hit controls.
-        if(textureIds[1]&&inside(textureX[1]+95,textureY[1]+359,90,29))return 15;
-        if(textureIds[1]&&inside(textureX[1]+246,textureY[1]+30,18,20))return 16;
+        if(textureIds[19]&&inside(textureX[19]+95,textureY[19]+359,90,29))return 15;
+        if(textureIds[19]&&inside(textureX[19]+246,textureY[19]+30,18,20))return 16;
         return 0;
     }
     if(uiScreen==3) {
@@ -687,7 +687,7 @@ Java_com_mir2_android_NativeGameRenderer_nativeRender(JNIEnv*,jobject) {
         // Main selection buttons are hidden while the child create window is active.
         if(textureIds[2]) { drawTexture(2); drewUi=true; }
         drawCharacterSlots();
-        if(textureIds[1]) { drawTexture(1); drewUi=true; }
+        if(textureIds[19]) { drawTexture(19); drewUi=true; }
         // Frames 74..78 describe the clickable class/sex controls and are kept
         // loaded for hit testing; their artwork is already present in frame 73.
         // Drawing them independently duplicates/misplaces the icons.
