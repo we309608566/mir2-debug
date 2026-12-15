@@ -39,9 +39,10 @@ class Mir2FlowOverlayView(
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        scale = min(width / 800f, height / 600f)
-        offsetX = (width - 800f * scale) / 2f
-        offsetY = (height - 600f * scale) / 2f
+        val transform = VirtualCanvasTransform(width, height)
+        scale = transform.scale
+        offsetX = transform.offsetX
+        offsetY = transform.offsetY
         val save = canvas.save()
         canvas.translate(offsetX, offsetY)
         canvas.scale(scale, scale)
@@ -154,12 +155,10 @@ class Mir2FlowOverlayView(
         // Configured Delphi-layout zones are a fallback when a WIL child frame
         // failed to decode or its texture bounds are not yet available. This keeps
         // the server and character-slot controls usable without inventing new UI.
-        val drawScale = min(width / 800f, height / 600f)
-        if (drawScale > 0f) {
-            val ox = (width - 800f * drawScale) / 2f
-            val oy = (height - 600f * drawScale) / 2f
-            val vx = (event.x - ox) / drawScale
-            val vy = (event.y - oy) / drawScale
+        val virtualPoint = VirtualCanvasTransform(width, height).toVirtual(event.x, event.y)
+        if (virtualPoint != null) {
+            val vx = virtualPoint.x
+            val vy = virtualPoint.y
             val zones = hitZones.optJSONArray("buttons")
             if (zones != null) for (i in 0 until zones.length()) {
                 val zone = zones.optJSONObject(i) ?: continue

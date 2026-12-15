@@ -26,7 +26,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.security.MessageDigest
-import kotlin.math.min
 import kotlin.math.roundToInt
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
@@ -317,14 +316,13 @@ class NativeGameActivity : Activity() {
 
     private fun positionLoginInputs() {
         if (!::surface.isInitialized || surface.width <= 0 || surface.height <= 0) return
-        val scale = min(surface.width / 800f, surface.height / 600f)
-        val offsetX = (surface.width - 800f * scale) / 2f
-        val offsetY = (surface.height - 600f * scale) / 2f
+        val transform = VirtualCanvasTransform(surface.width, surface.height)
         fun place(view: EditText, x: Int, y: Int, w: Int, h: Int) {
-            val params = FrameLayout.LayoutParams((w * scale).roundToInt().coerceAtLeast(1),
-                (h * scale).roundToInt().coerceAtLeast(1))
-            params.leftMargin = (offsetX + x * scale).roundToInt()
-            params.topMargin = (offsetY + y * scale).roundToInt()
+            val rect = transform.toViewRect(x.toFloat(), y.toFloat(), w.toFloat(), h.toFloat())
+            val params = FrameLayout.LayoutParams(rect.width().roundToInt().coerceAtLeast(1),
+                rect.height().roundToInt().coerceAtLeast(1))
+            params.leftMargin = rect.left.roundToInt()
+            params.topMargin = rect.top.roundToInt()
             view.layoutParams = params
         }
         place(userInput, 252 + 96, 173 + 85, 140, 17)
@@ -453,13 +451,14 @@ class NativeGameActivity : Activity() {
     private fun positionCharacterNameInput() {
         val field = characterNameInput ?: return
         if (surface.width <= 0 || surface.height <= 0) return
-        val scale = min(surface.width / 800f, surface.height / 600f)
-        val ox = (surface.width - 800f * scale) / 2f
-        val oy = (surface.height - 600f * scale) / 2f
+        val transform = VirtualCanvasTransform(surface.width, surface.height)
         // Delphi IntroScn.pas:1285-1288: name edit is panel-local (63,79), 129x21.
-        val p = FrameLayout.LayoutParams((129 * scale).roundToInt(), (21 * scale).roundToInt())
-        p.leftMargin = (ox + (createPanelX + 63) * scale).roundToInt()
-        p.topMargin = (oy + (createPanelY + 79) * scale).roundToInt()
+        val rect = transform.toViewRect((createPanelX + 63).toFloat(),
+            (createPanelY + 79).toFloat(), 129f, 21f)
+        val p = FrameLayout.LayoutParams(rect.width().roundToInt().coerceAtLeast(1),
+            rect.height().roundToInt().coerceAtLeast(1))
+        p.leftMargin = rect.left.roundToInt()
+        p.topMargin = rect.top.roundToInt()
         field.layoutParams = p
     }
 
