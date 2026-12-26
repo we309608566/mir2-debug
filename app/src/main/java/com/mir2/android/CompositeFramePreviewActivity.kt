@@ -180,7 +180,7 @@ class CompositeFramePreviewActivity : Activity() {
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
-        if (::surface.isInitialized) surface.queueEvent { renderer.nativeSetMovement(0f, 0f, false) }
+        if (::surface.isInitialized) surface.queueEvent { renderer.nativeReleaseScenePreview() }
         super.onDestroy()
     }
 }
