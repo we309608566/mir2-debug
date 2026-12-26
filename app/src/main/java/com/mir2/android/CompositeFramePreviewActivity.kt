@@ -55,7 +55,7 @@ class CompositeFramePreviewActivity : Activity() {
             View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
             View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
 
-        renderer = NativeGameRenderer(assetRoot, { loaded ->
+        renderer = NativeGameRenderer(assetRoot, compositePreviewMode = true) { loaded ->
             runOnUiThread {
                 mapReady = loaded
                 info.text = if (loaded) "场景地图已载入 · 24 组组合动画待播放"
@@ -68,7 +68,7 @@ class CompositeFramePreviewActivity : Activity() {
                     if (playing) handler.postDelayed(advance, intervalMs)
                 }
             }
-        }, compositePreviewMode = true)
+        }
         surface = GLSurfaceView(this).apply {
             setEGLContextClientVersion(2)
             setRenderer(renderer)
