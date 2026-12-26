@@ -500,6 +500,30 @@ class MainActivity : Activity() {
             return
         }
         val assetRoot = prefs.getString("asset_root", "/storage/emulated/0/mir2") ?: "/storage/emulated/0/mir2"
+        val rootDir = File(assetRoot)
+        val requiredDirs = listOf("Data", "Map", "Wav")
+        val invalidDirs = requiredDirs.filter { name ->
+            try {
+                val dir = File(rootDir, name)
+                !dir.exists() || !dir.isDirectory || !dir.canRead()
+            } catch (_: SecurityException) {
+                true
+            }
+        }
+        if (!rootDir.isDirectory || !rootDir.canRead() || invalidDirs.isNotEmpty()) {
+            val detail = if (!rootDir.isDirectory || !rootDir.canRead())
+                "素材根目录不可访问：$assetRoot"
+            else "以下资源目录缺失或不可读：${invalidDirs.joinToString(", ")}"
+            footer.text = "客户端状态：资源目录检查未通过"
+            appendLog(detail)
+            android.app.AlertDialog.Builder(this)
+                .setTitle("Mir2 资源目录检查")
+                .setMessage(detail + "\\n请确认目录结构为 mir2/Data、mir2/Map、mir2/Wav，并授予文件访问权限。")
+                .setPositiveButton("确定", null)
+                .show()
+            return
+        }
+        appendLog("资源目录检查通过：Data / Map / Wav。启动阶段不执行全盘扫描。")
         val intent = Intent(this, NativeGameActivity::class.java).apply {
             putExtra("asset_root", assetRoot)
             putExtra("client_host", prefs.getString("client_host", "127.0.0.1"))
