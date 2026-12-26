@@ -33,8 +33,8 @@ import javax.microedition.khronos.opengles.GL10
 
 class NativeGameRenderer(
     private val assetRoot: String,
-    private val onAssetStatus: (Boolean) -> Unit,
-    private val compositePreviewMode: Boolean = false
+    private val compositePreviewMode: Boolean = false,
+    private val onAssetStatus: (Boolean) -> Unit
 ) : GLSurfaceView.Renderer {
     external fun nativeInit(width: Int, height: Int)
     external fun nativeResize(width: Int, height: Int)
