@@ -67,14 +67,19 @@ std::string lower(std::string s) {
 std::string resolveFile(const std::string& requested) {
     namespace fs=std::filesystem;
     std::error_code ec;
-    if(fs::exists(requested,ec)) return requested;
-    fs::path p(requested), dir=p.parent_path();
+    const fs::path requestedPath(requested);
+    if(fs::is_regular_file(requestedPath,ec) && !ec) return requestedPath.string();
+    ec.clear();
+    fs::path dir=requestedPath.parent_path();
     if(dir.empty()) dir=".";
-    if(!fs::is_directory(dir,ec)) return {};
-    const auto target=lower(p.filename().string());
-    for(const auto& e:fs::directory_iterator(dir,ec)) {
-        if(ec) break;
-        if(lower(e.path().filename().string())==target) return e.path().string();
+    if(!fs::is_directory(dir,ec) || ec) return {};
+    const auto target=lower(requestedPath.filename().string());
+    fs::directory_iterator it(dir,fs::directory_options::skip_permission_denied,ec), end;
+    while(!ec && it!=end) {
+        std::error_code typeEc;
+        if(it->is_regular_file(typeEc) && !typeEc &&
+           lower(it->path().filename().string())==target) return it->path().string();
+        it.increment(ec);
     }
     return {};
 }
@@ -114,21 +119,28 @@ std::string resolveWilPath(const std::string& requested) {
     std::string found=resolveFile(requested);
     if(!found.empty()) return found;
     namespace fs=std::filesystem;
-    fs::path p(requested), root=p.parent_path();
+    const fs::path p(requested);
+    fs::path root=p.parent_path();
     std::error_code ec;
     if(root.empty()) root=".";
-    if(!fs::is_directory(root,ec)) return {};
-    for(const auto& entry:fs::directory_iterator(root,ec)) {
-        if(ec) break;
-        if(entry.is_directory() && lower(entry.path().filename().string())=="data") {
-            found=resolveFile((entry.path()/p.filename()).string());
+    if(!fs::is_directory(root,ec) || ec) return {};
+    fs::directory_iterator it(root,fs::directory_options::skip_permission_denied,ec), end;
+    while(!ec && it!=end) {
+        std::error_code typeEc;
+        if(it->is_directory(typeEc) && !typeEc &&
+           lower(it->path().filename().string())=="data") {
+            found=resolveFile((it->path()/p.filename()).string());
             if(!found.empty()) return found;
         }
+        it.increment(ec);
     }
     return {};
 }
 bool decodeWil(const std::string& requested,int index,int& width,int& height,std::vector<uint8_t>& rgba,int* outHotX=nullptr,int* outHotY=nullptr) {
     const std::string path=resolveWilPath(requested); if(path.empty()||index<0)return false;
+    std::error_code fileEc;
+    const uintmax_t wilSize=std::filesystem::file_size(path,fileEc);
+    if(fileEc || wilSize<1060 || wilSize>512ULL*1024ULL*1024ULL) return false;
     std::ifstream wil(path,std::ios::binary); if(!wil)return false;
     char magic[5]{};if(!wil.read(magic,5))return false;
     const bool ilib=std::string(magic,5)=="#ILIB";
@@ -149,6 +161,9 @@ bool decodeWil(const std::string& requested,int index,int& width,int& height,std
 
     std::filesystem::path wixPath(path);wixPath.replace_extension(".wix");
     const std::string wixResolved=resolveFile(wixPath.string());if(wixResolved.empty())return false;
+    fileEc.clear();
+    const uintmax_t wixSize=std::filesystem::file_size(wixResolved,fileEc);
+    if(fileEc || wixSize<48 || wixSize>64ULL*1024ULL*1024ULL) return false;
     std::ifstream wix(wixResolved,std::ios::binary);if(!wix)return false;
     char wixMagic[5]{};if(!wix.read(wixMagic,5))return false;
     const bool iindx=std::string(wixMagic,5)=="#INDX";
@@ -161,17 +176,26 @@ bool decodeWil(const std::string& requested,int index,int& width,int& height,std
         if(bt==1)wix.seekg(-4,std::ios::cur);
     }
     if(indexCount!=count)return false;
-    wix.seekg(static_cast<std::streamoff>(index)*4,std::ios::cur);
-    uint32_t offset=0;if(!u32(wix,offset)||offset==0)return false;
+    const std::streamoff indexTablePos=wix.tellg();
+    if(indexTablePos<0 || static_cast<uint64_t>(indexTablePos)>wixSize ||
+       static_cast<uint64_t>(index)>((wixSize-static_cast<uint64_t>(indexTablePos))/4ULL) ||
+       (static_cast<uint64_t>(indexTablePos)+static_cast<uint64_t>(index)*4ULL+4ULL)>wixSize) return false;
+    wix.seekg(indexTablePos+static_cast<std::streamoff>(index)*4,std::ios::beg);
+    uint32_t offset=0;if(!u32(wix,offset)||offset==0||offset>wilSize||wilSize-offset<8) return false;
     wil.clear();wil.seekg(static_cast<std::streamoff>(offset),std::ios::beg);
     int16_t w=0,h=0,hotX=0,hotY=0;
     if(!i16(wil,w)||!i16(wil,h)||!i16(wil,hotX)||!i16(wil,hotY))return false;
     if(outHotX) *outHotX=static_cast<int>(hotX);
     if(outHotY) *outHotY=static_cast<int>(hotY);
     if(bt==0)wil.seekg(4,std::ios::cur);
+    if(!wil) return false;
     width=w;height=h;if(width<=0||height<=0||width>4096||height>4096)return false;
     const bool rgb565=colors>256;const int stride=alignedRow(width,rgb565?16:8);
-    std::vector<uint8_t> raw(static_cast<size_t>(stride)*height);
+    const uint64_t rawBytes=static_cast<uint64_t>(stride)*static_cast<uint64_t>(height);
+    const std::streamoff pixelPos=wil.tellg();
+    if(pixelPos<0 || static_cast<uint64_t>(pixelPos)>wilSize ||
+       rawBytes>wilSize-static_cast<uint64_t>(pixelPos) || rawBytes>128ULL*1024ULL*1024ULL) return false;
+    std::vector<uint8_t> raw(static_cast<size_t>(rawBytes));
     if(!wil.read(reinterpret_cast<char*>(raw.data()),static_cast<std::streamsize>(raw.size())))return false;
     rgba.assign(static_cast<size_t>(width)*height*4,0);
     // WIL scanlines are stored bottom-up. Convert them to top-down RGBA rows
@@ -206,14 +230,26 @@ bool loadBichMap(const std::string& root) {
     lastWorldTickMs=0;
     std::error_code ec;
     std::vector<fs::path> candidates;
-    for(const auto& base : {fs::path(root)/"Map",fs::path(root)/"map",fs::path(root)/"Data"/"Map",fs::path(root)/"data"/"map"}) {
-        if(!fs::is_directory(base,ec)) { ec.clear(); continue; }
-        for(fs::recursive_directory_iterator it(base,fs::directory_options::skip_permission_denied,ec),end;it!=end&&!ec;it.increment(ec)) {
-            if(it.depth()>2) { it.disable_recursion_pending(); continue; }
-            if(it->is_regular_file(ec) && lower(it->path().extension().string())==".map") candidates.push_back(it->path());
-        }
+    // Map loading is on-demand. Inspect only the known Map directories' immediate
+    // children; never recursively walk the user's entire resource tree.
+    for(const auto& base : {fs::path(root)/"Map",fs::path(root)/"map",
+                            fs::path(root)/"Data"/"Map",fs::path(root)/"data"/"map"}) {
         ec.clear();
+        if(!fs::is_directory(base,ec) || ec) continue;
+        fs::directory_iterator it(base,fs::directory_options::skip_permission_denied,ec), end;
+        while(!ec && it!=end) {
+            std::error_code itemEc;
+            if(it->is_regular_file(itemEc) && !itemEc &&
+               lower(it->path().extension().string())==".map") {
+                std::error_code sizeEc;
+                const auto size=fs::file_size(it->path(),sizeEc);
+                if(!sizeEc && size>=28 && size<=256ULL*1024ULL*1024ULL)
+                    candidates.push_back(it->path());
+            }
+            it.increment(ec);
+        }
     }
+    std::sort(candidates.begin(),candidates.end());
     auto hasBich=[](const std::string& value) {
         const std::string v=lower(value);
         return v.find("bich")!=std::string::npos || v.find("biqi")!=std::string::npos ||
