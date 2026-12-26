@@ -212,11 +212,21 @@ class MainActivity : Activity() {
         }
         wilDecodeExecutor.execute {
             val root = Environment.getExternalStorageDirectory().absolutePath + "/mir2"
-            val packed = nativeDecodeWilImage(root, request.first, request.second)
-            val bitmap = if (packed != null && packed.size >= 3 && packed[0] > 0 && packed[1] > 0 &&
-                packed.size == 2 + packed[0] * packed[1]) {
-                Bitmap.createBitmap(packed, 2, packed[0], packed[0], packed[1], Bitmap.Config.ARGB_8888)
-            } else null
+            val bitmap = try {
+                val packed = nativeDecodeWilImage(root, request.first, request.second)
+                if (packed != null && packed.size >= 3 &&
+                    packed[0] in 1..8192 && packed[1] in 1..8192 &&
+                    packed[0].toLong() * packed[1].toLong() <= 32L * 1024L * 1024L &&
+                    packed.size.toLong() == 2L + packed[0].toLong() * packed[1].toLong()) {
+                    Bitmap.createBitmap(packed, 2, packed[0], packed[0], packed[1], Bitmap.Config.ARGB_8888)
+                } else {
+                    if (packed != null) Log.e(TAG, "Rejected invalid preview WIL payload: " + request.first + "[" + request.second + "]")
+                    null
+                }
+            } catch (e: Throwable) {
+                Log.e(TAG, "Preview WIL decode/bitmap failure: root=" + root + " library=" + request.first + " index=" + request.second, e)
+                null
+            }
             if (bitmap != null) synchronized(wilBitmapCache) { wilBitmapCache[key] = bitmap }
             runOnUiThread {
                 if (bitmap != null && generation == flowGeneration && generation == activeWilArtworkGeneration &&
