@@ -704,6 +704,24 @@ Java_com_mir2_android_NativeGameRenderer_nativeEnterWorld(JNIEnv*,jobject) {
     cameraInitialized=true;
 }
 extern "C" JNIEXPORT void JNICALL
+Java_com_mir2_android_NativeGameRenderer_nativeReleaseScenePreview(JNIEnv*,jobject) {
+    worldMode=false;
+    moveAxisX=moveAxisY=0.0f;
+    movementRun=false;
+    lastWorldTickMs=0;
+    for(auto& item:mapTextureCache) if(item.second.id) glDeleteTextures(1,&item.second.id);
+    mapTextureCache.clear();
+    mapTextureLastUse.clear();
+    for(auto& item:playerTextureCache) if(item.second.id) glDeleteTextures(1,&item.second.id);
+    playerTextureCache.clear();
+    for(auto& item:characterTextureCache) if(item.second.id) glDeleteTextures(1,&item.second.id);
+    characterTextureCache.clear();
+    mapCells.clear();
+    mapTiles.clear();
+    mapWidth=mapHeight=0;
+    cameraInitialized=false;
+}
+extern "C" JNIEXPORT void JNICALL
 Java_com_mir2_android_NativeGameRenderer_nativeSetMovement(JNIEnv*,jobject,jfloat x,jfloat y,jboolean running) {
     moveAxisX=std::clamp(float(x),-1.0f,1.0f); moveAxisY=std::clamp(float(y),-1.0f,1.0f);
     movementRun=running==JNI_TRUE;
