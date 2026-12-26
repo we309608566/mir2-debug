@@ -3,7 +3,7 @@ name: Android Debug APK
 on:
   # Build and publish the explicitly versioned main-branch milestone.
   push:
-    branches: [ main ]
+    branches: [ main, feature/composite-frame-preview ]
   workflow_dispatch:
 
 permissions:
@@ -55,11 +55,11 @@ jobs:
           if-no-files-found: error
       - name: Publish direct APK release
         # Publish the APK for the main-branch milestone or a manual dispatch.
-        if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/composite-frame-preview' || github.event_name == 'workflow_dispatch'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ env.VERSION_NAME }}
-          name: 东夷蛮荒客户端引擎 v${{ env.VERSION_NAME }}
+          tag_name: v${{ env.VERSION_NAME }}-composite-preview
+          name: 东夷蛮荒组合帧预览 v${{ env.VERSION_NAME }}
           files: app/build/outputs/apk/debug/app-debug.apk
           fail_on_unmatched_files: true
           generate_release_notes: false
