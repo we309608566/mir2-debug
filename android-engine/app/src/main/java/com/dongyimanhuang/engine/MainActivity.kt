@@ -410,6 +410,37 @@ class MainActivity : Activity() {
     // automatically cycle through every indexed artwork item in the selected file.
     // Three independent WIL galleries. WIX is used internally by the native
     // decoder for index lookup, but is deliberately not exposed in the UI.
+    private fun findResourceDirectory(root: File, expectedName: String): File? {
+        return try {
+            val direct = File(root, expectedName)
+            if (direct.isDirectory && direct.canRead()) direct
+            else root.listFiles()?.firstOrNull {
+                it.isDirectory && it.name.equals(expectedName, true) && it.canRead()
+            }
+        } catch (e: SecurityException) {
+            Log.e(TAG, "Cannot access resource directory $expectedName under ${root.absolutePath}", e)
+            null
+        }
+    }
+
+    private fun validateResourceDirectories(required: List<String>): Boolean {
+        val root = File(Environment.getExternalStorageDirectory(), "mir2")
+        val missing = required.filter { findResourceDirectory(root, it) == null }
+        if (!root.isDirectory || missing.isNotEmpty()) {
+            val message = if (!root.isDirectory) "素材根目录不可访问：${root.absolutePath}"
+                else "以下目录缺失或不可读：${missing.joinToString(", ")}"
+            Log.e(TAG, message)
+            android.app.AlertDialog.Builder(this)
+                .setTitle("Mir2 资源目录检查")
+                .setMessage(message + "\\n请确认 mir2 目录包含 Data、Map、Wav，并授予文件访问权限。")
+                .setPositiveButton("确定", null)
+                .show()
+            return false
+        }
+        Log.i(TAG, "Resource directories validated: ${required.joinToString("/")}; no recursive pre-scan")
+        return true
+    }
+
     private fun showResourceLocator(generation: Int) {
         val prefs = getSharedPreferences("mir2_resource_bindings", Context.MODE_PRIVATE)
         val root = File(Environment.getExternalStorageDirectory(), "mir2")
@@ -869,30 +900,31 @@ class MainActivity : Activity() {
         addBrowserPanel("prguse", "Prguse.wil / Prguse.wix · 登录与界面 UI 素材")
 
         wilDecodeExecutor.execute {
-            val found = if (root.isDirectory) {
-                root.walkTopDown()
-                    .filter { it.isFile && it.extension.equals("wil", true) }
+            val dataDir = findResourceDirectory(root, "Data")
+            val found = try {
+                val files = dataDir?.listFiles()?.filter { file ->
+                    try { file.isFile && file.length() > 0L } catch (_: SecurityException) { false }
+                } ?: emptyList()
+                val byName = files.associateBy { it.name.lowercase() }
+                files.filter { it.extension.equals("wil", true) }
                     .mapNotNull { wil ->
-                        val wix = wil.parentFile?.listFiles()?.firstOrNull {
-                            it.isFile && it.name.equals(wil.nameWithoutExtension + ".wix", true)
-                        } ?: wil.parentFile?.listFiles()?.firstOrNull {
-                            it.isFile && it.name.equals(wil.nameWithoutExtension + ".WIX", true)
-                        }
-                        // WIX is retained only as an internal index companion for the decoder.
-                        if (wix != null) wil to wix else null
+                        val wix = byName[(wil.nameWithoutExtension + ".wix").lowercase()]
+                        if (wix != null && wix.length() > 0L) wil to wix else null
                     }
-                    .sortedBy { it.first.relativeTo(root).invariantSeparatorsPath.lowercase() }
-                    .toList()
-            } else emptyList()
+                    .sortedBy { it.first.name.lowercase() }
+            } catch (e: SecurityException) {
+                Log.e(TAG, "Cannot enumerate /mir2/Data; preview scan stopped safely", e)
+                emptyList()
+            }
 
             runOnUiThread {
                 if (generation != flowGeneration) return@runOnUiThread
                 entries.clear()
                 entries.addAll(found)
-                scanStatus.text = if (root.isDirectory) {
-                    "扫描完成：找到 " + found.size + " 个可索引的 WIL 文件。"
+                scanStatus.text = if (dataDir?.isDirectory == true) {
+                    "Data 目录扫描完成：找到 " + found.size + " 个有效 WIL/WIX 配对；未递归扫描其他目录。"
                 } else {
-                    "客户端资源目录不存在：" + root.absolutePath
+                    "资源目录不存在或不可读：" + File(root, "Data").absolutePath
                 }
                 if (found.isEmpty()) {
                     content.addView(label("没有找到可解析的 WIL 文件，请检查客户端目录和文件权限。", 12f, 0xffffb7a8.toInt()))
@@ -926,7 +958,13 @@ class MainActivity : Activity() {
             return
         }
         val root = File(Environment.getExternalStorageDirectory(), "mir2")
-        val selectedWil = root.walkTopDown().firstOrNull { it.isFile && it.name.equals(name, true) }
+        val dataDir = findResourceDirectory(root, "Data")
+        val selectedWil = try {
+            dataDir?.listFiles()?.firstOrNull { it.isFile && it.name.equals(name, true) }
+        } catch (e: SecurityException) {
+            Log.e(TAG, "Cannot inspect /mir2/Data for selected WIL: $name", e)
+            null
+        }
         val selectedWix = selectedWil?.let { File(it.parentFile, it.nameWithoutExtension + ".wix") }
         val pairedWix = selectedWix?.takeIf { it.isFile }
             ?: selectedWil?.let { File(it.parentFile, it.nameWithoutExtension + ".WIX").takeIf(File::isFile) }
@@ -986,13 +1024,15 @@ class MainActivity : Activity() {
         }
         content.addView(title, android.widget.LinearLayout.LayoutParams(-1, dp(72)))
         content.addView(stoneButton("单机游戏") {
-            if (generation == flowGeneration) {
+            if (generation == flowGeneration && validateResourceDirectories(listOf("Data", "Map", "Wav"))) {
                 requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
                 showFlowScene("login")
             }
         }, android.widget.LinearLayout.LayoutParams(dp(240), dp(58)).apply { topMargin = dp(34) })
         content.addView(stoneButton("素材预览") {
-            if (generation == flowGeneration) showFlowScene("resourcePreview")
+            if (generation == flowGeneration && validateResourceDirectories(listOf("Data"))) {
+                showFlowScene("resourcePreview")
+            }
         }, android.widget.LinearLayout.LayoutParams(dp(240), dp(58)).apply { topMargin = dp(18) })
         Log.i(TAG, "Launcher menu ready: portrait, independent Single Player and Resource Preview entries")
     }
