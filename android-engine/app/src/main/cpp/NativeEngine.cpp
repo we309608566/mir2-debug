@@ -200,27 +200,30 @@ bool loadWilLibraryFiles(const std::string&wilPath,const std::string&wixPath,Map
  wil.seekg(0,std::ios::end);uint64_t ws=uint64_t(wil.tellg());wix.seekg(0,std::ios::end);uint64_t xs=uint64_t(wix.tellg());
  unsigned char header[60]{};if(ws<56u+1024u||xs<48u||!readAt(wil,0,header,60))return false;
  const bool anniversary=std::memcmp(header,"#ILIB",5)==0;
- uint32_t count=U32(header+44);if(!count||count>1000000)return false;
- uint32_t colorCount=anniversary?U32(header+48):U32(header+48);
+ // Standard WIL header is Title[40], ImageCount, ColorCount, PaletteSize,
+ // VersionFlag. "WILI" in the first four bytes belongs to Title.
+ const uint32_t imageCount=anniversary?U32(header+44):U32(header+40);
+ const uint32_t colorCountRaw=anniversary?U32(header+48):U32(header+44);
+ const uint32_t paletteSize=anniversary?1024u:U32(header+48);
+ const uint32_t versionFlag=anniversary?U32(header+40):U32(header+52);
+ if(!imageCount||imageCount>1000000)return false;
+ uint32_t colorCount=colorCountRaw;
  if(colorCount<1||colorCount>65536)colorCount=256;
+ if(paletteSize<1024u||paletteSize>65536u)return false;
  const uint32_t bytesPerPixel=colorCount>256?2u:1u;
  uint32_t wh=0,xh=0,rs=0;
  if(anniversary){
-  // The existing Android resource reader in sjmir2's android-onebox-bootstrap
-  // branch documents this paired #ILIB/#INDX layout. Its version flag controls
-  // the 12-byte vs 8-byte image record while the headers remain 56/48 bytes.
-  const uint32_t versionFlag=U32(header+40);
   rs=versionFlag==0?12u:8u;wh=56u;xh=48u;
-  if(!validAnniversaryLayout(wil,wix,ws,xs,count,rs,bytesPerPixel))return false;
+  if(!validAnniversaryLayout(wil,wix,ws,xs,imageCount,rs,bytesPerPixel))return false;
  }else{
-  bool modern=validLayout(wil,wix,ws,xs,header,count,true,bytesPerPixel);
-  bool legacy=validLayout(wil,wix,ws,xs,header,count,false,bytesPerPixel);
+  bool modern=validLayout(wil,wix,ws,xs,header,imageCount,true,bytesPerPixel);
+  bool legacy=validLayout(wil,wix,ws,xs,header,imageCount,false,bytesPerPixel);
   if(modern==legacy)return false;
   wh=modern?60u:56u;xh=modern?52u:48u;rs=modern?12u:8u;
  }
  unsigned char ixHeader[52]{};if(!readAt(wix,0,ixHeader,xh))return false;
  uint32_t indexCount=U32(ixHeader+44);
- if((anniversary&&indexCount!=count)||(!anniversary&&indexCount<count)||
+ if((anniversary&&indexCount!=imageCount)||(!anniversary&&indexCount<imageCount)||
     indexCount>1000000||uint64_t(xh)+uint64_t(indexCount)*4u>xs)return false;
  lib=MapLibrary{};lib.wilPath=wilPath;lib.wilSize=ws;lib.wilHeader=wh;lib.wixHeader=xh;
  lib.recordSize=rs;lib.colorCount=colorCount;lib.bytesPerPixel=bytesPerPixel;lib.offsets.resize(indexCount);
@@ -412,9 +415,17 @@ void drawMapCellLayer(const std::string&libName,int index,float left,float top,f
 }
 
 bool decodeHuman(const std::string&path){
- size_t dot=path.find_last_of('.');std::string stem=dot==std::string::npos?path:path.substr(0,dot);
- std::string wixPath=stem+".WIX";struct stat st{};
- if(stat(wixPath.c_str(),&st)!=0){wixPath=stem+".wix";}
+ size_t slash=path.find_last_of('/');
+ const std::string parent=slash==std::string::npos?".":path.substr(0,slash);
+ const std::string filename=slash==std::string::npos?path:path.substr(slash+1);
+ size_t dot=filename.find_last_of('.');
+ const std::string wixName=(dot==std::string::npos?filename:filename.substr(0,dot))+".wix";
+ std::string wixPath;
+ // Android's filesystem is case-sensitive; resolve .WIX/.Wix/.wix uniformly.
+ if(!findFileInDirectory(parent,wixName,wixPath)){
+  statusText="Matching WIX index not found beside "+path;
+  LOGE("%s",statusText.c_str());return false;
+ }
  MapLibrary library;
  if(!loadWilLibraryFiles(path,wixPath,library)){statusText="Hum WIL/WIX format or paired index validation failed";return false;}
  const uint32_t count=uint32_t(library.offsets.size());
