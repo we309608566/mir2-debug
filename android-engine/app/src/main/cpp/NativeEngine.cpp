@@ -89,7 +89,7 @@ bool readAt(std::ifstream&f,uint64_t off,unsigned char*out,size_t n){
  f.read(reinterpret_cast<char*>(out),static_cast<std::streamsize>(n));return f.gcount()==static_cast<std::streamsize>(n);
 }
 std::string lower(std::string s){std::transform(s.begin(),s.end(),s.begin(),[](unsigned char c){return char(std::tolower(c));});return s;}
-bool isDir(const std::string&p){struct stat st{};return stat(p.c_str(),&st)==0&&S_ISDIR(st.st_mode);}
+bool isDir(const std::string&p){struct stat st{};return lstat(p.c_str(),&st)==0&&S_ISDIR(st.st_mode);}
 bool findDirectoryChild(const std::string&root,const std::string&name,std::string&out){
  if(isDir(root+"/"+name)){out=root+"/"+name;return true;}
  DIR*d=opendir(root.c_str());if(!d)return false;dirent*e;const std::string wanted=lower(name);
@@ -107,7 +107,8 @@ bool findFileInDirectory(const std::string&dir,const std::string&name,std::strin
   if(!strcmp(e->d_name,".")||!strcmp(e->d_name,".."))continue;
   if(lower(e->d_name)!=wanted)continue;
   std::string p=dir+"/"+e->d_name;struct stat st{};
-  if(stat(p.c_str(),&st)==0&&S_ISREG(st.st_mode)){out=p;closedir(d);return true;}
+  // Do not follow symbolic links outside the selected resource directory.
+  if(lstat(p.c_str(),&st)==0&&S_ISREG(st.st_mode)){out=p;closedir(d);return true;}
  }
  closedir(d);return false;
 }
@@ -181,7 +182,7 @@ bool findFirstMapInDirectory(const std::string&dir,std::string&out){
  while((e=readdir(d))){
   if(!strcmp(e->d_name,".")||!strcmp(e->d_name,".."))continue;
   std::string p=dir+"/"+e->d_name;struct stat st{};
-  if(stat(p.c_str(),&st)!=0||!S_ISREG(st.st_mode))continue;
+  if(lstat(p.c_str(),&st)!=0||!S_ISREG(st.st_mode))continue;
   std::string n=lower(e->d_name);
   if(n.size()>4&&n.substr(n.size()-4)==".map")files.push_back(p);
  }
