@@ -47,6 +47,7 @@ class NativeGameRenderer(
     external fun nativeEnterWorld()
     external fun nativeSetMovement(x: Float, y: Float, running: Boolean)
     external fun nativeSetCollisionDebug(enabled: Boolean)
+    external fun nativeReleaseScenePreview()
     external fun nativeSetUiScreen(mode: Int)
     external fun nativeSetPressedHit(hit: Int)
     external fun nativeSetCharacterAssetPath(path: String)
