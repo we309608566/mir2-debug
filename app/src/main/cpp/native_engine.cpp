@@ -121,6 +121,9 @@ std::string resolveWilPath(const std::string& requested) {
     namespace fs=std::filesystem;
     const fs::path p(requested);
     fs::path root=p.parent_path();
+    // When the caller already supplied root/Data/file.wil, walk from the
+    // resource root so both Data and data are resolved on case-sensitive FS.
+    if(lower(root.filename().string())=="data") root=root.parent_path();
     std::error_code ec;
     if(root.empty()) root=".";
     if(!fs::is_directory(root,ec) || ec) return {};
@@ -158,6 +161,8 @@ bool decodeWil(const std::string& requested,int index,int& width,int& height,std
     (void)paletteSize;
     std::vector<uint8_t> palette(1024);
     if(!wil.read(reinterpret_cast<char*>(palette.data()),1024))return false;
+    const std::streamoff frameDataStart=wil.tellg();
+    if(frameDataStart<0 || static_cast<uint64_t>(frameDataStart)>wilSize) return false;
 
     std::filesystem::path wixPath(path);wixPath.replace_extension(".wix");
     const std::string wixResolved=resolveFile(wixPath.string());if(wixResolved.empty())return false;
@@ -181,7 +186,8 @@ bool decodeWil(const std::string& requested,int index,int& width,int& height,std
        static_cast<uint64_t>(index)>((wixSize-static_cast<uint64_t>(indexTablePos))/4ULL) ||
        (static_cast<uint64_t>(indexTablePos)+static_cast<uint64_t>(index)*4ULL+4ULL)>wixSize) return false;
     wix.seekg(indexTablePos+static_cast<std::streamoff>(index)*4,std::ios::beg);
-    uint32_t offset=0;if(!u32(wix,offset)||offset==0||offset>wilSize||wilSize-offset<8) return false;
+    uint32_t offset=0;if(!u32(wix,offset)||offset==0||offset<static_cast<uint64_t>(frameDataStart)||
+       offset>wilSize||wilSize-offset<8) return false;
     wil.clear();wil.seekg(static_cast<std::streamoff>(offset),std::ios::beg);
     int16_t w=0,h=0,hotX=0,hotY=0;
     if(!i16(wil,w)||!i16(wil,h)||!i16(wil,hotX)||!i16(wil,hotY))return false;
@@ -233,7 +239,8 @@ bool loadBichMap(const std::string& root) {
     // Map loading is on-demand. Inspect only the known Map directories' immediate
     // children; never recursively walk the user's entire resource tree.
     for(const auto& base : {fs::path(root)/"Map",fs::path(root)/"map",
-                            fs::path(root)/"Data"/"Map",fs::path(root)/"data"/"map"}) {
+                            fs::path(root)/"Data"/"Map",fs::path(root)/"Data"/"map",
+                            fs::path(root)/"data"/"Map",fs::path(root)/"data"/"map"}) {
         ec.clear();
         if(!fs::is_directory(base,ec) || ec) continue;
         fs::directory_iterator it(base,fs::directory_options::skip_permission_denied,ec), end;
