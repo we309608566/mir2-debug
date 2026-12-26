@@ -351,7 +351,11 @@ class MainActivity : Activity() {
             music.isChecked = true; sound.isChecked = true; remember.isChecked = true; autoLogin.isChecked = false
             saveAllSettings()
         }, LinearLayout.LayoutParams(0, dp(52), 1f).apply { leftMargin = dp(7) })
-        other.addView(actions); body.addView(other)
+        other.addView(actions)
+        other.addView(button("组合帧动画预览", true) {
+            startCompositeFramePreview()
+        }, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(7) })
+        body.addView(other)
         scroll.addView(body); return scroll
     }
 
@@ -486,6 +490,21 @@ class MainActivity : Activity() {
         dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
         dialog.window?.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
         full.post { sc.fullScroll(View.FOCUS_DOWN) }
+    }
+
+    private fun startCompositeFramePreview() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !Environment.isExternalStorageManager()) {
+            footer.text = "素材预览：需要授予资源目录访问权限"
+            try {
+                startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName")))
+            } catch (_: Exception) {
+                startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+            }
+            return
+        }
+        val assetRoot = prefs.getString("asset_root", "/storage/emulated/0/mir2") ?: "/storage/emulated/0/mir2"
+        appendLog("打开组合帧动画预览：使用原生 OpenGL ES 场景画布，资源目录：" + assetRoot)
+        startActivity(Intent(this, CompositeFramePreviewActivity::class.java).putExtra("asset_root", assetRoot))
     }
 
     private fun startGameClient() {
