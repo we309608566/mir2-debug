@@ -33,7 +33,8 @@ import javax.microedition.khronos.opengles.GL10
 
 class NativeGameRenderer(
     private val assetRoot: String,
-    private val onAssetStatus: (Boolean) -> Unit
+    private val onAssetStatus: (Boolean) -> Unit,
+    private val compositePreviewMode: Boolean = false
 ) : GLSurfaceView.Renderer {
     external fun nativeInit(width: Int, height: Int)
     external fun nativeResize(width: Int, height: Int)
@@ -177,12 +178,19 @@ class NativeGameRenderer(
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         nativeInit(800, 600)
-        val bgPath = File(assetRoot, "ChrSel.wil").absolutePath
-        val uiPath = File(assetRoot, "Prguse.wil").absolutePath
-        nativeSetCharacterAssetPath(bgPath)
-        val backgroundLoaded = nativeLoadWilFrame(bgPath, 22, 0, 0, 0)
-        val panelLoaded = nativeLoadWilFrame(uiPath, 60, 1, 252, 173)
-        onAssetStatus(backgroundLoaded && panelLoaded)
+        if (compositePreviewMode) {
+            val mapInfo = nativeLoadBichMap(assetRoot)
+            val loaded = mapInfo.isNotBlank() && !mapInfo.contains("失败") && !mapInfo.contains("error", true)
+            if (loaded) nativeEnterWorld()
+            onAssetStatus(loaded)
+        } else {
+            val bgPath = File(assetRoot, "ChrSel.wil").absolutePath
+            val uiPath = File(assetRoot, "Prguse.wil").absolutePath
+            nativeSetCharacterAssetPath(bgPath)
+            val backgroundLoaded = nativeLoadWilFrame(bgPath, 22, 0, 0, 0)
+            val panelLoaded = nativeLoadWilFrame(uiPath, 60, 1, 252, 173)
+            onAssetStatus(backgroundLoaded && panelLoaded)
+        }
     }
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) { nativeResize(width, height) }
     override fun onDrawFrame(gl: GL10?) { nativeRender() }
