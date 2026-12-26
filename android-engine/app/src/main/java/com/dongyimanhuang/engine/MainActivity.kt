@@ -412,32 +412,48 @@ class MainActivity : Activity() {
     // decoder for index lookup, but is deliberately not exposed in the UI.
     private fun findResourceDirectory(root: File, expectedName: String): File? {
         return try {
+            if (!root.isDirectory || !root.canRead()) return null
+            fun usable(candidate: File): Boolean =
+                !java.nio.file.Files.isSymbolicLink(candidate.toPath()) &&
+                    candidate.isDirectory && candidate.canRead()
             val direct = File(root, expectedName)
-            if (direct.isDirectory && direct.canRead()) direct
-            else root.listFiles()?.firstOrNull {
-                it.isDirectory && it.name.equals(expectedName, true) && it.canRead()
+            if (usable(direct)) return direct
+            // Android's filesystem is case-sensitive. Only inspect immediate
+            // children for a case-insensitive fallback; never recurse through assets.
+            val children = root.listFiles() ?: return null
+            children.firstOrNull {
+                it.name.equals(expectedName, true) && usable(it)
             }
         } catch (e: SecurityException) {
             Log.e(TAG, "Cannot access resource directory $expectedName under ${root.absolutePath}", e)
             null
+        } catch (e: java.io.IOException) {
+            Log.e(TAG, "I/O error while resolving resource directory $expectedName", e)
+            null
         }
-    }
 
     private fun validateResourceDirectories(required: List<String>): Boolean {
         val root = File(Environment.getExternalStorageDirectory(), "mir2")
-        val missing = required.filter { findResourceDirectory(root, it) == null }
-        if (!root.isDirectory || missing.isNotEmpty()) {
-            val message = if (!root.isDirectory) "素材根目录不可访问：${root.absolutePath}"
-                else "以下目录缺失或不可读：${missing.joinToString(", ")}"
+        val resolved = try {
+            if (!root.isDirectory || !root.canRead()) emptyMap()
+            else required.associateWith { findResourceDirectory(root, it) }
+        } catch (e: SecurityException) {
+            Log.e(TAG, "Resource root permission check failed: ${root.absolutePath}", e)
+            emptyMap()
+        }
+        val missing = required.filter { resolved[it] == null }
+        if (missing.isNotEmpty()) {
+            val message = if (!root.isDirectory || !root.canRead()) "素材根目录不可访问：${root.absolutePath}"
+                else "以下目录缺失、不可读或为符号链接：${missing.joinToString(", ")}"
             Log.e(TAG, message)
             android.app.AlertDialog.Builder(this)
                 .setTitle("Mir2 资源目录检查")
-                .setMessage(message + "\\n请确认 mir2 目录包含 Data、Map、Wav，并授予文件访问权限。")
+                .setMessage(message + "\\n请确认目录为 mir2/Data、mir2/Map、mir2/Wav，并授予文件访问权限。")
                 .setPositiveButton("确定", null)
                 .show()
             return false
         }
-        Log.i(TAG, "Resource directories validated: ${required.joinToString("/")}; no recursive pre-scan")
+        Log.i(TAG, "Resource directories validated: ${resolved.values.joinToString { it!!.absolutePath }}; no recursive pre-scan")
         return true
     }
 
@@ -903,13 +919,18 @@ class MainActivity : Activity() {
             val dataDir = findResourceDirectory(root, "Data")
             val found = try {
                 val files = dataDir?.listFiles()?.filter { file ->
-                    try { file.isFile && file.length() > 0L } catch (_: SecurityException) { false }
+                    try {
+                        !java.nio.file.Files.isSymbolicLink(file.toPath()) &&
+                            file.isFile && file.length() > 0L
+                    } catch (_: SecurityException) { false }
                 } ?: emptyList()
                 val byName = files.associateBy { it.name.lowercase() }
                 files.filter { it.extension.equals("wil", true) }
                     .mapNotNull { wil ->
                         val wix = byName[(wil.nameWithoutExtension + ".wix").lowercase()]
-                        if (wix != null && wix.length() > 0L) wil to wix else null
+                        // WIX contains at least its fixed header; reject empty/truncated
+                        // pairs here so one malformed entry never reaches the gallery.
+                        if (wix != null && wix.isFile && wix.length() >= 48L) wil to wix else null
                     }
                     .sortedBy { it.first.name.lowercase() }
             } catch (e: SecurityException) {
