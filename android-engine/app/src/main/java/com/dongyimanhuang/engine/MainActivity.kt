@@ -441,6 +441,7 @@ class MainActivity : Activity() {
             Log.e(TAG, "I/O error while resolving resource directory $expectedName", e)
             null
         }
+    }
 
     private fun validateResourceDirectories(required: List<String>): Boolean {
         val root = File(Environment.getExternalStorageDirectory(), "mir2")
