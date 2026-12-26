@@ -532,10 +532,21 @@ class MainActivity : Activity() {
                 if (i == 2) {
                     appendLog("素材根目录：" + rootDir.absolutePath + "；存在=" + rootDir.exists())
                     appendLog("地图目录：" + mapDir.absolutePath + "；存在=" + mapDir.exists())
-                    if (rootDir.isDirectory) {
-                        val count = rootDir.walkTopDown().maxDepth(4).count { it.isFile }
-                        appendLog("资源扫描完成：检测到 " + count + " 个文件（扫描深度 4 层）。")
-                    } else appendLog("警告：素材目录不可用，请检查客户端设置。")
+                    if (!rootDir.isDirectory || !rootDir.canRead()) {
+                        appendLog("警告：素材根目录不可用或不可读，请检查 /mir2 目录权限。")
+                    } else {
+                        listOf("Data", "Map", "Wav").forEach { name ->
+                            val folder = File(rootDir, name)
+                            val readable = try {
+                                folder.exists() && folder.isDirectory && folder.canRead()
+                            } catch (_: SecurityException) {
+                                false
+                            }
+                            appendLog("资源目录 " + name + "：" +
+                                if (readable) "存在且可读" else "缺失、类型错误或不可读")
+                        }
+                        appendLog("启动阶段仅完成目录校验；WIL/WIX、MAP、WAV 均按需读取，不执行全盘预扫描。")
+                    }
                 }
                 if (i == stages.lastIndex) {
                     footer.text = "服务状态：本地模拟运行中    ·    " + clock()
