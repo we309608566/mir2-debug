@@ -90,18 +90,31 @@ bool readAt(std::ifstream&f,uint64_t off,unsigned char*out,size_t n){
 }
 std::string lower(std::string s){std::transform(s.begin(),s.end(),s.begin(),[](unsigned char c){return char(std::tolower(c));});return s;}
 bool isDir(const std::string&p){struct stat st{};return stat(p.c_str(),&st)==0&&S_ISDIR(st.st_mode);}
-bool findHum(const std::string&dir,int depth,std::string&out){
- if(depth>7)return false;DIR*d=opendir(dir.c_str());if(!d)return false;dirent*e;
+bool findDirectoryChild(const std::string&root,const std::string&name,std::string&out){
+ if(isDir(root+"/"+name)){out=root+"/"+name;return true;}
+ DIR*d=opendir(root.c_str());if(!d)return false;dirent*e;const std::string wanted=lower(name);
  while((e=readdir(d))){
   if(!strcmp(e->d_name,".")||!strcmp(e->d_name,".."))continue;
-  std::string p=dir+"/"+e->d_name;
-  if(isDir(p)){if(findHum(p,depth+1,out)){closedir(d);return true;}}
-  else if(lower(e->d_name)=="hum.wil"){
-   std::string stem=p.substr(0,p.find_last_of('.'));struct stat st{};
-   if(stat((stem+".WIX").c_str(),&st)==0||stat((stem+".wix").c_str(),&st)==0){out=p;closedir(d);return true;}
-  }
+  if(lower(e->d_name)!=wanted)continue;
+  std::string p=root+"/"+e->d_name;
+  if(isDir(p)){out=p;closedir(d);return true;}
  }
  closedir(d);return false;
+}
+bool findFileInDirectory(const std::string&dir,const std::string&name,std::string&out){
+ DIR*d=opendir(dir.c_str());if(!d)return false;dirent*e;const std::string wanted=lower(name);
+ while((e=readdir(d))){
+  if(!strcmp(e->d_name,".")||!strcmp(e->d_name,".."))continue;
+  if(lower(e->d_name)!=wanted)continue;
+  std::string p=dir+"/"+e->d_name;struct stat st{};
+  if(stat(p.c_str(),&st)==0&&S_ISREG(st.st_mode)){out=p;closedir(d);return true;}
+ }
+ closedir(d);return false;
+}
+bool findHum(const std::string&root,std::string&out){
+ std::string dataDir;
+ if(findDirectoryChild(root,"Data",dataDir)&&findFileInDirectory(dataDir,"Hum.wil",out))return true;
+ return findFileInDirectory(root,"Hum.wil",out);
 }
 GLuint shader(GLenum type,const char*src){
  GLuint s=glCreateShader(type);glShaderSource(s,1,&src,nullptr);glCompileShader(s);GLint ok=0;glGetShaderiv(s,GL_COMPILE_STATUS,&ok);
@@ -152,31 +165,33 @@ bool validAnniversaryLayout(std::ifstream&wil,std::ifstream&wix,uint64_t ws,uint
  return true;
 }
 
-bool findNamedFile(const std::string&dir,const std::string&name,int depth,std::string&out){
- if(depth>8)return false;
- DIR*d=opendir(dir.c_str());if(!d)return false;
- dirent*e;const std::string wanted=lower(name);
- while((e=readdir(d))){
-  if(!strcmp(e->d_name,".")||!strcmp(e->d_name,".."))continue;
-  std::string p=dir+"/"+e->d_name;
-  if(isDir(p)){if(findNamedFile(p,name,depth+1,out)){closedir(d);return true;}}
-  else if(lower(e->d_name)==wanted){out=p;closedir(d);return true;}
- }
- closedir(d);return false;
+bool findNamedFile(const std::string&root,const std::string&name,std::string&out){
+ std::string dataDir;
+ if(findDirectoryChild(root,"Data",dataDir)&&findFileInDirectory(dataDir,name,out))return true;
+ return findFileInDirectory(root,name,out);
 }
-bool findFirstMapFile(const std::string&dir,int depth,std::string&out){
- if(depth>8)return false;
+bool findNamedMapFile(const std::string&root,const std::string&name,std::string&out){
+ std::string mapDir;
+ if(findDirectoryChild(root,"Map",mapDir)&&findFileInDirectory(mapDir,name,out))return true;
+ return findFileInDirectory(root,name,out);
+}
+bool findFirstMapInDirectory(const std::string&dir,std::string&out){
  DIR*d=opendir(dir.c_str());if(!d)return false;
- dirent*e;std::vector<std::string> dirs,files;
+ dirent*e;std::vector<std::string> files;
  while((e=readdir(d))){
   if(!strcmp(e->d_name,".")||!strcmp(e->d_name,".."))continue;
-  std::string p=dir+"/"+e->d_name;
-  if(isDir(p))dirs.push_back(p);
-  else {std::string n=lower(e->d_name);if(n.size()>4&&n.substr(n.size()-4)==".map")files.push_back(p);}
+  std::string p=dir+"/"+e->d_name;struct stat st{};
+  if(stat(p.c_str(),&st)!=0||!S_ISREG(st.st_mode))continue;
+  std::string n=lower(e->d_name);
+  if(n.size()>4&&n.substr(n.size()-4)==".map")files.push_back(p);
  }
- closedir(d);std::sort(files.begin(),files.end());if(!files.empty()){out=files.front();return true;}
- std::sort(dirs.begin(),dirs.end());for(const auto&p:dirs)if(findFirstMapFile(p,depth+1,out))return true;
- return false;
+ closedir(d);std::sort(files.begin(),files.end());
+ if(files.empty())return false;out=files.front();return true;
+}
+bool findFirstMapFile(const std::string&root,std::string&out){
+ std::string mapDir;
+ if(findDirectoryChild(root,"Map",mapDir)&&findFirstMapInDirectory(mapDir,out))return true;
+ return findFirstMapInDirectory(root,out);
 }
 bool loadWilLibraryFiles(const std::string&wilPath,const std::string&wixPath,MapLibrary&lib){
  std::ifstream wil(wilPath,std::ios::binary),wix(wixPath,std::ios::binary);
@@ -215,7 +230,7 @@ bool loadWilLibraryFiles(const std::string&wilPath,const std::string&wixPath,Map
 }
 bool loadMapLibraryFromRoot(const std::string&root,const std::string&base,MapLibrary&lib){
  std::string wilPath,wixPath;
- if(!findNamedFile(root,base+".wil",0,wilPath)||!findNamedFile(root,base+".wix",0,wixPath))return false;
+ if(!findNamedFile(root,base+".wil",wilPath)||!findNamedFile(root,base+".wix",wixPath))return false;
  return loadWilLibraryFiles(wilPath,wixPath,lib);
 }
 bool loadMapLibrary(const std::string&base,MapLibrary&lib){return loadMapLibraryFromRoot(resourceRoot,base,lib);}
@@ -326,8 +341,8 @@ bool decodeMapFrame(const MapLibrary&lib,uint32_t index,Frame&out){
 
 bool loadMapScene(){
  std::string path,preferred;
- if(findNamedFile(resourceRoot,"0.map",0,preferred))path=preferred;
- else if(!findFirstMapFile(resourceRoot,0,path))return false;
+ if(findNamedMapFile(resourceRoot,"0.map",preferred))path=preferred;
+ else if(!findFirstMapFile(resourceRoot,path))return false;
  std::ifstream f(path,std::ios::binary);if(!f.good())return false;
  f.seekg(0,std::ios::end);uint64_t size=uint64_t(f.tellg());
  if(size<52||size>128ull*1024ull*1024ull)return false;
@@ -594,7 +609,7 @@ Java_com_dongyimanhuang_engine_MainActivity_nativeSetResourceRoot(JNIEnv*env,jcl
   resourceRoot=p;env->ReleaseStringUTFChars(path,p);scanAttempted=false;mapLoadAttempted=false;mapLoaded=false;mapScene=MapScene{};
   mapLibraries.clear();mapTextureCache.clear();mapTextureLru.clear();mapTextureHits=mapTextureMisses=mapTextureEvictions=0;
   {std::lock_guard<std::mutex> lock(mapDecodeMutex);mapDecodeRequests.clear();mapDecodeResults.clear();mapDecodePending.clear();}
-  frames.clear();frameSlot.clear();textures.clear();texturesReady=false;statusText="Scanning "+resourceRoot+"/data and Map";LOGI("%s",statusText.c_str());
+  frames.clear();frameSlot.clear();textures.clear();texturesReady=false;statusText="Ready to load Data/Map/Wav on demand";LOGI("%s",statusText.c_str());
  }
 }
 // Decode one original WIL/WIX UI frame for Android's native login/selection
@@ -743,14 +758,14 @@ Java_com_dongyimanhuang_engine_MainActivity_nativeRenderFrame(JNIEnv*,jclass){
  uploadOneDecodedMapTexture();
  if(!scanAttempted&&!resourceRoot.empty()){
   scanAttempted=true;std::string p;
-  if(findHum(resourceRoot+"/data",0,p)||findHum(resourceRoot,0,p)){
+  if(findHum(resourceRoot,p)){
    if(!humanDecodeStarted.exchange(true)){
     LOGI("Actor decode worker started: %s",p.c_str());
     std::thread([p](){bool ok=decodeHuman(p);humanDecodeReady.store(true,std::memory_order_release);LOGI("Actor decode worker finished: success=%d",ok?1:0);}).detach();
    }
   }else{statusText="Hum.wil not found below "+resourceRoot;LOGE("%s",statusText.c_str());}
  }
- if(!mapLoadAttempted&&!resourceRoot.empty()){mapLoadAttempted=true;if(!loadMapScene())LOGE("No compatible classic MAP file found below %s",resourceRoot.c_str());}
+ if(!mapLoadAttempted&&!resourceRoot.empty()){mapLoadAttempted=true;if(!loadMapScene())LOGE("No compatible classic MAP file found in %s/Map",resourceRoot.c_str());}
  uploadHumanTextureBatch();
  updateActor(std::chrono::steady_clock::now());
  if(mapLoaded)drawMapScene();else{drawSceneGrid();drawActor();}
